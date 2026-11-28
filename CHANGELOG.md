@@ -7,6 +7,23 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.71.0] - 2026-11-28
+
+### New
+
+- Link dos Termos de Serviço no rodapé da landing (`d88f4452`)
+- Ponte de eventos da Meta em modo sombra (B1) (`d7f053e2`)
+
+### Fixed
+
+- Ponte da Meta confere o token sempre e usa byteLength (`c8ba1f00`)
+
+### Maintenance
+
+- Aba Não lidas com contador (como no WhatsApp) no lugar da faixa de clientes esperando (`686c29aa`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/612a96ba5396...362112bbbe69)
+
 ## [1.70.0] - 2026-11-28
 
 ### New
