@@ -666,6 +666,7 @@ export default {
   'whatsapp.error.noDestination': 'この連絡先には電話番号も WhatsApp の識別子もありません',
   'whatsapp.error.optedOut': 'この番号は連絡を希望していません',
   'whatsapp.error.messageEmpty': 'メッセージが空です',
+  'whatsapp.error.messageTooLong': "The message is over 4096 characters, the WhatsApp limit",
   'whatsapp.error.attachmentNotFound': 'その添付ファイルはもうディスクにありません',
   'whatsapp.error.attachmentTooLarge': 'ファイルが {max} MB を超えています',
   'whatsapp.error.attachmentEmpty': 'ファイルが空です',

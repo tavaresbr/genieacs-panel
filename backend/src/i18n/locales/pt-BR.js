@@ -664,6 +664,7 @@ export default {
   'whatsapp.error.noDestination': 'Este contato não tem telefone nem identificador do WhatsApp',
   'whatsapp.error.optedOut': 'Este número pediu para não ser contatado',
   'whatsapp.error.messageEmpty': 'A mensagem está vazia',
+  'whatsapp.error.messageTooLong': "A mensagem passa de 4096 caracteres, o limite do WhatsApp",
   'whatsapp.error.attachmentNotFound': 'Esse anexo não está mais em disco',
   'whatsapp.error.attachmentTooLarge': 'O arquivo passa de {max} MB',
   'whatsapp.error.attachmentEmpty': 'O arquivo está vazio',

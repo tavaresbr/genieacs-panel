@@ -318,7 +318,29 @@ class MaintenanceService {
       .whereNull('notified_at')
       .whereNotNull('phone_e164');
     const texto = janela.message || (await this.textos(janela)).notice;
-    const { enviados, pulados } = await this.enviar(pendentes, texto, `notify ${id}`);
+    // Reserva por telefone ANTES de enviar (UPDATE condicional): dois cliques em
+    // "Avisar agora" não mandam o aviso duas vezes.
+    const reserva = new Date();
+    const minhas = [];
+    for (const phone of [...new Set(pendentes.map((row) => row.phone_e164))]) {
+      // eslint-disable-next-line no-await-in-loop
+      const reservou = await tdb('maintenance_window_devices')
+        .where({ window_id: id, phone_e164: phone })
+        .whereNull('notified_at')
+        .update({ notified_at: reserva });
+      if (reservou) minhas.push(phone);
+    }
+    const { enviados, pulados } = await this.enviar(
+      pendentes.filter((row) => minhas.includes(row.phone_e164)), texto, `notify ${id}`
+    );
+    // O que não saiu (falha ou opt-out) volta a pendente.
+    const naoSairam = minhas.filter((phone) => !enviados.includes(phone));
+    if (naoSairam.length) {
+      await tdb('maintenance_window_devices')
+        .where({ window_id: id })
+        .whereIn('phone_e164', naoSairam)
+        .update({ notified_at: null });
+    }
     // O Telegram dos clientes, AO LADO do WhatsApp: uma vez por janela, a quem
     // vinculou o Telegram a um contrato do nó. Nunca lança.
     const contratosDoNo = (await tdb('maintenance_window_devices')

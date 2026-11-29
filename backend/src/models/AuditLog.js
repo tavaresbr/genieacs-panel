@@ -132,7 +132,9 @@ class AuditLog {
     // guarda nome, idioma, de/para e o motivo da recusa; nada de assinante.
     WHATSAPP_META_TEMPLATE_STATUS: 'whatsapp.meta_template_status',
     // Os clientes de uma queda em massa foram avisados por WhatsApp.
+    ALERTS_RECIPIENTS_CHANGED: 'alerts.recipients_changed',
     OUTAGE_NOTIFIED: 'outage.notified',
+    OUTAGE_RESOLVED: 'outage.resolved',
     // Manutenção programada: agendar, avisar os clientes e cancelar mexem com
     // o que o assinante recebe no WhatsApp.
     MAINTENANCE_SCHEDULED: 'maintenance.scheduled',

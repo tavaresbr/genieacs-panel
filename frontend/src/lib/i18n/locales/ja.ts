@@ -4569,6 +4569,8 @@ const ja: Dictionary = {
   'audit.action.whatsappBotTrustUnlock': 'WhatsAppボットによる信用解除の申請',
   'audit.action.whatsappMetaTemplateStatus': "MetaがWhatsAppテンプレートを判定",
   'audit.action.outageNotified': '大規模障害を顧客に通知',
+  'audit.action.alertsRecipientsChanged': 'Alert recipients changed',
+  'audit.action.outageResolved': 'Network outage closed',
   'audit.action.whatsappInvoiceSent': 'WhatsAppの会話で請求書を送信',
   'audit.action.whatsappMessageDeleted': "WhatsAppの会話でメッセージを削除",
   'audit.action.whatsappMessageReacted': "WhatsAppメッセージへのリアクション",

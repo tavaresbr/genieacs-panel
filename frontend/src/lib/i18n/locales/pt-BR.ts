@@ -4569,6 +4569,8 @@ const ptBR: Dictionary = {
   'audit.action.whatsappBotTrustUnlock': 'Liberação em confiança pedida pelo bot do WhatsApp',
   'audit.action.whatsappMetaTemplateStatus': "A Meta decidiu sobre um modelo do WhatsApp",
   'audit.action.outageNotified': 'Clientes avisados de uma queda em massa',
+  'audit.action.alertsRecipientsChanged': 'Destinatários dos alertas alterados',
+  'audit.action.outageResolved': 'Queda de rede encerrada',
   'audit.action.whatsappInvoiceSent': 'Fatura enviada numa conversa do WhatsApp',
   'audit.action.whatsappMessageDeleted': "Mensagem apagada numa conversa do WhatsApp",
   'audit.action.whatsappMessageReacted': "Reação a uma mensagem do WhatsApp",

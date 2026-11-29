@@ -666,6 +666,7 @@ export default {
   'whatsapp.error.noDestination': 'इस संपर्क का कोई फ़ोन नंबर या WhatsApp पहचानकर्ता नहीं है',
   'whatsapp.error.optedOut': 'इस नंबर ने संपर्क न करने का अनुरोध किया है',
   'whatsapp.error.messageEmpty': 'संदेश खाली है',
+  'whatsapp.error.messageTooLong': "The message is over 4096 characters, the WhatsApp limit",
   'whatsapp.error.attachmentNotFound': 'वह अटैचमेंट अब डिस्क पर नहीं है',
   'whatsapp.error.attachmentTooLarge': 'फ़ाइल {max} MB से बड़ी है',
   'whatsapp.error.attachmentEmpty': 'फ़ाइल खाली है',

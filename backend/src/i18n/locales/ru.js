@@ -668,6 +668,7 @@ export default {
   'whatsapp.error.noDestination': 'У этого контакта нет ни номера телефона, ни идентификатора WhatsApp',
   'whatsapp.error.optedOut': 'Этот номер просил его не беспокоить',
   'whatsapp.error.messageEmpty': 'Сообщение пустое',
+  'whatsapp.error.messageTooLong': "The message is over 4096 characters, the WhatsApp limit",
   'whatsapp.error.attachmentNotFound': 'Этого вложения больше нет на диске',
   'whatsapp.error.attachmentTooLarge': 'Файл больше {max} МБ',
   'whatsapp.error.attachmentEmpty': 'Файл пуст',

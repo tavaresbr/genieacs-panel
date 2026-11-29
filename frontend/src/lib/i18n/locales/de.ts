@@ -4573,6 +4573,8 @@ const de: Dictionary = {
   'audit.action.whatsappBotTrustUnlock': 'Vertrauensfreischaltung vom WhatsApp-Bot beantragt',
   'audit.action.whatsappMetaTemplateStatus': "Meta hat über eine WhatsApp-Vorlage entschieden",
   'audit.action.outageNotified': 'Kunden über eine Massenstörung benachrichtigt',
+  'audit.action.alertsRecipientsChanged': 'Alert recipients changed',
+  'audit.action.outageResolved': 'Network outage closed',
   'audit.action.whatsappInvoiceSent': 'Rechnung in einem WhatsApp-Chat gesendet',
   'audit.action.whatsappMessageDeleted': "Nachricht in einem WhatsApp-Chat gelöscht",
   'audit.action.whatsappMessageReacted': "Reaktion auf eine WhatsApp-Nachricht",

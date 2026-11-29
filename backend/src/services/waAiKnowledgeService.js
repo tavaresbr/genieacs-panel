@@ -88,6 +88,7 @@ class WaAiKnowledgeService {
   }
 
   static async update(id, corpo) {
+    if (!Number.isInteger(id) || id <= 0) throw new WaError('whatsapp.aiKnowledge.notFound', { code: 'ai_knowledge_not_found', status: 404 });
     const atual = await tdb('wa_ai_knowledge').where({ id }).first();
     if (!atual) throw new WaError('whatsapp.aiKnowledge.notFound', { code: 'ai_knowledge_not_found', status: 404 });
     const dados = ler(corpo ?? {}, { parcial: true });
@@ -108,6 +109,7 @@ class WaAiKnowledgeService {
   }
 
   static async remove(id) {
+    if (!Number.isInteger(id) || id <= 0) throw new WaError('whatsapp.aiKnowledge.notFound', { code: 'ai_knowledge_not_found', status: 404 });
     const apagadas = await tdb('wa_ai_knowledge').where({ id }).del();
     if (!apagadas) throw new WaError('whatsapp.aiKnowledge.notFound', { code: 'ai_knowledge_not_found', status: 404 });
   }

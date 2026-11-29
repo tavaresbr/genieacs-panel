@@ -1,3 +1,4 @@
+import AuditLog from '../models/AuditLog.js';
 import OutageIncidentService from '../services/outageIncidentService.js';
 import { createResponse } from '../utils/helpers.js';
 import { handleError } from './whatsappController.js';
@@ -63,6 +64,12 @@ class OutageController {
     try {
       await OutageIncidentService.get(Number(req.params.id));
       await OutageIncidentService.resolver(Number(req.params.id));
+      await AuditLog.fromRequest(req, {
+        action: AuditLog.ACTIONS.OUTAGE_RESOLVED,
+        subjectType: 'outage',
+        subjectId: Number(req.params.id),
+        detail: {}
+      });
       return res.json(createResponse(req.t('whatsapp.outage.resolved'), await OutageIncidentService.get(Number(req.params.id))));
     } catch (error) {
       return handleError(req, res, error, 'whatsapp.outage.failed');

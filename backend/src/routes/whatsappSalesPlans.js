@@ -1,6 +1,7 @@
 import express from 'express';
 import WhatsAppSalesPlanController from '../controllers/whatsappSalesPlanController.js';
 import { authenticateToken, requirePermission } from '../middleware/auth.js';
+import { sgpAdminLimiter } from '../middleware/rateLimit.js';
 
 const router = express.Router();
 
@@ -12,7 +13,7 @@ const gestao = [authenticateToken, requirePermission('whatsapp.config')];
 router.get('/sales-plans', authenticateToken, requirePermission('whatsapp.read'), WhatsAppSalesPlanController.list);
 router.post('/sales-plans', ...gestao, WhatsAppSalesPlanController.create);
 // Declarada antes das rotas com `:id`, para `import-sgp` nunca ser lido como id.
-router.post('/sales-plans/import-sgp', ...gestao, WhatsAppSalesPlanController.importFromSgp);
+router.post('/sales-plans/import-sgp', ...gestao, sgpAdminLimiter, WhatsAppSalesPlanController.importFromSgp);
 router.put('/sales-plans/:id', ...gestao, WhatsAppSalesPlanController.update);
 router.delete('/sales-plans/:id', ...gestao, WhatsAppSalesPlanController.remove);
 
