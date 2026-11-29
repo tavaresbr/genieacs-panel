@@ -120,6 +120,9 @@ class AuditLog {
     WHATSAPP_CONVERSATION_ALLOW_CONTACT: 'whatsapp.conversation_allow_contact',
     WHATSAPP_META_SETTINGS_SAVED: 'whatsapp.meta_settings_saved',
     WHATSAPP_CONFIG_SAVED: 'whatsapp.config_saved',
+    // O provedor ligou ou desligou um módulo (Configurações > Módulos). O `detail` guarda o código e os dependentes que pararam.
+    MODULE_ENABLED: 'module.enabled',
+    MODULE_DISABLED: 'module.disabled',
     WHATSAPP_ACCOUNT_CHANGED: 'whatsapp.account_changed',
     WHATSAPP_MESSAGE_DELETED: 'whatsapp.message_deleted',
     WHATSAPP_MESSAGE_REACTED: 'whatsapp.message_reacted',

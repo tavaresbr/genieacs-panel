@@ -25,6 +25,8 @@ import {
 } from './middleware/rateLimit.js';
 import { authenticateToken, requirePermission, requirePlatformAdmin } from './middleware/auth.js';
 import { requireAddon, WHATSAPP_ADDON_EXEMPT_PATHS } from './middleware/addonGate.js';
+import { requireModule } from './middleware/moduleGate.js';
+import moduleRoutes from './routes/modules.js';
 import { log, requestLogger } from './utils/logger.js';
 import { httpMetrics } from './utils/metrics.js';
 import { acsAgentOfflineBody, isAgentOffline } from './services/genieacs/agent.js';
@@ -412,7 +414,11 @@ app.use('/api/auth', authRoutes);
 app.use('/api/devices', deviceRoutes);
 app.use('/api/customers', customerRoutes);
 app.use('/api/settings', settingsRoutes);
+app.use('/api/modules', moduleRoutes);
 app.use('/api/vendor-management', vendorRoutes);
+// Módulos que o provedor pode desligar (Configurações > Módulos): ver `middleware/moduleGate.js`.
+app.use('/api/mapping-data', requireModule('network-map'));
+app.use('/api/map-settings', requireModule('network-map'));
 app.use('/api/mapping-data', mappingRoutes);
 app.use('/api/map-settings', mapSettingsRoutes);
 // Switching databases copies the panel into the target and wipes whatever was
@@ -477,12 +483,15 @@ app.use('/api/contacts', contactRoutes);
 // O prefixo leva também o que NÃO é WhatsApp — os alertas (que saem também
 // por e-mail e Telegram), as quedas, as manutenções e o indique e ganhe —, e
 // isso continua aberto para quem não tem o add-on.
+app.use('/api/whatsapp', requireModule('whatsapp', { except: WHATSAPP_ADDON_EXEMPT_PATHS }));
 app.use('/api/whatsapp', requireAddon('whatsapp', { except: WHATSAPP_ADDON_EXEMPT_PATHS }));
 app.use('/api/whatsapp', whatsappRoutes);
 // O Messenger vive sob o mesmo add-on do WhatsApp (o atendimento é um só).
+app.use('/api/messenger', requireModule('messenger'));
 app.use('/api/messenger', requireAddon('whatsapp'));
 app.use('/api/messenger', messengerRoutes);
 // O Telegram dos clientes vive sob o mesmo add-on (o atendimento é um só).
+app.use('/api/telegram-chat', requireModule('telegram'));
 app.use('/api/telegram-chat', requireAddon('whatsapp'));
 app.use('/api/telegram-chat', telegramChatRoutes);
 app.use('/api/whatsapp', whatsappMessageRoutes);
@@ -490,6 +499,7 @@ app.use('/api/whatsapp', whatsappAlertRoutes);
 app.use('/api/whatsapp', whatsappBillingRoutes);
 app.use('/api/whatsapp', whatsappSalesPlanRoutes);
 app.use('/api/whatsapp', whatsappAiKnowledgeRoutes);
+app.use('/api/provisioning', requireModule('provisioning'));
 app.use('/api/provisioning', provisioningRoutes);
 // As notificações push do app do provedor (0130): só a pessoa logada.
 app.use('/api/push', pushRoutes);

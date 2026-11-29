@@ -8,6 +8,7 @@ import { useTranslation } from '@/contexts/language-context'
 import { Icon } from '@/components/ui/icon'
 import { visibleHeightWithKeyboard } from '@/lib/wa-keyboard'
 import { visibleMenuScreens } from '@/lib/screens'
+import { useModules } from '@/contexts/modules-context'
 import { TAB_BAR_HREFS, useMobileBar } from '@/lib/mobile-bar'
 
 /** O teclado do celular está aberto? Em qualquer tela: a barra sai da frente dele. */
@@ -43,7 +44,8 @@ export function MobileTabBar({ onMore }: { onMore: () => void }) {
   const { hiddenBy, whatsappUnread } = useMobileBar()
   const keyboardOpen = useKeyboardOpen()
 
-  const items = visibleMenuScreens({ can, isSaas, isPlatformAdmin: Boolean(user?.isPlatformAdmin) })
+  const { isModuleEnabled } = useModules()
+  const items = visibleMenuScreens({ can, isSaas, isPlatformAdmin: Boolean(user?.isPlatformAdmin), isModuleEnabled })
     .filter((screen) => (TAB_BAR_HREFS as readonly string[]).includes(screen.href))
     .sort((a, b) => TAB_BAR_HREFS.indexOf(a.href as typeof TAB_BAR_HREFS[number]) - TAB_BAR_HREFS.indexOf(b.href as typeof TAB_BAR_HREFS[number]))
 
