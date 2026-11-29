@@ -1,34 +1,40 @@
 {
-  "version": "1.71.0",
-  "build": 1961,
-  "sourceCommit": "362112bbbe69",
-  "releasedAt": "2026-11-28",
-  "basedOnTag": "v1.70.0",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/612a96ba5396...362112bbbe69",
+  "version": "1.72.0",
+  "build": 1970,
+  "sourceCommit": "237af66eddc8",
+  "releasedAt": "2026-11-29",
+  "basedOnTag": "v1.71.0",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/ebbf9d68f483...237af66eddc8",
   "changes": [
     {
-      "shortHash": "686c29aa",
-      "date": "2026-11-27",
-      "title": "Aba Não lidas com contador (como no WhatsApp) no lugar da faixa de clientes esperando",
+      "shortHash": "57dd1e37",
+      "date": "2026-11-29",
+      "title": "Link dos Termos de Serviço no portal do cliente",
+      "category": "New"
+    },
+    {
+      "shortHash": "b0c0d9a8",
+      "date": "2026-11-29",
+      "title": "Limite diário de chamadas automáticas (dia no fuso do provedor) e campo na aba Chatbot",
       "category": "Maintenance"
     },
     {
-      "shortHash": "d88f4452",
-      "date": "2026-11-28",
-      "title": "Link dos Termos de Serviço no rodapé da landing",
-      "category": "New"
+      "shortHash": "d7d5742f",
+      "date": "2026-11-29",
+      "title": "O bot reserva a mensagem recebida antes de responder (vale entre processos)",
+      "category": "Maintenance"
     },
     {
-      "shortHash": "d7f053e2",
-      "date": "2026-11-28",
-      "title": "Ponte de eventos da Meta em modo sombra (B1)",
-      "category": "New"
+      "shortHash": "e6ad61ff",
+      "date": "2026-11-29",
+      "title": "Configurações > Módulos: ligar e desligar recursos do painel (fase 1)",
+      "category": "Maintenance"
     },
     {
-      "shortHash": "c8ba1f00",
-      "date": "2026-11-28",
-      "title": "Ponte da Meta confere o token sempre e usa byteLength",
-      "category": "Fixed"
+      "shortHash": "707e00ac",
+      "date": "2026-11-29",
+      "title": "Módulos: troca de módulo por PUT /api/modules com o código no corpo",
+      "category": "Maintenance"
     }
   ]
 }
