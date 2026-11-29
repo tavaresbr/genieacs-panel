@@ -4577,6 +4577,8 @@ const ru: Dictionary = {
   'audit.action.whatsappBotTrustUnlock': 'Разблокировка под обещание запрошена ботом WhatsApp',
   'audit.action.whatsappMetaTemplateStatus': "Meta приняла решение по шаблону WhatsApp",
   'audit.action.outageNotified': 'Клиенты уведомлены о массовом сбое',
+  'audit.action.alertsRecipientsChanged': 'Alert recipients changed',
+  'audit.action.outageResolved': 'Network outage closed',
   'audit.action.whatsappInvoiceSent': 'Счёт отправлен в чате WhatsApp',
   'audit.action.whatsappMessageDeleted': "Сообщение удалено в чате WhatsApp",
   'audit.action.whatsappMessageReacted': "Реакция на сообщение WhatsApp",

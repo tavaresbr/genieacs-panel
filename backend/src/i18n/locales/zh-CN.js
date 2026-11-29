@@ -667,6 +667,7 @@ export default {
   'whatsapp.error.noDestination': '该联系人既没有电话号码也没有 WhatsApp 标识',
   'whatsapp.error.optedOut': '该号码要求不再接收联系',
   'whatsapp.error.messageEmpty': '消息内容为空',
+  'whatsapp.error.messageTooLong': "The message is over 4096 characters, the WhatsApp limit",
   'whatsapp.error.attachmentNotFound': '该附件已不在磁盘上',
   'whatsapp.error.attachmentTooLarge': '文件超过 {max} MB',
   'whatsapp.error.attachmentEmpty': '文件是空的',

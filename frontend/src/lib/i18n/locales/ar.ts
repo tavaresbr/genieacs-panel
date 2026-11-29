@@ -4578,6 +4578,8 @@ const ar: Dictionary = {
   'audit.action.whatsappBotTrustUnlock': 'فك حظر على سبيل الثقة طلبه بوت واتساب',
   'audit.action.whatsappMetaTemplateStatus': "قررت Meta بشأن قالب واتساب",
   'audit.action.outageNotified': 'تم إبلاغ العملاء بانقطاع جماعي',
+  'audit.action.alertsRecipientsChanged': 'Alert recipients changed',
+  'audit.action.outageResolved': 'Network outage closed',
   'audit.action.whatsappInvoiceSent': 'تم إرسال فاتورة في محادثة واتساب',
   'audit.action.whatsappMessageDeleted': "تم حذف رسالة في محادثة واتساب",
   'audit.action.whatsappMessageReacted': "تفاعل مع رسالة واتساب",

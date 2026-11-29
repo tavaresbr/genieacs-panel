@@ -122,8 +122,11 @@ class OutageIncidentService {
     const incidente = await tdb('outage_incidents').where({ id: incidentId }).first();
     if (!incidente || incidente.status !== 'open') return incidente;
     const agora = new Date();
-    await tdb('outage_incidents').where({ id: incidentId })
+    // Só quem muda o status de 'open' manda o "normalizado": dois cliques
+    // seguidos não o mandam duas vezes.
+    const fechou = await tdb('outage_incidents').where({ id: incidentId, status: 'open' })
       .update({ status: 'resolved', resolved_at: agora, updated_at: agora });
+    if (!fechou) return tdb('outage_incidents').where({ id: incidentId }).first();
 
     // "Normalizado" também no Telegram, só a quem recebeu o aviso da queda.
     await SubscriberNoticeService.notifyFollowUp({
@@ -195,16 +198,26 @@ class OutageIncidentService {
         pulados += 1;
         continue;
       }
+      // A reserva vem ANTES do envio e é um UPDATE condicional: dois cliques (ou
+      // dois operadores) ao mesmo tempo não mandam o aviso duas vezes ao mesmo
+      // telefone — só quem muda `notified_at` de nulo envia.
+      // eslint-disable-next-line no-await-in-loop
+      const reservou = await tdb('outage_incident_devices')
+        .where({ incident_id: incidentId, phone_e164: phone })
+        .whereNull('notified_at')
+        .update({ notified_at: agora });
+      if (!reservou) continue;
       try {
         // eslint-disable-next-line no-await-in-loop -- ver `enfileirar`
         await enfileirar(account, phone, texto);
         enviados += 1;
+      } catch (error) {
+        console.warn(`outage notify ${incidentId}:`, error?.message || error);
+        // Não saiu: volta a pendente para a próxima tentativa.
         // eslint-disable-next-line no-await-in-loop
         await tdb('outage_incident_devices')
           .where({ incident_id: incidentId, phone_e164: phone })
-          .update({ notified_at: agora });
-      } catch (error) {
-        console.warn(`outage notify ${incidentId}:`, error?.message || error);
+          .update({ notified_at: null });
       }
     }
 

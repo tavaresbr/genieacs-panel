@@ -401,6 +401,12 @@ class WhatsAppMessageController {
         contract: req.body?.contract,
         savePhone
       });
+      await AuditLog.fromRequest(req, {
+        action: AuditLog.ACTIONS.WHATSAPP_SUBSCRIBER_BOUND,
+        subjectType: 'conversation',
+        subjectId: String(req.params?.id),
+        detail: { op: 'link', contract: conversation?.contract ?? null, savePhone }
+      });
       return res.json(createResponse(req.t('whatsapp.subscriberLinked'), conversation));
     } catch (error) {
       return handleError(req, res, error, 'whatsapp.subscriberLinkFailed');

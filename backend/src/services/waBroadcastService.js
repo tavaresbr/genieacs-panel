@@ -124,12 +124,18 @@ class WaBroadcastService {
         throw new WaError('whatsapp.error.noAccount', { code: 'no_account', status: 409 });
       }
     }
-    return this.publicBroadcast(await WaBroadcast.update(broadcast.id, {
+    // Condicional ao status que acabamos de validar: um cancelamento que chegou
+    // no meio não é desfeito por quem ainda via a campanha "pausada".
+    const mudou = await WaBroadcast.updateIfStatus(broadcast.id, [broadcast.status], {
       status: target,
       // Stamped once, on the first start: a pause and a resume are the same
       // campaign, and moving this would lose when it actually began.
       ...(target === 'running' && !broadcast.start_at ? { start_at: new Date() } : {})
-    }));
+    });
+    if (!mudou) {
+      throw new WaError('whatsapp.error.invalidStatus', { code: 'invalid_status', status: 409 });
+    }
+    return this.publicBroadcast(await WaBroadcast.getById(broadcast.id));
   }
 
   static async require(id) {

@@ -111,14 +111,20 @@ class WaAssignmentService {
   }
 
   /** Grava o dono. `userId` nulo devolve a conversa para "sem atendente". */
-  static async assign(conversationId, userId, { now = new Date() } = {}) {
+  static async assign(conversationId, userId, { now = new Date(), onlyIfUnassigned = false } = {}) {
     const patch = userId
       ? { assigned_user_id: userId, assigned_at: now, waiting_since: null, updated_at: now }
       : { assigned_user_id: null, assigned_at: null, updated_at: now };
-    await tdb('wa_conversations').where({ id: conversationId }).update(patch);
-    if (userId) {
+    const consulta = tdb('wa_conversations').where({ id: conversationId });
+    // A distribuição automática só entrega conversa que continua sem dono: duas
+    // passadas da fila (ou uma passada e uma assumida à mão) não sobrescrevem
+    // uma à outra, e a que perde não conta como entrega.
+    if (onlyIfUnassigned) consulta.whereNull('assigned_user_id');
+    const mudou = Number(await consulta.update(patch)) > 0;
+    if (mudou && userId) {
       await tdb('wa_agents').where({ user_id: userId }).update({ last_assigned_at: now });
     }
+    return mudou;
   }
 
   /**
@@ -158,7 +164,7 @@ class WaAssignmentService {
 
       const agente = await this.pickAgent({ now: now.getTime() });
       if (agente) {
-        await this.assign(conversation.id, agente, { now });
+        await this.assign(conversation.id, agente, { now, onlyIfUnassigned: true });
         return { assigned: agente, reason: 'assigned' };
       }
       if (!atual.waiting_since) {
@@ -188,8 +194,7 @@ class WaAssignmentService {
       const agente = await this.pickAgent({ now: now.getTime() });
       if (!agente) break;
       // eslint-disable-next-line no-await-in-loop
-      await this.assign(id, agente, { now });
-      entregues += 1;
+      if (await this.assign(id, agente, { now, onlyIfUnassigned: true })) entregues += 1;
     }
     return entregues;
   }

@@ -4570,6 +4570,8 @@ const zhTW: Dictionary = {
   'audit.action.whatsappBotTrustUnlock': 'WhatsApp 機器人申請的信任解鎖',
   'audit.action.whatsappMetaTemplateStatus': "Meta 已對 WhatsApp 範本作出決定",
   'audit.action.outageNotified': '已通知客戶大規模故障',
+  'audit.action.alertsRecipientsChanged': 'Alert recipients changed',
+  'audit.action.outageResolved': 'Network outage closed',
   'audit.action.whatsappInvoiceSent': '已在 WhatsApp 對話中傳送帳單',
   'audit.action.whatsappMessageDeleted': "已在 WhatsApp 對話中刪除訊息",
   'audit.action.whatsappMessageReacted': "對 WhatsApp 訊息的回應",

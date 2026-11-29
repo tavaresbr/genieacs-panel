@@ -4577,6 +4577,8 @@ const hi: Dictionary = {
   'audit.action.whatsappBotTrustUnlock': 'WhatsApp बॉट द्वारा भरोसे पर बहाली का अनुरोध',
   'audit.action.whatsappMetaTemplateStatus': "Meta ने WhatsApp टेम्पलेट पर निर्णय लिया",
   'audit.action.outageNotified': 'ग्राहकों को सामूहिक आउटेज की सूचना दी गई',
+  'audit.action.alertsRecipientsChanged': 'Alert recipients changed',
+  'audit.action.outageResolved': 'Network outage closed',
   'audit.action.whatsappInvoiceSent': 'WhatsApp बातचीत में बिल भेजा गया',
   'audit.action.whatsappMessageDeleted': "WhatsApp बातचीत में संदेश हटाया गया",
   'audit.action.whatsappMessageReacted': "WhatsApp संदेश पर प्रतिक्रिया",

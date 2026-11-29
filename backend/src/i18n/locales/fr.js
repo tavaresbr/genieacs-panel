@@ -662,6 +662,7 @@ export default {
   'whatsapp.error.noDestination': 'Ce contact n’a ni numéro de téléphone ni identifiant WhatsApp',
   'whatsapp.error.optedOut': 'Ce numéro a demandé à ne pas être contacté',
   'whatsapp.error.messageEmpty': 'Le message est vide',
+  'whatsapp.error.messageTooLong': "The message is over 4096 characters, the WhatsApp limit",
   'whatsapp.error.attachmentNotFound': 'Cette pièce jointe n’est plus sur le disque',
   'whatsapp.error.attachmentTooLarge': 'Le fichier dépasse {max} Mo',
   'whatsapp.error.attachmentEmpty': 'Le fichier est vide',

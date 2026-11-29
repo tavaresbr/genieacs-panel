@@ -42,6 +42,19 @@ class WhatsAppAlertsController {
       const grupoMudou = pedido?.chatId !== undefined && antes.telegram.chatId !== settings.telegram.chatId;
       const tokenMudou = pedido?.botToken !== undefined
         && (String(pedido.botToken).trim() !== '' || antes.telegram.configured !== settings.telegram.configured);
+      // Quem recebe os alertas técnicos: a lista de números e de e-mails mudou.
+      const lista = (valor) => JSON.stringify([...(valor ?? [])].sort());
+      if (lista(antes.recipients) !== lista(settings.recipients) || lista(antes.emailRecipients) !== lista(settings.emailRecipients)) {
+        await AuditLog.fromRequest(req, {
+          action: AuditLog.ACTIONS.ALERTS_RECIPIENTS_CHANGED,
+          subjectType: 'alerts',
+          subjectId: null,
+          detail: {
+            phones: (settings.recipients ?? []).length,
+            emails: (settings.emailRecipients ?? []).length
+          }
+        });
+      }
       if (grupoMudou || tokenMudou) {
         await AuditLog.fromRequest(req, {
           action: AuditLog.ACTIONS.ALERTS_TELEGRAM_CHANGED,

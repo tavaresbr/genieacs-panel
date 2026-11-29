@@ -4569,6 +4569,8 @@ const zhCN: Dictionary = {
   'audit.action.whatsappBotTrustUnlock': 'WhatsApp 机器人申请的信任解锁',
   'audit.action.whatsappMetaTemplateStatus': "Meta 已对 WhatsApp 模板作出决定",
   'audit.action.outageNotified': '已通知客户大面积故障',
+  'audit.action.alertsRecipientsChanged': 'Alert recipients changed',
+  'audit.action.outageResolved': 'Network outage closed',
   'audit.action.whatsappInvoiceSent': '已在 WhatsApp 对话中发送账单',
   'audit.action.whatsappMessageDeleted': "已在 WhatsApp 对话中删除消息",
   'audit.action.whatsappMessageReacted': "对 WhatsApp 消息的回应",

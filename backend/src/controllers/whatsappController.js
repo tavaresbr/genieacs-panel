@@ -170,6 +170,12 @@ class WhatsAppController {
         subjectId: null,
         detail: { kind: 'bot', fields: camposEnviados(body) }
       });
+      await AuditLog.fromRequest(req, {
+        action: AuditLog.ACTIONS.WHATSAPP_MARKETING_OPT_OUT_CHANGED,
+        subjectType: 'wa_marketing_opt_out',
+        subjectId: null,
+        detail: { op: 'config', enabled: config?.enabled ?? null }
+      });
       return res.json(createResponse(req.t('whatsapp.configSaved'), config));
     } catch (error) {
       return handleError(req, res, error, 'whatsapp.configSaveFailed');
@@ -478,6 +484,12 @@ class WhatsAppController {
   static async createMetaTemplate(req, res) {
     try {
       const template = await WaMetaTemplateService.create(req.params?.id, req.body ?? {});
+      await AuditLog.fromRequest(req, {
+        action: AuditLog.ACTIONS.WHATSAPP_TEMPLATE_CHANGED,
+        subjectType: 'wa_meta_template',
+        subjectId: String(template?.id ?? ''),
+        detail: { op: 'meta_create', name: template?.name ?? null }
+      });
       return res.status(201).json(createResponse(req.t('whatsapp.metaTemplates.created'), template));
     } catch (error) {
       return handleError(req, res, error, 'whatsapp.metaTemplates.createFailed');
@@ -492,6 +504,12 @@ class WhatsAppController {
   static async updateMetaTemplate(req, res) {
     try {
       const { template, links } = await WaMetaTemplateService.update(req.params?.id, req.params?.templateId, req.body ?? {});
+      await AuditLog.fromRequest(req, {
+        action: AuditLog.ACTIONS.WHATSAPP_TEMPLATE_CHANGED,
+        subjectType: 'wa_meta_template',
+        subjectId: String(req.params?.templateId),
+        detail: { op: 'meta_update', name: template?.name ?? null }
+      });
       return res.json(createResponse(req.t('whatsapp.metaTemplates.updated'), { template, links }));
     } catch (error) {
       return handleError(req, res, error, 'whatsapp.metaTemplates.updateFailed');
@@ -506,6 +524,12 @@ class WhatsAppController {
     try {
       const unlink = ['1', 'true'].includes(String(req.query?.unlink ?? ''));
       const result = await WaMetaTemplateService.remove(req.params?.id, req.params?.templateId, { unlink });
+      await AuditLog.fromRequest(req, {
+        action: AuditLog.ACTIONS.WHATSAPP_TEMPLATE_CHANGED,
+        subjectType: 'wa_meta_template',
+        subjectId: String(req.params?.templateId),
+        detail: { op: 'meta_delete', unlink }
+      });
       return res.json(createResponse(req.t('whatsapp.metaTemplates.deleted', {
         templates: result.unlinked.templates,
         notices: result.unlinked.notices
@@ -557,6 +581,12 @@ class WhatsAppController {
   static async restartAccount(req, res) {
     try {
       const { account } = await EvolutionInstanceService.restart(req.params?.id);
+      await AuditLog.fromRequest(req, {
+        action: AuditLog.ACTIONS.WHATSAPP_ACCOUNT_CHANGED,
+        subjectType: 'wa_account',
+        subjectId: String(req.params?.id),
+        detail: { op: 'restart' }
+      });
       return res.json(createResponse(req.t('whatsapp.accountConnecting'), {
         account: WhatsAppConfigService.publicAccount(account)
       }));

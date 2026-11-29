@@ -180,6 +180,23 @@ describe('o incidente de queda em massa', () => {
     assert.ok(trilha, 'o aviso não foi para a trilha');
   });
 
+  it('dois cliques ao mesmo tempo em "Avisar" e em "Resolver" não mandam nada em dobro', async () => {
+    queda();
+    await scan();
+    const [incidente] = await listar();
+    const avisar = () => call(`${panelUrl}/api/whatsapp/outages/${incidente.id}/notify`, { method: 'POST', headers: authHeaders(token), body: {} });
+    const [a, b] = await Promise.all([avisar(), avisar()]);
+    assert.equal(a.body.data.sent + b.body.data.sent, 2, 'os dois telefones recebem uma vez, somando os dois pedidos');
+    assert.equal((await saidaPara(TELEFONE[1])).length, 1);
+    assert.equal((await saidaPara(TELEFONE[2])).length, 1);
+
+    const resolver = () => call(`${panelUrl}/api/whatsapp/outages/${incidente.id}/resolve`, { method: 'POST', headers: authHeaders(token), body: {} });
+    await Promise.all([resolver(), resolver()]);
+    assert.equal((await saidaPara(TELEFONE[1])).length, 2, 'o "normalizado" sai uma vez só');
+    const trilha = await getDb()('audit_log').where({ action: 'outage.resolved' });
+    assert.ok(trilha.length >= 1, 'resolver entra na trilha');
+  });
+
   it('o Telegram dos clientes avisa além do WhatsApp, só a quem vinculou, e o "normalizado" só a quem recebeu', async () => {
     const { default: TelegramCustomerBot } = await import('../src/models/TelegramCustomerBot.js');
     const { default: TelegramConversation } = await import('../src/models/TelegramConversation.js');

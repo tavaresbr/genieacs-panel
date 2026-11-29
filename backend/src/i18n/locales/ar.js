@@ -667,6 +667,7 @@ export default {
   'whatsapp.error.noDestination': 'لا يملك جهة الاتصال هذه رقم هاتف ولا معرّف WhatsApp',
   'whatsapp.error.optedOut': 'طلب هذا الرقم عدم التواصل معه',
   'whatsapp.error.messageEmpty': 'الرسالة فارغة',
+  'whatsapp.error.messageTooLong': "The message is over 4096 characters, the WhatsApp limit",
   'whatsapp.error.attachmentNotFound': 'لم يعد هذا المرفق موجودًا على القرص',
   'whatsapp.error.attachmentTooLarge': 'حجم الملف أكبر من {max} ميغابايت',
   'whatsapp.error.attachmentEmpty': 'الملف فارغ',

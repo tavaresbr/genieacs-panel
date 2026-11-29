@@ -4576,6 +4576,8 @@ const ko: Dictionary = {
   'audit.action.whatsappBotTrustUnlock': 'WhatsApp 봇이 요청한 신뢰 기반 해제',
   'audit.action.whatsappMetaTemplateStatus': "Meta가 WhatsApp 템플릿을 결정함",
   'audit.action.outageNotified': '대규모 장애를 고객에게 알림',
+  'audit.action.alertsRecipientsChanged': 'Alert recipients changed',
+  'audit.action.outageResolved': 'Network outage closed',
   'audit.action.whatsappInvoiceSent': 'WhatsApp 대화에서 청구서 전송',
   'audit.action.whatsappMessageDeleted': "WhatsApp 대화에서 메시지 삭제",
   'audit.action.whatsappMessageReacted': "WhatsApp 메시지에 반응",

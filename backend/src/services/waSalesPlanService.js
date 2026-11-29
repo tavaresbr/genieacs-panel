@@ -96,6 +96,7 @@ class WaSalesPlanService {
   }
 
   static async update(id, corpo) {
+    if (!Number.isInteger(id) || id <= 0) throw new WaError('whatsapp.salesPlans.notFound', { code: 'sales_plan_not_found', status: 404 });
     const atual = await tdb('wa_sales_plans').where({ id }).first();
     if (!atual) throw new WaError('whatsapp.salesPlans.notFound', { code: 'sales_plan_not_found', status: 404 });
     const dados = ler(corpo ?? {}, { parcial: true });
@@ -109,6 +110,7 @@ class WaSalesPlanService {
   }
 
   static async remove(id) {
+    if (!Number.isInteger(id) || id <= 0) throw new WaError('whatsapp.salesPlans.notFound', { code: 'sales_plan_not_found', status: 404 });
     const apagadas = await tdb('wa_sales_plans').where({ id }).del();
     if (!apagadas) throw new WaError('whatsapp.salesPlans.notFound', { code: 'sales_plan_not_found', status: 404 });
   }

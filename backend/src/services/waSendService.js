@@ -116,6 +116,11 @@ class WaSendService {
     if (!text && !anexo && !metaTemplate) {
       throw new WaError('whatsapp.error.messageEmpty', { code: 'message_empty', status: 400 });
     }
+    // O WhatsApp recusa texto acima de ~4096 caracteres: dizer agora, com o texto
+    // ainda na caixa, em vez de uma linha que falha sete vezes na fila.
+    if (isNote !== true && text.length > 4096) {
+      throw new WaError('whatsapp.error.messageTooLong', { code: 'message_too_long', status: 400 });
+    }
 
     const note = isNote === true;
     if (!note) {

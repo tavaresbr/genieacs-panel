@@ -4569,6 +4569,8 @@ const es: Dictionary = {
   'audit.action.whatsappBotTrustUnlock': 'Liberación en confianza solicitada por el bot de WhatsApp',
   'audit.action.whatsappMetaTemplateStatus': "Meta decidió sobre una plantilla de WhatsApp",
   'audit.action.outageNotified': 'Clientes avisados de una caída masiva',
+  'audit.action.alertsRecipientsChanged': 'Destinatarios de las alertas cambiados',
+  'audit.action.outageResolved': 'Caída de red cerrada',
   'audit.action.whatsappInvoiceSent': 'Factura enviada en una conversación de WhatsApp',
   'audit.action.whatsappMessageDeleted': "Mensaje eliminado en una conversación de WhatsApp",
   'audit.action.whatsappMessageReacted': "Reacción a un mensaje de WhatsApp",

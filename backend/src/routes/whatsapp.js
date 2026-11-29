@@ -56,7 +56,7 @@ router.post('/accounts/:id/coexistence-sync', authenticateToken, requirePermissi
 
 // Declared before the `:id` routes so the matcher can never read
 // `check-number` as an account id.
-router.post('/accounts/check-number', authenticateToken, requirePermission('whatsapp.send'), WhatsAppController.checkNumbers);
+router.post('/accounts/check-number', authenticateToken, requirePermission('whatsapp.send'), whatsappSendLimiter, WhatsAppController.checkNumbers);
 
 router.get('/accounts/:id/qr', authenticateToken, requirePermission('whatsapp.config'), WhatsAppController.getQr);
 // Modelos aprovados da Meta (número oficial): buscar na Meta é configuração;

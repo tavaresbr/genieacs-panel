@@ -4571,6 +4571,8 @@ const en = {
   'audit.action.whatsappBotTrustUnlock': 'Trust unlock requested by the WhatsApp bot',
   'audit.action.whatsappMetaTemplateStatus': "Meta decided on a WhatsApp template",
   'audit.action.outageNotified': 'Customers notified of a mass outage',
+  'audit.action.alertsRecipientsChanged': 'Alert recipients changed',
+  'audit.action.outageResolved': 'Network outage closed',
   'audit.action.whatsappInvoiceSent': 'Invoice sent in a WhatsApp chat',
   'audit.action.whatsappMessageDeleted': "Message deleted in a WhatsApp chat",
   'audit.action.whatsappMessageReacted': "Reaction to a WhatsApp message",

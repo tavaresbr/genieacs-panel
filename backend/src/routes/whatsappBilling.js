@@ -2,7 +2,7 @@ import express from 'express';
 import ReferralController from '../controllers/referralController.js';
 import WhatsAppBillingController from '../controllers/whatsappBillingController.js';
 import { authenticateToken, requirePermission } from '../middleware/auth.js';
-import { whatsappSendLimiter } from '../middleware/rateLimit.js';
+import { sgpAdminLimiter, whatsappSendLimiter } from '../middleware/rateLimit.js';
 import { requireAddon } from '../middleware/addonGate.js';
 
 const router = express.Router();
@@ -45,8 +45,8 @@ router.delete('/opt-outs/:id', ...gestao, WhatsAppBillingController.revokeOptOut
 // Both of these call the provider's SGP once per subscriber, so they are the
 // two slowest routes in the panel by design. `campaign` builds a DRAFT and
 // returns; it never sends.
-router.get('/billing/overdue', ...leitura, WhatsAppBillingController.listOverdue);
-router.post('/billing/campaign', ...gestao, WhatsAppBillingController.buildCampaign);
+router.get('/billing/overdue', ...leitura, sgpAdminLimiter, WhatsAppBillingController.listOverdue);
+router.post('/billing/campaign', ...gestao, sgpAdminLimiter, WhatsAppBillingController.buildCampaign);
 
 // ── The subscriber's number ────────────────────────────────────────────
 // The only way to correct a number outside the database. `{ phone: '' }` is a
@@ -61,7 +61,7 @@ router.get('/dunning/rule', ...leitura, WhatsAppBillingController.getDunningRule
 router.put('/dunning/rule', ...gestao, WhatsAppBillingController.saveDunningRule);
 router.post('/dunning/enabled', ...gestao, WhatsAppBillingController.setDunningEnabled);
 router.post('/dunning/starter', ...gestao, WhatsAppBillingController.installDunningStarter);
-router.post('/dunning/preview', ...gestao, WhatsAppBillingController.startDunningPreview);
+router.post('/dunning/preview', ...gestao, sgpAdminLimiter, WhatsAppBillingController.startDunningPreview);
 router.get('/dunning/preview', ...leitura, WhatsAppBillingController.getDunningPreview);
 router.post('/dunning/run', ...gestao, WhatsAppBillingController.runDunning);
 router.get('/dunning/sends', ...leitura, WhatsAppBillingController.listDunningSends);
@@ -73,7 +73,7 @@ router.get('/broadcasts', ...leitura, WhatsAppBillingController.listBroadcasts);
 // cidade, contratos colados). A prévia não grava nada; criar grava um
 // rascunho ou uma campanha agendada — nunca envia na hora.
 router.get('/broadcasts/audience-options', ...leitura, WhatsAppBillingController.campaignAudienceOptions);
-router.post('/broadcasts/preview', ...gestao, WhatsAppBillingController.previewCampaign);
+router.post('/broadcasts/preview', ...gestao, sgpAdminLimiter, WhatsAppBillingController.previewCampaign);
 router.post('/broadcasts', ...gestao, WhatsAppBillingController.createCampaign);
 router.put('/broadcasts/:id', ...gestao, WhatsAppBillingController.updateCampaign);
 router.get('/broadcasts/:id/recipients', ...leitura, WhatsAppBillingController.broadcastRecipients);
