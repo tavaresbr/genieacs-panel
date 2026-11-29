@@ -74,9 +74,36 @@ class WhatsAppAccount {
   static async getByMetaPhoneNumberId(phoneNumberId) {
     return runUnscoped(
       'the Meta delivery arrives with no session; the phone number id names the provider',
-      async () => (await getDb()('whatsapp_accounts')
-        .where({ meta_phone_number_id: String(phoneNumberId), integration: 'cloud' })
-        .first()) || null
+      async () => {
+        const rows = await getDb()('whatsapp_accounts')
+          .where({ meta_phone_number_id: String(phoneNumberId), integration: 'cloud' })
+          .orderBy('id')
+          .limit(2);
+        // Mais de uma conta com o mesmo número: não há como saber de quem é a
+        // entrega, e adivinhar mandaria mensagens de clientes ao provedor errado.
+        // Falha fechada: ninguém recebe, e o log diz por quê.
+        if (rows.length > 1) {
+          console.warn('[wa] ponte da Meta: mais de uma conta com o mesmo phone_number_id; entrega recusada');
+          return null;
+        }
+        return rows[0] || null;
+      }
+    );
+  }
+
+  /**
+   * Os tokens de webhook de TODAS as contas (em claro, só na memória de quem
+   * chama), para conferir um `?t=` ANTES de ler um corpo grande — a leitura do
+   * corpo vem antes da rota, que é quem sabe de que conta é o pedido.
+   *
+   * tenant-scope-exempt: o pedido ainda não tem sessão nem provedor.
+   */
+  static async listWebhookCredentials() {
+    return runUnscoped(
+      'the webhook body gate checks the URL token before the route knows the provider',
+      async () => getDb()('whatsapp_accounts').select(
+        'webhook_token_ciphertext', 'webhook_token_iv', 'webhook_token_tag', 'webhook_token_key_version'
+      )
     );
   }
 

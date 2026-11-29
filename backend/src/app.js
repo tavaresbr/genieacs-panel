@@ -74,6 +74,7 @@ import { BILLING_WEBHOOK_PATH } from './config/billingWebhookPath.js';
 import asaasWebhookRoutes from './routes/asaasWebhook.js';
 import { ASAAS_WEBHOOK_PATH } from './config/asaasWebhookPath.js';
 import { WA_WEBHOOK_PATH } from './config/waWebhookPath.js';
+import { webhookBodyGate } from './utils/wa/waWebhookBodyGate.js';
 import messengerWebhookRoutes from './routes/messengerWebhook.js';
 import messengerRoutes from './routes/messenger.js';
 import { MESSENGER_WEBHOOK_PATH } from './config/messengerWebhookPath.js';
@@ -302,6 +303,10 @@ app.put(
   requirePlatformAdmin,
   brandingRawBody
 );
+// O webhook do Evolution pode trazer mídia em base64 maior que 1 MB: o limite
+// grande só vale com um `?t=` que confere com o token de alguma conta, e vem
+// ANTES do parser global (que, vendo o corpo já lido, não o lê de novo).
+app.use(WA_WEBHOOK_PATH, webhookBodyGate);
 app.use(express.json({ limit: '1mb' }));
 
 // Mounted BEFORE the shared `apiLimiter` on purpose. The Evolution server is a

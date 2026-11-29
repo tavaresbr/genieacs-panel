@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { currentTenantId } from '../config/tenantContext.js';
 import WhatsAppAccount from '../models/WhatsAppAccount.js';
 import WaMediaSweeper from './waMediaSweeper.js';
 import WhatsAppConfigService, { PURPOSES, WaError, randomToken } from './whatsappConfigService.js';
@@ -423,6 +424,15 @@ class EvolutionInstanceService {
     const businessId = String(wabaId ?? '').trim();
     if (!META_TOKEN.test(token) || !META_ID.test(numberId) || !META_ID.test(businessId)) {
       throw new WaError('whatsapp.error.invalidMetaCredentials', { code: 'invalid_meta_credentials', status: 400 });
+    }
+    // Um Phone Number ID da Meta serve a UM provedor: quem cadastra o número de
+    // outro não prova que é dono dele (o id e a WABA não são segredo), e a ponte
+    // de eventos passaria a entregar as mensagens do dono verdadeiro a quem
+    // cadastrou depois. Já existir em OUTRO provedor recusa (o mesmo provedor
+    // repetir o próprio número é conferência dele).
+    const dono = await WhatsAppAccount.getMetaPhoneOwner(numberId);
+    if (dono && (dono.tenant_id ?? null) !== (currentTenantId() ?? null)) {
+      throw new WaError('whatsapp.error.metaNumberInUse', { code: 'meta_number_in_use', status: 409 });
     }
     const config = await this.requireConfig({ requireWebhook: true });
     const target = this.resolveTarget(config, { baseUrl, adminKey });

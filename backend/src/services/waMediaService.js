@@ -1,4 +1,5 @@
 import fs from 'node:fs/promises';
+import { randomBytes } from 'node:crypto';
 import path from 'node:path';
 import { DATA_DIR } from '../config/paths.js';
 import { currentTenantId } from '../config/tenantContext.js';
@@ -362,7 +363,9 @@ class WaMediaService {
     if (desmentido) console.warn(`[wa] mídia recebida (conversa ${Number(conversationId) || 0}): bytes não batem com ${JSON.stringify(declarado.slice(0, 64))}; guardada como binário`);
     const mimetypeFinal = desmentido ? 'application/octet-stream' : (bytes.mimetype || midia.mimetype);
     const nome = nomeSeguro(desmentido ? '' : (bytes.fileName || midia.fileName), desmentido ? 'document' : midia.tipo, mimetypeFinal);
-    const relativo = path.posix.join(tenantMediaDir(), String(conversationId), `${idSeguro}-${nome}`);
+    // Sufixo aleatório: duas gravações do mesmo evento (reentrega em paralelo) não
+    // escrevem o mesmo arquivo, e o descarte do órfão só apaga o da própria tentativa.
+    const relativo = path.posix.join(tenantMediaDir(), String(conversationId), `${idSeguro}-${randomBytes(4).toString('hex')}-${nome}`);
     if (relativo.length > 255) return null;
 
     const destino = path.join(DATA_DIR, relativo);
