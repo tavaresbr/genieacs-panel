@@ -1,39 +1,21 @@
 {
-  "version": "1.72.0",
-  "build": 1970,
-  "sourceCommit": "237af66eddc8",
+  "version": "1.72.1",
+  "build": 1974,
+  "sourceCommit": "53c37a13dbee",
   "releasedAt": "2026-11-29",
-  "basedOnTag": "v1.71.0",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/ebbf9d68f483...237af66eddc8",
+  "basedOnTag": "v1.72.0",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/5622d1753346...53c37a13dbee",
   "changes": [
     {
-      "shortHash": "57dd1e37",
+      "shortHash": "bcd95592",
       "date": "2026-11-29",
-      "title": "Link dos Termos de Serviço no portal do cliente",
-      "category": "New"
-    },
-    {
-      "shortHash": "b0c0d9a8",
-      "date": "2026-11-29",
-      "title": "Limite diário de chamadas automáticas (dia no fuso do provedor) e campo na aba Chatbot",
+      "title": "Não perturbe vale na hora de sair, SAIR do cliente não é desfeito, registro pós-envio repetido, reenvio só do que nunca saiu",
       "category": "Maintenance"
     },
     {
-      "shortHash": "d7d5742f",
+      "shortHash": "dd56c725",
       "date": "2026-11-29",
-      "title": "O bot reserva a mensagem recebida antes de responder (vale entre processos)",
-      "category": "Maintenance"
-    },
-    {
-      "shortHash": "e6ad61ff",
-      "date": "2026-11-29",
-      "title": "Configurações > Módulos: ligar e desligar recursos do painel (fase 1)",
-      "category": "Maintenance"
-    },
-    {
-      "shortHash": "707e00ac",
-      "date": "2026-11-29",
-      "title": "Módulos: troca de módulo por PUT /api/modules com o código no corpo",
+      "title": "A falha semeada para o reenvio não tem external_id (só o que nunca saiu é reenviável)",
       "category": "Maintenance"
     }
   ]

@@ -7,6 +7,15 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.72.1] - 2026-11-29
+
+### Maintenance
+
+- Não perturbe vale na hora de sair, SAIR do cliente não é desfeito, registro pós-envio repetido, reenvio só do que nunca saiu (`bcd95592`)
+- A falha semeada para o reenvio não tem external_id (só o que nunca saiu é reenviável) (`dd56c725`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/5622d1753346...53c37a13dbee)
+
 ## [1.72.0] - 2026-11-29
 
 ### New
