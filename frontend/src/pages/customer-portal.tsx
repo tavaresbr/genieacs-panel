@@ -662,6 +662,9 @@ export default function CustomerPortal() {
           <p className="mt-5 text-center text-xs leading-5 text-muted-foreground">
             {t('portal.login.footer')}
           </p>
+          <p className="mt-2 text-center text-xs leading-5 text-muted-foreground">
+            <a href="/termos-de-servico.html" target="_blank" rel="noopener" className="inline-flex min-h-10 items-center underline lg:min-h-0">{t('login.termsLink')}</a>
+          </p>
         </div>
       </main>
     )
@@ -1005,6 +1008,9 @@ export default function CustomerPortal() {
             </div>
             <p className="mt-5 text-center text-xs text-muted-foreground">
               {t('portal.footer.updated', { time: dateTime(overview.generatedAt) })}
+            </p>
+            <p className="mt-2 text-center text-xs text-muted-foreground">
+              <a href="/termos-de-servico.html" target="_blank" rel="noopener" className="inline-flex min-h-10 items-center underline lg:min-h-0">{t('login.termsLink')}</a>
             </p>
           </>
         ) : null}
