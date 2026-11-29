@@ -198,6 +198,20 @@ class WaMessage {
     return this.getById(id);
   }
 
+  /**
+   * Reserva a mensagem RECEBIDA para o bot responder: um UPDATE condicional, então
+   * de dois processos que a leem ao mesmo tempo só um recebe `true`. A reserva
+   * vence em `ttlMs` (5 min): quem morreu no meio não silencia o cliente para sempre.
+   */
+  static async claimForBot(id, ttlMs = 5 * 60_000) {
+    const now = new Date();
+    const changed = await tdb('wa_messages')
+      .where({ id, direction: 'in' })
+      .where((q) => q.whereNull('bot_claimed_at').orWhere('bot_claimed_at', '<', new Date(now.getTime() - ttlMs)))
+      .update({ bot_claimed_at: now });
+    return changed > 0;
+  }
+
   static async update(id, patch) {
     await tdb('wa_messages')
       .where({ id })

@@ -215,6 +215,7 @@ export function ChatbotTab() {
           fastModel: config.ai.fastModel,
           instructions: config.ai.instructions,
           persona: config.ai.persona,
+          dailyCallLimit: config.ai.dailyCallLimit,
           ...(aiKey.trim() ? { apiKey: aiKey.trim() } : aiKeyRemove ? { apiKey: '' } : {})
         }
       })
@@ -386,6 +387,21 @@ export function ChatbotTab() {
                     onChange={(event) => patchAi({ fastModel: event.target.value })}
                   />
                   <p className="field-hint">{t('settings.chatbot.aiFastModelHint')}</p>
+                </div>
+                <div>
+                  <label htmlFor="bot-ai-daily-limit" className="field-label">{t('settings.chatbot.aiDailyLimit')}</label>
+                  <input
+                    id="bot-ai-daily-limit"
+                    className="modern-input w-full"
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    max={100000}
+                    step={1}
+                    value={config.ai.dailyCallLimit}
+                    onChange={(event) => patchAi({ dailyCallLimit: Math.max(0, Math.min(100000, Math.trunc(Number(event.target.value) || 0))) })}
+                  />
+                  <p className="field-hint">{t('settings.chatbot.aiDailyLimitHint', { used: config.ai.callsToday })}</p>
                 </div>
               </div>
               <div>

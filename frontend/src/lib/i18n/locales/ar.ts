@@ -1202,6 +1202,8 @@ const ar: Dictionary = {
   'settings.chatbot.aiModelHintAnthropic': 'E.g. claude-sonnet-5-5, claude-haiku-5-5 (cheaper), claude-opus-5-5.',
   'settings.chatbot.aiFastModel': 'Fast model (optional)',
   'settings.chatbot.aiFastModelHint': 'Used for summaries, rewrites and classification. E.g. claude-haiku-5-5. Empty = uses the model above.',
+  'settings.chatbot.aiDailyLimit': "Daily AI call limit (0 = no limit)",
+  'settings.chatbot.aiDailyLimitHint': "Counts conversation, attachment reading and classification. Today: {used}. Past the limit, the bot answers from the menu until the next day; what agents ask for on screen is never blocked.",
   'settings.chatbot.aiBuyCredits': 'Buy credits',
   'settings.chatbot.aiWorkspaceId': 'Workspace ID (Anthropic)',
   'settings.chatbot.aiWorkspaceIdHint': 'Leave empty unless Anthropic rejects the key with “not scoped to a workspace”. Then paste the workspace ID, or create the API key inside a workspace.',

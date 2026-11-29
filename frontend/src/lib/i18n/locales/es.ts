@@ -1210,6 +1210,8 @@ const es: Dictionary = {
   'settings.chatbot.aiModelHintAnthropic': 'Ej.: claude-sonnet-5-5, claude-haiku-5-5 (más barato), claude-opus-5-5.',
   'settings.chatbot.aiFastModel': 'Modelo rápido (opcional)',
   'settings.chatbot.aiFastModelHint': 'Se usa en resúmenes, reescrituras y clasificación. Ej.: claude-haiku-5-5. Vacío = usa el modelo de arriba.',
+  'settings.chatbot.aiDailyLimit': "Límite diario de llamadas de la IA (0 = sin límite)",
+  'settings.chatbot.aiDailyLimitHint': "Cuenta la conversación, la lectura de adjuntos y la clasificación. Hoy: {used}. Pasado el límite, el bot responde por el menú hasta el día siguiente; lo que pide el agente en pantalla no se bloquea.",
   'settings.chatbot.aiBuyCredits': 'Comprar créditos',
   'settings.chatbot.aiWorkspaceId': 'ID del workspace (Anthropic)',
   'settings.chatbot.aiWorkspaceIdHint': 'Déjelo vacío, salvo que Anthropic rechace con “not scoped to a workspace”. En ese caso pegue el ID del workspace, o cree la clave de API dentro de un workspace.',

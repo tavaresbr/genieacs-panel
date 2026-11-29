@@ -6643,6 +6643,10 @@ export interface BotAiConfig {
   keyHint: string | null
   /** A última falha da IA, para dizer por que o cliente recebeu o menu. */
   lastError: { at: string; code: string; detail?: string | null } | null
+  /** Teto de chamadas por dia nas tarefas automáticas; 0 = sem teto. */
+  dailyCallLimit: number
+  /** Chamadas automáticas já feitas hoje. */
+  callsToday: number
 }
 
 /** O que a tela manda: `apiKey` nova troca a chave, `''` apaga, ausente mantém. */
@@ -6659,6 +6663,7 @@ export interface BotAiInput {
   instructions?: string
   persona?: string
   coverage?: Array<CoveragePlace | string>
+  dailyCallLimit?: number
   apiKey?: string
   workspaceId?: string
 }
