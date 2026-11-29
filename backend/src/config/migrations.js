@@ -1879,6 +1879,16 @@ const WA_CONVERSATION_NO_CONTACT_COLUMNS = [
   ['no_contact_by', (t) => t.integer('no_contact_by').unsigned().nullable()]
 ];
 
+/**
+ * A reserva da mensagem recebida pelo bot (0156): `bot_claimed_at` marca que
+ * UM processo já está respondendo a esta mensagem. A reserva é um UPDATE
+ * condicional (atômico nos três bancos), e vence em 5 minutos para que um
+ * processo que morreu no meio não deixe o cliente sem resposta para sempre.
+ */
+const WA_MESSAGE_BOT_CLAIM_COLUMNS = [
+  ['bot_claimed_at', (t) => t.timestamp('bot_claimed_at').nullable()]
+];
+
 const WA_MESSAGE_BILLING_COLUMNS = [
   ['billing', (t) => t.boolean('billing').notNullable().defaultTo(false)]
 ];
@@ -8698,6 +8708,19 @@ export const migrations = [
       for (const [name, builder] of WA_META_EVENT_TABLES) {
         await createTableIfMissing(db, name, builder(db));
       }
+    }
+  },
+  {
+    /** A reserva da mensagem recebida pelo bot — ver `WA_MESSAGE_BOT_CLAIM_COLUMNS`. */
+    id: '0156_wa_bot_claim',
+    async isApplied(db) {
+      if (!(await db.schema.hasTable('wa_messages'))) return true;
+      return (await missingColumns(db, 'wa_messages', WA_MESSAGE_BOT_CLAIM_COLUMNS)).length === 0;
+    },
+    async up(db) {
+      if (!(await db.schema.hasTable('wa_messages'))) return;
+      const missing = await missingColumns(db, 'wa_messages', WA_MESSAGE_BOT_CLAIM_COLUMNS);
+      if (missing.length) await db.schema.alterTable('wa_messages', (t) => { for (const add of missing) add(t); });
     }
   }
 ];

@@ -7,6 +7,21 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.72.0] - 2026-11-29
+
+### New
+
+- Link dos Termos de Serviço no portal do cliente (`57dd1e37`)
+
+### Maintenance
+
+- Limite diário de chamadas automáticas (dia no fuso do provedor) e campo na aba Chatbot (`b0c0d9a8`)
+- O bot reserva a mensagem recebida antes de responder (vale entre processos) (`d7d5742f`)
+- Configurações > Módulos: ligar e desligar recursos do painel (fase 1) (`e6ad61ff`)
+- Módulos: troca de módulo por PUT /api/modules com o código no corpo (`707e00ac`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/ebbf9d68f483...237af66eddc8)
+
 ## [1.71.0] - 2026-11-28
 
 ### New

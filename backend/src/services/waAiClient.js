@@ -2,7 +2,7 @@ import { PinnedTransport, RESPONSE_TOO_LARGE } from '../utils/net/pinnedFetch.js
 import { deploymentIsShared } from './genieacsEgress.js';
 import { WaError } from './whatsappConfigService.js';
 import { AI_ADAPTERS, AI_PROVIDERS, AI_PROVIDER_OPENAI, aiProviderOrDefault } from './waAiAdapters.js';
-import WaAiUsageService from './waAiUsageService.js';
+import WaAiUsageService, { TAREFAS_AUTOMATICAS } from './waAiUsageService.js';
 
 /**
  * O cliente da IA do atendimento: uma API compatível com OpenAI
@@ -76,6 +76,14 @@ class WaAiClient {
    */
   static async chat({ provider, baseUrl, apiKey, workspaceId = '', model, messages, tools = null, maxTokens = 600, task = 'outro' }) {
     if (!apiKey) throw erro('ai_key_required', 400);
+    // Teto diário: só as tarefas automáticas (a conversa com o cliente, ler anexos,
+    // classificar). O que um atendente pede pela tela nunca é barrado.
+    if (TAREFAS_AUTOMATICAS.includes(task)) {
+      const { default: WaBotConfigService } = await import('./waBotConfigService.js');
+      const { ai } = await WaBotConfigService.getConfig();
+      const limite = Number(ai?.dailyCallLimit ?? 3000);
+      if (limite > 0 && await WaAiUsageService.chamadasDeHoje(TAREFAS_AUTOMATICAS) >= limite) throw erro('ai_daily_limit', 429);
+    }
     const id = aiProviderOrDefault(provider);
     const adapter = AI_ADAPTERS[id];
     const url = new URL(`${normalizeAiBaseUrl(baseUrl, id)}${adapter.path}`);

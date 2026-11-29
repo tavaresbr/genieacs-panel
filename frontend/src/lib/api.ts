@@ -6651,6 +6651,10 @@ export interface BotAiConfig {
   keyHint: string | null
   /** A última falha da IA, para dizer por que o cliente recebeu o menu. */
   lastError: { at: string; code: string; detail?: string | null } | null
+  /** Teto de chamadas por dia nas tarefas automáticas; 0 = sem teto. */
+  dailyCallLimit: number
+  /** Chamadas automáticas já feitas hoje. */
+  callsToday: number
 }
 
 /** O que a tela manda: `apiKey` nova troca a chave, `''` apaga, ausente mantém. */
@@ -6667,6 +6671,7 @@ export interface BotAiInput {
   instructions?: string
   persona?: string
   coverage?: Array<CoveragePlace | string>
+  dailyCallLimit?: number
   apiKey?: string
   workspaceId?: string
 }
@@ -8954,6 +8959,34 @@ export type AddonPayload = Partial<{
   public: boolean
   sort: number
 }>
+
+/** Um módulo que o provedor pode ligar e desligar (Configurações > Módulos). */
+export interface PanelModule {
+  code: string
+  icon: string
+  /** A aba de Configuração onde o módulo se configura, quando tem uma. */
+  settingsTab: string | null
+  permission: string
+  dependsOn: string[]
+  /** O interruptor do provedor. */
+  switchedOn: boolean
+  /** Ligado de fato: o interruptor E as dependências. */
+  enabled: boolean
+  source: 'included'
+}
+
+export const modulesAPI = {
+  list: () => apiClient.get<{ modules: PanelModule[] }>('/modules'),
+
+  /**
+   * Liga ou desliga. 409 `has_dependents` (com `data.dependents`) quando outros
+   * módulos param junto: repita com `force: true` depois de confirmar.
+   */
+  setEnabled: (code: string, enabled: boolean, force = false) =>
+    apiClient.requestWithBody<{ modules: PanelModule[]; stopped: string[] }>(
+      'PUT', '/modules', { code, enabled, force }
+    )
+}
 
 export const addonsAPI = {
   /** A vitrine e o que o provedor tem. */

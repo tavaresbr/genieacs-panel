@@ -16,6 +16,7 @@ import { APP_RELEASE, ReleaseNotesModal } from '@/components/release-notes-modal
 const APP_VERSION_LABEL = __APP_COMMIT__ ? `${APP_RELEASE.version} (${__APP_COMMIT__})` : APP_RELEASE.version
 import { normalizeRole, ROLE_LABEL_KEYS } from '@/lib/permissions'
 import { visibleMenuScreens } from '@/lib/screens'
+import { useModules } from '@/contexts/modules-context'
 import { wearingPlatformHat } from '@/lib/shell'
 import { lockBody } from '@/lib/body-lock'
 
@@ -179,7 +180,8 @@ function SidebarContent({
   const naPlataforma = wearingPlatformHat({
     pathname, panelBaseDomain: tenant?.panelBaseDomain, isPlatformAdmin
   })
-  const visibleItems = visibleMenuScreens({ can, isSaas, isPlatformAdmin })
+  const { isModuleEnabled } = useModules()
+  const visibleItems = visibleMenuScreens({ can, isSaas, isPlatformAdmin, isModuleEnabled })
   const { t } = useTranslation()
   const displayName = user?.username || t('sidebar.defaultOperator')
   const initial = displayName.slice(0, 1).toUpperCase()

@@ -1,3 +1,4 @@
+import WaAiUsageService, { TAREFAS_AUTOMATICAS } from './waAiUsageService.js';
 import AppState from '../models/AppState.js';
 import { TenantCache } from '../config/tenantCache.js';
 import { DEFAULT_LOCALE, translate } from '../i18n/index.js';
@@ -107,7 +108,10 @@ function padroes() {
       // A IA marca assunto, urgência e humor de cada conversa (no máximo 1 vez a cada 6 h por conversa).
       classify: false,
       // Cidades e bairros que a empresa atende; fora da lista a IA chama um atendente.
-      coverage: []
+      coverage: [],
+      // Teto de chamadas por dia nas tarefas automáticas (conversa, visão, classificação); 0 = sem teto.
+      // Passou do teto, o bot responde pelo menu até o dia seguinte.
+      dailyCallLimit: 3000
     }
   };
 }
@@ -167,6 +171,8 @@ function lerIa(raw, atual) {
   const persona = raw.persona === undefined ? limparPersona(atual.persona) : limparPersona(raw.persona);
   const coverage = raw.coverage === undefined ? (limparCobertura(atual.coverage) ?? []) : limparCobertura(raw.coverage);
   if (coverage === null) throw invalido('whatsapp.error.invalidBotConfig', 'invalid_bot_ai_coverage');
+  const limite = raw.dailyCallLimit === undefined ? (atual.dailyCallLimit ?? 3000) : Number(raw.dailyCallLimit);
+  if (!Number.isInteger(limite) || limite < 0 || limite > 100000) throw invalido('whatsapp.error.invalidBotConfig', 'invalid_bot_ai');
   const proximo = {
     enabled: raw.enabled === undefined ? atual.enabled : raw.enabled === true,
     suggest: raw.suggest === undefined ? atual.suggest : raw.suggest === true,
@@ -181,7 +187,8 @@ function lerIa(raw, atual) {
     fastModel,
     vision,
     classify,
-    coverage
+    coverage,
+    dailyCallLimit: limite
   };
   // Ligar sem chave seria uma IA que falha a cada mensagem.
   if ((proximo.enabled || proximo.suggest) && !proximo.apiKey) {
@@ -343,7 +350,7 @@ class WaBotConfigService {
       enabled: wa.botEnabled !== false,
       unlockEnabled: wa.botUnlockEnabled === true,
       ...config,
-      ai: { ...ai, hasApiKey: Boolean(apiKey), keyHint: this.aiKeyHint(apiKey), lastError: ultimoErro },
+      ai: { ...ai, hasApiKey: Boolean(apiKey), keyHint: this.aiKeyHint(apiKey), lastError: ultimoErro, callsToday: await WaAiUsageService.chamadasDeHoje(TAREFAS_AUTOMATICAS) },
       defaults: this.defaults(locale)
     };
   }
