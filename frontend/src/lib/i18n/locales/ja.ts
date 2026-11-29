@@ -1414,6 +1414,7 @@ const ja: Dictionary = {
   'settings.about.commit': 'コミット',
   'settings.about.releasedAt': 'リリース日',
   'settings.about.edition': 'エディション',
+  'settings.about.contactEmail': "連絡先メール",
   'settings.about.dataDeletion': 'データの削除',
   'settings.about.editionSaas': 'ホスト型 (SaaS)',
   'settings.about.editionSelfHosted': 'セルフホスト',

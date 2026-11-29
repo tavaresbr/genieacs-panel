@@ -1414,6 +1414,7 @@ const ptBR: Dictionary = {
   'settings.about.commit': 'Commit',
   'settings.about.releasedAt': 'Lançada em',
   'settings.about.edition': 'Edição',
+  'settings.about.contactEmail': "E-mail de contato",
   'settings.about.dataDeletion': 'Exclusão de dados',
   'settings.about.editionSaas': 'Hospedada (SaaS)',
   'settings.about.editionSelfHosted': 'Instalação própria',
