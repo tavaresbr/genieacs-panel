@@ -122,14 +122,46 @@ const fold = (value: string | null | undefined) =>
   String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 
 /**
+ * O CPF que a busca digitou, só com dígitos — ou `null` se o que está na caixa
+ * não é um CPF completo e válido. A caixa aceita CPF só com dígitos, pontos,
+ * traço e espaços: qualquer letra faz dela uma busca de texto comum.
+ */
+export function cpfQueryOf(query: string): string | null {
+  if (!/^[\d.\-\s]+$/.test(query)) return null
+  const digits = onlyDigits(query)
+  return isValidCpf(digits) ? digits : null
+}
+
+/** Os últimos quatro dígitos do CPF, lidos do CPF mascarado da lista (`***.***.*47-25` → `4725`). */
+const last4Of = (cpfMasked: string | null | undefined) => onlyDigits(cpfMasked).slice(-4)
+
+/**
  * A busca da lista de operadores: cada palavra digitada tem que aparecer em
  * algum de usuário, e-mail, nome completo ou cargo (nenhuma ordem importa).
  * Busca vazia devolve a lista como veio.
+ *
+ * Duas buscas por CPF, nenhuma expõe o CPF:
+ * - **quatro dígitos** casam com o fim do CPF mascarado que a lista já mostra;
+ * - um **CPF completo** é perguntado ao servidor, que responde só QUEM o tem
+ *   (pelo hash guardado). A resposta chega em `cpfMatch`; enquanto ela não
+ *   chega, a busca age como texto.
  */
-export function filterOperators(operators: Operator[], query: string): Operator[] {
+export function filterOperators(
+  operators: Operator[],
+  query: string,
+  cpfMatch: { cpf: string; userId: number | null } | null = null
+): Operator[] {
   const words = fold(query).split(/\s+/).filter(Boolean)
   if (!words.length) return operators
+
+  const cpf = cpfQueryOf(query)
+  if (cpf && cpfMatch?.cpf === cpf) {
+    return operators.filter((operator) => cpfMatch.userId !== null && operator.id === cpfMatch.userId)
+  }
+
+  const soDigitos = /^\d{4}$/.test(query.trim()) ? query.trim() : null
   return operators.filter((operator) => {
+    if (soDigitos && last4Of(operator.profile?.cpfMasked) === soDigitos) return true
     const haystack = fold([operator.username, operator.email, operator.profile?.fullName, operator.profile?.jobTitle].join(' '))
     return words.every((word) => haystack.includes(word))
   })

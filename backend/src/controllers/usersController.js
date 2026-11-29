@@ -8,7 +8,7 @@ import TenantUser from '../models/TenantUser.js';
 import TenantInvite from '../models/TenantInvite.js';
 import PlatformAdmin from '../models/PlatformAdmin.js';
 import OperatorProfile, { summary as profileSummary } from '../models/OperatorProfile.js';
-import { validateProfileInput, parseAvatarDataUrl } from '../utils/operatorProfileValidation.js';
+import { validateProfileInput, parseAvatarDataUrl, isValidCpf, onlyDigits } from '../utils/operatorProfileValidation.js';
 import MfaService from '../services/mfaService.js';
 import { createResponse, createErrorResponse, isValidEmail } from '../utils/helpers.js';
 import { newPasswordProblem } from '../utils/passwordPolicy.js';
@@ -113,10 +113,28 @@ export async function applyRoleSideEffects(userId, role, tenantId) {
 class UsersController {
   static async list(req, res) {
     try {
+      // A busca por CPF da lista: `?cpf=<11 dígitos>` diz QUEM da equipe tem esse
+      // CPF — pelo hash guardado, sem decifrar nem expor nenhum CPF. É a mesma
+      // pergunta que o aviso de CPF repetido já responde a quem edita
+      // cadastros, então exige a mesma permissão (`operators.manage`), e não a
+      // de só ler a lista.
+      let cpfMatchUserId;
+      if (req.query?.cpf !== undefined) {
+        if (!roleHas(req.user.role, 'operators.manage')) {
+          return res.status(403).json(createErrorResponse(req.t('auth.insufficientPermissions')));
+        }
+        const digits = onlyDigits(req.query.cpf);
+        if (!isValidCpf(digits)) {
+          return res.status(400).json(createErrorResponse(req.t('users.profile.cpfInvalid'), null, 'cpfInvalid'));
+        }
+        cpfMatchUserId = await OperatorProfile.findByCpf(digits);
+      }
       const members = await TenantUser.listForTenant(tenantOf(req));
       const perfis = await OperatorProfile.summaries();
       return res.json(createResponse(req.t('users.listed'), {
-        users: members.map((member) => present(member, perfis.get(Number(member.id)) ?? null))
+        users: members.map((member) => present(member, perfis.get(Number(member.id)) ?? null)),
+        // Presente só quando a busca por CPF foi pedida; `null` = ninguém tem.
+        ...(cpfMatchUserId === undefined ? {} : { cpfMatchUserId })
       }));
     } catch (error) {
       console.error('List users error:', error);

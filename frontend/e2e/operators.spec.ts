@@ -51,7 +51,7 @@ test.describe('o cadastro do operador', () => {
     await loginViaForm(page, PROVIDER)
     await page.goto('/settings?tab=security')
 
-    const busca = page.getByLabel('Buscar por nome, usuário, e-mail ou cargo')
+    const busca = page.getByLabel('Buscar por nome, usuário, e-mail, cargo ou CPF')
     await expect(busca).toBeVisible()
 
     // Uma busca sem resposta mostra o aviso, e limpar traz a lista de volta.
@@ -59,6 +59,18 @@ test.describe('o cadastro do operador', () => {
     await expect(page.getByText('Nenhum operador encontrado para essa busca.').filter({ visible: true })).toBeVisible()
     await busca.fill('')
     await expect(page.getByText('Nenhum operador encontrado para essa busca.')).toBeHidden()
+
+    // O CPF cadastrado no primeiro cenário (529.982.247-25): a busca o acha pelo
+    // CPF completo (o servidor responde só quem o tem, pelo hash) e pelos quatro
+    // últimos dígitos; um CPF válido que ninguém tem não acha ninguém.
+    const dono = page.getByText('alfa.dono', { exact: true }).filter({ visible: true }).first()
+    await busca.fill('529.982.247-25')
+    await expect(dono).toBeVisible()
+    await busca.fill('4725')
+    await expect(dono).toBeVisible()
+    await busca.fill('111.444.777-35')
+    await expect(page.getByText('Nenhum operador encontrado para essa busca.').filter({ visible: true })).toBeVisible()
+    await busca.fill('')
 
     // O botão de excluir abre o diálogo do painel (e não o do navegador);
     // cancelar não apaga ninguém. Só há um operador no seed, então o servidor

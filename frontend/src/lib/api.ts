@@ -3434,8 +3434,14 @@ export interface CancellationReport {
 }
 
 export const usersAPI = {
-  list: () =>
-    apiClient.get<{ users: Operator[] }>('/users'),
+  /**
+   * A equipe. Com `cpf` (11 dígitos, só para quem administra a equipe), o
+   * servidor também diz `cpfMatchUserId`: quem tem esse CPF, ou `null`.
+   */
+  list: (options: { cpf?: string } = {}) =>
+    apiClient.get<{ users: Operator[]; cpfMatchUserId?: number | null }>(
+      options.cpf ? `/users?cpf=${encodeURIComponent(options.cpf)}` : '/users'
+    ),
 
   /**
    * `email` é obrigatório: conta nova nasce com endereço, e é isso que faz o

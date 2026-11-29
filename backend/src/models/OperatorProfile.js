@@ -129,6 +129,12 @@ class OperatorProfile {
     return present(row, cpf);
   }
 
+  /** Quem da equipe tem este CPF? O `user_id`, ou null. Pelo hash: o CPF não é lido nem decifrado. */
+  static async findByCpf(digits) {
+    const row = await tdb('operator_profiles').where({ cpf_hash: cpfHash(digits) }).first('user_id');
+    return row ? Number(row.user_id) : null;
+  }
+
   /** Outra pessoa da equipe com este CPF? Devolve o `user_id` dela, ou null. */
   static async findCpfConflict(digits, exceptUserId) {
     const row = await tdb('operator_profiles')
