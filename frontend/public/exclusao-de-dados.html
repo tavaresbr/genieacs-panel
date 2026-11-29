@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exclusão de dados – TR69 Controle</title>
+<meta name="description" content="Como pedir a exclusão dos dados ligados à conexão do WhatsApp oficial e do Messenger no TR69 Controle.">
+<style>
+  :root { --bg:#0a1411; --fg:#cbd5e1; --muted:#94a3b8; --strong:#fff; --brand:#34d399; --line:rgba(255,255,255,.1); }
+  @media (prefers-color-scheme: light) {
+    :root { --bg:#f8faf9; --fg:#334155; --muted:#64748b; --strong:#0f172a; --brand:#047857; --line:rgba(0,0,0,.12); }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.7 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  header { border-bottom:1px solid var(--line); }
+  .wrap { max-width:768px; margin:0 auto; padding:0 16px; }
+  header .wrap { display:flex; justify-content:space-between; gap:16px; padding-top:16px; padding-bottom:16px; font-size:14px; }
+  a { color:var(--brand); font-weight:600; }
+  main { padding-top:40px; padding-bottom:64px; }
+  h1 { color:var(--strong); font-size:32px; line-height:1.2; margin:0 0 12px; }
+  h2 { color:var(--strong); font-size:20px; margin:40px 0 8px; }
+  h3 { color:var(--strong); font-size:16px; margin:20px 0 4px; }
+  strong { color:var(--strong); }
+  ul { padding-left:24px; }
+  li { margin:4px 0; }
+  .muted { color:var(--muted); }
+  footer { border-top:1px solid var(--line); padding:24px 0; font-size:14px; color:var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <a href="/">← Voltar ao site</a>
+    <span class="muted">Atualizada em 29/11/2026</span>
+  </div>
+</header>
+
+<main class="wrap">
+  <h1>Exclusão de dados</h1>
+  <p class="muted">Esta página explica como apagar os dados ligados à conexão do <strong>WhatsApp oficial</strong> (API da Meta) e do <strong>Messenger</strong> no <strong>TR69 Controle</strong>. Quem decide o que fazer com cada dado é quem o controla, e por isso o caminho muda conforme o seu caso.</p>
+
+  <h2>1. Você é o provedor que conectou um número</h2>
+  <h3>No painel</h3>
+  <ol>
+    <li>Entre no painel e abra <strong>Configuração → Integrações → WhatsApp → Números</strong>.</li>
+    <li>Remova o número.</li>
+  </ol>
+  <p>Ao remover, <strong>o acesso que a Meta concedeu ao painel (o token cifrado) é apagado</strong>, as <strong>conversas, mensagens e modelos daquele número saem do banco do painel</strong> e <strong>os arquivos de anexo dele (fotos, áudios, documentos) são apagados do disco</strong>. O registro técnico da ponte de eventos da Meta, que não tem texto nem telefone, é apagado sozinho depois de 14 dias.</p>
+  <h3>Na Meta</h3>
+  <p>Revogue o acesso do aplicativo <strong>“TR69 - Tavares Fibra”</strong> nas configurações da sua conta ou do seu portfólio empresarial na Meta. Isso corta o acesso do painel mesmo que o número não tenha sido removido aqui.</p>
+  <h3>O que a remoção não apaga na hora</h3>
+  <ul>
+    <li><strong>Um arquivo que ainda é usado por outro número ou por uma campanha</strong> (o mesmo anexo enviado a vários clientes) fica enquanto algum deles o usar; depois disso segue o prazo de retenção de anexos que o provedor configurou. Para apagá-lo agora, peça pelo contato abaixo.</li>
+    <li><strong>Cópias de segurança</strong> já feitas seguem o ciclo próprio delas.</li>
+    <li><strong>Registros que a lei manda guardar</strong>, como os fiscais da assinatura, e o <strong>registro técnico de acesso</strong> do servidor, que segue a retenção da infraestrutura.</li>
+  </ul>
+  <p>A conta, o cadastro e os usuários do painel não são apagados ao remover um número; para encerrá-los, use o cancelamento pelo painel (Plano) ou fale conosco.</p>
+
+  <h2>2. Você é cliente de um provedor e trocou mensagens com ele pelo WhatsApp</h2>
+  <p>As mensagens de um cliente com o provedor dele são <strong>do provedor</strong>, que é quem as controla; nós as tratamos em nome dele. Peça a exclusão <strong>diretamente ao seu provedor</strong>, que pode apagar a conversa pelo painel. Se você não conseguir falar com ele, escreva ou ligue para o contato abaixo e informe o provedor e o número de telefone usado na conversa. Nós o encaminhamos.</p>
+  <p>As mensagens também ficam no seu aparelho e nas regras do próprio WhatsApp. Apagar no painel não apaga o que está no seu celular, e o contrário também vale.</p>
+
+  <h2>3. Você conectou uma Página do Facebook (Messenger)</h2>
+  <p>No Facebook, abra as configurações de aplicativos e sites, escolha este aplicativo e use a opção de remover e excluir os dados: o painel apaga o acesso às Páginas que você conectou. Você também pode desconectar a Página no próprio painel, em <strong>Configuração → Integrações → Messenger</strong>. As <a href="/api/messenger-webhook/deletion-status">instruções do Messenger</a> trazem os detalhes.</p>
+
+  <h2>4. Como pedir pelo contato</h2>
+  <p>Fale conosco pelo telefone/WhatsApp <strong>(93) 99193-5695</strong> ou <strong>(93) 99234-2949</strong> e informe:</p>
+  <ul>
+    <li>o seu nome e, se for o provedor, o endereço do seu painel;</li>
+    <li>o número de WhatsApp ou a Página envolvidos;</li>
+    <li>o que você quer apagar.</li>
+  </ul>
+  <p>Podemos pedir uma confirmação de identidade antes de apagar, para que ninguém apague os dados de outra pessoa. Respondemos dentro dos prazos da LGPD (Lei nº 13.709/2018). O controlador é a <strong>TAVARES TELECOMUNICACOES LTDA</strong> (Tavares Fibra), CNPJ <strong>48.899.352/0001-57</strong>. Os seus direitos e as bases legais estão na <a href="/politica-de-privacidade.html">Política de Privacidade</a>.</p>
+</main>
+
+<footer>
+  <div class="wrap">TR69 Controle · <a href="/politica-de-privacidade.html">Política de Privacidade</a> · <a href="/termos-de-servico.html">Termos de Serviço</a></div>
+</footer>
+</body>
+</html>

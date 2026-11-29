@@ -677,7 +677,7 @@ class WhatsAppController {
         action: AuditLog.ACTIONS.WHATSAPP_ACCOUNT_CHANGED,
         subjectType: 'wa_account',
         subjectId: String(req.params?.id),
-        detail: { op: 'delete' }
+        detail: { op: 'delete', mediaFiles: result.media?.files ?? null }
       });
       return res.json(createResponse(req.t('whatsapp.accountDeleted'), result));
     } catch (error) {

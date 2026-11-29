@@ -143,7 +143,8 @@ export default function PrivacyPage() {
             Os dados de quem é assinante de um provedor — a conexão, o equipamento, o atendimento — são
             controlados <strong className="text-white">pelo seu provedor</strong>, e não por nós. Neste caso, nós somos o
             operador: processamos esses dados em nome dele. Para saber o que ele guarda e exercer seus direitos sobre
-            esses dados, fale com o seu provedor; o aviso de privacidade dele é dele.
+            esses dados, fale com o seu provedor; o aviso de privacidade dele é dele. As mensagens de WhatsApp que você troca
+            com ele estão na seção 6.
           </p>
         </Section>
 
@@ -178,10 +179,63 @@ export default function PrivacyPage() {
               <strong className="text-white">Cadastro do provedor.</strong> Enquanto durar o contrato e pelo prazo
               que a legislação fiscal exigir depois dele.
             </li>
+            <li>
+              <strong className="text-white">Conexão com a Meta (WhatsApp oficial).</strong> Enquanto o número estiver
+              conectado; ao remover o número, o acesso é apagado (seção 6).
+            </li>
+            <li>
+              <strong className="text-white">Registro técnico da ponte de eventos da Meta.</strong> 14 dias (seção 6).
+            </li>
           </ul>
         </Section>
 
-        <Section title="6. Seus direitos">
+        <Section title="6. WhatsApp oficial e os dados da Meta">
+          <p>
+            Quando um provedor liga o WhatsApp oficial (a API da Meta) ao painel, passam por aqui três tipos de dado, e
+            cada um tem um responsável diferente.
+          </p>
+          <h3 className="pt-2 font-semibold text-white">A conexão do número</h3>
+          <p>
+            Para conectar, o provedor entra com o Facebook numa janela da própria Meta. É a Meta quem faz o login:{' '}
+            <strong className="text-white">nós não vemos nem guardamos a senha do Facebook, nem o perfil pessoal</strong> de
+            quem entrou. Guardamos o identificador da conta WhatsApp Business e o do número, o nome verificado, a nota de
+            qualidade, o limite de mensagens e a lista de modelos de mensagem. O acesso que a Meta concede ao painel (um
+            token) é guardado <strong className="text-white">cifrado</strong> e nunca é exibido na tela nem enviado ao navegador.
+          </p>
+          <h3 className="pt-2 font-semibold text-white">As mensagens</h3>
+          <p>
+            As mensagens que o provedor troca com os clientes dele pela API oficial passam pela rede da Meta e pelo
+            servidor que faz a ponte com o WhatsApp (na nossa plataforma, um servidor único para os provedores) e ficam
+            guardadas no painel do provedor: o telefone do cliente, o nome que o WhatsApp informa, o texto, os anexos e o
+            estado de entrega. <strong className="text-white">Esses dados são do provedor</strong>, que é o controlador; nós os
+            tratamos como operador, em nome dele (seção 3). A Meta, como empresa independente, trata os dados do WhatsApp
+            pelos termos e pela política de privacidade dela.
+          </p>
+          <h3 className="pt-2 font-semibold text-white">O registro técnico da ponte de eventos</h3>
+          <p>
+            Quando o recurso de ponte de eventos está ligado num número, o painel recebe da Meta cada evento (conferindo a
+            assinatura dela), entrega ao servidor do número e guarda apenas um registro técnico: quando chegou, o tipo de
+            evento, o tamanho e se foi aceito. Esse registro{' '}
+            <strong className="text-white">não contém texto de mensagem nem telefone</strong> e é apagado depois de 14 dias.
+          </p>
+          <h3 className="pt-2 font-semibold text-white">O que não fazemos</h3>
+          <p>
+            Não vendemos nem alugamos dados recebidos da Meta, não os usamos para publicidade, para traçar o perfil de
+            pessoas nem para treinar modelos de inteligência artificial, e não os compartilhamos com corretores de dados.
+            O provedor pode ligar, por conta própria, um recurso opcional de atendimento por inteligência artificial; nesse
+            caso o texto da conversa vai ao provedor de IA que ele escolher, e a decisão e a responsabilidade são dele.
+          </p>
+          <h3 className="pt-2 font-semibold text-white">Como apagar</h3>
+          <p>
+            Ao remover um número no painel, o acesso da Meta (o token cifrado) é apagado, as conversas e mensagens daquele
+            número saem do banco do painel e <strong className="text-white">os arquivos de anexo dele são apagados do disco</strong>{' '}
+            (fica apenas o arquivo que outro número ou uma campanha ainda usa). As cópias de segurança já feitas seguem o
+            ciclo próprio. Para apagar algo na hora, ou para quem não é o provedor, veja o{' '}
+            <a className="font-semibold text-emerald-400 hover:text-emerald-300" href="/exclusao-de-dados.html">passo a passo de exclusão de dados</a>.
+          </p>
+        </Section>
+
+        <Section title="7. Seus direitos">
           <p>
             Pela LGPD (art. 18), você pode pedir: confirmação de que tratamos dados seus; acesso a eles; correção;
             anonimização, bloqueio ou eliminação do que for desnecessário ou excessivo; portabilidade; informação sobre
@@ -196,7 +250,7 @@ export default function PrivacyPage() {
           </p>
         </Section>
 
-        <Section title="7. Como protegemos">
+        <Section title="8. Como protegemos">
           <ul className="list-disc space-y-1 ps-6">
             <li>Senhas guardadas apenas como hash.</li>
             <li>Credenciais de integração (ERP, WhatsApp e afins) guardadas cifradas.</li>
@@ -205,7 +259,7 @@ export default function PrivacyPage() {
           </ul>
         </Section>
 
-        <Section title="8. Mudanças nesta política">
+        <Section title="9. Mudanças nesta política">
           <p>
             Quando o texto mudar, a data no topo muda junto. A versão em vigor é sempre a desta página.
           </p>

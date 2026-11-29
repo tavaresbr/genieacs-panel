@@ -543,6 +543,145 @@ class WaMediaSweeper {
     }
     return cleared;
   }
+
+  /**
+   * O que um número deixa no disco, lido ANTES de ele ser removido.
+   *
+   * Tem de ser antes: remover o número apaga, em cascata, as conversas e as
+   * mensagens dele, e é nas mensagens que mora o caminho de cada arquivo. Depois
+   * disso o disco continuaria cheio de bytes que nenhuma linha aponta, e a varredura
+   * de retenção só os apaga por idade — que por padrão é nunca.
+   *
+   * @returns {Promise<{ conversations: number[], paths: string[] }>}
+   */
+  static async collectAccountMedia(accountId) {
+    const conversations = (await tdb('wa_conversations').where({ account_id: accountId }).pluck('id'))
+      .map(Number)
+      .filter((id) => Number.isInteger(id) && id > 0);
+    const paths = new Set();
+    for (let i = 0; i < conversations.length; i += 200) {
+      // eslint-disable-next-line no-await-in-loop -- um lote por vez, para não estourar o `whereIn`
+      const rows = await tdb('wa_messages')
+        .whereIn('conversation_id', conversations.slice(i, i + 200))
+        .whereNotNull('attachment_path')
+        .pluck('attachment_path');
+      for (const relative of rows) paths.add(String(relative));
+    }
+    return { conversations, paths: [...paths] };
+  }
+
+  /**
+   * Apaga do disco a mídia de um número que JÁ foi removido. Nunca lança.
+   *
+   * O que ela apaga e o que não:
+   * - só arquivo dentro de `wa-media` — uma linha que aponte para outro lugar do
+   *   volume (o banco, a configuração) não é arquivo nosso, e fica;
+   * - só arquivo que NENHUMA outra linha nem campanha ainda aponta. A conferência é
+   *   feita DEPOIS da remoção, então o que sobra nas tabelas é, por definição, de
+   *   outros números: o anexo de uma campanha é um arquivo só para todos os
+   *   destinatários, e apagá-lo pelo número que o enviou quebraria os outros;
+   * - nunca segue link simbólico: um link é removido, e o que ele apontava fica;
+   * - as pastas das conversas do número (`wa-media/t<provedor>/<conversa>/` e a forma
+   *   antiga, `wa-media/<conversa>/`) saem inteiras, porque cada uma só guarda a mídia
+   *   que chegou NAQUELA conversa. A pasta `out/` é de todos os números do provedor e
+   *   nunca é apagada.
+   *
+   * Remover o número não pode falhar por causa de um arquivo: a linha já saiu, e o
+   * que sobrar vai para a retenção de sempre.
+   *
+   * @returns {Promise<{ files: number, bytes: number, failed: number }>}
+   */
+  static async deleteCollectedMedia({ conversations = [], paths = [] } = {}) {
+    const result = { files: 0, bytes: 0, failed: 0 };
+    try {
+      const inUse = await this.pathsStillInUse(paths);
+
+      for (const relative of paths) {
+        const absolute = absoluteFor(relative);
+        // Fora de `wa-media` não é nosso, e quem ainda é apontado por outra linha não sai.
+        if (!absolute || !inside(MEDIA_ROOT, absolute) || absolute === MEDIA_ROOT) continue;
+        if (inUse.has(absolute)) continue;
+        // eslint-disable-next-line no-await-in-loop -- cada arquivo é conferido e apagado por vez
+        await this.unlinkOwned(absolute, result);
+      }
+
+      const tenantRoot = path.resolve(ROOT, tenantMediaDir());
+      for (const id of conversations) {
+        for (const dir of [path.join(tenantRoot, String(id)), path.join(MEDIA_ROOT, String(id))]) {
+          // eslint-disable-next-line no-await-in-loop
+          await this.removeConversationDir(dir, result);
+        }
+      }
+      if (result.files > 0) WaHealthService.forgetMedia(currentTenantId());
+    } catch (error) {
+      console.warn(`WhatsApp number media cleanup failed: ${error.message}`);
+      result.failed += 1;
+    }
+    return result;
+  }
+
+  /** Os caminhos (absolutos) que alguma mensagem ou campanha ainda aponta, entre `paths`. */
+  static async pathsStillInUse(paths) {
+    const inUse = new Set();
+    for (let i = 0; i < paths.length; i += 200) {
+      const chunk = paths.slice(i, i + 200);
+      // eslint-disable-next-line no-await-in-loop
+      const rows = await tdb('wa_messages').whereIn('attachment_path', chunk).pluck('attachment_path');
+      // Qualquer campanha, não só as ativas: o registro dela continua apontando para o arquivo.
+      // eslint-disable-next-line no-await-in-loop
+      const campaigns = await tdb('wa_broadcasts').whereIn('attachment_path', chunk).pluck('attachment_path');
+      for (const relative of [...rows, ...campaigns]) {
+        const absolute = absoluteFor(relative);
+        if (absolute) inUse.add(absolute);
+      }
+    }
+    return inUse;
+  }
+
+  /** Apaga UM arquivo regular (ou um link, sem seguir) e soma no resultado. ENOENT não é falha. */
+  static async unlinkOwned(absolute, result) {
+    try {
+      const stat = await fsp.lstat(absolute);
+      if (!stat.isFile() && !stat.isSymbolicLink()) return;
+      await fsp.unlink(absolute);
+      if (stat.isFile()) {
+        result.files += 1;
+        result.bytes += stat.size;
+      }
+    } catch (error) {
+      if (error?.code !== 'ENOENT') result.failed += 1;
+    }
+  }
+
+  /**
+   * Esvazia e remove a pasta de UMA conversa. Só arquivos (e links) dentro dela;
+   * uma subpasta inesperada fica, e então a pasta também — apagar o que não
+   * escrevemos é o contrário do que esta função existe para fazer.
+   */
+  static async removeConversationDir(dir, result) {
+    let stat;
+    try {
+      stat = await fsp.lstat(dir);
+    } catch {
+      return; // não existe: nada a fazer
+    }
+    // Um link para pasta não é a pasta da conversa, e seguir o link apagaria o que está do outro lado.
+    if (!stat.isDirectory() || stat.isSymbolicLink()) return;
+    let entries;
+    try {
+      entries = await fsp.readdir(dir, { withFileTypes: true });
+    } catch {
+      result.failed += 1;
+      return;
+    }
+    for (const entry of entries) {
+      if (!entry.isFile() && !entry.isSymbolicLink()) continue;
+      // eslint-disable-next-line no-await-in-loop
+      await this.unlinkOwned(path.join(dir, entry.name), result);
+    }
+    // `rmdir` e não `rm -r`: se sobrou algo que não é nosso, a pasta fica.
+    await fsp.rmdir(dir).catch(() => {});
+  }
 }
 
 export default WaMediaSweeper;

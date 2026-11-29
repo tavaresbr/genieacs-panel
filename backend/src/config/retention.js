@@ -184,7 +184,7 @@ export const WINDOWS = Object.freeze([
     configuredBy: 'provider-capped',
     clock: 'data de modificação do arquivo',
     spares: 'arquivos ainda ligados a uma mensagem na fila de envio',
-    personalData: 'fotos, áudios e documentos que o assinante mandou (arquivos em disco, não tabela)',
+    personalData: 'fotos, áudios e documentos que o assinante mandou (arquivos em disco, não tabela); saem também ao remover o número, exceto o que outro número ou uma campanha ainda usa',
     source: 'services/waMediaSweeper.js'
   },
   {
