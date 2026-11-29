@@ -90,7 +90,16 @@ class WaOptOut {
       // cliente, ou a equipe marcando "não receber nada") passa a bloquear
       // tudo: o pedido mais forte vale. O contrário — afinar para menos —
       // é decisão da equipe, e vai por `setCategories`.
-      if (!categories && existente.categories) await this.setCategories(existente.id, null);
+      if (!categories && existente.categories) {
+        await this.setCategories(existente.id, null);
+        // Quem pede PARAR é agora quem manda no registro: a linha deixa de ser
+        // "da equipe". Sem isto, o "Liberar mensagens" de um atendente revogava
+        // o SAIR do próprio cliente (que `allowContact` só desfaz se for da equipe).
+        await tdb('wa_opt_outs').where({ id: existente.id }).update({
+          origin,
+          reason_text: reasonText ? String(reasonText).slice(0, 500) : existente.reason_text
+        });
+      }
       return null;
     }
     const now = new Date();

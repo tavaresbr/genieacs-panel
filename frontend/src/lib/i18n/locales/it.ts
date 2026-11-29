@@ -4567,6 +4567,7 @@ const it: Dictionary = {
   'audit.action.whatsappAiKnowledgeChanged': 'AI knowledge base item created, edited or deleted',
   'audit.action.whatsappLeadOutcome': 'AI sale outcome recorded on close',
   'audit.action.whatsappConversationNoContact': 'Conversation closed with no new messages',
+  'audit.action.whatsappMessagesRequeued': 'Failed messages put back in the queue',
   'audit.action.whatsappConversationAllowContact': 'Messages allowed on a conversation',
   'audit.action.whatsappMetaSettingsSaved': "Prezzi o avvisi dei modelli Meta modificati",
   'audit.action.whatsappConfigSaved': "Impostazioni WhatsApp o chatbot modificate",

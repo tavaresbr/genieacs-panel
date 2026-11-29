@@ -19,6 +19,7 @@ export const NO_CONTACT_ORIGIN = 'operator';
 export const NO_CONTACT_TYPES = Object.freeze(['service', 'marketing', 'survey']);
 /** A despedida que o atendente digitou pouco antes de encerrar ainda sai. */
 export const FAREWELL_MS = 10 * 60 * 1000;
+export const OPTED_OUT_TEXT = 'Cancelada: o cliente pediu para não receber';
 export const CANCELLED_TEXT = 'Cancelada: cliente encerrado sem novas mensagens';
 
 class WaNoContactService {
@@ -36,6 +37,45 @@ class WaNoContactService {
   static async mayDeliver(message) {
     const conversation = await WaConversation.getById(message.conversation_id);
     return this.allows(conversation, message);
+  }
+
+  /**
+   * O tipo de "não perturbe" que vale para esta saída, ou `null` quando o
+   * "não perturbe" não se aplica (resposta de atendente ou do bot a quem
+   * escreveu, nota). A régua e a cobrança avulsa são `billing`; campanha geral
+   * é `marketing`; aviso de queda/manutenção é `service`. O que `essential`
+   * marcou (código de acesso, aviso da própria troca de Wi-Fi) passa: foi o
+   * cliente quem pediu na hora.
+   */
+  static optOutCategory(message) {
+    if (message.is_note) return null;
+    if (message.source === 'campaign') return message.billing ? 'billing' : 'marketing';
+    if (message.source === 'alert' && !message.billing) return 'service';
+    return null;
+  }
+
+  /**
+   * O cliente pediu para não receber isto DEPOIS de a mensagem entrar na fila?
+   * O pedido de parar vale na hora de sair, não só na de enfileirar: a régua e as
+   * campanhas esperam horas pelo ritmo e pelo limite diário, e "Reenviar falhas"
+   * devolve linhas velhas à fila.
+   */
+  static async optedOutNow(message) {
+    const category = this.optOutCategory(message);
+    if (!category) return false;
+    const conversation = await WaConversation.getById(message.conversation_id);
+    if (!conversation) return false;
+    return WaOptOut.isActive({ waPhone: conversation.wa_phone_e164, waLid: conversation.wa_lid, category });
+  }
+
+  /** A saída que o cliente pediu para não receber: `failed` terminal, nada enviado. */
+  static async blockOptedOut(message) {
+    await WaMessage.update(message.id, {
+      delivery_status: 'failed',
+      delivery_error: OPTED_OUT_TEXT,
+      next_attempt_at: null,
+      claimed_at: null
+    });
   }
 
   /** Marca a falha terminal de uma saída que a regra impediu. */
