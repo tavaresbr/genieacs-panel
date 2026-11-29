@@ -20,8 +20,8 @@ let panelUrl;
 let token;
 
 const modulos = () => call(`${panelUrl}/api/modules`, { headers: authHeaders(token) });
-const mudar = (code, body) => call(`${panelUrl}/api/modules/${code}`, {
-  method: 'PUT', headers: authHeaders(token), body
+const mudar = (code, body) => call(`${panelUrl}/api/modules`, {
+  method: 'PUT', headers: authHeaders(token), body: { code, ...body }
 });
 const mapa = () => call(`${panelUrl}/api/mapping-data/nodes`, { headers: authHeaders(token) });
 

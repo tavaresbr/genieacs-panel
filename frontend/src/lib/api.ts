@@ -8971,7 +8971,7 @@ export const modulesAPI = {
    */
   setEnabled: (code: string, enabled: boolean, force = false) =>
     apiClient.requestWithBody<{ modules: PanelModule[]; stopped: string[] }>(
-      'PUT', `/modules/${encodeURIComponent(code)}`, { enabled, force }
+      'PUT', '/modules', { code, enabled, force }
     )
 }
 

@@ -16,11 +16,11 @@ class ModuleController {
 
   static async setEnabled(req, res) {
     try {
-      const { enabled, force } = req.body ?? {};
+      const { code, enabled, force } = req.body ?? {};
       if (typeof enabled !== 'boolean') {
         return res.status(400).json(createErrorResponse(req.t('modules.enabledRequired')));
       }
-      const resultado = await ModuleService.setEnabled(req.params.code, enabled, { force: force === true });
+      const resultado = await ModuleService.setEnabled(code, enabled, { force: force === true });
       if (resultado.changed) {
         await AuditLog.fromRequest(req, {
           action: enabled ? AuditLog.ACTIONS.MODULE_ENABLED : AuditLog.ACTIONS.MODULE_DISABLED,
