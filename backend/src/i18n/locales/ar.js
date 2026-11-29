@@ -731,6 +731,7 @@ export default {
   'whatsapp.ai.error.unauthorized': 'رفض مزوّد الذكاء الاصطناعي مفتاح API',
   'whatsapp.ai.error.rateLimited': 'تم بلوغ حد استخدام الذكاء الاصطناعي؛ حاول لاحقًا',
   'whatsapp.ai.error.dailyLimit': "Daily AI call limit reached; the bot answers from the menu until tomorrow",
+  'whatsapp.ai.error.hourlyLimit': "Hourly AI call limit reached; the bot answers from the menu for a while",
   'whatsapp.ai.error.noBalance': 'لا يوجد رصيد أو باقة نشطة في حساب الذكاء الاصطناعي؛ أعد الشحن من موقع المزوّد',
   'whatsapp.ai.error.badResponse': 'أعاد الذكاء الاصطناعي ردًا غير صالح',
   'whatsapp.ai.error.unreachable': 'تعذّر الاتصال بالذكاء الاصطناعي',

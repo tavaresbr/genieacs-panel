@@ -3,6 +3,8 @@ import { deploymentIsShared } from './genieacsEgress.js';
 import { WaError } from './whatsappConfigService.js';
 import { AI_ADAPTERS, AI_PROVIDERS, AI_PROVIDER_OPENAI, aiProviderOrDefault } from './waAiAdapters.js';
 import WaAiUsageService, { TAREFAS_AUTOMATICAS } from './waAiUsageService.js';
+import { tomarVaga, LIMITE_POR_CONVERSA_HORA } from '../utils/wa/aiHourlyCap.js';
+import { currentTenantId } from '../config/tenantContext.js';
 
 /**
  * O cliente da IA do atendimento: uma API compatível com OpenAI
@@ -74,7 +76,7 @@ class WaAiClient {
    *
    * @returns {Promise<{content: string|null, toolCalls: {id: string, name: string, arguments: object}[], message: object, usage: {input: number, output: number, cacheRead: number, cacheWrite: number}|null}>}
    */
-  static async chat({ provider, baseUrl, apiKey, workspaceId = '', model, messages, tools = null, maxTokens = 600, task = 'outro' }) {
+  static async chat({ provider, baseUrl, apiKey, workspaceId = '', model, messages, tools = null, maxTokens = 600, task = 'outro', conversationId = null }) {
     if (!apiKey) throw erro('ai_key_required', 400);
     // Teto diário: só as tarefas automáticas (a conversa com o cliente, ler anexos,
     // classificar). O que um atendente pede pela tela nunca é barrado.
@@ -83,6 +85,10 @@ class WaAiClient {
       const { ai } = await WaBotConfigService.getConfig();
       const limite = Number(ai?.dailyCallLimit ?? 3000);
       if (limite > 0 && await WaAiUsageService.chamadasDeHoje(TAREFAS_AUTOMATICAS) >= limite) throw erro('ai_daily_limit', 429);
+      // Teto por hora (janela em memória): do provedor todo e de cada conversa.
+      const tenant = currentTenantId();
+      if (conversationId != null && !tomarVaga(`c:${tenant}:${conversationId}`, LIMITE_POR_CONVERSA_HORA)) throw erro('ai_hourly_limit', 429);
+      if (!tomarVaga(`t:${tenant}`, Number(ai?.hourlyCallLimit ?? 600))) throw erro('ai_hourly_limit', 429);
     }
     const id = aiProviderOrDefault(provider);
     const adapter = AI_ADAPTERS[id];

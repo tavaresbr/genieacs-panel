@@ -6653,6 +6653,8 @@ export interface BotAiConfig {
   lastError: { at: string; code: string; detail?: string | null } | null
   /** Teto de chamadas por dia nas tarefas automáticas; 0 = sem teto. */
   dailyCallLimit: number
+  /** Teto por hora (janela de 60 min), mesmas tarefas; 0 = sem teto. */
+  hourlyCallLimit: number
   /** Chamadas automáticas já feitas hoje. */
   callsToday: number
 }
@@ -6672,6 +6674,7 @@ export interface BotAiInput {
   persona?: string
   coverage?: Array<CoveragePlace | string>
   dailyCallLimit?: number
+  hourlyCallLimit?: number
   apiKey?: string
   workspaceId?: string
 }

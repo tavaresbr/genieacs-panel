@@ -641,7 +641,8 @@ class WaAiService {
           { role: 'user', content: fio.map((t) => `${t.role === 'user' ? 'Cliente' : 'Equipe'}: ${t.content}`).join('\n') }
         ],
         maxTokens: 200,
-        task: 'classificar'
+        task: 'classificar',
+        conversationId: conversation.id
       });
       const marca = lerClassificacao(content);
       if (!marca) return null;
@@ -931,7 +932,8 @@ class WaAiService {
           model: modeloDaTarefa(ai, tarefa),
           messages: mensagens,
           tools: disponiveis.map(ferramenta),
-          task: tarefa
+          task: tarefa,
+          conversationId: conversation?.id ?? null
         });
       } catch (error) {
         if (!efeitos.length) throw error;

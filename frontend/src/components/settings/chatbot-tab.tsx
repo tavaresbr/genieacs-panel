@@ -216,6 +216,7 @@ export function ChatbotTab() {
           instructions: config.ai.instructions,
           persona: config.ai.persona,
           dailyCallLimit: config.ai.dailyCallLimit,
+          hourlyCallLimit: config.ai.hourlyCallLimit,
           ...(aiKey.trim() ? { apiKey: aiKey.trim() } : aiKeyRemove ? { apiKey: '' } : {})
         }
       })
@@ -402,6 +403,21 @@ export function ChatbotTab() {
                     onChange={(event) => patchAi({ dailyCallLimit: Math.max(0, Math.min(100000, Math.trunc(Number(event.target.value) || 0))) })}
                   />
                   <p className="field-hint">{t('settings.chatbot.aiDailyLimitHint', { used: config.ai.callsToday })}</p>
+                </div>
+                <div>
+                  <label htmlFor="bot-ai-hourly-limit" className="field-label">{t('settings.chatbot.aiHourlyLimit')}</label>
+                  <input
+                    id="bot-ai-hourly-limit"
+                    className="modern-input w-full"
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    max={100000}
+                    step={1}
+                    value={config.ai.hourlyCallLimit}
+                    onChange={(event) => patchAi({ hourlyCallLimit: Math.max(0, Math.min(100000, Math.trunc(Number(event.target.value) || 0))) })}
+                  />
+                  <p className="field-hint">{t('settings.chatbot.aiHourlyLimitHint')}</p>
                 </div>
               </div>
               <div>

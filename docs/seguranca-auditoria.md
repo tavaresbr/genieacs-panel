@@ -230,6 +230,9 @@ Prova em `backend/test/push-notifications.test.js`.
 6. **Ligar `CSP_UPGRADE_INSECURE_REQUESTS=true`** no SaaS e em todo deploy atrás de TLS (SEC-08), e incluir a variável no `deploy/saas.env.example` na próxima revisão de deploy.
 7. **Aviso de "senha fora da regra" no login**, sem bloquear, para incentivar a troca das senhas antigas (seção 4.3).
 8. **Proxy:** não logar a query de `/api/whatsapp-webhook` (SEC-15).
+   - O painel já não loga a query (`requestLogger` corta em `?`) e os modelos em `deploy/proxy/` já têm `access_log off` nessa rota. Num nginx montado à mão, conferir com `sudo nginx -T 2>/dev/null | grep -n -B2 -A6 'whatsapp-webhook'` (deve aparecer `access_log off;`) e, depois, `sudo grep -c 'whatsapp-webhook?t=' /var/log/nginx/*access.log*` (deve dar 0; se der mais, o token foi para o log: gire-o em Configuração → WhatsApp e apague essas linhas).
+9. **Mídia recebida:** cota de disco por provedor (`WA_MEDIA_QUOTA_MB`, padrão 5120; 0 desliga) e no máximo 4 downloads de mídia ao mesmo tempo; acima da cota a mensagem entra sem o anexo.
+10. **IA:** teto por hora por provedor (`ai.hourlyCallLimit`, padrão 600) e por conversa (60/h) nas tarefas automáticas.
 
 ## 7. Como verificar
 

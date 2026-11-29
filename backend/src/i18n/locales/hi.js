@@ -732,6 +732,7 @@ export default {
   'whatsapp.ai.error.unauthorized': 'AI प्रदाता ने API कुंजी अस्वीकार कर दी',
   'whatsapp.ai.error.rateLimited': 'AI उपयोग सीमा पूरी हो गई; बाद में फिर कोशिश करें',
   'whatsapp.ai.error.dailyLimit': "Daily AI call limit reached; the bot answers from the menu until tomorrow",
+  'whatsapp.ai.error.hourlyLimit': "Hourly AI call limit reached; the bot answers from the menu for a while",
   'whatsapp.ai.error.noBalance': 'AI खाते में बैलेंस या सक्रिय पैकेज नहीं है; प्रदाता की साइट पर रिचार्ज करें',
   'whatsapp.ai.error.badResponse': 'AI ने अमान्य जवाब लौटाया',
   'whatsapp.ai.error.unreachable': 'AI से कनेक्ट नहीं हो सका',

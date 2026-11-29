@@ -111,7 +111,9 @@ function padroes() {
       coverage: [],
       // Teto de chamadas por dia nas tarefas automáticas (conversa, visão, classificação); 0 = sem teto.
       // Passou do teto, o bot responde pelo menu até o dia seguinte.
-      dailyCallLimit: 3000
+      dailyCallLimit: 3000,
+      // Teto por hora (janela deslizante), também só nas tarefas automáticas; 0 = sem teto.
+      hourlyCallLimit: 600
     }
   };
 }
@@ -173,6 +175,8 @@ function lerIa(raw, atual) {
   if (coverage === null) throw invalido('whatsapp.error.invalidBotConfig', 'invalid_bot_ai_coverage');
   const limite = raw.dailyCallLimit === undefined ? (atual.dailyCallLimit ?? 3000) : Number(raw.dailyCallLimit);
   if (!Number.isInteger(limite) || limite < 0 || limite > 100000) throw invalido('whatsapp.error.invalidBotConfig', 'invalid_bot_ai');
+  const limiteHora = raw.hourlyCallLimit === undefined ? (atual.hourlyCallLimit ?? 600) : Number(raw.hourlyCallLimit);
+  if (!Number.isInteger(limiteHora) || limiteHora < 0 || limiteHora > 100000) throw invalido('whatsapp.error.invalidBotConfig', 'invalid_bot_ai');
   const proximo = {
     enabled: raw.enabled === undefined ? atual.enabled : raw.enabled === true,
     suggest: raw.suggest === undefined ? atual.suggest : raw.suggest === true,
@@ -188,7 +192,8 @@ function lerIa(raw, atual) {
     vision,
     classify,
     coverage,
-    dailyCallLimit: limite
+    dailyCallLimit: limite,
+    hourlyCallLimit: limiteHora
   };
   // Ligar sem chave seria uma IA que falha a cada mensagem.
   if ((proximo.enabled || proximo.suggest) && !proximo.apiKey) {
