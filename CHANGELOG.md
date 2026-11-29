@@ -7,6 +7,26 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.73.0] - 2026-11-29
+
+### New
+
+- Busca por CPF na lista, sem expor o CPF (`ef3851f7`)
+- Foto em Minha conta e na Trilha de auditoria (`36b96117`)
+- Diálogo do painel no lugar do confirm() nas telas do provedor (`c910bf1b`)
+- E-mail de contato nas páginas estáticas de privacidade e termos (`a7ac4a60`)
+
+### Fixed
+
+- Remover um número apaga a mídia dele do disco (`525ae2c0`)
+
+### Maintenance
+
+- Política, termos e exclusão de dados para o WhatsApp oficial (Meta) (`dc93a49e`)
+- Consulta de contratos por CPF conta como tentativa e mascara o endereço; IA limita ferramentas por turno (`9477b497`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/da1ca8330bbb...f4977ee5ac94)
+
 ## [1.72.1] - 2026-11-29
 
 ### Maintenance

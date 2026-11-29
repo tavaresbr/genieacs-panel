@@ -1,22 +1,52 @@
 {
-  "version": "1.72.1",
-  "build": 1974,
-  "sourceCommit": "53c37a13dbee",
+  "version": "1.73.0",
+  "build": 1987,
+  "sourceCommit": "f4977ee5ac94",
   "releasedAt": "2026-11-29",
-  "basedOnTag": "v1.72.0",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/5622d1753346...53c37a13dbee",
+  "basedOnTag": "v1.72.1",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/da1ca8330bbb...f4977ee5ac94",
   "changes": [
     {
-      "shortHash": "bcd95592",
+      "shortHash": "ef3851f7",
       "date": "2026-11-29",
-      "title": "Não perturbe vale na hora de sair, SAIR do cliente não é desfeito, registro pós-envio repetido, reenvio só do que nunca saiu",
+      "title": "Busca por CPF na lista, sem expor o CPF",
+      "category": "New"
+    },
+    {
+      "shortHash": "36b96117",
+      "date": "2026-11-29",
+      "title": "Foto em Minha conta e na Trilha de auditoria",
+      "category": "New"
+    },
+    {
+      "shortHash": "c910bf1b",
+      "date": "2026-11-29",
+      "title": "Diálogo do painel no lugar do confirm() nas telas do provedor",
+      "category": "New"
+    },
+    {
+      "shortHash": "a7ac4a60",
+      "date": "2026-11-29",
+      "title": "E-mail de contato nas páginas estáticas de privacidade e termos",
+      "category": "New"
+    },
+    {
+      "shortHash": "dc93a49e",
+      "date": "2026-11-29",
+      "title": "Política, termos e exclusão de dados para o WhatsApp oficial (Meta)",
       "category": "Maintenance"
     },
     {
-      "shortHash": "dd56c725",
+      "shortHash": "9477b497",
       "date": "2026-11-29",
-      "title": "A falha semeada para o reenvio não tem external_id (só o que nunca saiu é reenviável)",
+      "title": "Consulta de contratos por CPF conta como tentativa e mascara o endereço; IA limita ferramentas por turno",
       "category": "Maintenance"
+    },
+    {
+      "shortHash": "525ae2c0",
+      "date": "2026-11-29",
+      "title": "Remover um número apaga a mídia dele do disco",
+      "category": "Fixed"
     }
   ]
 }
