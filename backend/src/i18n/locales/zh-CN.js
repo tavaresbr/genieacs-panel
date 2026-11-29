@@ -1591,6 +1591,7 @@ export default {
   'affiliate.sessionRequired': '请登录推广伙伴门户',
   'affiliate.sessionExpired': '您的推广伙伴会话已过期，请重新登录',
   'receipt.kind.addon': '附加组件（激活按比例计费）',
+  'modules.locked': 'Module locked: subscribe to it or ask for it to be included in your plan',
   'modules.retrieved': 'Modules loaded',
   'modules.retrieveFailed': 'Could not load the modules',
   'modules.changeFailed': 'Could not change the module',

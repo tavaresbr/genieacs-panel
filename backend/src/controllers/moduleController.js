@@ -7,7 +7,7 @@ import { createResponse, createErrorResponse } from '../utils/helpers.js';
 class ModuleController {
   static async list(req, res) {
     try {
-      return res.json(createResponse(req.t('modules.retrieved'), { modules: await ModuleService.list() }));
+      return res.json(createResponse(req.t('modules.retrieved'), await ModuleService.overview()));
     } catch (error) {
       console.error('List modules error:', error);
       return res.status(500).json(createErrorResponse(req.t('modules.retrieveFailed'), error.message));
@@ -31,7 +31,7 @@ class ModuleController {
       }
       return res.json(createResponse(
         req.t(enabled ? 'modules.enabled' : 'modules.disabledOk'),
-        { modules: await ModuleService.list(), stopped: resultado.stopped }
+        { ...(await ModuleService.overview()), stopped: resultado.stopped }
       ));
     } catch (error) {
       if (error.status) {

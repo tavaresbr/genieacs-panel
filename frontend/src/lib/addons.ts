@@ -1,6 +1,8 @@
 import type { AddonPayload, AddonView, TenantAddonOption } from '@/lib/api'
 import type { TranslationKey } from '@/lib/i18n'
 import { parseAmountToCents } from '@/lib/utils'
+import { formatMoney } from '@/lib/money'
+import type { TranslationVars } from '@/lib/i18n/dictionary'
 
 /**
  * As peças puras dos add-ons pagos (0127): o estado de um cartão da tela de
@@ -41,6 +43,29 @@ export function addonAction(state: AddonState): 'activate' | 'reactivate' | 'can
   if (state === 'cancelScheduled') return 'reactivate'
   if (state === 'active') return 'cancel'
   return null
+}
+
+/**
+ * A confirmação de ATIVAR um add-on: diz, antes do clique, o que sai na hora
+ * (a pró-rata do que falta do período) e o que passa a ser cobrado por ciclo.
+ * Compartilhada pela tela de Plano e pela aba Módulos de Configurações.
+ */
+export function addonActivateText(
+  t: (key: TranslationKey, vars?: TranslationVars) => string,
+  addon: { name: string; currency: string; cycleCents: number; proration: { amountCents: number; remainingDays: number } | null },
+  annual: boolean
+): string {
+  const recorrente = t(annual ? 'addons.confirm.recurringYear' : 'addons.confirm.recurringMonth', {
+    amount: formatMoney(addon.cycleCents, addon.currency)
+  })
+  if (addon.proration && addon.proration.amountCents > 0) {
+    return `${t('addons.confirm.activateNow', {
+      name: addon.name,
+      amount: formatMoney(addon.proration.amountCents, addon.currency),
+      days: addon.proration.remainingDays
+    })} ${recorrente}`
+  }
+  return `${t('addons.confirm.activate', { name: addon.name })} ${recorrente}`
 }
 
 /** Os códigos de recusa que a tela traduz; o resto mostra a frase do servidor. */

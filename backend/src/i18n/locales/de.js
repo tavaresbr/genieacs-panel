@@ -1592,6 +1592,7 @@ export default {
   'affiliate.sessionRequired': 'Melden Sie sich im Partnerportal an',
   'affiliate.sessionExpired': 'Ihre Partnersitzung ist abgelaufen; melden Sie sich erneut an',
   'receipt.kind.addon': 'Add-on (anteilige Aktivierung)',
+  'modules.locked': 'Module locked: subscribe to it or ask for it to be included in your plan',
   'modules.retrieved': 'Modules loaded',
   'modules.retrieveFailed': 'Could not load the modules',
   'modules.changeFailed': 'Could not change the module',

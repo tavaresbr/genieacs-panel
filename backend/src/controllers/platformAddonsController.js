@@ -1,5 +1,8 @@
 import Addon, { ADDON_KINDS, ADDON_LIMIT_RESOURCES, normalizeAddonCode } from '../models/Addon.js';
 import PlatformAudit from '../models/PlatformAudit.js';
+import Plan from '../models/Plan.js';
+import PlanModule from '../models/PlanModule.js';
+import { MODULES } from '../config/modules.js';
 import Tenant from '../models/Tenant.js';
 import AddonService, { presentAddon } from '../services/addonService.js';
 import { TranslatableError, translateError } from '../i18n/index.js';
@@ -265,6 +268,55 @@ class PlatformAddonsController {
     } catch (error) {
       console.error(`Add-on ${qual} error:`, error);
       return res.status(500).json(createErrorResponse('Failed to change the provider add-on', error.message));
+    }
+  }
+
+  /**
+   * A matriz plano × módulo (0156): quais módulos cada plano inclui, mais o
+   * add-on do catálogo que vende cada módulo avulso (por `feature`). Sem
+   * parâmetro de id na URL: o plano vai no corpo do PUT.
+   */
+  static async planModules(req, res) {
+    try {
+      const planos = await Plan.list();
+      const matriz = await PlanModule.matrix();
+      const catalogo = await Addon.list();
+      return res.json(createResponse('Plan modules loaded', {
+        modules: MODULES.map((m) => {
+          const addon = catalogo.find((a) => a.kind === 'feature' && a.feature === m.feature) ?? null;
+          return { code: m.code, feature: m.feature, addon: addon ? presentAddon(addon) : null };
+        }),
+        plans: planos.map((p) => ({
+          id: Number(p.id), code: p.code, name: p.name, active: Boolean(p.active),
+          modules: matriz[p.id] ?? []
+        }))
+      }));
+    } catch (error) {
+      console.error('Plan modules error:', error);
+      return res.status(500).json(createErrorResponse('Failed to load the plan modules', error.message));
+    }
+  }
+
+  static async setPlanModules(req, res) {
+    try {
+      const planId = Number(req.body?.planId);
+      if (!Number.isInteger(planId) || planId <= 0 || !Array.isArray(req.body?.modules)) {
+        return recusa(res, 'planId and modules are required', 'invalid_payload', 400);
+      }
+      const plano = await Plan.findById(planId);
+      if (!plano) return recusa(res, 'Plan not found', 'plan_not_found', 404);
+      const antes = await PlanModule.listForPlan(planId);
+      const depois = await PlanModule.replaceForPlan(planId, req.body.modules);
+      // O direito de cada provedor guarda o plano por quinze segundos: esquece.
+      AddonService.invalidateCatalog();
+      await PlatformAudit.fromRequest(req, {
+        action: PlatformAudit.ACTIONS.PLAN_MODULES_CHANGED,
+        detail: { plan: plano.code, before: antes.sort(), after: [...depois].sort() }
+      });
+      return res.json(createResponse('Plan modules saved', { planId, modules: depois }));
+    } catch (error) {
+      console.error('Set plan modules error:', error);
+      return res.status(500).json(createErrorResponse('Failed to save the plan modules', error.message));
     }
   }
 }

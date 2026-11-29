@@ -1,5 +1,7 @@
 import Addon, { ADDON_KINDS, ADDON_LIMIT_RESOURCES, normalizeAddonCode } from '../models/Addon.js';
 import TenantAddon from '../models/TenantAddon.js';
+import PlanModule from '../models/PlanModule.js';
+import { modulesForFeature } from '../config/modules.js';
 import Subscription from '../models/Subscription.js';
 import Plan from '../models/Plan.js';
 import Tenant from '../models/Tenant.js';
@@ -271,6 +273,14 @@ class AddonService {
     }
   }
 
+  /** Se o plano inclui algum módulo vendido pelo add-on de recurso `feature`. */
+  static async planIncludes(planId, feature) {
+    if (!planId) return false;
+    const codigos = new Set(modulesForFeature(feature));
+    if (!codigos.size) return false;
+    return (await PlanModule.listForPlan(planId)).some((code) => codigos.has(code));
+  }
+
   /**
    * Por que o provedor em escopo NÃO pode usar o recurso `feature` — ou nulo.
    * Ver o topo do arquivo: sem add-on `gated` no catálogo, nunca recusa.
@@ -287,6 +297,8 @@ class AddonService {
     // Isento de cobrança (o parceiro, a conta de demonstração): não há fatura
     // onde o add-on entraria, então a porta não o cobra dele.
     if (subscription?.billing_exempt_at) return null;
+    // O plano que INCLUI o módulo daquele recurso (0157) dá o recurso sem o add-on.
+    if (await this.planIncludes(subscription?.plan_id, feature)) return null;
     if (portas.some((addon) => addon.trial_access)) {
       if (subscription && SubscriptionService.effectiveStatus(subscription, now).status === 'trial') return null;
     }

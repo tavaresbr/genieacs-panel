@@ -7,12 +7,17 @@
  * `module_disabled`), mas NÃO apaga dado nenhum — ligar de novo volta tudo
  * como estava. O padrão é tudo ligado, então quem já usa não perde nada.
  *
+ * `feature` é a chave do add-on de recurso (`addons.feature`) que vende o módulo:
+ * é por ela que o plano e a contratação avulsa o alcançam. Messenger e Telegram
+ * vivem sob o mesmo add-on do WhatsApp (o atendimento é um só).
+ *
  * `dependsOn` são os módulos que este precisa: desligar um deles pede
  * confirmação, porque os dependentes param junto.
  */
 export const MODULES = Object.freeze([
   Object.freeze({
     code: 'whatsapp',
+    feature: 'whatsapp',
     icon: 'chat',
     settingsTab: 'whatsapp',
     permission: 'whatsapp.read',
@@ -20,6 +25,7 @@ export const MODULES = Object.freeze([
   }),
   Object.freeze({
     code: 'messenger',
+    feature: 'whatsapp',
     icon: 'chat',
     settingsTab: 'messenger',
     permission: 'whatsapp.read',
@@ -27,6 +33,7 @@ export const MODULES = Object.freeze([
   }),
   Object.freeze({
     code: 'telegram',
+    feature: 'whatsapp',
     icon: 'chat',
     settingsTab: 'telegram',
     permission: 'whatsapp.read',
@@ -34,6 +41,7 @@ export const MODULES = Object.freeze([
   }),
   Object.freeze({
     code: 'network-map',
+    feature: 'network-map',
     icon: 'map',
     settingsTab: null,
     permission: 'map.read',
@@ -41,12 +49,18 @@ export const MODULES = Object.freeze([
   }),
   Object.freeze({
     code: 'provisioning',
+    feature: 'provisioning',
     icon: 'settings',
     settingsTab: 'provisioning',
     permission: 'provisioning.read',
     dependsOn: Object.freeze([])
   })
 ]);
+
+/** Os módulos que dependem do mesmo add-on de recurso (`feature`). */
+export function modulesForFeature(feature) {
+  return MODULES.filter((m) => m.feature === feature).map((m) => m.code);
+}
 
 /** A chave em `settings` (por provedor) com os códigos DESLIGADOS, em JSON. */
 export const DISABLED_SETTING_KEY = 'modules.disabled';

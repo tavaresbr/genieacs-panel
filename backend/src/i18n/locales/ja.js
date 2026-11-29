@@ -1591,6 +1591,7 @@ export default {
   'affiliate.sessionRequired': 'アフィリエイトポータルにサインインしてください',
   'affiliate.sessionExpired': 'アフィリエイトのセッションが期限切れです。もう一度サインインしてください',
   'receipt.kind.addon': 'アドオン（有効化の日割り）',
+  'modules.locked': 'Module locked: subscribe to it or ask for it to be included in your plan',
   'modules.retrieved': 'Modules loaded',
   'modules.retrieveFailed': 'Could not load the modules',
   'modules.changeFailed': 'Could not change the module',

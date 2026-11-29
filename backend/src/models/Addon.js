@@ -1,5 +1,7 @@
 import { getDb, insertReturningId } from '../config/database.js';
 import { runUnscoped } from '../config/tenantContext.js';
+import PlanModule from './PlanModule.js';
+import { modulesForFeature } from '../config/modules.js';
 
 /**
  * O catálogo de add-ons pagos (0127) — ver `services/addonService.js`.
@@ -85,13 +87,22 @@ class Addon {
         .whereNot('tenants.kind', 'platform')
         .whereIn('subscriptions.status', ['trial', 'active', 'past_due'])
         .whereNull('subscriptions.billing_exempt_at')
-        .select('tenants.id as id', 'subscriptions.status as status');
+        .select('tenants.id as id', 'subscriptions.status as status', 'subscriptions.plan_id as plan_id');
       // tenant-scope-exempt: a prévia do console, acima dos provedores.
       const linhas = await db('tenant_addons').where({ status: 'active' })
         .where((q) => q.whereNull('cancel_at').orWhere('cancel_at', '>', now))
         .select('tenant_id', 'addon_id');
       return [tenants, linhas];
     });
+    // Os planos que INCLUEM um módulo daquele recurso (0156) não perdem nada.
+    const matriz = await PlanModule.matrix();
+    const planosPorRecurso = new Map();
+    for (const addon of deRecurso) {
+      const codigos = new Set(modulesForFeature(addon.feature));
+      planosPorRecurso.set(addon.feature, new Set(Object.entries(matriz)
+        .filter(([, lista]) => lista.some((code) => codigos.has(code)))
+        .map(([planId]) => Number(planId))));
+    }
     const recursoDoAddon = new Map((addons ?? []).map((addon) => [Number(addon.id), addon.kind === 'feature' ? addon.feature : null]));
     const temRecurso = new Map();
     for (const linha of vivas) {
@@ -103,7 +114,9 @@ class Addon {
     const saida = new Map();
     for (const addon of deRecurso) {
       const com = temRecurso.get(addon.feature) ?? new Set();
-      const perdem = provedores.filter((p) => !com.has(Number(p.id)) && !(addon.trial_access && p.status === 'trial'));
+      const doPlano = planosPorRecurso.get(addon.feature) ?? new Set();
+      const perdem = provedores.filter((p) => !com.has(Number(p.id))
+        && !doPlano.has(Number(p.plan_id)) && !(addon.trial_access && p.status === 'trial'));
       saida.set(Number(addon.id), new Set(perdem.map((p) => Number(p.id))).size);
     }
     return saida;

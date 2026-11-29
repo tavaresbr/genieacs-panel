@@ -3706,6 +3706,25 @@ const ADDON_TABLES = [
 ];
 
 /**
+ * Os módulos que cada plano INCLUI (0157) — ver `services/moduleService.js`.
+ *
+ * Da plataforma, como `plans` e `addons`: quem escreve é só o console. Uma
+ * linha por par plano × módulo; o `module_code` é a chave de
+ * `config/modules.js` e não tem tabela própria (a lista de módulos é do
+ * código). Apagar o plano leva as linhas junto.
+ */
+const planModulesTable = () => (t) => {
+  t.integer('plan_id').unsigned().notNullable()
+    .references('id').inTable('plans').onDelete('CASCADE');
+  t.string('module_code', 32).notNullable();
+  t.primary(['plan_id', 'module_code']);
+};
+
+const PLAN_MODULE_TABLES = [
+  ['plan_modules', planModulesTable]
+];
+
+/**
  * As sessões por aparelho (0129) — ver `models/RefreshToken.js`.
  *
  * Cada linha é UM refresh token já emitido; as rotações de um mesmo login
@@ -4404,6 +4423,7 @@ export const SCHEMA_TABLES = [
   ...ASAAS_IMPORT_TABLES,
   ...AFFILIATE_TABLES,
   ...ADDON_TABLES,
+  ...PLAN_MODULE_TABLES,
   ...STATUS_PAGE_TABLES,
   ...REFRESH_TOKEN_TABLES,
   ...PUSH_TABLES,
@@ -8721,6 +8741,20 @@ export const migrations = [
       if (!(await db.schema.hasTable('wa_messages'))) return;
       const missing = await missingColumns(db, 'wa_messages', WA_MESSAGE_BOT_CLAIM_COLUMNS);
       if (missing.length) await db.schema.alterTable('wa_messages', (t) => { for (const add of missing) add(t); });
+    }
+  },
+  {
+    /** Os módulos que cada plano inclui — ver `PLAN_MODULE_TABLES`. */
+    id: '0157_plan_modules',
+    async isApplied(db) {
+      if (!(await db.schema.hasTable('plans'))) return true;
+      return db.schema.hasTable('plan_modules');
+    },
+    async up(db) {
+      if (!(await db.schema.hasTable('plans'))) return;
+      for (const [name, builder] of PLAN_MODULE_TABLES) {
+        await createTableIfMissing(db, name, builder(db));
+      }
     }
   }
 ];
