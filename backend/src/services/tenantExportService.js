@@ -59,6 +59,24 @@ export function exportaColuna(nome) {
   return !SUFIXOS_OMITIDOS.some((sufixo) => nome.endsWith(sufixo));
 }
 
+/**
+ * Segredo dentro de um valor JSON: o filtro por coluna não o vê. A configuração
+ * do bot guarda a chave da IA (cifrada) em `ai.apiKey` dentro do valor de
+ * `app_state`; quem recebe o arquivo não precisa dela, e credencial exportada,
+ * ainda que cifrada, é hábito que a próxima coluna herda.
+ */
+export function semSegredoAninhado(tabela, linha) {
+  if (tabela !== 'app_state' || linha.key !== 'wa_bot_config' || typeof linha.value !== 'string') return linha;
+  try {
+    const config = JSON.parse(linha.value);
+    if (config?.ai && typeof config.ai === 'object') config.ai.apiKey = null;
+    return { ...linha, value: JSON.stringify(config) };
+  } catch {
+    // Valor que não é JSON válido não sai: melhor omitir do que arriscar o segredo.
+    return { ...linha, value: null };
+  }
+}
+
 class TenantExportService {
   /** A versão do formato. Muda quando a forma do arquivo muda, não o conteúdo. */
   static FORMAT_VERSION = 1;
@@ -118,7 +136,7 @@ class TenantExportService {
       const chave = await TenantExportService.colunaDeOrdem(tabela);
       const linhas = await getDb()(tabela).where({ tenant_id: tenantId }).orderBy(chave, 'asc');
       dados[tabela] = linhas.map((linha) => Object.fromEntries(
-        Object.entries(linha).filter(([coluna]) => exportaColuna(coluna))
+        Object.entries(semSegredoAninhado(tabela, linha)).filter(([coluna]) => exportaColuna(coluna))
       ));
       contagem[tabela] = dados[tabela].length;
     }

@@ -1,6 +1,6 @@
 import MessengerLinkTokenService from './messengerLinkTokenService.js';
 import WaMetaTemplateService from './waMetaTemplateService.js';
-import SgpService, { SgpError } from './sgpService.js';
+import SgpService, { SgpError, maskDocument } from './sgpService.js';
 import AsaasBillingSource, { isAsaasContract } from './asaasBillingSource.js';
 import InvoiceSourceService, { mergeOpenInvoices } from './invoiceSourceService.js';
 import BillingStatusService from './billingStatusService.js';
@@ -129,7 +129,9 @@ class WaBillingService {
       found.push({
         contract: subscriber.contract,
         clientName: subscriber.clientName,
-        document: subscriber.document,
+        // Mascarado: quem lista inadimplentes não precisa do CPF inteiro (o dossiê
+        // e `customers.secrets` são os caminhos para ele).
+        document: maskDocument(subscriber.document),
         phone: subscriber.phone,
         phoneSource: subscriber.phoneSource,
         deviceId: subscriber.deviceId,

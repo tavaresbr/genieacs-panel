@@ -258,7 +258,9 @@ async function historico(conversationId, limite = HISTORICO, { midia = false, do
     const content = m.attachment_type
       ? (texto ? `${legenda} ${texto}` : legenda)
       : texto;
-    const final = (i === ultimaDoCliente ? content : mascararSensivel(content)).slice(0, 2000);
+    // Fora da última fala do cliente, também sem links: o link da fatura leva o
+    // nome, o documento e o endereço do titular e não é para o provedor de IA.
+    const final = (i === ultimaDoCliente ? content : mascararSensivel(content).replace(/https?:\/\/\S+/gi, '[link]')).slice(0, 2000);
     const role = m.direction === 'in' ? 'user' : 'assistant';
     const arquivo = vistas.has(m.id) ? await lerMidia(m) : null; // eslint-disable-line no-await-in-loop -- poucas, em ordem
     if (arquivo) {
