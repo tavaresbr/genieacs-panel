@@ -15,7 +15,7 @@
  */
 
 /** Data da última revisão do CONTEÚDO. Muda à mão, a cada alteração do texto. */
-export const POLICY_UPDATED_AT = '2026-10-09'
+export const POLICY_UPDATED_AT = '2026-11-29'
 
 export type LeadField = {
   /** A chave que `publicAPI.createLead` envia, exatamente como em `landing.tsx`. */
@@ -101,9 +101,9 @@ export const RECIPIENTS: readonly Recipient[] = [
     why: 'mostrar o mapa da rede; é o navegador que pede as imagens, quando o mapa é aberto'
   },
   {
-    who: 'Meta (Facebook)',
-    what: 'no navegador de quem conecta o WhatsApp oficial, o script da Meta e a identidade do operador no cadastro integrado; no servidor, o identificador da conta WhatsApp Business',
-    why: 'conectar o WhatsApp oficial do provedor, apenas quando essa conexão é feita'
+    who: 'Meta (Facebook e WhatsApp)',
+    what: 'no navegador de quem conecta o WhatsApp oficial, o script da Meta e a identidade do operador no cadastro integrado (a janela de login é da Meta); no servidor, o código de uso único que a Meta devolve, os identificadores da conta WhatsApp Business e do número, e o acesso (token) usado em cada chamada, enviado em cabeçalho',
+    why: 'conectar o WhatsApp oficial do provedor, apenas quando essa conexão é feita (as mensagens em si são do provedor e estão descritas na seção 6)'
   },
   {
     who: 'Provedor de infraestrutura em nuvem onde o serviço é hospedado',

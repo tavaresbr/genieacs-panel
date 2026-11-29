@@ -41,6 +41,9 @@ provedor só vê "conectado". O caminho manual atual **continua** como alternati
 
 ### Fase 0 — Pré-requisitos na Meta (fora do código; bloqueia a Fase 2)
 
+> **Estado atual do app, URLs a cadastrar e pendências do App Review:** `whatsapp-meta-publicacao.md`
+> (consulta de 29/11/2026; política, termos e página de exclusão de dados já existem no frontend).
+
 - Decidir **app único da plataforma** (recomendado) vs app por provedor. O app único exige verificação
   da empresa + **Tech Provider** + `whatsapp_business_management` / `whatsapp_business_messaging` com
   Advanced Access. Sem isso o Embedded Signup só funciona para quem tem papel no app (modo dev).
