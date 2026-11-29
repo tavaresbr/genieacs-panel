@@ -7,6 +7,7 @@ import { TeiahReportModal } from '@/components/contacts/teiah-report-modal'
 import { riskBadge } from '@/lib/teiah'
 import { formatMoney } from '@/lib/money'
 import { useTeiahLimitOverride } from '@/components/contacts/use-teiah-limit'
+import { confirmDialog } from '@/components/ui/confirm-dialog'
 
 export interface TeiahAddressInput {
   zip: string
@@ -67,7 +68,7 @@ export function TeiahAddressCheck({ address, onResult, compact = false, title, t
   const run = async (fresh = false) => {
     // A paid call: asked first, unless the panel already has this address (then
     // the server answers from its 30-day memory and nothing is paid).
-    if (!window.confirm(t(fresh ? 'contacts.new.teiahAddress.refreshConfirm' : 'contacts.new.teiahAddress.confirm'))) return
+    if (!await confirmDialog(t(fresh ? 'contacts.new.teiahAddress.refreshConfirm' : 'contacts.new.teiahAddress.confirm'))) return
     setBusy(true)
     try {
       const body = {

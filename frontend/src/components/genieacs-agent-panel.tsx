@@ -18,6 +18,7 @@ import { Icon } from '@/components/ui/icon'
 import { useToast } from '@/components/ui/toast'
 import { useTranslation } from '@/contexts/language-context'
 import { copyToClipboard, formatRelativeTime } from '@/lib/utils'
+import { confirmDialog } from '@/components/ui/confirm-dialog'
 
 interface Props {
   /** Prefixo dos `id` dos campos: a tela do console tem um bloco por provedor aberto. */
@@ -160,7 +161,7 @@ export function GenieAcsAgentPanel({
   const gerar = async () => {
     // Só pergunta quando há um agente a derrubar: a primeira chave não
     // desconecta ninguém.
-    if (action === 'regenerate' && !window.confirm(t('genieacsAgent.regenerateConfirm'))) return
+    if (action === 'regenerate' && !await confirmDialog(t('genieacsAgent.regenerateConfirm'))) return
     setGenerating(true)
     try {
       const res = await generateToken()

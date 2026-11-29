@@ -6,6 +6,7 @@ import { useToast } from '@/components/ui/toast'
 import { useTranslation } from '@/contexts/language-context'
 import type { TranslationKey } from '@/lib/i18n'
 import { whatsappErrorMessage } from '@/components/whatsapp-connection'
+import { confirmDialog } from '@/components/ui/confirm-dialog'
 
 const KINDS: AiKnowledgeKind[] = ['vantagem', 'objecao', 'faq']
 const KIND_KEY: Record<AiKnowledgeKind, TranslationKey> = {
@@ -93,7 +94,7 @@ export function AiKnowledgePanel() {
   }
 
   const apagar = async (item: AiKnowledgeItem) => {
-    if (!window.confirm(t('settings.chatbot.kbDeleteConfirm', { name: item.title }))) return
+    if (!await confirmDialog(t('settings.chatbot.kbDeleteConfirm', { name: item.title }), { danger: true })) return
     const res = await whatsappAPI.deleteAiKnowledge(item.id)
     if (res.success) { toast.success(t('settings.chatbot.kbDeleted')); await carregar() }
     else toast.error(res.message || whatsappErrorMessage(t, res.code))
@@ -136,7 +137,7 @@ export function AiKnowledgePanel() {
   }
 
   const rejeitar = async (item: AiKnowledgeItem) => {
-    if (!window.confirm(t('settings.chatbot.sugRejectConfirm', { name: item.title }))) return
+    if (!await confirmDialog(t('settings.chatbot.sugRejectConfirm', { name: item.title }), { danger: true })) return
     const res = await whatsappAPI.deleteAiKnowledge(item.id)
     if (res.success) { toast.success(t('settings.chatbot.sugRejected')); await carregar() }
     else toast.error(res.message || whatsappErrorMessage(t, res.code))

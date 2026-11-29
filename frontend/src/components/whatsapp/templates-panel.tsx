@@ -23,6 +23,7 @@ import {
   type TemplateCategory,
   type TemplateFilter
 } from './template-filter'
+import { confirmDialog } from '@/components/ui/confirm-dialog'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // The variables the dispatcher knows how to fill.
@@ -318,7 +319,7 @@ export function TemplatesPanel() {
 
   const remove = useCallback(
     async (template: WhatsAppTemplate) => {
-      if (!window.confirm(t('whatsapp.templates.confirmDelete', { name: template.name }))) return
+      if (!await confirmDialog(t('whatsapp.templates.confirmDelete', { name: template.name }), { danger: true })) return
       setDeletingId(template.id)
       const res = await whatsappAPI.deleteTemplate(template.id)
       if (!alive.current) return

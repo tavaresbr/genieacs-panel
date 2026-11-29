@@ -57,19 +57,16 @@ test.describe('na tela de Plano do provedor', () => {
     await cartao.scrollIntoViewIfNeeded()
     await shot(page, 'addons-03-provider-preview')
 
-    const confirmacao = new Promise<string>((resolve) => {
-      page.once('dialog', (dialog) => {
-        resolve(dialog.message())
-        void dialog.accept()
-      })
-    })
+    // A confirmação é o diálogo do painel (e não o do navegador): a mensagem
+    // diz o valor da fatura, e confirmar ativa.
     await cartao.getByRole('button', { name: 'Ativar' }).click()
-    expect(await confirmacao).toMatch(/Ativar Relatórios avançados \(e2e\)\? Sai agora uma fatura de R\$\s?\d+,\d\d/)
+    await expect(page.getByTestId('confirm-dialog-message')).toHaveText(/Ativar Relatórios avançados \(e2e\)\? Sai agora uma fatura de R\$\s?\d+,\d\d/)
+    await page.getByTestId('confirm-dialog-confirm').click()
     await expect(cartao.getByText('Ativo', { exact: true })).toBeVisible()
     await shot(page, 'addons-04-provider-active')
 
-    page.once('dialog', (dialog) => { void dialog.accept() })
     await cartao.getByRole('button', { name: 'Cancelar na renovação' }).click()
+    await page.getByTestId('confirm-dialog-confirm').click()
     await expect(cartao.getByText('Cancela na renovação')).toBeVisible()
     await expect(cartao.getByText(/Ativo até \d{2}\/\d{2}\/\d{4}/)).toBeVisible()
     await expect(cartao.getByRole('button', { name: 'Manter add-on' })).toBeVisible()

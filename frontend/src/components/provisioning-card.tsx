@@ -9,6 +9,7 @@ import {
 import { Icon } from '@/components/ui/icon'
 import { useToast } from '@/components/ui/toast'
 import { useTranslation } from '@/contexts/language-context'
+import { confirmDialog } from '@/components/ui/confirm-dialog'
 
 interface Props {
   deviceId: string
@@ -51,7 +52,7 @@ export function ProvisioningCard({ deviceId }: Props) {
   }
 
   const provision = async () => {
-    if (!window.confirm(t('detail.provisioning.provisionConfirm'))) return
+    if (!await confirmDialog(t('detail.provisioning.provisionConfirm'))) return
     setBusy('provision')
     try {
       const res = await provisioningAPI.provision(deviceId)

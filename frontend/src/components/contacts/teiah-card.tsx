@@ -9,6 +9,7 @@ import { TeiahReportModal } from '@/components/contacts/teiah-report-modal'
 import { riskBadge } from '@/lib/teiah'
 import { TeiahAddressCheck } from '@/components/contacts/teiah-address-check'
 import { useTeiahLimitOverride } from '@/components/contacts/use-teiah-limit'
+import { confirmDialog } from '@/components/ui/confirm-dialog'
 
 function addressLine(address: { street?: string; number?: string; district?: string; city?: string; state?: string; zip?: string }) {
   const street = [address.street, address.number].filter(Boolean).join(', ')
@@ -50,7 +51,7 @@ export function TeiahCard({ profile, onProfile, onReload }: {
     // so asking again within that window needs an explicit yes.
     const asksAgain = teiah !== null
     if (asksAgain && teiah && Date.now() - Date.parse(teiah.consultedAt) < 30 * 86_400_000
-      && !window.confirm(t('contacts.profile.teiahRefreshConfirm', { date: formatDateTime(teiah.consultedAt) }))) return
+      && !await confirmDialog(t('contacts.profile.teiahRefreshConfirm', { date: formatDateTime(teiah.consultedAt) }))) return
     setBusy(true)
     try {
       const res = await limit.retry(

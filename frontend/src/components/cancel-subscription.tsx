@@ -15,6 +15,7 @@ import { useTranslation } from '@/contexts/language-context'
 import type { TranslationKey } from '@/lib/i18n'
 import { displayDate } from '@/lib/date-format'
 import { formatMoney } from '@/lib/money'
+import { confirmDialog } from '@/components/ui/confirm-dialog'
 
 /**
  * "Cancelar assinatura" na tela de Plano (0107): o motivo, depois as ofertas
@@ -157,7 +158,7 @@ export function CancelSubscription({
     const pergunta = quando
       ? t('plan.cancel.confirmScheduled', { date: displayDate(quando) ?? '—' })
       : t('plan.cancel.confirmNow')
-    if (!window.confirm(pergunta)) return
+    if (!await confirmDialog(pergunta)) return
     await executar(subscriptionAPI.confirmCancellation, t('plan.cancel.title'))
   }
 

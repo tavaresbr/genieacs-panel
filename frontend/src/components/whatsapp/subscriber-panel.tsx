@@ -16,6 +16,7 @@ import { formatBrPhone } from '@/lib/phone'
 import { formatDocument } from '@/lib/document'
 import { riskBadge } from '@/lib/teiah'
 import type { TranslationKey } from '@/lib/i18n'
+import { confirmDialog } from '@/components/ui/confirm-dialog'
 
 /**
  * The "SGP module" beside a WhatsApp thread.
@@ -248,7 +249,7 @@ export function SubscriberPanel({ conversationId, boundContract = null, onClose,
   // A conversa estava no cliente errado: o telefone no SGP não muda, só o
   // vínculo da conversa, e ele não volta sozinho.
   const unbind = async () => {
-    if (!window.confirm(t('whatsapp.sgp.unbindConfirm'))) return
+    if (!await confirmDialog(t('whatsapp.sgp.unbindConfirm'), { danger: true })) return
     setBusy('unbind')
     const request = ++requestRef.current
     try {
@@ -270,7 +271,7 @@ export function SubscriberPanel({ conversationId, boundContract = null, onClose,
 
   const unlock = async () => {
     if (!contract) return
-    if (!window.confirm(t('whatsapp.sgp.unlockConfirm', { contract }))) return
+    if (!await confirmDialog(t('whatsapp.sgp.unlockConfirm', { contract }))) return
     setBusy('unlock')
     try {
       const res = await whatsappAPI.subscriberUnlock(conversationId, contract)
@@ -334,7 +335,7 @@ export function SubscriberPanel({ conversationId, boundContract = null, onClose,
   const sendInvoice = async (invoice: SgpInvoice) => {
     if (!contract || invoice.id === null || invoice.id === undefined) return
     const count = 1 + (invoice.pix ? 1 : 0) + (invoice.digitableLine ? 1 : 0)
-    if (!window.confirm(t('whatsapp.sgp.sendInvoiceConfirm', {
+    if (!await confirmDialog(t('whatsapp.sgp.sendInvoiceConfirm', {
       amount: formatBrl(invoice.amount, intlLocale),
       due: formatSgpDate(invoice.dueDate, intlLocale),
       count
@@ -357,7 +358,7 @@ export function SubscriberPanel({ conversationId, boundContract = null, onClose,
 
   const savePhone = async () => {
     if (!contract) return
-    if (!window.confirm(t('whatsapp.sgp.savePhoneConfirm', { contract }))) return
+    if (!await confirmDialog(t('whatsapp.sgp.savePhoneConfirm', { contract }))) return
     setBusy('phone')
     const request = ++requestRef.current
     try {

@@ -10,6 +10,7 @@ import {
   firmwareMetaProblem,
   formatFileSize
 } from '@/lib/firmware'
+import { confirmDialog } from '@/components/ui/confirm-dialog'
 
 /**
  * Os firmwares do GenieACS, nas Configurações do provedor: a lista, o envio de
@@ -102,7 +103,7 @@ export function FirmwareFilesCard() {
   }
 
   const apagar = async (nome: string) => {
-    if (!window.confirm(t('settings.firmware.deleteConfirm', { name: nome }))) return
+    if (!await confirmDialog(t('settings.firmware.deleteConfirm', { name: nome }), { danger: true })) return
     setApagando(nome)
     try {
       const res = await devicesAPI.deleteFirmware(nome)

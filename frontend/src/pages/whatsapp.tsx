@@ -56,6 +56,7 @@ import { useLocation, useNavigate } from 'react-router'
 import { fillQuickReply, firstName, type QuickReply } from '@/lib/quick-replies'
 import { needsInvoice, type PickableTemplate } from '@/lib/template-picker'
 import { metaWindowFor } from '@/lib/wa-meta-window'
+import { confirmDialog } from '@/components/ui/confirm-dialog'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Polling
@@ -1513,7 +1514,7 @@ function RequeueFailedButton() {
   if (!can('whatsapp.send')) return null
 
   const requeueAll = async () => {
-    if (!window.confirm(t('whatsapp.outbox.requeueAllConfirm', { hours: REQUEUE_WINDOW_HOURS }))) return
+    if (!await confirmDialog(t('whatsapp.outbox.requeueAllConfirm', { hours: REQUEUE_WINDOW_HOURS }), { danger: true })) return
     setRequeuing(true)
     try {
       const res = await whatsappAPI.requeueFailed(REQUEUE_WINDOW_HOURS)

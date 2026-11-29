@@ -8,6 +8,7 @@ import { useToast } from '@/components/ui/toast'
 import { Icon } from '@/components/ui/icon'
 import { whatsappErrorMessage } from '@/components/whatsapp-connection'
 import type { TranslationKey } from '@/lib/i18n'
+import { confirmDialog } from '@/components/ui/confirm-dialog'
 
 const SOURCE_LABEL: Record<WhatsAppMarketingOptOut['source'], TranslationKey> = {
   keyword: 'whatsapp.marketingOptOut.sourceKeyword',
@@ -35,7 +36,7 @@ export function MarketingOptOutControl({ conversation, onChange }: {
   const hasAddress = Boolean(conversation.waPhoneE164 || conversation.waLid)
 
   const toggle = async (next: boolean) => {
-    if (!next && !window.confirm(t('whatsapp.marketingOptOut.confirmClear'))) return
+    if (!next && !await confirmDialog(t('whatsapp.marketingOptOut.confirmClear'), { danger: true })) return
     setSaving(true)
     try {
       const res = next

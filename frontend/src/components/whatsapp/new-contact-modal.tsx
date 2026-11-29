@@ -12,6 +12,7 @@ import { useToast } from '@/components/ui/toast'
 import { useTranslation } from '@/contexts/language-context'
 import { useAuth } from '@/contexts/auth-context'
 import type { TranslationKey } from '@/lib/i18n/dictionary'
+import { confirmDialog } from '@/components/ui/confirm-dialog'
 
 type AddressField = 'zip' | 'street' | 'number' | 'complement' | 'district' | 'city' | 'state' | 'reference'
 
@@ -226,7 +227,7 @@ export function NewContactModal({ onClose, initial }: { onClose: () => void; ini
 
   const runLookup = async (fresh = false) => {
     // A new consultation is a paid call; ask first when the panel already holds one.
-    if (fresh && !window.confirm(t('contacts.new.teiahRefreshConfirm', { date: lookup?.teiahConsultedAt ? formatDateTime(lookup.teiahConsultedAt) : '' }))) return
+    if (fresh && !await confirmDialog(t('contacts.new.teiahRefreshConfirm', { date: lookup?.teiahConsultedAt ? formatDateTime(lookup.teiahConsultedAt) : '' }))) return
     setLooking(true)
     setLookupError(null)
     setLookup(null)
@@ -293,7 +294,7 @@ export function NewContactModal({ onClose, initial }: { onClose: () => void; ini
   const save = async () => {
     const sendsToSgp = toPreRegister || toSgp
     const riskAcknowledged = sendsToSgp && riskText.length > 0
-    if (riskAcknowledged && !window.confirm(t('contacts.new.riskConfirm', { reasons: riskText.join('\n') }))) return
+    if (riskAcknowledged && !await confirmDialog(t('contacts.new.riskConfirm', { reasons: riskText.join('\n') }))) return
     setSaving(true)
     const address = {
       street: form.street.trim(),

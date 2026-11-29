@@ -7,6 +7,7 @@ import { Icon } from '@/components/ui/icon'
 import { useAuth } from '@/contexts/auth-context'
 import { useTranslation } from '@/contexts/language-context'
 import { useVisibleInterval } from '@/lib/visible-interval'
+import { confirmDialog } from '@/components/ui/confirm-dialog'
 
 /** De quanto em quanto tempo a lista é relida: a varredura dos alertas roda a cada poucos minutos. */
 const POLL_MS = 60_000
@@ -27,7 +28,7 @@ function Incidente({ incident, onChange }: { incident: OutageIncident; onChange:
   const pendentes = Math.max(0, incident.withPhone - incident.notified)
 
   const avisar = async () => {
-    if (!window.confirm(t('outage.confirmNotify', { count: pendentes }))) return
+    if (!await confirmDialog(t('outage.confirmNotify', { count: pendentes }), { danger: true })) return
     setBusy(true)
     try {
       const res = await outagesAPI.notify(incident.id, { eta: eta.trim(), body: body.trim() })
@@ -44,7 +45,7 @@ function Incidente({ incident, onChange }: { incident: OutageIncident; onChange:
   }
 
   const encerrar = async () => {
-    if (!window.confirm(t('outage.confirmResolve'))) return
+    if (!await confirmDialog(t('outage.confirmResolve'), { danger: true })) return
     setBusy(true)
     try {
       const res = await outagesAPI.resolve(incident.id)

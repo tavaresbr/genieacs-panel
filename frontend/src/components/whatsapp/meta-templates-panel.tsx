@@ -16,6 +16,7 @@ import { useTranslation } from '@/contexts/language-context'
 import { whatsappErrorMessage } from '@/components/whatsapp-connection'
 import { MetaTemplateCreateForm, draftFromTemplate } from '@/components/whatsapp/meta-template-create'
 import { formatRelativeTime } from '@/lib/utils'
+import { confirmDialog } from '@/components/ui/confirm-dialog'
 
 const NOTICE_KEYS: MetaNoticeKey[] = ['maintenance', 'outage', 'alert']
 
@@ -199,13 +200,13 @@ export function MetaTemplatesPanel({ onSynced }: { onSynced?: () => void }) {
    */
   const deleteTemplate = async (m: WhatsAppMetaTemplate) => {
     if (!accountId) return
-    if (!window.confirm(t('whatsapp.metaTemplates.deleteConfirm', { name: m.name, language: m.language }))) return
+    if (!await confirmDialog(t('whatsapp.metaTemplates.deleteConfirm', { name: m.name, language: m.language }), { danger: true })) return
     setDeletingId(m.id)
     try {
       let res = await whatsappAPI.deleteMetaTemplate(accountId, m.id)
       if (!res.success && res.code === 'meta_template_in_use' && res.metaLinks?.length) {
         const list = res.metaLinks.map((l) => `• ${describeLink(l)}`).join('\n')
-        if (!window.confirm(t('whatsapp.metaTemplates.deleteInUse', { count: res.metaLinks.length, list }))) return
+        if (!await confirmDialog(t('whatsapp.metaTemplates.deleteInUse', { count: res.metaLinks.length, list }), { danger: true })) return
         res = await whatsappAPI.deleteMetaTemplate(accountId, m.id, { unlink: true })
       }
       if (!res.success) {

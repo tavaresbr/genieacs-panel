@@ -10,6 +10,7 @@ import { displayDate } from '@/lib/date-format'
 import {
   ADDON_REFUSAL_KEYS, ADDON_STATE_KEYS, addonAction, addonState, addonStateBadge
 } from '@/lib/addons'
+import { confirmDialog } from '@/components/ui/confirm-dialog'
 
 /**
  * Os add-ons pagos na tela de Plano (0127): um cartão por add-on, com o
@@ -73,7 +74,7 @@ export function AddonsCard({ canWrite, onChanged }: { canWrite: boolean; onChang
   }
 
   const agir = async (addon: TenantAddonOption, acao: 'activate' | 'reactivate' | 'cancel') => {
-    if (!window.confirm(confirmacao(addon, acao))) return
+    if (!await confirmDialog(confirmacao(addon, acao))) return
     setMexendo(addon.code)
     try {
       const res = acao === 'cancel' ? await addonsAPI.cancel(addon.code) : await addonsAPI.activate(addon.code)

@@ -9,6 +9,7 @@ import { Icon } from '@/components/ui/icon'
 import { whatsappErrorMessage } from '@/components/whatsapp-connection'
 import { WA_ACCOUNT_COLORS, WA_ACCOUNT_COLOR_LABEL } from '@/lib/wa-account-color'
 import { TAG_NAME_MAX, cleanTagName, nextTagColor, tagClass, tagNameProblem } from '@/lib/wa-tags'
+import { confirmDialog } from '@/components/ui/confirm-dialog'
 
 /** Uma etiqueta, na cor dela — sempre com o nome, porque cor sozinha não basta. */
 export function TagChip({ tag }: { tag: Pick<WhatsAppTag, 'name' | 'color'> }) {
@@ -214,7 +215,7 @@ export function TagsManager() {
   }
 
   const excluir = async (tag: WhatsAppTag) => {
-    if (!window.confirm(t('whatsapp.tags.deleteConfirm', { name: tag.name }))) return
+    if (!await confirmDialog(t('whatsapp.tags.deleteConfirm', { name: tag.name }), { danger: true })) return
     const res = await whatsappAPI.deleteTag(tag.id)
     if (res.success) setTags((atual) => (atual ?? []).filter((x) => x.id !== tag.id))
     else toast.error(whatsappErrorMessage(t, res.code))

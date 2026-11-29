@@ -4,6 +4,7 @@ import Sidebar from '@/components/sidebar'
 import { ThemeProvider } from '@/contexts/theme-context'
 import { AuthProvider, useAuth } from '@/contexts/auth-context'
 import { ToastProvider, useToast } from '@/components/ui/toast'
+import { ConfirmHost } from '@/components/ui/confirm-dialog'
 import { LoadingProvider, RouteChangeLoader } from '@/components/ui/loading'
 import { BrandMark } from '@/components/brand-mark'
 import { LanguageProvider, useTranslation } from '@/contexts/language-context'
@@ -509,6 +510,8 @@ export default function App() {
               <RouteChangeLoader />
               <ToastSessionReset />
               <AppRoutes />
+              {/* O "tem certeza?" do painel: um host só, para qualquer tela chamar `confirmDialog`. */}
+              <ConfirmHost />
             </ToastProvider>
           </LoadingProvider>
         </ThemeProvider>

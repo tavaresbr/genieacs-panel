@@ -27,6 +27,7 @@ import { filterInvoicesByStatus, parseInvoiceStatusFilter, type InvoiceStatusFil
 import { useTranslation } from '@/contexts/language-context'
 import type { TranslationKey } from '@/lib/i18n'
 import { RX_BAND_STYLE, rxBand } from '@/lib/rx-signal'
+import { confirmDialog } from '@/components/ui/confirm-dialog'
 
 /* Linha rótulo/valor dos cartões: no celular o valor (ID, série, usuário
    PPPoE) quebra dentro da coluna em vez de empurrar a página para o lado. */
@@ -1060,7 +1061,7 @@ export default function DeviceDetailPage() {
   }
 
   const handleSgpUnlink = async () => {
-    if (!confirm(t('detail.sgp.unlinkConfirm'))) return
+    if (!await confirmDialog(t('detail.sgp.unlinkConfirm'), { danger: true })) return
     const res = await sgpAPI.unlinkDevice(deviceId)
     if (!res.success) {
       toast.error(res.message || t('detail.sgp.unlinkFailed'))
@@ -1073,7 +1074,7 @@ export default function DeviceDetailPage() {
   }
 
   const handleSgpUnlock = async () => {
-    if (!confirm(t('detail.sgp.unlockConfirm'))) return
+    if (!await confirmDialog(t('detail.sgp.unlockConfirm'))) return
     setSgpUnlocking(true)
     try {
       const res = await sgpAPI.requestTrustUnlock(deviceId)
@@ -1173,7 +1174,7 @@ export default function DeviceDetailPage() {
   }
 
   const handleResetPortalPassword = async () => {
-    if (!window.confirm(t('detail.portalPassword.confirmReset'))) {
+    if (!await confirmDialog(t('detail.portalPassword.confirmReset'), { danger: true })) {
       return
     }
     setPortalPasswordBusy(true)
@@ -1225,7 +1226,7 @@ export default function DeviceDetailPage() {
   }, [fetchDeviceDetails]);
 
   const handleReboot = async () => {
-    if (!window.confirm(t('detail.rebootConfirm', { device: device?._id || deviceId }))) {
+    if (!await confirmDialog(t('detail.rebootConfirm', { device: device?._id || deviceId }))) {
       return
     }
     setRebooting(true)

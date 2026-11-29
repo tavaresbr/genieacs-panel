@@ -12,6 +12,7 @@ import { getActiveLocale, isCustomerSessionCode, translate } from '@/lib/i18n'
 import { billingFailure } from '@/lib/portal-billing'
 import { setActiveDateFormat } from '@/lib/date-format'
 import { useVisibleInterval } from '@/lib/visible-interval'
+import { confirmDialog } from '@/components/ui/confirm-dialog'
 
 type PortalOverview = {
   customerId: string
@@ -271,7 +272,7 @@ export default function CustomerPortal() {
   }, [t])
 
   const requestTrustUnlock = async () => {
-    if (!confirm(t('portal.billing.trustUnlockConfirm'))) return
+    if (!await confirmDialog(t('portal.billing.trustUnlockConfirm'))) return
     setUnlockPending(true)
     setBillingFeedback(null)
     try {

@@ -10,6 +10,7 @@ import type { TranslationKey } from '@/lib/i18n'
 import { useAuth } from '@/contexts/auth-context'
 import { CampaignForm, STATE_LABEL, canEditCampaign } from './campaign-form'
 import { CampaignDetail } from './campaign-detail'
+import { confirmDialog } from '@/components/ui/confirm-dialog'
 
 /**
  * The campaigns list.
@@ -174,12 +175,12 @@ export function CampaignsPanel() {
     // The two that cannot be taken back ask first, by name. Pausing is
     // reversible and does not: a confirmation on every button teaches the
     // operator to click through the one that matters.
-    if (status === 'running' && !window.confirm(
+    if (status === 'running' && !await confirmDialog(
       t('whatsapp.broadcast.confirmStart', { title: broadcast.title, count: broadcast.totalCount })
     )) return
-    if (status === 'canceled' && !window.confirm(
+    if (status === 'canceled' && !await confirmDialog(
       t('whatsapp.broadcast.confirmCancel', { title: broadcast.title })
-    )) return
+    , { danger: true })) return
 
     setBusyId(broadcast.id)
     try {

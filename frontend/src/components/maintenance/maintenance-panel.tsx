@@ -13,6 +13,7 @@ import { Icon } from '@/components/ui/icon'
 import { useAuth } from '@/contexts/auth-context'
 import { useTranslation } from '@/contexts/language-context'
 import { useVisibleInterval } from '@/lib/visible-interval'
+import { confirmDialog } from '@/components/ui/confirm-dialog'
 
 /** A lista é relida de minuto em minuto: é a cadência do agendador que avisa. */
 const POLL_MS = 60_000
@@ -204,7 +205,7 @@ function Janela({ item, agora, onChange }: { item: MaintenanceWindow; agora: num
   const pendentes = Math.max(0, item.withPhone - item.notified)
 
   const executar = async (confirmacao: string, fazer: () => Promise<{ success: boolean; message?: string }>, ok?: string) => {
-    if (!window.confirm(confirmacao)) return
+    if (!await confirmDialog(confirmacao)) return
     setBusy(true)
     try {
       const res = await fazer()

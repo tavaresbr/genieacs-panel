@@ -6,6 +6,7 @@ import { telegramChatAPI, type TelegramChatBot, type TelegramNoticeKind, type Te
 import { telegramChatErrorKey } from '@/lib/telegram-chat'
 import { useToast } from '@/components/ui/toast'
 import { useTranslation } from '@/contexts/language-context'
+import { confirmDialog } from '@/components/ui/confirm-dialog'
 
 /**
  * O bot do Telegram dos CLIENTES: outro bot que o da equipe (um token tem um
@@ -115,7 +116,7 @@ export function TelegramCustomerBotPanel() {
             className="text-xs font-semibold text-primary hover:underline max-sm:min-h-10"
             disabled={busy}
             onClick={() => {
-              if (window.confirm(t('telegramChat.bot.removeConfirm'))) void run(telegramChatAPI.disconnect)
+              void confirmDialog(t('telegramChat.bot.removeConfirm'), { danger: true }).then((ok) => { if (ok) void run(telegramChatAPI.disconnect) })
             }}
           >
             {t('telegramChat.bot.remove')}

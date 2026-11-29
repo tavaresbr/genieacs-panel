@@ -25,6 +25,7 @@ import {
   accountColor,
   type WaAccountColor
 } from '@/lib/wa-account-color'
+import { confirmDialog } from '@/components/ui/confirm-dialog'
 
 const PURPOSES: WhatsAppPurpose[] = ['general', 'billing', 'support', 'sales', 'alerts']
 
@@ -901,7 +902,7 @@ export function WhatsAppConnection({ config, compact = false }: Props) {
 
   const removeAccount = useCallback(async (account: WhatsAppAccount) => {
     const title = account.label || account.phoneE164 || account.name
-    if (!window.confirm(`${t('whatsapp.actions.delete')} — ${title}`)) return
+    if (!await confirmDialog(`${t('whatsapp.actions.delete')} — ${title}`, { danger: true })) return
     setBusyId(account.id)
     try {
       const res = await whatsappAPI.deleteAccount(account.id)

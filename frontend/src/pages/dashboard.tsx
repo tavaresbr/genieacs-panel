@@ -17,6 +17,7 @@ import { DeviceSwapsCard } from '@/components/device-swaps-card'
 import { OnboardingChecklist } from '@/components/onboarding-checklist'
 import { OutagePanel } from '@/components/outages/outage-panel'
 import { MaintenancePanel } from '@/components/maintenance/maintenance-panel'
+import { confirmDialog } from '@/components/ui/confirm-dialog'
 
 interface Fault {
   id: string
@@ -319,7 +320,7 @@ function DashboardView({ owner }: { owner: string | null }) {
       code: fault.code,
       device: fault.deviceId || t('dashboard.faults.unknownDevice'),
     })
-    if (!window.confirm(confirmMessage)) return
+    if (!await confirmDialog(confirmMessage)) return
     try {
       setClearingFault(fault.id)
       const response = await devicesAPI.clearFault(fault.id)
