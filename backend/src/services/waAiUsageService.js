@@ -5,7 +5,22 @@ export const TAREFAS_DA_IA = Object.freeze([
   'conversa', 'sugestao', 'rascunho', 'resumo', 'reescrever', 'classificar', 'visao', 'teste', 'outro'
 ]);
 
-const hoje = () => new Date().toISOString().slice(0, 10);
+/** As tarefas feitas sozinhas, sem um atendente pedindo: são as que o teto diário segura. */
+export const TAREFAS_AUTOMATICAS = Object.freeze(['conversa', 'visao', 'classificar']);
+
+/**
+ * O fuso em que o "dia" do consumo vira. O provedor é brasileiro: com o dia em
+ * UTC o teto diário zeraria às 21h. `WA_AI_USAGE_TZ` troca (fuso IANA válido).
+ */
+const FUSO = (() => {
+  const tz = process.env.WA_AI_USAGE_TZ || 'America/Sao_Paulo';
+  try { new Intl.DateTimeFormat('en-US', { timeZone: tz }); return tz; } catch { return 'America/Sao_Paulo'; }
+})();
+const formato = new Intl.DateTimeFormat('en-CA', { timeZone: FUSO, year: 'numeric', month: '2-digit', day: '2-digit' });
+
+/** `AAAA-MM-DD` de uma data, no fuso do consumo. */
+export const diaDe = (data = new Date()) => formato.format(data);
+const hoje = () => diaDe();
 
 /**
  * O consumo da IA do WhatsApp: contadores por dia, tarefa e modelo (chamadas e
@@ -42,9 +57,17 @@ class WaAiUsageService {
     }
   }
 
+  /** Quantas chamadas a IA fez hoje; `tarefas` limita a certas tarefas (padrão: todas). */
+  static async chamadasDeHoje(tarefas = null) {
+    const consulta = tdb('wa_ai_usage').where({ day: hoje() });
+    if (Array.isArray(tarefas)) consulta.whereIn('task', tarefas);
+    const [linha] = await consulta.sum({ total: 'calls' });
+    return Number(linha?.total || 0);
+  }
+
   /** O consumo dos últimos `dias` dias, por tarefa, com a parcela lida do cache. */
   static async resumo({ days = 30 } = {}) {
-    const desde = new Date(Date.now() - days * 24 * 3600_000).toISOString().slice(0, 10);
+    const desde = diaDe(new Date(Date.now() - days * 24 * 3600_000));
     const linhas = await tdb('wa_ai_usage').where('day', '>=', desde).select('task', 'model', 'calls', 'input_tokens', 'output_tokens', 'cache_read_tokens', 'cache_write_tokens');
     const porTarefa = new Map();
     for (const l of linhas) {
