@@ -1587,6 +1587,7 @@ export default {
   'affiliate.sessionRequired': 'Connectez-vous au portail affilié',
   'affiliate.sessionExpired': 'Votre session affilié a expiré ; reconnectez-vous',
   'receipt.kind.addon': 'Module complémentaire (prorata d\'activation)',
+  'modules.locked': 'Module locked: subscribe to it or ask for it to be included in your plan',
   'modules.retrieved': 'Modules loaded',
   'modules.retrieveFailed': 'Could not load the modules',
   'modules.changeFailed': 'Could not change the module',

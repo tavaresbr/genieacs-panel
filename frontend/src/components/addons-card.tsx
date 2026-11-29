@@ -8,7 +8,7 @@ import { useTranslation } from '@/contexts/language-context'
 import { formatMoney } from '@/lib/money'
 import { displayDate } from '@/lib/date-format'
 import {
-  ADDON_REFUSAL_KEYS, ADDON_STATE_KEYS, addonAction, addonState, addonStateBadge
+  ADDON_REFUSAL_KEYS, ADDON_STATE_KEYS, addonActivateText, addonAction, addonState, addonStateBadge
 } from '@/lib/addons'
 import { confirmDialog } from '@/components/ui/confirm-dialog'
 
@@ -54,7 +54,6 @@ export function AddonsCard({ canWrite, onChanged }: { canWrite: boolean; onChang
   const anual = dados.billingCycle === 'annual'
 
   const confirmacao = (addon: TenantAddonOption, acao: 'activate' | 'reactivate' | 'cancel') => {
-    const preco = formatMoney(addon.cycleCents, addon.currency)
     if (acao === 'cancel') {
       const fim = addon.subscription?.cancelAt ?? null
       return fim
@@ -62,15 +61,7 @@ export function AddonsCard({ canWrite, onChanged }: { canWrite: boolean; onChang
         : t('addons.confirm.cancelAtRenewal', { name: addon.name })
     }
     if (acao === 'reactivate') return t('addons.confirm.reactivate', { name: addon.name })
-    const recorrente = t(anual ? 'addons.confirm.recurringYear' : 'addons.confirm.recurringMonth', { amount: preco })
-    if (addon.proration && addon.proration.amountCents > 0) {
-      return `${t('addons.confirm.activateNow', {
-        name: addon.name,
-        amount: formatMoney(addon.proration.amountCents, addon.currency),
-        days: addon.proration.remainingDays
-      })} ${recorrente}`
-    }
-    return `${t('addons.confirm.activate', { name: addon.name })} ${recorrente}`
+    return addonActivateText(t, addon, anual)
   }
 
   const agir = async (addon: TenantAddonOption, acao: 'activate' | 'reactivate' | 'cancel') => {

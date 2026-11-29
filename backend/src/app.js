@@ -418,6 +418,8 @@ app.use('/api/modules', moduleRoutes);
 app.use('/api/vendor-management', vendorRoutes);
 // Módulos que o provedor pode desligar (Configurações > Módulos): ver `middleware/moduleGate.js`.
 app.use('/api/mapping-data', requireModule('network-map'));
+app.use('/api/mapping-data', requireAddon('network-map'));
+app.use('/api/map-settings', requireAddon('network-map'));
 app.use('/api/map-settings', requireModule('network-map'));
 app.use('/api/mapping-data', mappingRoutes);
 app.use('/api/map-settings', mapSettingsRoutes);
@@ -500,6 +502,7 @@ app.use('/api/whatsapp', whatsappBillingRoutes);
 app.use('/api/whatsapp', whatsappSalesPlanRoutes);
 app.use('/api/whatsapp', whatsappAiKnowledgeRoutes);
 app.use('/api/provisioning', requireModule('provisioning'));
+app.use('/api/provisioning', requireAddon('provisioning'));
 app.use('/api/provisioning', provisioningRoutes);
 // As notificações push do app do provedor (0130): só a pessoa logada.
 app.use('/api/push', pushRoutes);

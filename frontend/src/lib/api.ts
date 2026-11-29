@@ -8970,22 +8970,58 @@ export interface PanelModule {
   dependsOn: string[]
   /** O interruptor do provedor. */
   switchedOn: boolean
-  /** Ligado de fato: o interruptor E as dependências. */
+  /** Ligado de fato: o interruptor, as dependências e o módulo não estar travado. */
   enabled: boolean
-  source: 'included'
+  /** O recurso exige add-on, o plano não o inclui e o provedor não o tem. */
+  locked: boolean
+  /** De onde vem o acesso: plano (ou livre), contratado avulso, liberado pelo console, ou travado. */
+  source: 'included' | 'addon' | 'free' | 'locked'
+  /** O add-on que vende o módulo avulso, quando o catálogo tem um. */
+  addon: {
+    code: string
+    name: string
+    currency: string
+    cycleCents: number
+    available: boolean
+    proration: { amountCents: number; remainingDays: number; skipped?: string } | null
+    subscription: { free: boolean; cancelAt: string | null } | null
+  } | null
+}
+
+export interface ModulesOverview {
+  modules: PanelModule[]
+  plan: { name: string } | null
+  billingCycle: BillingCycle
+  /** O que os módulos contratados avulso somam por ciclo. */
+  addonsCents: number
+}
+
+/** A matriz plano × módulo do console. */
+export interface PlanModulesMatrix {
+  modules: Array<{ code: string; feature: string; addon: AddonView | null }>
+  plans: Array<{ id: number; code: string; name: string; active: boolean; modules: string[] }>
 }
 
 export const modulesAPI = {
-  list: () => apiClient.get<{ modules: PanelModule[] }>('/modules'),
+  list: () => apiClient.get<ModulesOverview>('/modules'),
 
   /**
    * Liga ou desliga. 409 `has_dependents` (com `data.dependents`) quando outros
    * módulos param junto: repita com `force: true` depois de confirmar.
    */
   setEnabled: (code: string, enabled: boolean, force = false) =>
-    apiClient.requestWithBody<{ modules: PanelModule[]; stopped: string[] }>(
+    apiClient.requestWithBody<ModulesOverview & { stopped: string[] }>(
       'PUT', '/modules', { code, enabled, force }
     )
+}
+
+export const planModulesAPI = {
+  /** O console: o que cada plano inclui e o add-on que vende cada módulo. */
+  get: () => apiClient.get<PlanModulesMatrix>('/platform/plan-modules'),
+
+  /** Troca, de uma vez, os módulos que o plano inclui. */
+  set: (planId: number, modules: string[]) =>
+    apiClient.requestWithBody<{ planId: number; modules: string[] }>('PUT', '/platform/plan-modules', { planId, modules })
 }
 
 export const addonsAPI = {

@@ -1594,6 +1594,7 @@ export default {
   'affiliate.sessionRequired': '제휴 포털에 로그인하세요',
   'affiliate.sessionExpired': '제휴 세션이 만료되었습니다. 다시 로그인하세요',
   'receipt.kind.addon': '애드온(활성화 일할 금액)',
+  'modules.locked': 'Module locked: subscribe to it or ask for it to be included in your plan',
   'modules.retrieved': 'Modules loaded',
   'modules.retrieveFailed': 'Could not load the modules',
   'modules.changeFailed': 'Could not change the module',

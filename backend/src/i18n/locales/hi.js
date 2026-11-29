@@ -1591,6 +1591,7 @@ export default {
   'affiliate.sessionRequired': 'एफ़िलिएट पोर्टल में साइन इन करें',
   'affiliate.sessionExpired': 'आपका एफ़िलिएट सत्र समाप्त हो गया; फिर से साइन इन करें',
   'receipt.kind.addon': 'ऐड-ऑन (सक्रियण का आनुपातिक शुल्क)',
+  'modules.locked': 'Module locked: subscribe to it or ask for it to be included in your plan',
   'modules.retrieved': 'Modules loaded',
   'modules.retrieveFailed': 'Could not load the modules',
   'modules.changeFailed': 'Could not change the module',

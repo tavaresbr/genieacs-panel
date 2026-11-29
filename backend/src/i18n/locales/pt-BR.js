@@ -1590,6 +1590,7 @@ export default {
   'affiliate.sessionRequired': 'Entre no portal do afiliado',
   'affiliate.sessionExpired': 'Sua sessão de afiliado expirou; entre de novo',
   'receipt.kind.addon': 'Add-on (proporcional da ativação)',
+  'modules.locked': 'Módulo bloqueado: contrate-o ou peça a inclusão no seu plano',
   'modules.retrieved': 'Módulos carregados',
   'modules.retrieveFailed': 'Não foi possível carregar os módulos',
   'modules.changeFailed': 'Não foi possível alterar o módulo',

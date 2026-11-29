@@ -1592,6 +1592,7 @@ export default {
   'affiliate.sessionRequired': 'Войдите в партнёрский портал',
   'affiliate.sessionExpired': 'Сессия партнёра истекла; войдите снова',
   'receipt.kind.addon': 'Дополнение (пропорционально при активации)',
+  'modules.locked': 'Module locked: subscribe to it or ask for it to be included in your plan',
   'modules.retrieved': 'Modules loaded',
   'modules.retrieveFailed': 'Could not load the modules',
   'modules.changeFailed': 'Could not change the module',

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { DELTA_OWNER, loginViaForm, shot } from './support/demo'
+import { ADMIN, DELTA_OWNER, consoleTabs, loginViaForm, sessionFor, shot } from './support/demo'
 
 /**
  * Configurações > Módulos, de ponta a ponta: o dono da Delta Link desliga o
@@ -33,4 +33,26 @@ test('desliga e liga a Topologia da rede', async ({ page }) => {
   await interruptor.click()
   await expect(page.getByText('Topologia da rede ligado').first()).toBeVisible()
   await expect(interruptor).toHaveAttribute('aria-checked', 'true')
+})
+
+test.describe('o console', () => {
+  test.use({ storageState: sessionFor(ADMIN) })
+
+  test('Planos → Módulos por plano: marca um módulo num plano e desfaz', async ({ page }) => {
+    await page.goto('/platform')
+    await consoleTabs(page).getByRole('button', { name: 'Planos', exact: true }).click()
+    const secao = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Módulos por plano', exact: true }) })
+    await expect(secao).toBeVisible()
+    const caixa = secao.getByRole('checkbox').first()
+    const estava = await caixa.isChecked()
+    await caixa.setChecked(!estava)
+    await shot(page, 'modules-03-console-matrix')
+    await secao.getByRole('button', { name: 'Salvar módulos' }).click()
+    await expect(page.getByText('Módulos dos planos salvos').first()).toBeVisible()
+
+    // Volta ao que era.
+    await caixa.setChecked(estava)
+    await secao.getByRole('button', { name: 'Salvar módulos' }).click()
+    await expect(page.getByText('Módulos dos planos salvos').first()).toBeVisible()
+  })
 })

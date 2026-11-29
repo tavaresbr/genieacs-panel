@@ -226,6 +226,8 @@ class PlatformAudit {
     ADDON_UPDATED: 'addon.updated',
     ADDON_DELETED: 'addon.deleted',
     TENANT_ADDON_CHANGED: 'tenant.addon_changed',
+    // Os módulos que um plano inclui (0157): o detalhe guarda o plano e a lista de antes e depois.
+    PLAN_MODULES_CHANGED: 'plan.modules_changed',
     // O backup externo (Integrações → Backup externo): a chave pública trocada
     // (o detalhe diz o id da chave e de onde veio, nunca a privada), e o
     // "fazer backup agora" / "verificar agora" pedido à mão. A mudança de

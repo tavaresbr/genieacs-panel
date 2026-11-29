@@ -72,6 +72,8 @@ router.post('/delinquency/actions', ...guard, PlatformDelinquencyController.run)
 
 // Os add-ons pagos (0127): o catálogo, e os add-ons de UM provedor — dar de
 // graça e revogar, com motivo, nas duas trilhas.
+router.get('/plan-modules', ...guard, PlatformAddonsController.planModules);
+router.put('/plan-modules', ...guard, PlatformAddonsController.setPlanModules);
 router.get('/addons', ...guard, PlatformAddonsController.list);
 router.post('/addons', ...guard, PlatformAddonsController.create);
 router.patch('/addons/:id', ...guard, PlatformAddonsController.update);

@@ -313,6 +313,8 @@ export const SHARED_TABLES = new Set([
   'affiliate_commissions',
   // O catálogo de add-ons (0127): da plataforma, como `plans` e `coupons`.
   'addons',
+  // Os módulos que cada plano inclui (0157): da plataforma, como `plans`.
+  'plan_modules',
   // As sessões por aparelho (0129): da PESSOA, como `users` e
   // `account_lockouts`. O refresh chega sem sessão em escopo — o cookie é a
   // credencial, e é a linha que diz de quem e de qual provedor ela é; a

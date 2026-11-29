@@ -1583,6 +1583,7 @@ export default {
   'affiliate.sessionRequired': 'سجّل الدخول إلى بوابة الشركاء',
   'affiliate.sessionExpired': 'انتهت جلسة الشريك؛ سجّل الدخول مرة أخرى',
   'receipt.kind.addon': 'إضافة (تناسبي عند التفعيل)',
+  'modules.locked': 'Module locked: subscribe to it or ask for it to be included in your plan',
   'modules.retrieved': 'Modules loaded',
   'modules.retrieveFailed': 'Could not load the modules',
   'modules.changeFailed': 'Could not change the module',

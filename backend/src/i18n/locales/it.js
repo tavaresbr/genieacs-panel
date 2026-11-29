@@ -1589,6 +1589,7 @@ export default {
   'affiliate.sessionRequired': 'Accedi al portale affiliati',
   'affiliate.sessionExpired': 'La sessione affiliato è scaduta; accedi di nuovo',
   'receipt.kind.addon': 'Add-on (proporzionale di attivazione)',
+  'modules.locked': 'Module locked: subscribe to it or ask for it to be included in your plan',
   'modules.retrieved': 'Modules loaded',
   'modules.retrieveFailed': 'Could not load the modules',
   'modules.changeFailed': 'Could not change the module',

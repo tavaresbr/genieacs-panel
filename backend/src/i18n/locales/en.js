@@ -1591,6 +1591,7 @@ export default {
   'affiliate.sessionRequired': 'Sign in to the affiliate portal',
   'affiliate.sessionExpired': 'Your affiliate session has expired; sign in again',
   'receipt.kind.addon': 'Add-on (activation proration)',
+  'modules.locked': 'Module locked: subscribe to it or ask for it to be included in your plan',
   'modules.retrieved': 'Modules loaded',
   'modules.retrieveFailed': 'Could not load the modules',
   'modules.changeFailed': 'Could not change the module',

@@ -1,4 +1,8 @@
 import Setting from '../models/Setting.js';
+import Plan from '../models/Plan.js';
+import PlanModule from '../models/PlanModule.js';
+import AddonService from './addonService.js';
+import SubscriptionService from './subscriptionService.js';
 import { TenantCache } from '../config/tenantCache.js';
 import { TranslatableError } from '../i18n/index.js';
 import {
@@ -34,19 +38,70 @@ class ModuleService {
     return isEnabled(code, await ModuleService.disabledSet());
   }
 
-  /** O que a tela mostra: cada módulo com o interruptor do provedor e o estado de fato. */
+  /**
+   * O que a tela mostra: cada módulo com o interruptor do provedor, a origem do
+   * acesso e o estado de fato.
+   *
+   * `source`: `included` (no plano, ou o recurso não exige add-on), `addon`
+   * (contratado avulso), `free` (liberado pelo console) ou `locked` (o recurso
+   * exige add-on, o plano não o inclui e o provedor não o tem). Um módulo
+   * `locked` nunca está `enabled`, mesmo com o interruptor ligado.
+   */
   static async list() {
+    return (await ModuleService.overview()).modules;
+  }
+
+  /** A lista mais o que a tela diz em cima: o plano e o que os módulos avulsos somam. */
+  static async overview() {
     const desligados = await ModuleService.disabledSet();
-    return MODULES.map((modulo) => ({
-      code: modulo.code,
-      icon: modulo.icon,
-      settingsTab: modulo.settingsTab,
-      permission: modulo.permission,
-      dependsOn: [...modulo.dependsOn],
-      switchedOn: !desligados.has(modulo.code),
-      enabled: isEnabled(modulo.code, desligados),
-      source: 'included'
-    }));
+    const { subscription } = await SubscriptionService.current();
+    const plan = subscription?.plan_id ? await Plan.findById(subscription.plan_id) : null;
+    const doPlano = new Set(subscription?.plan_id ? await PlanModule.listForPlan(subscription.plan_id) : []);
+    const vitrine = await AddonService.listForTenant();
+    const modules = [];
+    for (const modulo of MODULES) {
+      const portas = await AddonService.gatesFor(modulo.feature);
+      const trava = portas.length ? await AddonService.refusalFor(modulo.feature) : null;
+      const addon = vitrine.addons.find((a) => a.kind === 'feature' && a.feature === modulo.feature) ?? null;
+      const linha = addon?.subscription?.live ? addon.subscription : null;
+      let source = 'included';
+      if (!doPlano.has(modulo.code)) {
+        if (trava) source = 'locked';
+        else if (linha) source = linha.free ? 'free' : 'addon';
+      }
+      modules.push({
+        code: modulo.code,
+        icon: modulo.icon,
+        settingsTab: modulo.settingsTab,
+        permission: modulo.permission,
+        dependsOn: [...modulo.dependsOn],
+        switchedOn: !desligados.has(modulo.code),
+        enabled: !trava && isEnabled(modulo.code, desligados),
+        locked: Boolean(trava),
+        source,
+        addon: addon ? {
+          code: addon.code,
+          name: addon.name,
+          currency: addon.currency,
+          cycleCents: addon.cycleCents,
+          available: addon.available,
+          proration: addon.proration,
+          subscription: addon.subscription
+            ? { free: addon.subscription.free, cancelAt: addon.subscription.cancelAt }
+            : null
+        } : null
+      });
+    }
+    // Um add-on que vende vários módulos (WhatsApp, Messenger, Telegram) cobra uma vez só.
+    return {
+      modules,
+      plan: plan ? { name: plan.name } : null,
+      billingCycle: vitrine.billingCycle,
+      addonsCents: modules.some((m) => m.source === 'addon')
+        ? [...new Map(modules.filter((m) => m.source === 'addon' && m.addon).map((m) => [m.addon.code, m.addon.cycleCents])).values()]
+          .reduce((a, b) => a + b, 0)
+        : 0
+    };
   }
 
   /**
@@ -61,6 +116,9 @@ class ModuleService {
     if (!modulo) throw new ModuleError('modules.notFound', { code: 'module_not_found', status: 404 });
     const desligados = new Set(await ModuleService.disabledSet());
     const jaLigado = !desligados.has(code);
+    if (enabled && (await ModuleService.list()).find((m) => m.code === code)?.locked) {
+      throw new ModuleError('modules.locked', { code: 'module_locked', status: 409 });
+    }
     if (enabled === jaLigado) {
       return { module: modulo, changed: false, stopped: [] };
     }
