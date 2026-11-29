@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { sgpAPI, type SgpConfig, type SgpEvent } from '@/lib/api'
 import { useToast } from '@/components/ui/toast'
 import { useTranslation } from '@/contexts/language-context'
+import { confirmDialog } from '@/components/ui/confirm-dialog'
 
 interface Props {
   config: SgpConfig | null
@@ -38,7 +39,7 @@ export function SgpEventsPanel({ config, onConfigChange }: Props) {
   }
 
   const rotateSecret = async () => {
-    if (!window.confirm(t('settings.sgp.events.secretRotateConfirm'))) return
+    if (!await confirmDialog(t('settings.sgp.events.secretRotateConfirm'))) return
     const res = await sgpAPI.rotateWebhookSecret()
     if (res.success && res.data) {
       setRevealedSecret(res.data.secret)

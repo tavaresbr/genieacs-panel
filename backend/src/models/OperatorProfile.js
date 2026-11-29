@@ -114,6 +114,18 @@ class OperatorProfile {
     return avatarDataUrl(row);
   }
 
+  /**
+   * As fotos de várias pessoas de uma vez, `Map<user_id, data URL>` — só de quem
+   * tem. A Trilha as lê uma vez por página, e não uma por linha.
+   */
+  static async avatars(userIds) {
+    const ids = [...new Set((userIds ?? []).map(Number).filter(Number.isInteger))];
+    if (!ids.length) return new Map();
+    const rows = await tdb('operator_profiles').whereIn('user_id', ids).whereNotNull('avatar_data')
+      .select('user_id', 'avatar_mime', 'avatar_data');
+    return new Map(rows.map((row) => [Number(row.user_id), avatarDataUrl(row)]));
+  }
+
   /** O cadastro completo, com o CPF decifrado — só para a tela de edição. */
   static async get(userId) {
     const row = await tdb('operator_profiles').where({ user_id: userId }).first();
@@ -127,6 +139,12 @@ class OperatorProfile {
       })
       : null;
     return present(row, cpf);
+  }
+
+  /** Quem da equipe tem este CPF? O `user_id`, ou null. Pelo hash: o CPF não é lido nem decifrado. */
+  static async findByCpf(digits) {
+    const row = await tdb('operator_profiles').where({ cpf_hash: cpfHash(digits) }).first('user_id');
+    return row ? Number(row.user_id) : null;
   }
 
   /** Outra pessoa da equipe com este CPF? Devolve o `user_id` dela, ou null. */

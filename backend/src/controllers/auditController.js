@@ -1,4 +1,5 @@
 import AuditLog from '../models/AuditLog.js';
+import OperatorProfile from '../models/OperatorProfile.js';
 import { createResponse, createErrorResponse } from '../utils/helpers.js';
 
 /**
@@ -40,8 +41,15 @@ class AuditController {
         limit: req.query?.limit,
         before: req.query?.before || null
       });
+      // As fotos de quem agiu NESTA página, uma vez cada (`{ [userId]: data URL }`),
+      // e não repetidas em cada linha. Só ator `operator`: a plataforma e o
+      // sistema não têm cadastro neste provedor. Enfeite — se a leitura falhar,
+      // a trilha sai sem fotos em vez de não sair.
+      const atores = rows.filter((row) => row.actor_kind === 'operator' && row.actor_user_id).map((row) => row.actor_user_id);
+      const avatars = Object.fromEntries(await OperatorProfile.avatars(atores).catch(() => new Map()));
       return res.json(createResponse(req.t('audit.listed'), {
         entries: rows.map(publicEntry),
+        avatars,
         // O cursor da próxima página: o id da última linha desta.
         //
         // Nulo só quando a página veio VAZIA — e não quando veio incompleta,

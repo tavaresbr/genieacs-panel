@@ -268,3 +268,57 @@ describe('operator avatar', () => {
   });
 });
 
+describe('searching the team by CPF', () => {
+  const byCpf = (token, cpf) => call(`${panelUrl}/api/users?cpf=${encodeURIComponent(cpf)}`, { headers: authHeaders(token) });
+
+  it('finds who has a CPF by the stored hash, in any formatting', async () => {
+    assert.equal((await profile(adminId, ownerToken, { cpf: CPF_B })).status, 200);
+    for (const typed of [CPF_B, '11144477735', '111 444 777 35']) {
+      const res = await byCpf(ownerToken, typed);
+      assert.equal(res.status, 200, typed);
+      assert.equal(res.body.data.cpfMatchUserId, adminId);
+      assert.ok(res.body.data.users.length >= 2, 'the list still comes whole; the screen filters');
+    }
+    assert.ok(!JSON.stringify((await byCpf(ownerToken, CPF_B)).body).includes('11144477735'));
+  });
+
+  it('answers null when nobody has it, and rejects an invalid CPF', async () => {
+    assert.equal((await byCpf(ownerToken, CPF_A)).body.data.cpfMatchUserId, null);
+    const bad = await byCpf(ownerToken, '111.111.111-11');
+    assert.equal(bad.status, 400);
+    assert.equal(bad.body.code, 'cpfInvalid');
+  });
+
+  it('is for whoever manages the team, not for whoever merely reads the list', async () => {
+    const leitor = { username: 'leitor-cpf', password: 'senha-teste-5555', email: 'leitor-cpf@exemplo.test' };
+    const created = await call(`${panelUrl}/api/users`, {
+      method: 'POST', headers: authHeaders(ownerToken), body: { ...leitor, role: 'viewer' }
+    });
+    assert.equal(created.status, 201);
+    const token = (await call(`${panelUrl}/api/auth/login`, { method: 'POST', body: leitor })).body.data.token;
+    // Sem `operators.read` a rota já recusa; com ela, o parâmetro ainda exige `operators.manage`.
+    const res = await byCpf(token, CPF_B);
+    assert.ok([403].includes(res.status), String(res.status));
+  });
+
+  it('does not change the plain list', async () => {
+    const res = await call(`${panelUrl}/api/users`, { headers: authHeaders(ownerToken) });
+    assert.equal(res.status, 200);
+    assert.equal('cpfMatchUserId' in res.body.data, false);
+  });
+});
+
+describe('operator photos in the audit trail', () => {
+  it('returns, once per page, the photo of whoever acted — and only of those who have one', async () => {
+    assert.equal((await avatar(adminId, ownerToken, png)).status, 200);
+    // O próprio administrador age (e o ato é auditado com ele como ator).
+    assert.equal((await profile(adminId, adminToken, { jobTitle: 'Gerente' })).status, 200);
+    const res = await call(`${panelUrl}/api/audit?limit=50`, { headers: authHeaders(ownerToken) });
+    assert.equal(res.status, 200);
+    assert.equal(res.body.data.avatars[String(adminId)], png);
+    // Quem agiu e não tem foto não aparece no mapa, e a foto não vai repetida em cada linha.
+    assert.equal(res.body.data.avatars[String(ownerId)], undefined);
+    assert.ok(res.body.data.entries.every((entry) => !('avatar' in entry.actor)));
+  });
+});
+

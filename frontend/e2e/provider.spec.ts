@@ -57,14 +57,9 @@ test.describe('Plano', () => {
     await shot(page, 'provider-05-plan-change-preview')
 
     // E na confirmação: dispensada, para nada ser cobrado do provedor de teste.
-    const mensagem = new Promise<string>((resolve) => {
-      page.once('dialog', (dialog) => {
-        resolve(dialog.message())
-        void dialog.dismiss()
-      })
-    })
     await card.getByRole('button', { name: 'Mudar para este plano' }).click()
-    expect(await mensagem).toMatch(/Você vai pagar R\$\s?133,3\d agora \(20 dias restantes\)\./)
+    await expect(page.getByTestId('confirm-dialog-message')).toHaveText(/Você vai pagar R\$\s?133,3\d agora \(20 dias restantes\)\./)
+    await page.getByTestId('confirm-dialog').getByRole('button', { name: 'Cancelar' }).click()
     await expect(card.getByText('Plano atual')).toHaveCount(0)
   })
 })

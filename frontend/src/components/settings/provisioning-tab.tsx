@@ -10,6 +10,7 @@ import {
 } from '@/lib/api'
 import { useToast } from '@/components/ui/toast'
 import { useTranslation } from '@/contexts/language-context'
+import { confirmDialog } from '@/components/ui/confirm-dialog'
 
 const EMPTY_PROFILE: ProvisioningProfileInput = {
   name: '',
@@ -119,7 +120,7 @@ export function ProvisioningTab() {
   }
 
   const removeProfile = async (profile: ProvisioningProfile) => {
-    if (!window.confirm(t('settings.provisioning.profileDeleteConfirm', { name: profile.name }))) return
+    if (!await confirmDialog(t('settings.provisioning.profileDeleteConfirm', { name: profile.name }), { danger: true })) return
     const res = await provisioningAPI.deleteProfile(profile.id)
     if (res.success) {
       toast.success(res.message || t('settings.provisioning.profileDeleted'))

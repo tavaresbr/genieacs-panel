@@ -1731,7 +1731,7 @@ const ru: Dictionary = {
   'settings.operators.createdAt': 'Создан',
   'settings.operators.loading': 'Загрузка операторов…',
   'settings.operators.empty': 'Операторы ещё не зарегистрированы',
-  'settings.operators.search': 'Поиск по имени, логину, e-mail или должности',
+  'settings.operators.search': 'Поиск по имени, логину, e-mail, должности или CPF',
   'settings.operators.searchEmpty': 'Нет операторов, подходящих под этот поиск.',
   'settings.operators.loadFailed': 'Не удалось загрузить список операторов',
   'settings.operators.you': 'Вы',

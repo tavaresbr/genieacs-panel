@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { auditAPI, type AuditEntry } from '@/lib/api'
 import { auditActionLabelKey } from '@/lib/audit-actions'
+import { OperatorAvatar } from '@/components/settings/operator-avatar'
 import { useTranslation } from '@/contexts/language-context'
 
 const POR_PAGINA = 50
@@ -63,10 +64,13 @@ function Acao({ action }: { action: string }) {
   )
 }
 
-function Ator({ actor }: { actor: AuditEntry['actor'] }) {
+function Ator({ actor, foto }: { actor: AuditEntry['actor']; foto?: string }) {
   const { t } = useTranslation()
   return (
     <>
+      {actor.kind === 'operator' && actor.username && (
+        <span className="me-2 inline-block align-middle"><OperatorAvatar src={foto} name={actor.username} size={24} /></span>
+      )}
       <span>{actor.username || '—'}</span>
       {/* `operator` é o caso normal e não ganha etiqueta; os outros dois ganham
           porque são a informação: "a plataforma entrou no seu painel" é outra
@@ -104,6 +108,8 @@ export default function AuditPage() {
 
   const [entries, setEntries] = useState<AuditEntry[]>([])
   const [actions, setActions] = useState<string[]>([])
+  // As fotos de quem agiu, acumuladas página a página (a trilha carrega mais ao pedir).
+  const [fotos, setFotos] = useState<Record<string, string>>({})
   const [nextBefore, setNextBefore] = useState<number | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -117,6 +123,7 @@ export default function AuditPage() {
       // manda, porque uma página 2 de outro filtro não existe.
       setEntries((atual) => (before === null ? res.data!.entries : [...atual, ...res.data!.entries]))
       setActions(res.data.actions)
+      setFotos((atual) => ({ ...(before === null ? {} : atual), ...(res.data!.avatars ?? {}) }))
       // Página incompleta quer dizer que acabou. `nextBefore` não serve para
       // isso: ele só é nulo quando a página veio vazia, e um botão que pede
       // sempre mais uma página vazia nunca some.
@@ -185,7 +192,7 @@ export default function AuditPage() {
                       <td className="min-w-32 py-2 pe-3 wrap-anywhere"><Acao action={entry.action} /></td>
                       {/* Largura mínima nas colunas de texto longo: com quebra em qualquer
                           letra, a tabela as espremia a um caractere por linha. */}
-                      <td className="min-w-36 py-2 pe-3 wrap-anywhere"><Ator actor={entry.actor} /></td>
+                      <td className="min-w-36 py-2 pe-3 wrap-anywhere"><Ator actor={entry.actor} foto={entry.actor.userId === null ? undefined : fotos[String(entry.actor.userId)]} /></td>
                       <td className="min-w-32 py-2 pe-3 text-xs text-muted-foreground wrap-anywhere">
                         {entry.subject.type
                           ? <>{entry.subject.type}{entry.subject.id ? ` #${entry.subject.id}` : ''}</>
@@ -211,7 +218,7 @@ export default function AuditPage() {
                     <span className="min-w-0 font-medium wrap-anywhere"><Acao action={entry.action} /></span>
                     <span className="text-xs text-muted-foreground">{formatDateTime(entry.at)}</span>
                   </div>
-                  <div className="text-xs wrap-anywhere"><Ator actor={entry.actor} /></div>
+                  <div className="text-xs wrap-anywhere"><Ator actor={entry.actor} foto={entry.actor.userId === null ? undefined : fotos[String(entry.actor.userId)]} /></div>
                   {(entry.subject.type || entry.ip) && (
                     <p className="text-xs text-muted-foreground wrap-anywhere">
                       {entry.subject.type && <>{entry.subject.type}{entry.subject.id ? ` #${entry.subject.id}` : ''}</>}

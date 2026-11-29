@@ -16,8 +16,9 @@ test('desliga e liga a Topologia da rede', async ({ page }) => {
   await expect(interruptor).toHaveAttribute('aria-checked', 'true')
   await shot(page, 'modules-01-list')
 
-  page.once('dialog', (dialog) => { void dialog.accept() })
   await interruptor.click()
+  // A confirmação é o diálogo do painel (e não o do navegador).
+  await page.getByTestId('confirm-dialog-confirm').click()
   await expect(page.getByText('Topologia da rede desligado').first()).toBeVisible()
   await expect(interruptor).toHaveAttribute('aria-checked', 'false')
   await expect(menu.getByRole('link', { name: /Topologia da rede/ })).toHaveCount(0)

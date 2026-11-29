@@ -7,6 +7,7 @@ import { useToast } from '@/components/ui/toast'
 import { useTranslation } from '@/contexts/language-context'
 import { displayDate } from '@/lib/date-format'
 import { cardSummary } from '@/lib/card-autopay'
+import { confirmDialog } from '@/components/ui/confirm-dialog'
 
 /**
  * O cartão recorrente na tela de Plano: "Cobrar automaticamente no cartão",
@@ -54,7 +55,7 @@ export function CardAutopay({
   }
 
   const remover = async () => {
-    if (!window.confirm(t('plan.card.removeConfirm'))) return
+    if (!await confirmDialog(t('plan.card.removeConfirm'), { danger: true })) return
     setRemovendo(true)
     setErro(null)
     try {

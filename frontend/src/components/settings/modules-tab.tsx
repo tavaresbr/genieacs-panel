@@ -5,6 +5,7 @@ import { modulesAPI, type PanelModule } from '@/lib/api'
 import { useModules } from '@/contexts/modules-context'
 import { useAuth } from '@/contexts/auth-context'
 import { Icon } from '@/components/ui/icon'
+import { confirmDialog } from '@/components/ui/confirm-dialog'
 import { useToast } from '@/components/ui/toast'
 import { useTranslation } from '@/contexts/language-context'
 import type { TranslationKey } from '@/lib/i18n/dictionary'
@@ -69,7 +70,7 @@ export function ModulesTab({ onConfigure }: { onConfigure: (tab: string) => void
       const text = stopping.length
         ? t('modules.confirmDependents', { name: nameOf(item.code), dependents: stopping.map(nameOf).join(', ') })
         : t('modules.confirmOff', { name: nameOf(item.code) })
-      if (!window.confirm(text)) return
+      if (!await confirmDialog(text, { danger: true })) return
     }
     setBusy(item.code)
     try {

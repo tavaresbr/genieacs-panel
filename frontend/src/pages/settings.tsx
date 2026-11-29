@@ -66,7 +66,7 @@ import { MfaCard } from '@/components/mfa-card'
 import { ActiveSessionsCard } from '@/components/active-sessions-card'
 import { OperatorEditDialog } from '@/components/settings/operator-edit-dialog'
 import { useConfirm } from '@/components/ui/confirm-dialog'
-import { filterOperators } from '@/lib/operator-profile'
+import { cpfQueryOf, filterOperators } from '@/lib/operator-profile'
 import { OperatorAvatar } from '@/components/settings/operator-avatar'
 import { AboutTab } from '@/components/settings/about-tab'
 import { ChatbotTab } from '@/components/settings/chatbot-tab'
@@ -975,6 +975,8 @@ export default function Settings() {
   })
   const [editingOperator, setEditingOperator] = useState<Operator | null>(null)
   const [operatorQuery, setOperatorQuery] = useState('')
+  // A resposta do servidor à busca por CPF completo: quem tem esse CPF (ou ninguém).
+  const [cpfMatch, setCpfMatch] = useState<{ cpf: string; userId: number | null } | null>(null)
   const [resetPasswordId, setResetPasswordId] = useState<number | null>(null)
   const [resetPasswordValue, setResetPasswordValue] = useState('')
 
@@ -1787,7 +1789,20 @@ export default function Settings() {
     </div>
   )
 
-  const visibleOperators = filterOperators(operators, operatorQuery)
+  // Um CPF completo na caixa de busca é perguntado ao servidor (só quem
+  // administra a equipe pode), que responde quem o tem sem expor CPF nenhum.
+  const cpfDigitado = canManageOperators ? cpfQueryOf(operatorQuery) : null
+  useEffect(() => {
+    if (!cpfDigitado) return undefined
+    let ativo = true
+    const timer = setTimeout(() => {
+      void usersAPI.list({ cpf: cpfDigitado }).then((res) => {
+        if (ativo && res.success) setCpfMatch({ cpf: cpfDigitado, userId: res.data?.cpfMatchUserId ?? null })
+      })
+    }, 300)
+    return () => { ativo = false; clearTimeout(timer) }
+  }, [cpfDigitado])
+  const visibleOperators = filterOperators(operators, operatorQuery, cpfMatch)
 
   return (
     <div className="page-shell">

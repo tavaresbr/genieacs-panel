@@ -44,6 +44,7 @@ import { ReferralCard } from '@/components/referral-card'
 import { CancelSubscription } from '@/components/cancel-subscription'
 import { BillingGuideModal } from '@/components/billing-guide-modal'
 import { AddonsCard } from '@/components/addons-card'
+import { confirmDialog } from '@/components/ui/confirm-dialog'
 
 /**
  * O "plano e uso" do próprio provedor: qual plano, em que estado, quanto dele
@@ -229,14 +230,14 @@ export default function PlanPage() {
       ? t('plan.cycle.couponDropped', { code: data?.subscription?.coupon?.code ?? '' })
       : null
     const pergunta = [t(confirmKey(tipo), vars), prorata, aPartirDe, adiada, cupomSai].filter(Boolean).join('\n\n')
-    if (!window.confirm(pergunta)) return
+    if (!await confirmDialog(pergunta)) return
     setMudando(plan.id)
     await trocar(plan.id, t('plan.options.changed', { name: plan.name }), ciclo)
     setMudando(null)
   }
 
   const cancelarAgendamento = async (planoAtualId: number, agendado: string) => {
-    if (!window.confirm(t('plan.pending.cancelConfirm', { plan: agendado }))) return
+    if (!await confirmDialog(t('plan.pending.cancelConfirm', { plan: agendado }), { danger: true })) return
     setCancelando(true)
     await trocar(planoAtualId, t('plan.pending.canceled'))
     setCancelando(false)

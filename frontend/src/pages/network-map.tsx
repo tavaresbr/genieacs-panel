@@ -31,6 +31,7 @@ import { weakBoxes } from '@/lib/nearest-box'
 import { BOX_TYPES, NEARBY_METERS, boxOccupancy, capacityOf } from '@/lib/box-occupancy'
 import 'leaflet/dist/leaflet.css'
 import { MaintenanceForm } from '@/components/maintenance/maintenance-panel'
+import { confirmDialog } from '@/components/ui/confirm-dialog'
 
 // Start fetching the map engine as soon as this route chunk is evaluated. The
 // topology request and Leaflet download can then run in parallel.
@@ -994,7 +995,7 @@ export default function NetworkMap() {
     }
   }
   const deleteNode = async (node: MapNode) => {
-    if (!window.confirm(t('map.confirm.deleteNode', { id: node.node_id }))) return
+    if (!await confirmDialog(t('map.confirm.deleteNode', { id: node.node_id }), { danger: true })) return
     try {
       const response = await mappingAPI.deleteNode(node.node_id)
       if (!response.success) throw new Error(response.message || t('map.toast.nodeDeleteFailed'))
@@ -1006,7 +1007,7 @@ export default function NetworkMap() {
     }
   }
   const deleteEdge = async (edge: MapEdge) => {
-    if (!window.confirm(t('map.confirm.deleteCable', { id: edge.edge_id }))) return
+    if (!await confirmDialog(t('map.confirm.deleteCable', { id: edge.edge_id }), { danger: true })) return
     try {
       const response = await mappingAPI.deleteEdge(edge.edge_id)
       if (!response.success) throw new Error(response.message || t('map.toast.cableDeleteFailed'))

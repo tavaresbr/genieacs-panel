@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Operator } from '@/lib/api'
 import {
-  emptyProfileForm, filterOperators, isValidCpf, isValidPhone, maskCpf, maskPhone, profileFormFrom, profilePayload, profileProblem
+  cpfQueryOf, emptyProfileForm, filterOperators, isValidCpf, isValidPhone, maskCpf, maskPhone, profileFormFrom, profilePayload, profileProblem
 } from '@/lib/operator-profile'
 
 describe('máscaras', () => {
@@ -90,5 +90,38 @@ describe('busca de operadores', () => {
   it('exige todas as palavras, em qualquer ordem', () => {
     expect(filterOperators(list, 'silva ana').map((o) => o.id)).toEqual([1])
     expect(filterOperators(list, 'ana financeiro')).toEqual([])
+  })
+})
+
+describe('busca de operadores por CPF', () => {
+  const op = (id: number, username: string, cpfMasked: string | null) => ({
+    id, username, email: null, role: 'viewer',
+    profile: { fullName: null, jobTitle: null, phone: null, cpfMasked, profileComplete: false }
+  }) as unknown as Operator
+  const list = [op(1, 'ana', '***.***.*47-25'), op(2, 'joao', '***.***.*77-35'), op(3, 'sem', null)]
+
+  it('reconhece um CPF completo e válido, com ou sem pontuação', () => {
+    expect(cpfQueryOf('529.982.247-25')).toBe('52998224725')
+    expect(cpfQueryOf('52998224725')).toBe('52998224725')
+    expect(cpfQueryOf('111.111.111-11')).toBeNull()
+    expect(cpfQueryOf('5299')).toBeNull()
+    expect(cpfQueryOf('ana 52998224725')).toBeNull()
+  })
+
+  it('quatro dígitos casam com o fim do CPF mascarado', () => {
+    expect(filterOperators(list, '4725').map((o) => o.id)).toEqual([1])
+    expect(filterOperators(list, '7735').map((o) => o.id)).toEqual([2])
+    expect(filterOperators(list, '0000')).toEqual([])
+  })
+
+  it('um CPF completo mostra só quem o servidor disse que o tem', () => {
+    const resposta = { cpf: '52998224725', userId: 1 }
+    expect(filterOperators(list, '529.982.247-25', resposta).map((o) => o.id)).toEqual([1])
+    expect(filterOperators(list, '529.982.247-25', { cpf: '52998224725', userId: null })).toEqual([])
+  })
+
+  it('uma resposta de outro CPF não vale para a busca atual', () => {
+    const resposta = { cpf: '11144477735', userId: 2 }
+    expect(filterOperators(list, '529.982.247-25', resposta)).toEqual([])
   })
 })

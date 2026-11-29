@@ -10,6 +10,7 @@ import { copyToClipboard, formatBrl, formatSgpDate, isSafeExternalUrl } from '@/
 import { parseAmountToCents } from '@/lib/utils'
 import { SendInvoiceModal } from '@/components/contacts/send-invoice-modal'
 import type { TranslationKey } from '@/lib/i18n'
+import { confirmDialog } from '@/components/ui/confirm-dialog'
 
 type Status = Awaited<ReturnType<typeof contactsAPI.asaasInvoices>>['data']
 
@@ -80,7 +81,7 @@ export function AsaasCard({ contactKey, whatsappPhone = null, onChanged }: {
   if (!status.customer && !canCreate) return null
 
   const create = async () => {
-    if (!window.confirm(t('contacts.profile.asaasCreateConfirm'))) return
+    if (!await confirmDialog(t('contacts.profile.asaasCreateConfirm'))) return
     setCreating(true)
     try {
       const res = await contactsAPI.createInAsaas(contactKey)
@@ -102,7 +103,7 @@ export function AsaasCard({ contactKey, whatsappPhone = null, onChanged }: {
       amount: formatBrl(charge.amount, intlLocale),
       date: formatSgpDate(charge.dueDate, intlLocale)
     })
-    if (!window.confirm(message)) return
+    if (!await confirmDialog(message)) return
     setSettling(charge.id)
     try {
       const res = await contactsAPI.settleAsaasCharge(contactKey, charge.id)

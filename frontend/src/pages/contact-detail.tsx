@@ -44,6 +44,7 @@ import {
 } from '@/lib/contact-address'
 import { MessengerLinkButton } from '@/components/contacts/messenger-link'
 import { TelegramLinkButton } from '@/components/contacts/telegram-link'
+import { confirmDialog } from '@/components/ui/confirm-dialog'
 
 
 /** An address on one line, from its parts or as the SGP sent it. */
@@ -120,7 +121,7 @@ export default function ContactDetailPage() {
   }, [key])
 
   const unlinkDevice = async (contract: ContactProfileContract, deviceId: string) => {
-    if (!confirm(t('contacts.profile.unlinkConfirm', { device: deviceId, contract: contract.contract }))) return
+    if (!await confirmDialog(t('contacts.profile.unlinkConfirm', { device: deviceId, contract: contract.contract }), { danger: true })) return
     const res = await sgpAPI.unlinkDevice(deviceId)
     if (!res.success) {
       toast.error(res.message || t('contacts.profile.unlinkFailed'))

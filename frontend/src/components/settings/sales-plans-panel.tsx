@@ -8,6 +8,7 @@ import type { TranslationKey } from '@/lib/i18n'
 import { formatMoney } from '@/lib/money'
 import { parseAmountToCents } from '@/lib/utils'
 import { whatsappErrorMessage } from '@/components/whatsapp-connection'
+import { confirmDialog } from '@/components/ui/confirm-dialog'
 
 const PROFILES: SalesPlanProfile[] = ['economico', 'equilibrado', 'premium']
 const PROFILE_KEY: Record<SalesPlanProfile, TranslationKey> = {
@@ -106,7 +107,7 @@ export function SalesPlansPanel() {
   }
 
   const apagar = async (plano: SalesPlan) => {
-    if (!window.confirm(t('settings.chatbot.plansDeleteConfirm', { name: plano.name }))) return
+    if (!await confirmDialog(t('settings.chatbot.plansDeleteConfirm', { name: plano.name }), { danger: true })) return
     const res = await whatsappAPI.deleteSalesPlan(plano.id)
     if (res.success) { toast.success(t('settings.chatbot.plansDeleted')); await carregar() }
     else toast.error(res.message || whatsappErrorMessage(t, res.code))

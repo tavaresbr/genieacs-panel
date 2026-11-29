@@ -1405,6 +1405,8 @@ export interface AuditEntry {
 
 export interface AuditPage {
   entries: AuditEntry[]
+  /** A foto de quem agiu nesta página, por id de usuário (data URL); só de quem enviou uma. */
+  avatars?: Record<string, string>
   nextBefore: number | null
   /** As ações que o backend conhece, em toda resposta: é a lista do filtro. */
   actions: string[]
@@ -3434,8 +3436,14 @@ export interface CancellationReport {
 }
 
 export const usersAPI = {
-  list: () =>
-    apiClient.get<{ users: Operator[] }>('/users'),
+  /**
+   * A equipe. Com `cpf` (11 dígitos, só para quem administra a equipe), o
+   * servidor também diz `cpfMatchUserId`: quem tem esse CPF, ou `null`.
+   */
+  list: (options: { cpf?: string } = {}) =>
+    apiClient.get<{ users: Operator[]; cpfMatchUserId?: number | null }>(
+      options.cpf ? `/users?cpf=${encodeURIComponent(options.cpf)}` : '/users'
+    ),
 
   /**
    * `email` é obrigatório: conta nova nasce com endereço, e é isso que faz o

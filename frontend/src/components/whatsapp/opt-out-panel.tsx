@@ -8,6 +8,7 @@ import { useTranslation } from '@/contexts/language-context'
 import { whatsappErrorMessage } from '@/components/whatsapp-connection'
 import { OptOutTypeBadges, OptOutTypePicker } from './opt-out-types'
 import { ALL_OPT_OUT_TYPES, categoriesFor, selectionFor, type OptOutType } from '@/lib/wa-optout-types'
+import { confirmDialog } from '@/components/ui/confirm-dialog'
 
 /** Same pause as the contacts search: one request per word, not per letter. */
 const SEARCH_DEBOUNCE_MS = 350
@@ -160,7 +161,7 @@ export function OptOutPanel() {
       // A confirm, because the outcome is not "a row disappears": it is that
       // the provider may again START a conversation with somebody who asked for
       // silence. That is the sentence the dialog says out loud.
-      if (!window.confirm(t('whatsapp.optOut.confirmRevoke', { phone: optOutAddress(entry) }))) return
+      if (!await confirmDialog(t('whatsapp.optOut.confirmRevoke', { phone: optOutAddress(entry) }), { danger: true })) return
       setRevokingId(entry.id)
       const res = await whatsappAPI.revokeOptOut(entry.id)
       if (!alive.current) return

@@ -6,6 +6,7 @@ import { useToast } from '@/components/ui/toast'
 import { useTranslation } from '@/contexts/language-context'
 import { useAuth } from '@/contexts/auth-context'
 import type { TranslationKey } from '@/lib/i18n'
+import { confirmDialog } from '@/components/ui/confirm-dialog'
 
 const IMPORT_POLL_MS = 3000
 
@@ -108,8 +109,8 @@ export function AsaasPanel() {
     }
   }
 
-  const removeKey = () => {
-    if (!confirm(t('settings.asaas.removeKeyConfirm'))) return
+  const removeKey = async () => {
+    if (!await confirmDialog(t('settings.asaas.removeKeyConfirm'), { danger: true })) return
     void save(true)
   }
 
@@ -165,7 +166,7 @@ export function AsaasPanel() {
   }
 
   const rotateToken = async () => {
-    if (config?.webhookTokenConfigured && !window.confirm(t('settings.asaas.webhook.generateConfirm'))) return
+    if (config?.webhookTokenConfigured && !await confirmDialog(t('settings.asaas.webhook.generateConfirm'))) return
     setRotating(true)
     try {
       const res = await asaasProviderAPI.rotateWebhookToken()

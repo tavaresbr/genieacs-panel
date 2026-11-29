@@ -27,6 +27,7 @@ import {
   toSavedSteps,
   type StepProblem
 } from './dunning-rules'
+import { confirmDialog } from '@/components/ui/confirm-dialog'
 
 /**
  * The AUTOMATIC billing cadence — the half that sends.
@@ -241,7 +242,7 @@ export function DunningRulePanel() {
     const turningOn = !rule.enabled
     // The one click in this panel that makes the panel message subscribers by
     // itself. It says so, in words, before it happens.
-    if (!window.confirm(t(turningOn ? 'whatsapp.dunning.confirmOn' : 'whatsapp.dunning.confirmOff'))) return
+    if (!await confirmDialog(t(turningOn ? 'whatsapp.dunning.confirmOn' : 'whatsapp.dunning.confirmOff'), { danger: true })) return
     setSwitching(true)
     try {
       const res = await whatsappAPI.setDunningEnabled(turningOn)
@@ -261,7 +262,7 @@ export function DunningRulePanel() {
   // templates, and the steps that use them. The server never overwrites a
   // template the operator edited and never switches the cadence on.
   const installStarter = async () => {
-    if (!window.confirm(t('whatsapp.dunning.starterConfirm'))) return
+    if (!await confirmDialog(t('whatsapp.dunning.starterConfirm'))) return
     setInstalling(true)
     try {
       const res = await whatsappAPI.installDunningStarter()
@@ -319,7 +320,7 @@ export function DunningRulePanel() {
   }
 
   const runNow = async () => {
-    if (!window.confirm(t('whatsapp.dunning.confirmRun'))) return
+    if (!await confirmDialog(t('whatsapp.dunning.confirmRun'))) return
     setStarting(true)
     try {
       const res = await whatsappAPI.runDunning()
