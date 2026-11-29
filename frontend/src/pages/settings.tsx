@@ -75,6 +75,7 @@ import { IntegrationsHub } from '@/components/settings/integrations-hub'
 import { TelegramTab } from '@/components/settings/telegram-tab'
 import { MessengerTab } from '@/components/settings/messenger-tab'
 import { SectionTabs } from '@/components/settings/section-tabs'
+import { ModulesTab } from '@/components/settings/modules-tab'
 import { MfaPolicyCard } from '@/components/mfa-policy-card'
 import { canOfferMfaReset, canOfferPasswordReset } from '@/lib/mfa-enrollment'
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '@/lib/password-policy'
@@ -111,7 +112,7 @@ const GENIE_SECRET_STATE_BADGES: Record<GenieSecretState, string> = {
 /** The tabs `?tab=` may open. */
 const SETTINGS_TABS = [
   'provider', 'general', 'virtual-params', 'customer-portal', 'integrations', 'sgp', 'asaas', 'teiah', 'focuschat', 'provisioning',
-  'whatsapp', 'chatbot', 'telegram', 'messenger', 'security', 'vendors', 'wifi-security', 'database', 'about'
+  'whatsapp', 'chatbot', 'telegram', 'messenger', 'modules', 'security', 'vendors', 'wifi-security', 'database', 'about'
 ]
 
 /**
@@ -1865,6 +1866,15 @@ export default function Settings() {
               aria-selected={activeTab === 'provisioning'}
             >
               {t('settings.tab.provisioning')}
+            </button>
+            <button
+              onClick={() => setActiveTab('modules')}
+              className="tab-button"
+              data-active={activeTab === 'modules'}
+              role="tab"
+              aria-selected={activeTab === 'modules'}
+            >
+              {t('settings.tab.modules')}
             </button>
             <button
               onClick={() => setActiveTab('security')}
@@ -4271,6 +4281,7 @@ export default function Settings() {
 
         {activeTab === 'messenger' && can('whatsapp.config') && <MessengerTab />}
 
+        {activeTab === 'modules' && <ModulesTab onConfigure={setActiveTab} />}
         {activeTab === 'about' && <AboutTab appName={tenantName} />}
 
         {activeTab === 'database' && (

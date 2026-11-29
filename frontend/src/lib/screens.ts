@@ -42,6 +42,11 @@ export type MenuScreen = {
    * numa instalação self-hosted, a rotas que não estão montadas.
    */
   platformOnly?: true
+  /**
+   * O módulo (Configurações > Módulos) a que a tela pertence: com ele desligado
+   * pelo provedor, o item sai do menu.
+   */
+  module?: string
 }
 
 /**
@@ -51,12 +56,12 @@ export type MenuScreen = {
  */
 export const MENU_SCREENS: readonly MenuScreen[] = [
   { href: '/dashboard', labelKey: 'sidebar.nav.dashboard', descriptionKey: 'sidebar.nav.dashboardDescription', icon: 'dashboard', permission: 'devices.list', group: 'operation' },
-  { href: '/whatsapp', labelKey: 'sidebar.nav.whatsapp', descriptionKey: 'sidebar.nav.whatsappDescription', icon: 'chat', permission: 'whatsapp.read', group: 'operation' },
-  { href: '/messenger', labelKey: 'sidebar.nav.messenger', descriptionKey: 'sidebar.nav.messengerDescription', icon: 'chat', permission: 'whatsapp.read', group: 'operation' },
-  { href: '/telegram-chat', labelKey: 'sidebar.nav.telegramChat', descriptionKey: 'sidebar.nav.telegramChatDescription', icon: 'chat', permission: 'whatsapp.read', group: 'operation' },
+  { href: '/whatsapp', labelKey: 'sidebar.nav.whatsapp', descriptionKey: 'sidebar.nav.whatsappDescription', icon: 'chat', permission: 'whatsapp.read', group: 'operation', module: 'whatsapp' },
+  { href: '/messenger', labelKey: 'sidebar.nav.messenger', descriptionKey: 'sidebar.nav.messengerDescription', icon: 'chat', permission: 'whatsapp.read', group: 'operation', module: 'messenger' },
+  { href: '/telegram-chat', labelKey: 'sidebar.nav.telegramChat', descriptionKey: 'sidebar.nav.telegramChatDescription', icon: 'chat', permission: 'whatsapp.read', group: 'operation', module: 'telegram' },
   { href: '/devices', labelKey: 'sidebar.nav.devices', descriptionKey: 'sidebar.nav.devicesDescription', icon: 'devices', permission: 'devices.list', group: 'operation' },
   { href: '/contacts', labelKey: 'sidebar.nav.contacts', descriptionKey: 'sidebar.nav.contactsDescription', icon: 'contacts', permission: 'whatsapp.read', group: 'operation' },
-  { href: '/network-map', labelKey: 'sidebar.nav.networkMap', descriptionKey: 'sidebar.nav.networkMapDescription', icon: 'map', permission: 'map.read', group: 'operation' },
+  { href: '/network-map', labelKey: 'sidebar.nav.networkMap', descriptionKey: 'sidebar.nav.networkMapDescription', icon: 'map', permission: 'map.read', group: 'operation', module: 'network-map' },
   { href: '/audit', labelKey: 'sidebar.nav.audit', descriptionKey: 'sidebar.nav.auditDescription', icon: 'trail', permission: 'audit.read', group: 'administration' },
   { href: '/plan', labelKey: 'sidebar.nav.plan', descriptionKey: 'sidebar.nav.planDescription', icon: 'invoice', permission: 'settings.read', group: 'administration', saasOnly: true },
   { href: '/platform', labelKey: 'sidebar.nav.platform', descriptionKey: 'sidebar.nav.platformDescription', icon: 'settings', permission: 'settings.read', group: 'platform', platformOnly: true },
@@ -75,15 +80,18 @@ export const MENU_SCREENS: readonly MenuScreen[] = [
  * chegam como argumento, e não há ordem de declaração para acertar.
  */
 export function visibleMenuScreens(
-  { can, isSaas, isPlatformAdmin }: {
+  { can, isSaas, isPlatformAdmin, isModuleEnabled }: {
     can: (permission: Permission) => boolean
     isSaas: boolean
     isPlatformAdmin: boolean
+    /** Sem ela, nenhum módulo esconde item (o padrão é tudo ligado). */
+    isModuleEnabled?: (code: string | undefined) => boolean
   }
 ): readonly MenuScreen[] {
   return MENU_SCREENS.filter((item) => can(item.permission)
     && (!item.platformOnly || isPlatformAdmin)
-    && (!item.saasOnly || isSaas))
+    && (!item.saasOnly || isSaas)
+    && (!isModuleEnabled || isModuleEnabled(item.module)))
 }
 
 export type InnerScreen = {
@@ -154,6 +162,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   { tab: 'telegram', labelKey: 'settings.tab.telegram', permission: 'whatsapp.config' },
   // O rótulo é o do menu (`sidebar.nav.messenger`), como o do WhatsApp acima.
   { tab: 'messenger', labelKey: 'sidebar.nav.messenger', permission: 'whatsapp.config' },
+  { tab: 'modules', labelKey: 'settings.tab.modules' },
   { tab: 'security', labelKey: 'settings.tab.security' },
   { tab: 'vendors', labelKey: 'settings.tab.vendors' },
   { tab: 'wifi-security', labelKey: 'settings.tab.wifiSecurity' },

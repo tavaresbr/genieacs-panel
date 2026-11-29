@@ -121,6 +121,8 @@ export const AUDIT_ACTION_LABEL_KEYS: Record<string, TranslationKey> = {
   'whatsapp.conversation_allow_contact': 'audit.action.whatsappConversationAllowContact',
   'whatsapp.meta_settings_saved': 'audit.action.whatsappMetaSettingsSaved',
   'whatsapp.config_saved': 'audit.action.whatsappConfigSaved',
+  'module.enabled': 'audit.action.moduleEnabled',
+  'module.disabled': 'audit.action.moduleDisabled',
   'whatsapp.account_changed': 'audit.action.whatsappAccountChanged',
   'whatsapp.message_deleted': 'audit.action.whatsappMessageDeleted',
   'whatsapp.message_reacted': 'audit.action.whatsappMessageReacted',

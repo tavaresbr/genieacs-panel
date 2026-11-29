@@ -3,6 +3,7 @@ import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router'
 import Sidebar from '@/components/sidebar'
 import { ThemeProvider } from '@/contexts/theme-context'
 import { AuthProvider, useAuth } from '@/contexts/auth-context'
+import { ModulesProvider } from '@/contexts/modules-context'
 import { ToastProvider, useToast } from '@/components/ui/toast'
 import { LoadingProvider, RouteChangeLoader } from '@/components/ui/loading'
 import { BrandMark } from '@/components/brand-mark'
@@ -508,7 +509,9 @@ export default function App() {
             <ToastProvider>
               <RouteChangeLoader />
               <ToastSessionReset />
-              <AppRoutes />
+              <ModulesProvider>
+                <AppRoutes />
+              </ModulesProvider>
             </ToastProvider>
           </LoadingProvider>
         </ThemeProvider>

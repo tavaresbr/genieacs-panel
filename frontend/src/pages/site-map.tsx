@@ -6,6 +6,7 @@ import { useAuth } from '@/contexts/auth-context'
 import { useTenant } from '@/contexts/tenant-context'
 import { useTranslation } from '@/contexts/language-context'
 import type { TranslationKey } from '@/lib/i18n/dictionary'
+import { useModules } from '@/contexts/modules-context'
 import { INNER_SCREENS, visibleMenuScreens, visibleSettingsSections, type ScreenGroup } from '@/lib/screens'
 
 /**
@@ -32,7 +33,8 @@ export default function SiteMapPage() {
   const { can, user } = useAuth()
   const { isSaas } = useTenant()
 
-  const screens = visibleMenuScreens({ can, isSaas, isPlatformAdmin: Boolean(user?.isPlatformAdmin) })
+  const { isModuleEnabled } = useModules()
+  const screens = visibleMenuScreens({ can, isSaas, isPlatformAdmin: Boolean(user?.isPlatformAdmin), isModuleEnabled })
   // As seções moram dentro de Configuração: sem a capacidade de abri-la, o
   // link levaria ao redirecionamento da própria rota.
   const settingsSections = can('settings.read') ? visibleSettingsSections({ can, isSaas }) : []
