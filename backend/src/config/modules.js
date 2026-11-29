@@ -40,6 +40,38 @@ export const MODULES = Object.freeze([
     dependsOn: Object.freeze(['whatsapp'])
   }),
   Object.freeze({
+    code: 'sgp',
+    feature: 'sgp',
+    icon: 'invoice',
+    settingsTab: 'sgp',
+    permission: 'settings.read',
+    dependsOn: Object.freeze([])
+  }),
+  Object.freeze({
+    code: 'asaas',
+    feature: 'asaas',
+    icon: 'invoice',
+    settingsTab: 'asaas',
+    permission: 'asaas.config',
+    dependsOn: Object.freeze([])
+  }),
+  Object.freeze({
+    code: 'teiah',
+    feature: 'teiah',
+    icon: 'document',
+    settingsTab: 'teiah',
+    permission: 'teiah.read',
+    dependsOn: Object.freeze([])
+  }),
+  Object.freeze({
+    code: 'focuschat',
+    feature: 'focuschat',
+    icon: 'chat',
+    settingsTab: 'focuschat',
+    permission: 'settings.write',
+    dependsOn: Object.freeze([])
+  }),
+  Object.freeze({
     code: 'network-map',
     feature: 'network-map',
     icon: 'map',

@@ -76,6 +76,8 @@ import { TelegramTab } from '@/components/settings/telegram-tab'
 import { MessengerTab } from '@/components/settings/messenger-tab'
 import { SectionTabs } from '@/components/settings/section-tabs'
 import { ModulesTab } from '@/components/settings/modules-tab'
+import { ModuleHeader } from '@/components/settings/module-header'
+import { useModules } from '@/contexts/modules-context'
 import { MfaPolicyCard } from '@/components/mfa-policy-card'
 import { canOfferMfaReset, canOfferPasswordReset } from '@/lib/mfa-enrollment'
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '@/lib/password-policy'
@@ -243,6 +245,27 @@ export default function Settings() {
   })
   // No celular a trilha de abas rola de lado: a aba ativa — a que veio do
   // `?tab=` inclusive — é trazida para a vista, senão a pessoa não vê onde está.
+  // A página de um módulo (Módulos › WhatsApp): a mesma tela de configuração de
+  // sempre, com o cabeçalho do módulo em cima. `keepModule` deixa a troca de
+  // aba que o próprio módulo pediu passar sem apagar o módulo aberto.
+  const { modules: panelModules, isModuleEnabled } = useModules()
+  const [moduleView, setModuleView] = useState<string | null>(null)
+  const keepModule = useRef(false)
+  const openModule = (tab: string, code: string) => {
+    keepModule.current = true
+    setModuleView(code)
+    setActiveTab(tab)
+  }
+  useEffect(() => {
+    if (keepModule.current) keepModule.current = false
+    else setModuleView(null)
+  }, [activeTab])
+  // Aba de um módulo desligado (ou bloqueado): a tela vai para a lista de módulos,
+  // onde o provedor vê por que e pode ligar de novo.
+  useEffect(() => {
+    const parado = panelModules.find((m) => m.settingsTab === activeTab && !m.enabled)
+    if (parado) setActiveTab('modules')
+  }, [panelModules, activeTab])
   const tabRailRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const rail = tabRailRef.current
@@ -1823,9 +1846,9 @@ export default function Settings() {
             <button
               onClick={() => setActiveTab('integrations')}
               className="tab-button"
-              data-active={activeTab === 'integrations' || INTEGRATION_TABS.includes(activeTab)}
+              data-active={(activeTab === 'integrations' || INTEGRATION_TABS.includes(activeTab)) && !moduleView}
               role="tab"
-              aria-selected={activeTab === 'integrations' || INTEGRATION_TABS.includes(activeTab)}
+              aria-selected={(activeTab === 'integrations' || INTEGRATION_TABS.includes(activeTab)) && !moduleView}
             >
               {t('settings.tab.integrations')}
             </button>
@@ -1873,21 +1896,23 @@ export default function Settings() {
             >
               {t('settings.tab.customerPortal')}
             </button>
-            <button
-              onClick={() => setActiveTab('provisioning')}
-              className="tab-button"
-              data-active={activeTab === 'provisioning'}
-              role="tab"
-              aria-selected={activeTab === 'provisioning'}
-            >
-              {t('settings.tab.provisioning')}
-            </button>
+            {isModuleEnabled('provisioning') && (
+              <button
+                onClick={() => setActiveTab('provisioning')}
+                className="tab-button"
+                data-active={activeTab === 'provisioning' && !moduleView}
+                role="tab"
+                aria-selected={activeTab === 'provisioning' && !moduleView}
+              >
+                {t('settings.tab.provisioning')}
+              </button>
+            )}
             <button
               onClick={() => setActiveTab('modules')}
               className="tab-button"
-              data-active={activeTab === 'modules'}
+              data-active={activeTab === 'modules' || moduleView !== null}
               role="tab"
-              aria-selected={activeTab === 'modules'}
+              aria-selected={activeTab === 'modules' || moduleView !== null}
             >
               {t('settings.tab.modules')}
             </button>
@@ -1953,9 +1978,19 @@ export default function Settings() {
             canChatbot={can('whatsapp.config')}
             canTelegram={can('whatsapp.config')}
             canMessenger={can('whatsapp.config')}
+            moduleEnabled={isModuleEnabled}
           />
         )}
-        {INTEGRATION_TABS.includes(activeTab) && (
+        {moduleView && (
+          <ModuleHeader
+            code={moduleView}
+            onBack={() => {
+              setModuleView(null)
+              setActiveTab('modules')
+            }}
+          />
+        )}
+        {INTEGRATION_TABS.includes(activeTab) && !moduleView && (
           <button
             type="button"
             onClick={() => setActiveTab('integrations')}
@@ -4296,7 +4331,7 @@ export default function Settings() {
 
         {activeTab === 'messenger' && can('whatsapp.config') && <MessengerTab />}
 
-        {activeTab === 'modules' && <ModulesTab onConfigure={setActiveTab} />}
+        {activeTab === 'modules' && <ModulesTab onConfigure={openModule} />}
         {activeTab === 'about' && <AboutTab appName={tenantName} />}
 
         {activeTab === 'database' && (

@@ -35,6 +35,22 @@ test('desliga e liga a Topologia da rede', async ({ page }) => {
   await expect(interruptor).toHaveAttribute('aria-checked', 'true')
 })
 
+test('abre a página de um módulo, com o cabeçalho e a tela de configuração dele', async ({ page }) => {
+  await loginViaForm(page, DELTA_OWNER)
+  await page.goto('/settings?tab=modules')
+  const cartao = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Ativação automática', level: 3 }) })
+  await cartao.getByRole('button', { name: 'Configurar' }).click()
+
+  // O cabeçalho do módulo em cima, e a trilha continua acesa em "Módulos".
+  await expect(page.getByRole('heading', { name: 'Ativação automática', level: 2 })).toBeVisible()
+  await expect(page.getByRole('switch', { name: 'Ligar ou desligar Ativação automática' })).toHaveAttribute('aria-checked', 'true')
+  await expect(page.getByRole('tab', { name: 'Módulos' })).toHaveAttribute('aria-selected', 'true')
+  await shot(page, 'modules-04-module-page')
+
+  await page.getByRole('button', { name: 'Módulos', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Módulos', level: 2 })).toBeVisible()
+})
+
 test.describe('o console', () => {
   test.use({ storageState: sessionFor(ADMIN) })
 
