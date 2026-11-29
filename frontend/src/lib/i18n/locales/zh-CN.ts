@@ -1414,6 +1414,7 @@ const zhCN: Dictionary = {
   'settings.about.commit': '提交',
   'settings.about.releasedAt': '发布日期',
   'settings.about.edition': '版本类型',
+  'settings.about.contactEmail': "联系邮箱",
   'settings.about.dataDeletion': '数据删除',
   'settings.about.editionSaas': '托管版 (SaaS)',
   'settings.about.editionSelfHosted': '自托管',

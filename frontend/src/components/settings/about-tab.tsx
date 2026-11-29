@@ -136,6 +136,11 @@ export function AboutTab({ appName }: { appName: string }) {
               /termos-de-servico.html
             </a>
           </Linha>
+          <Linha rotulo={t('settings.about.contactEmail')}>
+            <a href="mailto:adm@tavarestelecom.com.br" className="text-primary underline hover:no-underline">
+              adm@tavarestelecom.com.br
+            </a>
+          </Linha>
           <Linha rotulo={t('settings.about.dataDeletion')}>
             {/* Rota do servidor (não do app de tela): <a> comum, e abre sempre — é o endereço que a Meta valida. */}
             <a href={DATA_DELETION_PATH} target="_blank" rel="noopener" className="text-primary underline hover:no-underline">

@@ -1414,6 +1414,7 @@ const zhTW: Dictionary = {
   'settings.about.commit': '提交',
   'settings.about.releasedAt': '發布日期',
   'settings.about.edition': '版本類型',
+  'settings.about.contactEmail': "聯絡信箱",
   'settings.about.dataDeletion': '資料刪除',
   'settings.about.editionSaas': '託管版 (SaaS)',
   'settings.about.editionSelfHosted': '自行架設',

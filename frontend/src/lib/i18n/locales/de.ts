@@ -1417,6 +1417,7 @@ const de: Dictionary = {
   'settings.about.commit': 'Commit',
   'settings.about.releasedAt': 'Veröffentlicht am',
   'settings.about.edition': 'Edition',
+  'settings.about.contactEmail': "Kontakt-E-Mail",
   'settings.about.dataDeletion': 'Datenlöschung',
   'settings.about.editionSaas': 'Gehostet (SaaS)',
   'settings.about.editionSelfHosted': 'Selbst gehostet',
