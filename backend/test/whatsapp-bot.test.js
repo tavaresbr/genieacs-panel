@@ -998,6 +998,21 @@ describe('etapa 2: identificação pelo CPF/CNPJ', () => {
     assert.match(await ultima(DESCONHECIDO), /1 — 2ª via/);
   });
 
+  it('listar contratos de um CPF conta como tentativa: na terceira, passa para um atendente', async () => {
+    await limparFio(DESCONHECIDO);
+    await receber(DESCONHECIDO, DOC_DOIS);
+    assert.equal((await conversaDe(DESCONHECIDO)).bot_doc_attempts, 1);
+    // O cliente não escolhe e volta ao documento: cada nova lista é outra tentativa.
+    await getDb()('wa_conversations').where({ wa_phone_e164: DESCONHECIDO }).update({ bot_step: 'aguardando_documento', bot_step_data: null });
+    await receber(DESCONHECIDO, DOC_DOIS);
+    assert.equal((await conversaDe(DESCONHECIDO)).bot_doc_attempts, 2);
+    await getDb()('wa_conversations').where({ wa_phone_e164: DESCONHECIDO }).update({ bot_step: 'aguardando_documento', bot_step_data: null });
+    await receber(DESCONHECIDO, DOC_DOIS);
+    assert.match(await ultima(DESCONHECIDO), /atendente/);
+    const conversa = await conversaDe(DESCONHECIDO);
+    assert.ok(new Date(conversa.bot_paused_until).getTime() > Date.now(), 'o bot não pausou');
+  });
+
   it('um documento sem cadastro é dito, e o passo continua esperando', async () => {
     await limparFio(DESCONHECIDO);
     await receber(DESCONHECIDO, DOC_NENHUM);

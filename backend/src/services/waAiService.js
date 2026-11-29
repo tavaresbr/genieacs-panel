@@ -1,6 +1,9 @@
 import { CONFIRMACAO } from '../utils/wa/confirmacao.js';
 import SgpService from './sgpService.js';
-import { mascararSensivel, nomeSeguro } from '../utils/wa/sensivel.js';
+import { mascararEndereco, mascararSensivel, nomeSeguro } from '../utils/wa/sensivel.js';
+
+/** Ferramentas que gastam algo (mensagens, direito mensal): uma vez por atendimento. */
+const UMA_VEZ_POR_TURNO = new Set(['consultar_fatura', 'liberar_em_confianca']);
 import WaBotService from './waBotService.js';
 import WaBotConfigService, { chaveParaNovoEndereco, mesmoEnderecoIa } from './waBotConfigService.js';
 import WaConversationService from './waConversationService.js';
@@ -898,6 +901,7 @@ class WaAiService {
       ...fio
     ];
     const anexos = [];
+    const feitas = new Set();
     // O que uma ferramenta com efeito (liberação) já fez: se o modelo falhar depois,
     // o cliente ainda recebe o resultado em vez de cair no menu sem saber.
     const efeitos = [];
@@ -937,6 +941,10 @@ class WaAiService {
         return fim({ texto: resposta.content, anexos, intent, transferiu: false });
       }
 
+      // No máximo 3 ferramentas por volta, e fatura/liberação só uma vez por
+      // atendimento: um modelo que repete a chamada (por erro ou por instrução
+      // plantada pelo cliente) não multiplica as mensagens nem as ações.
+      chamadas.splice(3);
       mensagens.push({
         role: 'assistant',
         content: resposta.content || '',
@@ -947,6 +955,13 @@ class WaAiService {
       for (const chamada of chamadas) {
         if (chamada.name === 'transferir_para_atendente') {
           return fim({ texto: resposta.content, anexos, intent: 'atendente', transferiu: true });
+        }
+        if (UMA_VEZ_POR_TURNO.has(chamada.name)) {
+          if (feitas.has(chamada.name)) {
+            mensagens.push({ role: 'tool', tool_call_id: chamada.id, content: 'Já feito neste atendimento; não repita.' });
+            continue;
+          }
+          feitas.add(chamada.name);
         }
         // eslint-disable-next-line no-await-in-loop -- poucas chamadas por volta
         const saida = await this.executar(chamada, { conversation, link });
@@ -1190,8 +1205,15 @@ class WaAiService {
     if (contratos.length === 1) escolhido = contratos[0].contract;
     else if (contrato) escolhido = SgpService.exactContract(contratos, String(contrato).trim())?.contract || null;
     if (!escolhido) {
+      // Endereço mascarado, e a consulta conta como tentativa (o vínculo zera o contador).
       const lista = contratos.slice(0, WaBotService.MAX_CONTRATOS_NA_LISTA)
-        .map((c) => `- contrato ${c.contract}${c.address ? ` (${c.address})` : ''}`).join('\n');
+        .map((c) => `- contrato ${c.contract}${c.address ? ` (${mascararEndereco(c.address)})` : ''}`).join('\n');
+      tentativas += 1;
+      await WaBotService.gravarPasso(conversation, {
+        bot_doc_attempts: tentativas,
+        bot_doc_window_at: tentativas === 1 ? new Date(agora) : new Date(janela || agora)
+      });
+      if (tentativas >= WaBotService.TENTATIVAS_DOCUMENTO) return { transferir: true, texto: null, paraModelo: 'Tentativas esgotadas.' };
       return { paraModelo: `Esse documento tem mais de um contrato. Pergunte qual deles e chame identificar_cliente de novo com o contrato:\n${lista}` };
     }
     const ligada = await WaConversationService.bindByDocument(conversation, { contract: escolhido });

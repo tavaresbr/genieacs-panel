@@ -1016,6 +1016,16 @@ describe('a IA atendendo', () => {
     assert.equal(JSON.stringify(pedidosIa).includes(PIX), false, 'o PIX não vai ao provedor de IA');
   });
 
+  it('um modelo que repete consultar_fatura no mesmo atendimento não multiplica as mensagens', async () => {
+    await limparFio(ASSINANTE);
+    roteiro = [{ tool: 'consultar_fatura' }, { tool: 'consultar_fatura' }, { content: 'Aí está a sua fatura.' }];
+    await receber(ASSINANTE, 'me manda a fatura');
+    const saidas = await respostas(ASSINANTE);
+    assert.equal(saidas.filter((x) => x === PIX).length, 1, 'o PIX saiu mais de uma vez');
+    const ultimaVolta = pedidosIa.at(-1).payload.messages.filter((m) => m.role === 'tool').at(-1);
+    assert.match(ultimaVolta.content, /Já feito neste atendimento/);
+  });
+
   it('fatura fora do prazo: a IA pergunta, e só o "sim" do cliente libera o código', async () => {
     vencimentoSgp = emDias(10);
     try {
