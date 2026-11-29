@@ -21,6 +21,7 @@ import { tdb, tinsert } from '../config/database.js';
 import { DEFAULT_LOCALE, translate } from '../i18n/index.js';
 import { comoDataBr, comoReal, faturaParaPedido } from '../utils/wa/waCobranca.js';
 import { CONFIRMACAO, NEGACAO } from '../utils/wa/confirmacao.js';
+import { mascararEndereco } from '../utils/wa/sensivel.js';
 import { normalizarTexto, pedeSaida } from '../utils/wa/waOptOutTexto.js';
 import { isValidCnpj, isValidCpf, normalizeTaxId } from '../utils/taxId.js';
 
@@ -1063,14 +1064,23 @@ class WaBotService {
     if (contratos.length === 1) return this.vincular(conversation, contratos[0].contract);
 
     // Só contrato e rótulo: o documento que o assinante digitou não é guardado.
+    // O endereço sai mascarado, e a consulta conta como tentativa: quem só sabe um
+    // CPF não pode listar contratos e endereços sem limite (vincular zera o contador).
     const opcoes = contratos.slice(0, MAX_CONTRATOS_NA_LISTA).map((c) => ({
       contract: c.contract,
-      label: [c.address, c.statusLabel || c.status].filter(Boolean).join(' · ')
+      label: [mascararEndereco(c.address), c.statusLabel || c.status].filter(Boolean).join(' · ')
     }));
+    tentativas += 1;
+    if (tentativas >= TENTATIVAS_DOCUMENTO) {
+      await this.gravarPasso(conversation, { bot_doc_attempts: tentativas, bot_doc_window_at: inicioJanela });
+      return esgotou();
+    }
     await this.gravarPasso(conversation, {
       bot_step: PASSO_ESCOLHA,
       bot_step_data: JSON.stringify(opcoes),
-      bot_step_at: new Date(agora)
+      bot_step_at: new Date(agora),
+      bot_doc_attempts: tentativas,
+      bot_doc_window_at: inicioJanela
     });
     await this.responderCom(conversation, this.textoEscolha(opcoes));
     return { replied: true, intent: 'chooseContract' };

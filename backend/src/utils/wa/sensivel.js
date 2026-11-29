@@ -19,6 +19,18 @@ export function mascararSensivel(texto) {
 }
 
 /**
+ * O endereço para uma lista mostrada a quem só digitou um CPF: o suficiente para
+ * o titular reconhecer o contrato (tipo e nome da rua), sem número, bairro ou CEP.
+ * Quem sabe o CPF de outra pessoa não deve ganhar o endereço dela por isso.
+ */
+export function mascararEndereco(endereco) {
+  const texto = String(endereco ?? '').replace(/\s+/g, ' ').trim();
+  if (!texto) return '';
+  const rua = texto.split(/[,;\-–]|\s\d/)[0].trim().split(' ').slice(0, 2).join(' ');
+  return rua ? `${rua} …` : '';
+}
+
+/**
  * O nome que o cliente pôs no WhatsApp, para entrar no prompt da IA como dado:
  * sem caracteres de controle ou de direção de texto, numa linha, curto.
  */
