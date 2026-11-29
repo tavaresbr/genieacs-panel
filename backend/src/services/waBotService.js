@@ -1,3 +1,4 @@
+import WaMessage from '../models/WaMessage.js';
 import { logSafe } from '../utils/logger.js';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import DeviceService from './deviceService.js';
@@ -809,6 +810,14 @@ class WaBotService {
     if (pausadoAte > Date.now()) {
       if (!pedeMenu(texto)) return { replied: false, reason: 'paused' };
       await this.pausar(conversation, null);
+    }
+
+    // A reserva: de dois processos lendo a mesma mensagem ao mesmo tempo, só um
+    // responde (a fila por conversa é de memória e não vale entre processos).
+    // Depois de todas as travas acima, para que uma mensagem que o bot não vai
+    // responder não gaste a reserva.
+    if (Number.isInteger(Number(messageId)) && Number(messageId) > 0 && !(await WaMessage.claimForBot(Number(messageId)))) {
+      return { replied: false, reason: 'already_answered' };
     }
 
     // O número da PLATAFORMA (a caixa, `kind = 'platform'`): quem escreve ali é
