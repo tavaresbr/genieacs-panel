@@ -1405,6 +1405,8 @@ export interface AuditEntry {
 
 export interface AuditPage {
   entries: AuditEntry[]
+  /** A foto de quem agiu nesta página, por id de usuário (data URL); só de quem enviou uma. */
+  avatars?: Record<string, string>
   nextBefore: number | null
   /** As ações que o backend conhece, em toda resposta: é a lista do filtro. */
   actions: string[]

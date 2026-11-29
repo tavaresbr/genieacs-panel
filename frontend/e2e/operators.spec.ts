@@ -116,6 +116,15 @@ test.describe('o cadastro do operador', () => {
     await expect(page.getByTestId('operator-avatar-img').filter({ visible: true }).first()).toBeVisible()
     await shot(page, 'operators-02-avatar')
 
+    // A foto também aparece em "Minha conta" e ao lado de quem agiu na Trilha.
+    await page.goto('/account')
+    await expect(page.getByTestId('account-identity').getByTestId('operator-avatar-img')).toBeVisible()
+    await shot(page, 'operators-03-account', { fullPage: false })
+    await page.goto('/audit')
+    await expect(page.getByTestId('operator-avatar-img').filter({ visible: true }).first()).toBeVisible()
+    await shot(page, 'operators-04-audit', { fullPage: false })
+    await page.goto('/settings?tab=security')
+
     // Remover devolve as iniciais.
     await page.getByRole('button', { name: /^Editar cadastro de / }).first().click()
     await page.getByTestId('operator-edit').getByRole('button', { name: 'Remover foto' }).click()

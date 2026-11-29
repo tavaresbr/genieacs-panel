@@ -308,3 +308,17 @@ describe('searching the team by CPF', () => {
   });
 });
 
+describe('operator photos in the audit trail', () => {
+  it('returns, once per page, the photo of whoever acted — and only of those who have one', async () => {
+    assert.equal((await avatar(adminId, ownerToken, png)).status, 200);
+    // O próprio administrador age (e o ato é auditado com ele como ator).
+    assert.equal((await profile(adminId, adminToken, { jobTitle: 'Gerente' })).status, 200);
+    const res = await call(`${panelUrl}/api/audit?limit=50`, { headers: authHeaders(ownerToken) });
+    assert.equal(res.status, 200);
+    assert.equal(res.body.data.avatars[String(adminId)], png);
+    // Quem agiu e não tem foto não aparece no mapa, e a foto não vai repetida em cada linha.
+    assert.equal(res.body.data.avatars[String(ownerId)], undefined);
+    assert.ok(res.body.data.entries.every((entry) => !('avatar' in entry.actor)));
+  });
+});
+
