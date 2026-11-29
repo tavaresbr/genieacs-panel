@@ -1,27 +1,15 @@
 {
-  "version": "1.74.0",
-  "build": 1994,
-  "sourceCommit": "215975c95fc1",
+  "version": "1.74.1",
+  "build": 1997,
+  "sourceCommit": "1a9e6d06551e",
   "releasedAt": "2026-11-29",
-  "basedOnTag": "v1.73.0",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/0d2430aa909e...215975c95fc1",
+  "basedOnTag": "v1.74.0",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/b0627c9ce90e...1a9e6d06551e",
   "changes": [
     {
-      "shortHash": "60c6a2de",
+      "shortHash": "8d864158",
       "date": "2026-11-29",
-      "title": "Dados pessoais: CPF mascarado na lista de inadimplentes, chave da IA fora da exportação, links fora do histórico da IA",
-      "category": "Maintenance"
-    },
-    {
-      "shortHash": "92b4edbd",
-      "date": "2026-11-29",
-      "title": "Link do e-mail de contato na aba Sobre",
-      "category": "New"
-    },
-    {
-      "shortHash": "326f3e24",
-      "date": "2026-11-29",
-      "title": "Módulos fase 2: planos, contratação avulsa e matriz no Console",
+      "title": "Webhook aceita mídia grande só com token, anexo com nome único, número da Meta de outro provedor recusado",
       "category": "Maintenance"
     }
   ]

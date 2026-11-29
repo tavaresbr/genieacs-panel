@@ -7,6 +7,14 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.74.1] - 2026-11-29
+
+### Maintenance
+
+- Webhook aceita mídia grande só com token, anexo com nome único, número da Meta de outro provedor recusado (`8d864158`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/b0627c9ce90e...1a9e6d06551e)
+
 ## [1.74.0] - 2026-11-29
 
 ### New
