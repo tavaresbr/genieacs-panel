@@ -390,6 +390,9 @@ describe('the overdue listing', () => {
     assert.equal(atraso.amount, 129.9);
     assert.equal(atraso.phone, '5593981110001');
     assert.equal(atraso.phoneSource, 'sgp');
+    // O CPF só sai mascarado: a lista é do perfil técnico (`campaigns.read`).
+    assert.equal(atraso.document, '*******8909');
+    assert.equal(JSON.stringify(body.data).includes('12345678909'), false, 'o CPF inteiro saiu na lista');
   });
 
   it('reads a negative daysMin as "due within N days"', async () => {
