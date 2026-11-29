@@ -4561,6 +4561,7 @@ const zhCN: Dictionary = {
   'audit.action.whatsappAiKnowledgeChanged': 'AI knowledge base item created, edited or deleted',
   'audit.action.whatsappLeadOutcome': 'AI sale outcome recorded on close',
   'audit.action.whatsappConversationNoContact': 'Conversation closed with no new messages',
+  'audit.action.whatsappMessagesRequeued': 'Failed messages put back in the queue',
   'audit.action.whatsappConversationAllowContact': 'Messages allowed on a conversation',
   'audit.action.whatsappMetaSettingsSaved': "Meta 模板价格或通知已更改",
   'audit.action.whatsappConfigSaved': "WhatsApp 或聊天机器人设置已更改",

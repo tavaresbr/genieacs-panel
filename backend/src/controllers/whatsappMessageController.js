@@ -555,6 +555,12 @@ class WhatsAppMessageController {
     try {
       const message = await WaMessage.requeue(id);
       if (!message) return refuse();
+      await AuditLog.fromRequest(req, {
+        action: AuditLog.ACTIONS.WHATSAPP_MESSAGES_REQUEUED,
+        subjectType: 'message',
+        subjectId: String(id),
+        detail: { count: 1 }
+      });
       return res.json(createResponse(
         req.t('whatsapp.messageRequeued'),
         WaSendService.publicMessage(message)
@@ -605,6 +611,15 @@ class WhatsAppMessageController {
       const requeued = await WaMessage.requeueFailedSince(
         new Date(Date.now() - hours * HOUR_MS)
       );
+
+      if (requeued > 0) {
+        await AuditLog.fromRequest(req, {
+          action: AuditLog.ACTIONS.WHATSAPP_MESSAGES_REQUEUED,
+          subjectType: 'message',
+          subjectId: 'bulk',
+          detail: { count: requeued, hours }
+        });
+      }
 
       // Zero is a real answer and comes back as one: nothing failed inside the
       // window is not the same as a button that did not work, and the count is

@@ -360,6 +360,11 @@ class WaOutboxWorker {
         await WaNoContactService.block(message);
         return 'no_contact';
       }
+      // O pedido de "não perturbe" feito enquanto a mensagem esperava na fila.
+      if (await WaNoContactService.optedOutNow(message)) {
+        await WaNoContactService.blockOptedOut(message);
+        return 'opted_out';
+      }
       const { externalId, sentAs = null } = await WaSendService.dispatch(message);
 
       // ── Ponto de não-retorno ────────────────────────────────────────────
@@ -378,40 +383,54 @@ class WaOutboxWorker {
       // Violação de unicidade aqui significa exatamente o contrário de falha:
       // significa que a outra ponta já registrou o que nós mandamos.
       try {
-        await WaMessage.update(message.id, {
-          external_id: externalId,
-          delivery_status: 'sent',
-          delivery_error: null,
-          sent_as: sentAs
-        });
+        await this.gravarEnvio(message, externalId, sentAs);
       } catch (error) {
-        if (!isUniqueViolation(error)) throw error;
-        // Rede de segurança, e não mais o caminho comum: desde que o eco ADOTA
-        // esta linha em vez de inserir outra (`WaMessage.adoptEcho`), o caso
-        // normal é a adoção já ter gravado ESTE mesmo `external_id` nesta mesma
-        // linha — e aí a escrita acima é idempotente e nem chega aqui.
-        //
-        // Chega aqui o que a adoção não alcança: um eco que casou outra linha
-        // (dois textos iguais em sequência), ou um `external_id` que já existe
-        // por outro motivo. O `external_id` fica com quem o registrou primeiro,
-        // e esta linha sai da fila pelo estado. O que NÃO pode acontecer é ela
-        // continuar 'queued': `listSendable` a pegaria e o cliente receberia
-        // duas vezes.
-        await WaMessage.update(message.id, {
-          delivery_status: 'sent',
-          delivery_error: null,
-          sent_as: sentAs
-        });
-        console.warn(
-          `[wa] mensagem ${message.id}: o eco de entrada gravou ${externalId} antes `
-          + 'da confirmação de saída; a linha sai da fila sem reenvio'
-        );
+        // Depois do `dispatch` o cliente VAI receber: falhar aqui não pode virar
+        // `recordFailure` (a linha voltaria à fila e sairia de novo). A escrita
+        // é repetida (`gravarEnvio`); se nem assim, fica no log e a linha segue
+        // 'sending' até o reaproveitamento por tempo, que é o último recurso.
+        console.error(`[wa] mensagem ${message.id}: enviada (${externalId}), mas o registro falhou: ${JSON.stringify(String(error?.code || error?.message || error).slice(0, 200))}`);
       }
       // 'sent' is as far as the sender can see. The webhook upgrades the row to
       // delivered and read when the receipts arrive.
       return 'sent';
     } catch (error) {
       return this.recordFailure(message, error);
+    }
+  }
+
+  /**
+   * Registra que a mensagem saiu. Erro transitório do banco (trava, conexão) é
+   * repetido algumas vezes; violação de unicidade do `external_id` é o eco de
+   * entrada que chegou primeiro (ver o comentário no `deliver`).
+   */
+  static async gravarEnvio(message, externalId, sentAs, esperas = [200, 800, 2000]) {
+    for (let tentativa = 0; ; tentativa += 1) {
+      try {
+        await WaMessage.update(message.id, {
+          external_id: externalId,
+          delivery_status: 'sent',
+          delivery_error: null,
+          sent_as: sentAs
+        });
+        return;
+      } catch (error) {
+        if (isUniqueViolation(error)) {
+          // Rede de segurança: o eco de entrada gravou este `external_id` antes
+          // (dois textos iguais em sequência, ou um id que já existe). O
+          // `external_id` fica com quem o registrou primeiro e esta linha sai da
+          // fila pelo estado. O que NÃO pode acontecer é ela continuar 'queued'.
+          await WaMessage.update(message.id, { delivery_status: 'sent', delivery_error: null, sent_as: sentAs });
+          console.warn(
+            `[wa] mensagem ${message.id}: o eco de entrada gravou ${externalId} antes `
+            + 'da confirmação de saída; a linha sai da fila sem reenvio'
+          );
+          return;
+        }
+        if (tentativa >= esperas.length) throw error;
+        // eslint-disable-next-line no-await-in-loop
+        await new Promise((resolve) => { setTimeout(resolve, esperas[tentativa]); });
+      }
     }
   }
 

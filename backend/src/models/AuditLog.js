@@ -116,6 +116,7 @@ class AuditLog {
     WHATSAPP_SALES_PLAN_CHANGED: 'whatsapp.sales_plan_changed',
     WHATSAPP_AI_KNOWLEDGE_CHANGED: 'whatsapp.ai_knowledge_changed',
     WHATSAPP_LEAD_OUTCOME: 'whatsapp.lead_outcome',
+    WHATSAPP_MESSAGES_REQUEUED: 'whatsapp.messages_requeued',
     WHATSAPP_CONVERSATION_NO_CONTACT: 'whatsapp.conversation_no_contact',
     WHATSAPP_CONVERSATION_ALLOW_CONTACT: 'whatsapp.conversation_allow_contact',
     WHATSAPP_META_SETTINGS_SAVED: 'whatsapp.meta_settings_saved',

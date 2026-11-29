@@ -162,8 +162,12 @@ class WaMessage {
    * @returns {Promise<object|null>} the requeued row, or null when not eligible
    */
   static async requeue(id) {
+    // Só o que nunca saiu: uma linha `failed` com `external_id` (a Meta recusou
+    // depois de aceitar) não é reenviável — o envio exige `external_id` nulo, e
+    // ela ficaria 'queued' para sempre dizendo que foi reenfileirada.
     const changed = await tdb('wa_messages')
       .where({ id, delivery_status: 'failed' })
+      .whereNull('external_id')
       .update(requeuePatch());
     return changed > 0 ? this.getById(id) : null;
   }
@@ -189,6 +193,7 @@ class WaMessage {
   static async requeueFailedSince(since) {
     return tdb('wa_messages')
       .where({ delivery_status: 'failed' })
+      .whereNull('external_id')
       .where('created_at', '>=', since)
       .update(requeuePatch());
   }

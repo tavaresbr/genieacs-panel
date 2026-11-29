@@ -4561,6 +4561,7 @@ const ptBR: Dictionary = {
   'audit.action.whatsappAiKnowledgeChanged': 'Base de conhecimento da IA criada, editada ou apagada',
   'audit.action.whatsappLeadOutcome': 'Resultado de uma venda da IA marcado ao encerrar',
   'audit.action.whatsappConversationNoContact': 'Conversa encerrada sem novas mensagens',
+  'audit.action.whatsappMessagesRequeued': 'Mensagens com falha devolvidas à fila',
   'audit.action.whatsappConversationAllowContact': 'Mensagens liberadas numa conversa',
   'audit.action.whatsappMetaSettingsSaved': "Preços ou avisos dos modelos da Meta alterados",
   'audit.action.whatsappConfigSaved': "Configuração do WhatsApp ou do chatbot alterada",

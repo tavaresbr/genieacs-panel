@@ -4568,6 +4568,7 @@ const ko: Dictionary = {
   'audit.action.whatsappAiKnowledgeChanged': 'AI knowledge base item created, edited or deleted',
   'audit.action.whatsappLeadOutcome': 'AI sale outcome recorded on close',
   'audit.action.whatsappConversationNoContact': 'Conversation closed with no new messages',
+  'audit.action.whatsappMessagesRequeued': 'Failed messages put back in the queue',
   'audit.action.whatsappConversationAllowContact': 'Messages allowed on a conversation',
   'audit.action.whatsappMetaSettingsSaved': "Meta 템플릿 요금 또는 알림 변경",
   'audit.action.whatsappConfigSaved': "WhatsApp 또는 챗봇 설정 변경",
