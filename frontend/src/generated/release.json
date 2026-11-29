@@ -1,52 +1,28 @@
 {
-  "version": "1.73.0",
-  "build": 1987,
-  "sourceCommit": "f4977ee5ac94",
+  "version": "1.74.0",
+  "build": 1994,
+  "sourceCommit": "215975c95fc1",
   "releasedAt": "2026-11-29",
-  "basedOnTag": "v1.72.1",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/da1ca8330bbb...f4977ee5ac94",
+  "basedOnTag": "v1.73.0",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/0d2430aa909e...215975c95fc1",
   "changes": [
     {
-      "shortHash": "ef3851f7",
+      "shortHash": "60c6a2de",
       "date": "2026-11-29",
-      "title": "Busca por CPF na lista, sem expor o CPF",
-      "category": "New"
-    },
-    {
-      "shortHash": "36b96117",
-      "date": "2026-11-29",
-      "title": "Foto em Minha conta e na Trilha de auditoria",
-      "category": "New"
-    },
-    {
-      "shortHash": "c910bf1b",
-      "date": "2026-11-29",
-      "title": "Diálogo do painel no lugar do confirm() nas telas do provedor",
-      "category": "New"
-    },
-    {
-      "shortHash": "a7ac4a60",
-      "date": "2026-11-29",
-      "title": "E-mail de contato nas páginas estáticas de privacidade e termos",
-      "category": "New"
-    },
-    {
-      "shortHash": "dc93a49e",
-      "date": "2026-11-29",
-      "title": "Política, termos e exclusão de dados para o WhatsApp oficial (Meta)",
+      "title": "Dados pessoais: CPF mascarado na lista de inadimplentes, chave da IA fora da exportação, links fora do histórico da IA",
       "category": "Maintenance"
     },
     {
-      "shortHash": "9477b497",
+      "shortHash": "92b4edbd",
       "date": "2026-11-29",
-      "title": "Consulta de contratos por CPF conta como tentativa e mascara o endereço; IA limita ferramentas por turno",
-      "category": "Maintenance"
+      "title": "Link do e-mail de contato na aba Sobre",
+      "category": "New"
     },
     {
-      "shortHash": "525ae2c0",
+      "shortHash": "326f3e24",
       "date": "2026-11-29",
-      "title": "Remover um número apaga a mídia dele do disco",
-      "category": "Fixed"
+      "title": "Módulos fase 2: planos, contratação avulsa e matriz no Console",
+      "category": "Maintenance"
     }
   ]
 }

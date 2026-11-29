@@ -7,6 +7,19 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.74.0] - 2026-11-29
+
+### New
+
+- Link do e-mail de contato na aba Sobre (`92b4edbd`)
+
+### Maintenance
+
+- Dados pessoais: CPF mascarado na lista de inadimplentes, chave da IA fora da exportação, links fora do histórico da IA (`60c6a2de`)
+- Módulos fase 2: planos, contratação avulsa e matriz no Console (`326f3e24`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/0d2430aa909e...215975c95fc1)
+
 ## [1.73.0] - 2026-11-29
 
 ### New
