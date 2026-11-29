@@ -299,7 +299,8 @@ async function semear(tenantId, slug) {
     alvo.failedMessage = await semearLinha('wa_messages', {
       conversation_id: alvo.conversation,
       direction: 'out',
-      external_id: `msg-${slug}-1`,
+      // Uma falha de envio que nunca recebeu `external_id`: é o único tipo que o
+      // reenvio devolve à fila (com id, a Meta já aceitou a mensagem).
       body: 'Segunda via em anexo',
       delivery_status: 'failed',
       attempts: 1
