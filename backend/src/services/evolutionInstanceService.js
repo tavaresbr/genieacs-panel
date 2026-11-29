@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import WhatsAppAccount from '../models/WhatsAppAccount.js';
+import WaMediaSweeper from './waMediaSweeper.js';
 import WhatsAppConfigService, { PURPOSES, WaError, randomToken } from './whatsappConfigService.js';
 import { EvolutionClient, clientForAccount } from './evolutionClient.js';
 import { safeFetch } from '../utils/wa/ssrfGuard.js';
@@ -1228,8 +1229,26 @@ class EvolutionInstanceService {
       serverError = describeFailure(error);
     }
 
+    // A mídia do número: os caminhos são lidos ANTES de a linha sair (a remoção apaga as
+    // mensagens em cascata, e é nelas que moram os caminhos) e os arquivos só são apagados
+    // DEPOIS, quando a remoção já aconteceu — uma falha no banco nunca deixa mensagem
+    // apontando para arquivo que sumiu. Nunca impede a remoção.
+    let media = null;
+    try {
+      media = await WaMediaSweeper.collectAccountMedia(account.id);
+    } catch (error) {
+      console.warn(`WhatsApp number media could not be listed before removal: ${error.message}`);
+    }
+
     await WhatsAppAccount.remove(account.id);
-    return { removedOnServer, serverError };
+
+    const cleanup = media ? await WaMediaSweeper.deleteCollectedMedia(media) : null;
+    return {
+      removedOnServer,
+      serverError,
+      // O que saiu do disco, para a tela e a trilha poderem dizer. `null`: não deu para listar.
+      media: cleanup ? { files: cleanup.files, bytes: cleanup.bytes, failed: cleanup.failed } : null
+    };
   }
 
   /** Panel-side metadata. Nothing here reaches the Evolution server. */

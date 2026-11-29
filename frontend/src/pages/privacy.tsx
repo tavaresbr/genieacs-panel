@@ -227,9 +227,9 @@ export default function PrivacyPage() {
           </p>
           <h3 className="pt-2 font-semibold text-white">Como apagar</h3>
           <p>
-            Ao remover um número no painel, o acesso da Meta (o token cifrado) é apagado e as conversas e mensagens daquele
-            número saem do banco do painel. Os arquivos de anexo guardados em disco seguem o prazo de retenção que o
-            provedor configurou (por padrão, nenhuma rotina os apaga sozinha), e as cópias de segurança já feitas seguem o
+            Ao remover um número no painel, o acesso da Meta (o token cifrado) é apagado, as conversas e mensagens daquele
+            número saem do banco do painel e <strong className="text-white">os arquivos de anexo dele são apagados do disco</strong>{' '}
+            (fica apenas o arquivo que outro número ou uma campanha ainda usa). As cópias de segurança já feitas seguem o
             ciclo próprio. Para apagar algo na hora, ou para quem não é o provedor, veja o{' '}
             <a className="font-semibold text-emerald-400 hover:text-emerald-300" href="/exclusao-de-dados.html">passo a passo de exclusão de dados</a>.
           </p>

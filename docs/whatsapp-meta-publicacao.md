@@ -74,18 +74,20 @@ prometer, mude o **texto** ou o **código** antes de publicar:
 - **"Não vemos nem guardamos a senha do Facebook nem o perfil pessoal de quem entrou."** Verdade para o WhatsApp:
   o cadastro guiado não consulta nem grava o perfil. (O Messenger guarda o identificador do usuário do Facebook.)
 - **"O token é guardado cifrado e nunca vai ao navegador."** Cifrado no banco; `publicAccount` não o devolve.
-- **"Ao remover um número, o token e as conversas daquele número saem do banco."** Confirmado: a remoção apaga a linha
-  da conta e as conversas, mensagens e modelos dela em cascata.
+- **"Ao remover um número, o token, as conversas e os anexos daquele número saem."** Confirmado: a remoção apaga a linha
+  da conta e as conversas, mensagens e modelos dela em cascata, e a mídia do disco (menos o que outro número ou campanha usa).
 - **"O registro técnico da ponte não tem texto nem telefone e é apagado em 14 dias."** Confirmado na B1.
 - **Termos:** o provedor responde pelo conteúdo e pelo consentimento; a Meta decide qualidade, limites e suspensão; a
   plataforma pode suspender o WhatsApp oficial de uma conta por risco (o app da Meta é um só para todos os provedores).
 
-## Achado no código: anexos sobrevivem à remoção do número
+## Resolvido: a mídia sai junto com o número
 
-Remover um número apaga as linhas (conversas e mensagens), **mas os arquivos de anexo em disco ficam**: a varredura
-de retenção só apaga por idade e, por padrão, a retenção de anexos é **0 (nunca)**. O texto já diz isso com
-honestidade, mas é uma lacuna real para um pedido de exclusão. Decisão a tomar: apagar a subárvore de mídia do número
-ao removê-lo, ou manter e continuar dizendo.
+Remover um número apagava as linhas (conversas e mensagens) mas **deixava os arquivos de anexo em disco**: a varredura de
+retenção só apaga por idade e, por padrão, nunca roda. Agora a remoção apaga a mídia do número (contrato em
+`whatsapp-api-contract.md`, `DELETE /accounts/:id`): a pasta de cada conversa e os anexos de saída que só as mensagens dele
+apontavam. **Fica** o que outro número ou qualquer campanha ainda usa (um anexo de campanha é um arquivo só para todos os
+destinatários) — esse segue a retenção de anexos —, e nada fora de `wa-media` é tocado. Cobertura em
+`backend/test/whatsapp-remove-media.test.js`. O que continua fora: cópias de segurança já feitas.
 
 ## O que este texto não resolve
 

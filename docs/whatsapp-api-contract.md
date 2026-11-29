@@ -181,7 +181,7 @@ Serviço: `services/evolutionInstanceService.js`. Toda resposta de sucesso traz
 | `GET /accounts/:id/status` | pergunta ao servidor e **promove** para `connected`; só rebaixa quem já estava conectado | `{ account, state }` |
 | `POST /accounts/:id/restart` | `reconnect` (GO) / `restart` (v2). Sem sessão viva → `409 no_session` | `{ account }` |
 | `POST /accounts/:id/disconnect` | logout; é o único jeito de forçar um QR novo | `{ account }` |
-| `DELETE /accounts/:id` | logout + delete no servidor + remove a linha. Body opcional `{ adminKey }` no self-host | `{ removedOnServer, serverError }` |
+| `DELETE /accounts/:id` | logout + delete no servidor + remove a linha (e, em cascata, as conversas, mensagens e modelos) + **apaga a mídia do número do disco**. Body opcional `{ adminKey }` no self-host | `{ removedOnServer, serverError, media: { files, bytes, failed } \| null }` |
 | `PATCH /accounts/:id` | `{ label?, purpose?, isDefault? }` | `{ account }` |
 | `POST /accounts/check-number` | `{ numbers: string[] }`, no máximo 100 | `[{ number, exists }]` |
 
@@ -212,6 +212,16 @@ talvez nem exista mais não confirmou deixaria o operador com uma linha
 impossível de tirar; dizer que deu certo deixaria uma instância rodando sem ele
 saber. No GO o delete é por id e com a chave global: sem uma das duas,
 `serverError` explica qual faltou.
+
+**A mídia do número sai junto.** Os caminhos dos anexos são lidos **antes** de a linha sair (a
+remoção apaga as mensagens em cascata, e é nelas que moram os caminhos) e os arquivos só são apagados
+**depois** — uma falha no banco nunca deixa mensagem apontando para arquivo que sumiu. Sai: a pasta de cada
+conversa do número (`wa-media/t<provedor>/<conversa>/` e a forma antiga `wa-media/<conversa>/`) e os anexos
+de saída em `out/` que só as mensagens dele apontavam. **Fica:** o que outra mensagem (de outro número) ou
+qualquer campanha ainda aponta, a própria pasta `out/` (é de todos os números), qualquer coisa fora de
+`wa-media`, o alvo de um link simbólico (o link sai, nunca é seguido) e uma subpasta inesperada (`rmdir`, nunca
+`rm -r`). Nada disso impede a remoção; `media` volta `{ files, bytes, failed }`, ou `null` se não deu para
+listar os caminhos, e a trilha de auditoria registra `mediaFiles`.
 
 `GET /status` grava só quando `state === 'connected'` ou quando o servidor diz
 `disconnected` para quem estava `connected`. A promoção é a saída de emergência
