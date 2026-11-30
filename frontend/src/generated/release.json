@@ -1,15 +1,15 @@
 {
-  "version": "1.74.1",
-  "build": 1997,
-  "sourceCommit": "1a9e6d06551e",
-  "releasedAt": "2026-11-29",
-  "basedOnTag": "v1.74.0",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/b0627c9ce90e...1a9e6d06551e",
+  "version": "1.74.2",
+  "build": 2000,
+  "sourceCommit": "6f5a45fd1226",
+  "releasedAt": "2026-11-30",
+  "basedOnTag": "v1.74.1",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/4077c4d9aaf6...6f5a45fd1226",
   "changes": [
     {
-      "shortHash": "8d864158",
+      "shortHash": "75982fcf",
       "date": "2026-11-29",
-      "title": "Webhook aceita mídia grande só com token, anexo com nome único, número da Meta de outro provedor recusado",
+      "title": "Avisos sem duplicar, campanha e distribuição condicionais, auditoria, limites de uso e validações",
       "category": "Maintenance"
     }
   ]
