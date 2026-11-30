@@ -112,3 +112,19 @@ describe('o liga/desliga do provedor', () => {
     assert.ok(religa.body.data.modules.every((m) => m.enabled));
   });
 });
+
+describe('os módulos de integração', () => {
+  it('desligar o SGP fecha a API dele, mas o webhook que chega de fora continua aberto', async () => {
+    const lista = (await modulos()).body.data.modules.map((m) => m.code);
+    for (const code of ['sgp', 'asaas', 'teiah', 'focuschat']) assert.ok(lista.includes(code), code);
+
+    assert.equal((await mudar('sgp', { enabled: false })).status, 200);
+    const fechada = await call(`${panelUrl}/api/sgp/events`, { headers: authHeaders(token) });
+    assert.equal(fechada.status, 403);
+    assert.equal(fechada.body.code, 'module_disabled');
+
+    const webhook = await call(`${panelUrl}/api/sgp/events/webhook`, { method: 'POST', body: {} });
+    assert.notEqual(webhook.body?.code, 'module_disabled');
+    assert.equal((await mudar('sgp', { enabled: true })).status, 200);
+  });
+});

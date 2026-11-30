@@ -13,6 +13,8 @@ interface Props {
   canChatbot: boolean
   canTelegram: boolean
   canMessenger: boolean
+  /** Um módulo desligado em Configurações > Módulos some dos cartões. */
+  moduleEnabled?: (code: string) => boolean
 }
 
 interface Card {
@@ -27,7 +29,7 @@ interface Card {
  * tela de cada um. As telas são as mesmas de antes — só saíram da trilha de
  * abas, que já não cabia numa linha.
  */
-export function IntegrationsHub({ onOpen, canTeiah, canAsaas, canFocusChat, canChatbot, canTelegram, canMessenger }: Props) {
+export function IntegrationsHub({ onOpen, canTeiah, canAsaas, canFocusChat, canChatbot, canTelegram, canMessenger, moduleEnabled }: Props) {
   const { t } = useTranslation()
 
   const cards: Card[] = [
@@ -53,12 +55,16 @@ export function IntegrationsHub({ onOpen, canTeiah, canAsaas, canFocusChat, canC
       : [])
   ]
 
+  // O cartão de cada aba pertence a um módulo; o chatbot vive sob o WhatsApp.
+  const moduleOf: Record<string, string> = { chatbot: 'whatsapp' }
+  const shown = moduleEnabled ? cards.filter((card) => moduleEnabled(moduleOf[card.tab] ?? card.tab)) : cards
+
   return (
     <section>
       <h2 className="section-heading">{t('settings.integrations.title')}</h2>
       <p className="section-description mb-6">{t('settings.integrations.description')}</p>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {cards.map((card) => (
+        {shown.map((card) => (
           <button
             key={card.tab}
             type="button"
