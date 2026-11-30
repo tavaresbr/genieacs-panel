@@ -7,6 +7,16 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.74.3] - 2026-11-30
+
+### Maintenance
+
+- Módulos: SGP, Asaas, TeiaH e FocusChat no registro e página de configuração de cada módulo (`d5690b97`)
+- Módulos: traduções dos 11 idiomas e teste da página do módulo (`23315928`)
+- Teto por hora (provedor e conversa); mídia: cota de disco e limite de downloads; doc do token do webhook nos logs (`0a7d74fb`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/b7778bb313c0...11e1c6cfaacd)
+
 ## [1.74.2] - 2026-11-30
 
 ### Maintenance

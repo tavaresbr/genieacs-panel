@@ -1,15 +1,27 @@
 {
-  "version": "1.74.2",
-  "build": 2000,
-  "sourceCommit": "6f5a45fd1226",
+  "version": "1.74.3",
+  "build": 2006,
+  "sourceCommit": "11e1c6cfaacd",
   "releasedAt": "2026-11-30",
-  "basedOnTag": "v1.74.1",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/4077c4d9aaf6...6f5a45fd1226",
+  "basedOnTag": "v1.74.2",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/b7778bb313c0...11e1c6cfaacd",
   "changes": [
     {
-      "shortHash": "75982fcf",
+      "shortHash": "d5690b97",
       "date": "2026-11-29",
-      "title": "Avisos sem duplicar, campanha e distribuição condicionais, auditoria, limites de uso e validações",
+      "title": "Módulos: SGP, Asaas, TeiaH e FocusChat no registro e página de configuração de cada módulo",
+      "category": "Maintenance"
+    },
+    {
+      "shortHash": "23315928",
+      "date": "2026-11-29",
+      "title": "Módulos: traduções dos 11 idiomas e teste da página do módulo",
+      "category": "Maintenance"
+    },
+    {
+      "shortHash": "0a7d74fb",
+      "date": "2026-11-29",
+      "title": "Teto por hora (provedor e conversa); mídia: cota de disco e limite de downloads; doc do token do webhook nos logs",
       "category": "Maintenance"
     }
   ]
