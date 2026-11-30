@@ -8749,19 +8749,6 @@ export const migrations = [
     }
   },
   {
-    /** O aviso de leitura mandado ao WhatsApp — ver `WA_MESSAGE_READ_SENT_COLUMNS`. */
-    id: '0158_wa_read_sent',
-    async isApplied(db) {
-      if (!(await db.schema.hasTable('wa_messages'))) return true;
-      return (await missingColumns(db, 'wa_messages', WA_MESSAGE_READ_SENT_COLUMNS)).length === 0;
-    },
-    async up(db) {
-      if (!(await db.schema.hasTable('wa_messages'))) return;
-      const missing = await missingColumns(db, 'wa_messages', WA_MESSAGE_READ_SENT_COLUMNS);
-      if (missing.length) await db.schema.alterTable('wa_messages', (t) => { for (const add of missing) add(t); });
-    }
-  },
-  {
     /** Os módulos que cada plano inclui — ver `PLAN_MODULE_TABLES`. */
     id: '0157_plan_modules',
     async isApplied(db) {
@@ -8773,6 +8760,19 @@ export const migrations = [
       for (const [name, builder] of PLAN_MODULE_TABLES) {
         await createTableIfMissing(db, name, builder(db));
       }
+    }
+  },
+  {
+    /** O aviso de leitura mandado ao WhatsApp — ver `WA_MESSAGE_READ_SENT_COLUMNS`. */
+    id: '0158_wa_read_sent',
+    async isApplied(db) {
+      if (!(await db.schema.hasTable('wa_messages'))) return true;
+      return (await missingColumns(db, 'wa_messages', WA_MESSAGE_READ_SENT_COLUMNS)).length === 0;
+    },
+    async up(db) {
+      if (!(await db.schema.hasTable('wa_messages'))) return;
+      const missing = await missingColumns(db, 'wa_messages', WA_MESSAGE_READ_SENT_COLUMNS);
+      if (missing.length) await db.schema.alterTable('wa_messages', (t) => { for (const add of missing) add(t); });
     }
   }
 ];
