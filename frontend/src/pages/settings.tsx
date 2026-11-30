@@ -359,7 +359,7 @@ export default function Settings() {
     bulkBurstSize: 20,
     bulkBurstPauseMin: 10,
     bulkDailyLimit: 300,
-    markReadMode: 'off',
+    markReadMode: 'off' as 'off' | 'open' | 'reply',
     // 0 is forever, and it is what an installation that never touches this
     // field keeps. Anything else is a day count after which a stored
     // attachment is deleted off the disk.
