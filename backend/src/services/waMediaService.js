@@ -6,6 +6,7 @@ import { currentTenantId } from '../config/tenantContext.js';
 import { lerMidiaBase64, urlBaixavel } from '../utils/wa/waMidia.js';
 import { hasRule, matchesDeclaredType } from '../utils/wa/sniffAttachment.js';
 import { safeFetch } from '../utils/wa/ssrfGuard.js';
+import { cabeNaCota, comVagaDeDownload } from '../utils/wa/mediaQuota.js';
 import WhatsAppConfigService from './whatsappConfigService.js';
 import { clientForAccount } from './evolutionClient.js';
 
@@ -349,8 +350,12 @@ class WaMediaService {
     if (!midia) return null;
 
     const chave = dados?.key && typeof dados.key === 'object' ? dados.key : null;
-    const bytes = await resolverBytes({ account, dados, mensagem: desembrulhar(mensagem), midia, chave });
+    const bytes = await comVagaDeDownload(() => resolverBytes({ account, dados, mensagem: desembrulhar(mensagem), midia, chave }));
     if (!bytes) return null;
+    if (!await cabeNaCota(path.join(DATA_DIR, tenantMediaDir()), bytes.buf.length)) {
+      console.warn(`[wa] mídia recebida (conversa ${Number(conversationId) || 0}): cota de disco do provedor cheia; mensagem entra sem anexo`);
+      return null;
+    }
 
     // O id externo entra no nome do arquivo, então é higienizado como o resto:
     // ele vem do payload, não da nossa numeração.

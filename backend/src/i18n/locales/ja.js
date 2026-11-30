@@ -731,6 +731,7 @@ export default {
   'whatsapp.ai.error.unauthorized': 'AIプロバイダーがAPIキーを拒否しました',
   'whatsapp.ai.error.rateLimited': 'AIの利用上限に達しました。しばらくしてから再試行してください',
   'whatsapp.ai.error.dailyLimit': "Daily AI call limit reached; the bot answers from the menu until tomorrow",
+  'whatsapp.ai.error.hourlyLimit': "Hourly AI call limit reached; the bot answers from the menu for a while",
   'whatsapp.ai.error.noBalance': 'AIアカウントの残高または有効なパッケージがありません。提供元のサイトでチャージしてください',
   'whatsapp.ai.error.badResponse': 'AIが無効な応答を返しました',
   'whatsapp.ai.error.unreachable': 'AIに接続できませんでした',

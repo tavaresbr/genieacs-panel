@@ -730,6 +730,7 @@ export default {
   'whatsapp.ai.error.unauthorized': 'Il fornitore di IA ha rifiutato la chiave API',
   'whatsapp.ai.error.rateLimited': 'Limite di utilizzo dell’IA raggiunto; riprova più tardi',
   'whatsapp.ai.error.dailyLimit': "Daily AI call limit reached; the bot answers from the menu until tomorrow",
+  'whatsapp.ai.error.hourlyLimit': "Hourly AI call limit reached; the bot answers from the menu for a while",
   'whatsapp.ai.error.noBalance': 'Account IA senza credito o pacchetto attivo; ricarica sul sito del fornitore',
   'whatsapp.ai.error.badResponse': 'L’IA ha restituito una risposta non valida',
   'whatsapp.ai.error.unreachable': 'Impossibile connettersi all’IA',

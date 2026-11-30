@@ -733,6 +733,7 @@ export default {
   'whatsapp.ai.error.unauthorized': 'Der KI-Anbieter hat den API-Schlüssel abgelehnt',
   'whatsapp.ai.error.rateLimited': 'KI-Nutzungslimit erreicht; versuchen Sie es später erneut',
   'whatsapp.ai.error.dailyLimit': "Daily AI call limit reached; the bot answers from the menu until tomorrow",
+  'whatsapp.ai.error.hourlyLimit': "Hourly AI call limit reached; the bot answers from the menu for a while",
   'whatsapp.ai.error.noBalance': 'KI-Konto ohne Guthaben oder aktives Paket; beim Anbieter aufladen',
   'whatsapp.ai.error.badResponse': 'Die KI hat eine ungültige Antwort geliefert',
   'whatsapp.ai.error.unreachable': 'Verbindung zur KI nicht möglich',
