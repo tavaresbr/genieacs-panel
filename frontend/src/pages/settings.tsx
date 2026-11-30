@@ -359,6 +359,7 @@ export default function Settings() {
     bulkBurstSize: 20,
     bulkBurstPauseMin: 10,
     bulkDailyLimit: 300,
+    markReadMode: 'off',
     // 0 is forever, and it is what an installation that never touches this
     // field keeps. Anything else is a day count after which a stored
     // attachment is deleted off the disk.
@@ -543,6 +544,7 @@ export default function Settings() {
         bulkBurstSize: config.bulkBurstSize ?? 20,
         bulkBurstPauseMin: config.bulkBurstPauseMin ?? 10,
         bulkDailyLimit: config.bulkDailyLimit ?? 300,
+        markReadMode: config.markReadMode ?? 'off',
         // Defaulted here rather than trusted: a panel talking to a backend
         // from before this field existed answers without it, and `undefined`
         // in a number input makes it uncontrolled from that point on. The
@@ -700,6 +702,7 @@ export default function Settings() {
         bulkBurstSize: waForm.bulkBurstSize,
         bulkBurstPauseMin: waForm.bulkBurstPauseMin,
         bulkDailyLimit: waForm.bulkDailyLimit,
+        markReadMode: waForm.markReadMode,
         mediaRetentionDays: waForm.mediaRetentionDays,
         messageRetentionDays: waForm.messageRetentionDays,
         // Same rule as the SGP token: only send a key the operator typed.
@@ -3209,6 +3212,28 @@ export default function Settings() {
                             </div>
                             <p className="field-hint">
                               {t('settings.whatsapp.bulkPaceHint', { perHour: bulkPerHour(waForm) })}
+                            </p>
+                          </div>
+                          <div>
+                            <label htmlFor="wa-mark-read" className="field-label">
+                              {t('settings.whatsapp.markRead')}
+                            </label>
+                            <select
+                              id="wa-mark-read"
+                              className="modern-input w-full sm:max-w-80"
+                              value={waForm.markReadMode}
+                              aria-describedby="wa-mark-read-hint"
+                              onChange={(event) => setWaForm((current) => ({
+                                ...current,
+                                markReadMode: event.target.value === 'open' || event.target.value === 'reply' ? event.target.value : 'off'
+                              }))}
+                            >
+                              <option value="off">{t('settings.whatsapp.markReadOff')}</option>
+                              <option value="open">{t('settings.whatsapp.markReadOpen')}</option>
+                              <option value="reply">{t('settings.whatsapp.markReadReply')}</option>
+                            </select>
+                            <p id="wa-mark-read-hint" className="field-hint">
+                              {t('settings.whatsapp.markReadHint')}
                             </p>
                           </div>
                           <div>

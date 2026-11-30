@@ -1889,6 +1889,11 @@ const WA_MESSAGE_BOT_CLAIM_COLUMNS = [
   ['bot_claimed_at', (t) => t.timestamp('bot_claimed_at').nullable()]
 ];
 
+/** Quando o painel avisou o WhatsApp de que a mensagem do cliente foi lida. */
+const WA_MESSAGE_READ_SENT_COLUMNS = [
+  ['read_sent_at', (t) => t.timestamp('read_sent_at').nullable()]
+];
+
 const WA_MESSAGE_BILLING_COLUMNS = [
   ['billing', (t) => t.boolean('billing').notNullable().defaultTo(false)]
 ];
@@ -8740,6 +8745,19 @@ export const migrations = [
     async up(db) {
       if (!(await db.schema.hasTable('wa_messages'))) return;
       const missing = await missingColumns(db, 'wa_messages', WA_MESSAGE_BOT_CLAIM_COLUMNS);
+      if (missing.length) await db.schema.alterTable('wa_messages', (t) => { for (const add of missing) add(t); });
+    }
+  },
+  {
+    /** O aviso de leitura mandado ao WhatsApp — ver `WA_MESSAGE_READ_SENT_COLUMNS`. */
+    id: '0158_wa_read_sent',
+    async isApplied(db) {
+      if (!(await db.schema.hasTable('wa_messages'))) return true;
+      return (await missingColumns(db, 'wa_messages', WA_MESSAGE_READ_SENT_COLUMNS)).length === 0;
+    },
+    async up(db) {
+      if (!(await db.schema.hasTable('wa_messages'))) return;
+      const missing = await missingColumns(db, 'wa_messages', WA_MESSAGE_READ_SENT_COLUMNS);
       if (missing.length) await db.schema.alterTable('wa_messages', (t) => { for (const add of missing) add(t); });
     }
   },
