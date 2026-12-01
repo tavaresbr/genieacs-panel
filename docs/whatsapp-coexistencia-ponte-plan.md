@@ -248,6 +248,22 @@ declarado × bytes, nome seguro e cota valem como para o resto. Reentrega não b
 anexo, contador `media.<motivo>` na resposta, entrega 200 (a Meta não reenvia por causa de um anexo). O eco de mídia que o painel
 mesmo enviou ainda baixa o arquivo antes de a linha ser adotada; é desperdício pequeno e raro, aceito.
 
+## Como ficou a B4
+
+`services/metaHistoryService.js` (+ `WaMessage.existingExternalIds/insertHistory/setAttachmentByExternalId` e
+`WaConversation.applyHistoryRange`). Segue D7, com estes desvios e escolhas:
+- **Conversa só do histórico entra encerrada e "atendida"** (D7 não dizia). Sem isso, milhares de fios antigos lotariam "Abertas" e
+  "Sem resposta". O cliente que escrever de novo a reabre pelo caminho de sempre.
+- **Sem estado `declined` na tela:** o recusa fica em `meta_sync_error = history_declined` (e a resposta traz `declined: true`). Mostrar
+  a faixa na tela é frontend e ficou de fora; `meta_sync_state` continua dizendo só se os dois pedidos à Meta foram aceitos.
+- **Sem progresso persistido:** `phase`/`progress` voltam no resumo da resposta; não há coluna para guardá-los.
+- **Prazo de 25 s por entrega** (configurável) e 500 para reentrega, em vez de segurar a conexão com milhares de mensagens. A
+  reentrega consulta os ids já gravados por conversa e insere só o que falta.
+- **`ERROR` da Meta vira estado nulo, não `failed`:** uma linha `failed` pode ser reenfileirada pelo operador.
+- **Limite do corpo:** `META_WA_BRIDGE_BODY_LIMIT` (2 MB) continua o limite; um histórico maior chega como 413 e a Meta reenvia em laço.
+  **Medir em modo sombra com um número real antes de religar a ponte para quem tem muito histórico** (D7 já pedia).
+- Cliente só com identificador (sem telefone) é pulado, como no eco.
+
 ## Decisões que precisam de você
 
 1. A ponte só para números do **cadastro guiado** (D1) está bom, ou há provedor que precisa do recurso com o

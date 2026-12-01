@@ -347,6 +347,18 @@ Evolution ignora (B2): o eco do celular e a desconexão/reconexão do número. O
     `last_error` `meta_offboarded|meta_account_deleted|meta_<motivo>` (o alerta `wa_disconnected` já observa o estado);
     `ACCOUNT_RECONNECTED` → `connected`. Se o evento cita `phone_number`, só esse número da WABA muda. Outros
     eventos só são encaminhados (`skipped: not_handled`).
+  - `history` (B4, histórico do app): `value.history[].threads[].messages[]` é importado **sem reabrir nada** — `created_at`
+    é o carimbo original; **não** mexe em `last_inbound_at` (a janela de 24 h), não lidas, atribuição, bot, opt-out, push nem IA;
+    `from` igual ao número de exibição = saída, igual ao telefone do cliente (ou ausente) = entrada; `history_context.status`
+    vira o estado de entrega (`ERROR` vira nulo, nunca `failed`: o operador poderia reenviar uma mensagem antiga). Uma conversa
+    que só existe pelo histórico entra **encerrada** e "atendida"; uma que já tinha mensagem ao vivo só avança `last_message_at`
+    se a mensagem for mais nova. `media_placeholder` entra como texto-marcador e o arquivo que a Meta manda depois
+    (`value.messages[]` no mesmo campo, com o id da mídia) é baixado como no eco e **anexado à mesma linha** (`media.attached|
+    already_attached|no_message|…`). Idempotente por `external_id`. `history[].errors` com código `2593109` (o provedor recusou
+    compartilhar) grava `meta_sync_error = history_declined` na conta; outro código, `history_error_<código>`. Cliente só com
+    identificador (sem telefone) é pulado (`no_phone`). Prazo de 25 s por entrega (`META_WA_HISTORY_BUDGET_MS`, 0–120000): passou,
+    responde **500** e a Meta reenvia o resto (o que já entrou é pulado). Resumo: `stored`, `duplicate`, `skipped{}`, `threads`,
+    `progress`, `phase`.
   - Falha ao tratar → `500` (a Meta reenvia; a duplicata é absorvida). **Formato baseado na documentação da Meta,
     ainda sem payload real** (a B0 captura): o que não se reconhece é pulado, nunca adivinhado.
 - **Medida:** `wa_meta_events` (uma linha por entrega encaminhada: quando, `fields`, `changes`, `bytes`, resultado e um

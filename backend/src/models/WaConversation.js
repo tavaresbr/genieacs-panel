@@ -83,6 +83,28 @@ class WaConversation {
     return this.getById(id);
   }
 
+  /**
+   * O que o histórico importado faz com a conversa: só avança `last_message_at` se
+   * a mensagem for mais NOVA, e NUNCA mexe em `last_inbound_at` (reabriria a janela
+   * de 24 h de todo cliente antigo), em não lidas nem em atribuição. Uma conversa
+   * que só existe por causa do histórico (sem mensagem ao vivo) entra ENCERRADA e
+   * "atendida", para não lotar "Abertas" nem "Sem resposta" com milhares de fios
+   * antigos; o cliente que escrever de novo a reabre pelo caminho de sempre.
+   */
+  static async applyHistoryRange(id, latest) {
+    const row = await this.getById(id);
+    if (!row) return;
+    const patch = {};
+    if (!row.last_message_at) {
+      patch.last_message_at = latest;
+      patch.engaged_at = row.engaged_at || latest;
+      patch.closed_at = latest;
+    } else if (new Date(row.last_message_at) < latest) {
+      patch.last_message_at = latest;
+    }
+    if (Object.keys(patch).length) await this.update(id, patch);
+  }
+
   static async update(id, patch) {
     await tdb('wa_conversations')
       .where({ id })

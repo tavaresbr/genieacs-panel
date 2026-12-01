@@ -18,7 +18,7 @@ const MESSAGE_ID = /^[\w.=+/-]{1,200}$/;
 const MAX_BODY = 4096;
 
 /** Tipos de mídia da Meta → nó que o painel já sabe resumir (`waMediaService.NOS_DE_MIDIA`). */
-const MEDIA_NODES = Object.freeze({
+export const MEDIA_NODES = Object.freeze({
   image: 'imageMessage',
   video: 'videoMessage',
   audio: 'audioMessage',

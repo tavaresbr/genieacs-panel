@@ -484,3 +484,154 @@ describe('mídia do eco (B3): baixada pela Graph com o token do número', () => 
     }
   });
 });
+
+describe('histórico (B4): importado sem reabrir nada', () => {
+  const BUSINESS = '551199999999';
+  const CLIENT = '5511966665555';
+  const CLIENT2 = '5511955554444';
+  const T0 = 1_700_000_000;
+
+  const msg = (id, ts, from, extra = {}) => ({
+    from, id, timestamp: String(ts), type: 'text', text: { body: `texto ${id}` }, history_context: { status: 'READ' }, ...extra
+  });
+  const thread = (phone, messages) => ({ id: phone, context: { wa_id: phone, user_id: `BR.${phone}` }, messages });
+  const historyDelivery = (...threads) => delivery([WABA_A, [['history', PHONE_A, {
+    metadata: { display_phone_number: BUSINESS, phone_number_id: PHONE_A },
+    history: [{ metadata: { phase: 0, chunk_order: 1, progress: 55 }, threads }]
+  }]]]);
+
+  const rowsOf = (phone) => getDb()('wa_messages').where({ tenant_id: 1 }).whereIn('conversation_id',
+    getDb()('wa_conversations').where({ wa_phone_e164: phone }).select('id')).orderBy('created_at').orderBy('id');
+  const conversationOf = (phone) => getDb()('wa_conversations').where({ wa_phone_e164: phone }).first();
+  const tenantOfA = async () => (await asTenant(() => WhatsAppAccount.getById(ids.a))).tenant_id;
+
+  it('importa as duas pontas com o carimbo ORIGINAL; a conversa só do histórico entra encerrada, sem não lida e sem abrir a janela de 24 h', async () => {
+    const res = await post(historyDelivery(thread(CLIENT, [
+      msg('wamid.H-1', T0, BUSINESS, { history_context: { status: 'DELIVERED' } }),
+      msg('wamid.H-2', T0 + 60, CLIENT),
+      msg('wamid.H-3', T0 + 120, BUSINESS, { history_context: { status: 'ERROR' } })
+    ])));
+    assert.equal(res.status, 200);
+    assert.equal(res.body.local[0].stored, 3);
+    assert.equal(res.body.local[0].progress, 55);
+
+    const rows = await rowsOf(CLIENT);
+    assert.deepEqual(rows.map((r) => [r.external_id, r.direction, r.delivery_status]), [
+      ['wamid.H-1', 'out', 'delivered'], ['wamid.H-2', 'in', null], ['wamid.H-3', 'out', null]
+    ]);
+    assert.equal(new Date(rows[0].created_at).getTime(), T0 * 1000);
+    const conversation = await conversationOf(CLIENT);
+    assert.ok(conversation.closed_at, 'encerrada: não lota "Abertas"');
+    assert.ok(conversation.engaged_at, 'atendida: não lota "Sem resposta"');
+    assert.equal(conversation.unread_count, 0);
+    assert.equal(conversation.last_inbound_at, null);
+    assert.equal(new Date(conversation.last_message_at).getTime(), (T0 + 120) * 1000);
+  });
+
+  it('a reentrega não duplica (e custa só a consulta dos ids)', async () => {
+    const body = historyDelivery(thread(CLIENT2, [msg('wamid.R-1', T0, BUSINESS), msg('wamid.R-2', T0 + 5, CLIENT2)]));
+    await post(body);
+    const again = await post(body);
+    assert.equal(again.status, 200);
+    assert.equal(again.body.local[0].stored, 0);
+    assert.equal(again.body.local[0].duplicate, 2);
+    assert.equal((await rowsOf(CLIENT2)).length, 2);
+  });
+
+  it('conversa que já tinha mensagem ao vivo: histórico antigo NÃO a move para trás nem a fecha', async () => {
+    const phone = '5511944443333';
+    await post(echoDelivery(WABA_A, PHONE_A, echo({ id: 'wamid.VIVO-1', to: phone })));
+    const before = await conversationOf(phone);
+    await post(historyDelivery(thread(phone, [msg('wamid.H-OLD', T0, phone)])));
+    const after = await conversationOf(phone);
+    assert.equal(new Date(after.last_message_at).getTime(), new Date(before.last_message_at).getTime());
+    assert.equal(after.closed_at ?? null, before.closed_at ?? null);
+    assert.equal(after.last_inbound_at ?? null, null);
+    assert.equal((await rowsOf(phone)).length, 2);
+  });
+
+  it('mídia: o marcador entra como texto; o arquivo que vem depois é anexado à mesma linha, uma vez só', async () => {
+    const phone = '5511933332222';
+    const mediaId = '888000111222333';
+    await post(historyDelivery(thread(phone, [msg('wamid.M-1', T0, phone, { type: 'media_placeholder', text: undefined })])));
+    let row = (await rowsOf(phone))[0];
+    assert.match(row.body, /Mídia anterior/);
+    assert.equal(row.attachment_path ?? null, null);
+
+    const png = (await import('./helpers/attachmentSamples.js')).PNG;
+    const { setMetaMediaDownloader } = await import('../src/services/metaMediaService.js');
+    graph.body = { id: mediaId, url: 'https://lookaside.fbsbx.com/x', mime_type: 'image/png', sha256: crypto.createHash('sha256').update(png).digest('hex'), file_size: png.length };
+    setMetaMediaDownloader(async () => png);
+    try {
+      const follow = delivery([WABA_A, [['history', PHONE_A, {
+        messages: [{ from: phone, from_user_id: `BR.${phone}`, id: 'wamid.M-1', timestamp: String(T0), type: 'image', image: { id: mediaId, mime_type: 'image/png', caption: 'foto do modem' } }]
+      }]]]);
+      const first = await post(follow);
+      assert.deepEqual(first.body.local[0].media, { attached: 1 });
+      row = (await rowsOf(phone))[0];
+      assert.equal(row.attachment_type, 'image/png');
+      assert.equal(row.body, 'foto do modem');
+      assert.equal(fs.readFileSync(path.join(DATA_DIR, row.attachment_path)).length, png.length);
+
+      const second = await post(follow);
+      assert.deepEqual(second.body.local[0].media, { already_attached: 1 });
+      const orphan = await post(delivery([WABA_A, [['history', PHONE_A, {
+        messages: [{ from: phone, id: 'wamid.NAO-EXISTE', timestamp: String(T0), type: 'image', image: { id: mediaId } }]
+      }]]]));
+      assert.deepEqual(orphan.body.local[0].media, { no_message: 1 });
+    } finally {
+      setMetaMediaDownloader(null);
+    }
+  });
+
+  it('pula com motivo: sem telefone, remetente desconhecido, carimbo ruim, sem id', async () => {
+    const res = await post(historyDelivery(
+      { id: undefined, context: { user_id: 'BR.so-id' }, messages: [msg('wamid.S-1', T0, 'x'), msg('wamid.S-2', T0, 'y')] },
+      thread('5511922221111', [
+        msg('wamid.S-3', T0, '5599000000000'),
+        msg('wamid.S-4', 'abc', BUSINESS),
+        msg('', T0, BUSINESS)
+      ])
+    ));
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body.local[0].skipped, { no_phone: 2, unknown_sender: 1, bad_timestamp: 1, no_message_id: 1 });
+    assert.equal((await rowsOf('5511922221111')).length, 0);
+  });
+
+  it('o provedor recusou compartilhar o histórico (2593109): fica registrado na conta, sem importar nada', async () => {
+    const res = await post(delivery([WABA_A, [['history', PHONE_A, {
+      history: [{ errors: [{ code: 2593109, title: 'History sync is turned off by the business from the WhatsApp Business App' }] }]
+    }]]]));
+    assert.equal(res.status, 200);
+    assert.equal(res.body.local[0].declined, true);
+    assert.equal((await statusOf(ids.a)).meta_sync_error, 'history_declined');
+  });
+
+  it('estourou o prazo: 500 para a Meta reenviar, e a reentrega completa o que faltou sem duplicar', async () => {
+    const phone = '5511911110000';
+    const body = historyDelivery(thread(phone, [msg('wamid.B-1', T0, BUSINESS), msg('wamid.B-2', T0 + 1, phone)]));
+    const original = console.error;
+    console.error = () => {};
+    process.env.META_WA_HISTORY_BUDGET_MS = '0';
+    try {
+      const late = await post(body);
+      assert.equal(late.status, 500);
+    } finally {
+      delete process.env.META_WA_HISTORY_BUDGET_MS;
+      console.error = original;
+    }
+    const ok = await post(body);
+    assert.equal(ok.status, 200);
+    assert.equal((await rowsOf(phone)).length, 2);
+  });
+
+  it('o histórico do número do beta fica na conversa do beta', async () => {
+    const phone = '5511900009999';
+    await post(delivery([WABA_BETA, [['history', PHONE_BETA, {
+      metadata: { display_phone_number: BUSINESS }, history: [{ threads: [thread(phone, [msg('wamid.BETA-H', T0, phone)])] }]
+    }]]]));
+    const tenant = await tenantOfA();
+    assert.equal(await getDb()('wa_messages').where({ external_id: 'wamid.BETA-H', tenant_id: tenant }).first(), undefined);
+    assert.ok(await getDb()('wa_messages').where({ external_id: 'wamid.BETA-H', tenant_id: ids.betaTenant }).first());
+  });
+});
