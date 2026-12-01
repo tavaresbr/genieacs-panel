@@ -300,7 +300,8 @@ async function gravarMensagem(account, item) {
 
   // 3. e 4. A conversa.
   const mensagem = dados.message ?? dados.Message ?? null;
-  const pushName = nomeExibido(dados.pushName ?? info.PushName, waPhone, waLid);
+  // Numa mensagem NOSSA o pushName é o perfil da empresa, nunca o do contato.
+  const pushName = fromMe ? '' : nomeExibido(dados.pushName ?? info.PushName, waPhone, waLid);
   const conversation = await WaConversation.ensure({
     accountId: account.id,
     externalThreadId: threadId,
