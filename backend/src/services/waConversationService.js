@@ -7,6 +7,7 @@ import SgpLink from '../models/SgpLink.js';
 import SgpContact from '../models/SgpContact.js';
 import CustomerAccount from '../models/CustomerAccount.js';
 import { WaError } from './whatsappConfigService.js';
+import WaReadReceiptService from './waReadReceiptService.js';
 import WaSendService from './waSendService.js';
 import WaNoContactService from './waNoContactService.js';
 import WaSatisfactionService from './waSatisfactionService.js';
@@ -812,7 +813,11 @@ class WaConversationService {
       limit: Math.min(Math.max(Number(limit) || PAGE, 1), 500),
       before: Number.isInteger(cursor) && cursor > 0 ? cursor : null
     });
-    if (conversation.unread_count > 0) await WaConversation.update(conversation.id, { unread_count: 0 });
+    if (conversation.unread_count > 0) {
+      await WaConversation.update(conversation.id, { unread_count: 0 });
+      // Modo "ao abrir": avisa o WhatsApp sem esperar nem falhar por causa dele.
+      void WaReadReceiptService.onOpen(conversation.id);
+    }
 
     // A citação de cada resposta: o recorte da mensagem original, buscada de
     // uma vez (a original pode estar numa página mais antiga da conversa).

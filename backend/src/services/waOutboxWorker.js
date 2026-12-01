@@ -3,6 +3,7 @@ import WaMessage from '../models/WaMessage.js';
 import WaSendService from './waSendService.js';
 import WaDunningService from './waDunningService.js';
 import WaNoContactService from './waNoContactService.js';
+import WaReadReceiptService from './waReadReceiptService.js';
 import WhatsAppConfigService from './whatsappConfigService.js';
 import { isPermanentFailure } from './waSendFailure.js';
 import { forEachTenant } from '../config/tenantJobs.js';
@@ -391,6 +392,8 @@ class WaOutboxWorker {
         // 'sending' até o reaproveitamento por tempo, que é o último recurso.
         console.error(`[wa] mensagem ${message.id}: enviada (${externalId}), mas o registro falhou: ${JSON.stringify(String(error?.code || error?.message || error).slice(0, 200))}`);
       }
+      // Modo "quando eu responder": o atendente respondeu, a conversa fica lida no WhatsApp.
+      if (message.source === 'operator') void WaReadReceiptService.onOperatorReply(message.conversation_id);
       // 'sent' is as far as the sender can see. The webhook upgrades the row to
       // delivered and read when the receipts arrive.
       return 'sent';

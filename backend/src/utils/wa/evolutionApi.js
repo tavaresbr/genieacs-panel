@@ -341,6 +341,21 @@ export function sendReactionRequest(flavor, name, { remoteJid, id, fromMe, react
   };
 }
 
+/**
+ * Marcar mensagens do cliente como lidas (tique azul para ele, some a bolinha
+ * no celular da empresa). Só o v2 tem a rota medida; o GO devolve `null` e quem
+ * chama não faz nada, em vez de chutar um caminho.
+ */
+export function markReadRequest(flavor, name, { remoteJid, ids }) {
+  if (flavor === 'go') return null;
+  return {
+    path: `/chat/markMessageAsRead/${enc(name)}`,
+    method: 'POST',
+    key: 'instance',
+    body: { readMessages: ids.map((id) => ({ remoteJid, fromMe: false, id })) }
+  };
+}
+
 /** Apagar para todos uma mensagem NOSSA já enviada (revoga no WhatsApp). */
 export function deleteMessageRequest(flavor, name, { remoteJid, id }) {
   if (flavor === 'go') {

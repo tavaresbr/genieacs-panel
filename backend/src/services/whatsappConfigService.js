@@ -63,6 +63,12 @@ export class WaError extends Error {
   }
 }
 
+/** Qualquer valor fora da lista vira 'off': nunca avisar leitura por engano. */
+export const MARK_READ_MODES = Object.freeze(['off', 'open', 'reply']);
+function normalizeMarkReadMode(value) {
+  return MARK_READ_MODES.includes(value) ? value : 'off';
+}
+
 const DEFAULT_CONFIG = Object.freeze({
   enabled: false,
   // Empty allowlist = any public host. The SSRF guard still blocks internal
@@ -89,6 +95,9 @@ const DEFAULT_CONFIG = Object.freeze({
   // padrão: é a única ação que o bot faz no serviço do assinante, e ligar é
   // decisão do provedor.
   botUnlockEnabled: false,
+  // Avisar o WhatsApp de que a conversa foi lida: 'off' (padrão), 'open' (ao abrir
+  // a conversa) ou 'reply' (quando o atendente responde). Só conexão Evolution v2.
+  markReadMode: 'off',
   // Per-minute ceiling for outbound messages, shared by the outbox worker and
   // any campaign that does not set its own.
   rateLimitPerMin: 20,
@@ -201,6 +210,7 @@ class WhatsAppConfigService {
       portalPublicUrl: String(stored.portalPublicUrl || ''),
       botEnabled: stored.botEnabled !== false,
       botUnlockEnabled: stored.botUnlockEnabled === true,
+      markReadMode: normalizeMarkReadMode(stored.markReadMode),
       rateLimitPerMin: Number(stored.rateLimitPerMin) > 0
         ? Math.min(Number(stored.rateLimitPerMin), 120)
         : DEFAULT_CONFIG.rateLimitPerMin,
@@ -229,6 +239,7 @@ class WhatsAppConfigService {
       portalPublicUrl: String(stored.portalPublicUrl || ''),
       botEnabled: stored.botEnabled !== false,
       botUnlockEnabled: stored.botUnlockEnabled === true,
+      markReadMode: normalizeMarkReadMode(stored.markReadMode),
       rateLimitPerMin: Number(stored.rateLimitPerMin) > 0
         ? Math.min(Number(stored.rateLimitPerMin), 120)
         : DEFAULT_CONFIG.rateLimitPerMin,
@@ -363,6 +374,9 @@ class WhatsAppConfigService {
       botUnlockEnabled: patch.botUnlockEnabled === undefined
         ? current.botUnlockEnabled
         : patch.botUnlockEnabled === true,
+      markReadMode: patch.markReadMode === undefined
+        ? current.markReadMode
+        : normalizeMarkReadMode(patch.markReadMode),
       mediaRetentionDays: patch.mediaRetentionDays === undefined
         ? current.mediaRetentionDays
         : normalizeRetentionDays(patch.mediaRetentionDays),

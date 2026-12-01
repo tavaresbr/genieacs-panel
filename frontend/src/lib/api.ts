@@ -5439,6 +5439,8 @@ export interface WhatsAppConfig {
   botEnabled: boolean
   /** O bot pedir a liberação em confiança ao SGP. Desligado por padrão. */
   botUnlockEnabled: boolean
+  /** Avisar o WhatsApp de que a conversa foi lida: desligado, ao abrir ou ao responder. */
+  markReadMode: 'off' | 'open' | 'reply'
   /** Days a stored attachment is kept. 0 means forever, and is the default. */
   mediaRetentionDays: number
   /** Days a message row is kept. 0 is forever, and is the default. */
