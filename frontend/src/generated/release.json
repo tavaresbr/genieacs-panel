@@ -1,28 +1,34 @@
 {
-  "version": "1.74.3",
-  "build": 2006,
-  "sourceCommit": "11e1c6cfaacd",
-  "releasedAt": "2026-11-30",
-  "basedOnTag": "v1.74.2",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/b7778bb313c0...11e1c6cfaacd",
+  "version": "1.74.4",
+  "build": 2013,
+  "sourceCommit": "0a827f5787c2",
+  "releasedAt": "2026-12-01",
+  "basedOnTag": "v1.74.3",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/7ca2062dfcd3...0a827f5787c2",
   "changes": [
     {
-      "shortHash": "d5690b97",
-      "date": "2026-11-29",
-      "title": "Módulos: SGP, Asaas, TeiaH e FocusChat no registro e página de configuração de cada módulo",
+      "shortHash": "b89273d9",
+      "date": "2026-11-30",
+      "title": "Avisar leitura da conversa ao WhatsApp (ao abrir ou ao responder; desligado por padrão)",
       "category": "Maintenance"
     },
     {
-      "shortHash": "23315928",
-      "date": "2026-11-29",
-      "title": "Módulos: traduções dos 11 idiomas e teste da página do módulo",
+      "shortHash": "de0078f8",
+      "date": "2026-11-30",
+      "title": "Tipo do modo de leitura no formulário do WhatsApp (corrige o build)",
       "category": "Maintenance"
     },
     {
-      "shortHash": "0a7d74fb",
-      "date": "2026-11-29",
-      "title": "Teto por hora (provedor e conversa); mídia: cota de disco e limite de downloads; doc do token do webhook nos logs",
+      "shortHash": "2c587ee6",
+      "date": "2026-11-30",
+      "title": "Migrações: 0158_wa_read_sent depois da 0157 (ordem crescente)",
       "category": "Maintenance"
+    },
+    {
+      "shortHash": "9e6a8bf6",
+      "date": "2026-12-01",
+      "title": "Sobe react-router 8.3.0 -> 8.5.3 (npm audit)",
+      "category": "Fixed"
     }
   ]
 }

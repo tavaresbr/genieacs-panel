@@ -7,6 +7,20 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.74.4] - 2026-12-01
+
+### Fixed
+
+- Sobe react-router 8.3.0 -> 8.5.3 (npm audit) (`9e6a8bf6`)
+
+### Maintenance
+
+- Avisar leitura da conversa ao WhatsApp (ao abrir ou ao responder; desligado por padrão) (`b89273d9`)
+- Tipo do modo de leitura no formulário do WhatsApp (corrige o build) (`de0078f8`)
+- Migrações: 0158_wa_read_sent depois da 0157 (ordem crescente) (`2c587ee6`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/7ca2062dfcd3...0a827f5787c2)
+
 ## [1.74.3] - 2026-11-30
 
 ### Maintenance
