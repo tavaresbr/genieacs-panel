@@ -1894,6 +1894,26 @@ const WA_MESSAGE_READ_SENT_COLUMNS = [
   ['read_sent_at', (t) => t.timestamp('read_sent_at').nullable()]
 ];
 
+/**
+ * Conversas que ficaram com o NOME DA PRÓPRIA EMPRESA: a mensagem que a empresa
+ * mandou pelo celular (campanha, banner) trazia o perfil dela como `pushName` e
+ * criou a conversa com ele. Reconhece pelo padrão: o mesmo nome em 3 ou mais
+ * conversas em que o cliente nunca escreveu. Nome de cliente de verdade não se
+ * repete assim; a próxima mensagem do cliente preenche o nome certo.
+ */
+const semMensagemDoCliente = (db) => (q) => q.whereNotExists(
+  db('wa_messages as m').select(db.raw('1')).whereRaw('m.conversation_id = wa_conversations.id').where('m.direction', 'in')
+);
+async function nomesProprios(db) {
+  if (!(await db.schema.hasTable('wa_conversations')) || !(await db.schema.hasTable('wa_messages'))) return [];
+  return db('wa_conversations')
+    .whereNotNull('push_name')
+    .where(semMensagemDoCliente(db))
+    .groupBy('tenant_id', 'push_name')
+    .havingRaw('count(*) >= 3')
+    .select('tenant_id', 'push_name');
+}
+
 const WA_MESSAGE_BILLING_COLUMNS = [
   ['billing', (t) => t.boolean('billing').notNullable().defaultTo(false)]
 ];
@@ -8773,6 +8793,19 @@ export const migrations = [
       if (!(await db.schema.hasTable('wa_messages'))) return;
       const missing = await missingColumns(db, 'wa_messages', WA_MESSAGE_READ_SENT_COLUMNS);
       if (missing.length) await db.schema.alterTable('wa_messages', (t) => { for (const add of missing) add(t); });
+    }
+  },
+  {
+    /** Tira o nome da própria empresa das conversas — ver `nomesProprios`. */
+    id: '0159_wa_push_name_proprio',
+    async isApplied(db) {
+      return (await nomesProprios(db)).length === 0;
+    },
+    async up(db) {
+      for (const { tenant_id: tenantId, push_name: nome } of await nomesProprios(db)) {
+        // eslint-disable-next-line no-await-in-loop
+        await db('wa_conversations').where({ tenant_id: tenantId, push_name: nome }).where(semMensagemDoCliente(db)).update({ push_name: null });
+      }
     }
   }
 ];
