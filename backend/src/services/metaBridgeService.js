@@ -5,6 +5,7 @@ import WaMetaEvent from '../models/WaMetaEvent.js';
 import WhatsAppConfigService, { WaError } from './whatsappConfigService.js';
 import { EvolutionClient } from './evolutionClient.js';
 import { bridgeAppSecret, bridgeForwardTimeoutMs } from '../utils/wa/metaBridgeConfig.js';
+import { LOCAL_FIELDS, tratarMudancaLocal } from './metaBridgeLocal.js';
 
 /**
  * A ponte de eventos da Meta (fase B1: MODO SOMBRA).
@@ -162,6 +163,28 @@ async function record(account, units, bytes, result) {
   }
 }
 
+/**
+ * As mudanças de um destino que o painel trata (`LOCAL_FIELDS`). Nunca lança:
+ * devolve `failed` para quem chama virar 500, e o motivo vai ao log sem dado de
+ * assinante (só a mensagem de erro).
+ */
+async function runLocal(account, units, body) {
+  const summaries = [];
+  let failed = false;
+  for (const unit of units) {
+    if (!LOCAL_FIELDS.includes(unit.field)) continue;
+    try {
+      const value = body.entry[unit.e].changes[unit.c]?.value;
+      // eslint-disable-next-line no-await-in-loop
+      summaries.push({ field: unit.field, ...(await tratarMudancaLocal(account, unit, value)) });
+    } catch (error) {
+      failed = true;
+      console.error(`[meta-bridge] local handling of ${unit.field} failed:`, String(error?.message || error).replace(/[\r\n\u2028\u2029]+/g, ' ').slice(0, 200));
+    }
+  }
+  return { failed, summaries };
+}
+
 class MetaBridgeService {
   /**
    * Uma entrega JÁ AUTENTICADA (a rota conferiu a assinatura), do corpo bruto ao
@@ -214,14 +237,20 @@ class MetaBridgeService {
       const result = await forward(account, bytes, sig);
       // `byteLength` e não `.length`: devolve sempre um número, qualquer que seja o tipo do corpo.
       await record(account, mine, Buffer.byteLength(bytes), result);
-      return result;
+      // O tratamento local vem DEPOIS do encaminhamento e não o impede: o que o
+      // Evolution recebia continua igual. Falhar aqui é 500 (a Meta reenvia), e
+      // a reentrega é inofensiva — o `external_id` único absorve a duplicata.
+      const local = await runLocal(account, mine, body);
+      return { ...result, local };
     });
     const results = await Promise.all(jobs);
-    const failed = results.filter((result) => !result.ok).length;
+    const failed = results.filter((result) => !result.ok || result.local.failed).length;
+    const handled = results.reduce((all, result) => [...all, ...result.local.summaries], []);
     return {
       status: failed ? 500 : 200,
-      forwarded: results.length - failed,
+      forwarded: results.filter((result) => result.ok).length,
       failed,
+      ...(handled.length ? { local: handled } : {}),
       ...(unknown ? { unknown } : {})
     };
   }
