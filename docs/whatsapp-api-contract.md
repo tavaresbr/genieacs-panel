@@ -359,6 +359,13 @@ Evolution ignora (B2): o eco do celular e a desconexão/reconexão do número. O
     identificador (sem telefone) é pulado (`no_phone`). Prazo de 25 s por entrega (`META_WA_HISTORY_BUDGET_MS`, 0–120000): passou,
     responde **500** e a Meta reenvia o resto (o que já entrou é pulado). Resumo: `stored`, `duplicate`, `skipped{}`, `threads`,
     `progress`, `phase`.
+  - `smb_app_state_sync` (B5, agenda do app): cada `state_sync[]` de `type: contact` e `action: add` com `phone_number` preenche o
+    **nome de exibição** (`push_name`) de uma conversa que **já existe** e ainda não tem nome (`full_name`, senão `first_name`;
+    sem controle, aparado, até 120 caracteres, e nunca o próprio número). **Não cria conversa, não cria contato, não guarda a
+    agenda** e nunca troca um nome que já esteja lá. `remove` não apaga nada. Resumo: `named`, `has_name`, `no_conversation`,
+    `skipped{}` (`removed`, `no_phone`, `no_name`, `unknown_action`, `not_contact`). Mesmo prazo do histórico: passou, **500** e a
+    Meta reenvia. **Limite assumido:** um contato cuja conversa ainda não existe quando o evento chega não deixa rastro — a agenda
+    costuma chegar antes do histórico, então o nome só alcança as conversas que já estavam no painel.
   - Falha ao tratar → `500` (a Meta reenvia; a duplicata é absorvida). **Formato baseado na documentação da Meta,
     ainda sem payload real** (a B0 captura): o que não se reconhece é pulado, nunca adivinhado.
 - **Medida:** `wa_meta_events` (uma linha por entrega encaminhada: quando, `fields`, `changes`, `bytes`, resultado e um

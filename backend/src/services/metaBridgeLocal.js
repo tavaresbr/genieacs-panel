@@ -6,6 +6,7 @@ import { EVENTOS } from '../utils/wa/waEventos.js';
 import { efeitoDeAccountUpdate, traduzirEco } from '../utils/wa/metaEcho.js';
 import MetaMediaService from './metaMediaService.js';
 import MetaHistoryService from './metaHistoryService.js';
+import MetaContactsService from './metaContactsService.js';
 
 /**
  * O que a ponte da Meta trata LOCALMENTE (fase B2), além de encaminhar.
@@ -27,7 +28,7 @@ import MetaHistoryService from './metaHistoryService.js';
  */
 
 /** Os campos que o painel trata além de encaminhar. */
-export const LOCAL_FIELDS = Object.freeze(['smb_message_echoes', 'account_update', 'history']);
+export const LOCAL_FIELDS = Object.freeze(['smb_message_echoes', 'account_update', 'history', 'smb_app_state_sync']);
 const MAX_ECHOES = 200;
 
 function count(map, key) {
@@ -119,6 +120,11 @@ export async function tratarMudancaLocal(account, unit, value) {
   return runInTenant(account.tenant_id, async () => {
     if (unit.field === 'smb_message_echoes') return tratarEcos(account, value);
     if (unit.field === 'account_update') return tratarContaAtualizada(account, unit.entryId, value);
+    if (unit.field === 'smb_app_state_sync') {
+      const summary = await MetaContactsService.handle(account, value);
+      if (summary.incomplete) throw new Error('contacts_budget_exceeded');
+      return summary;
+    }
     if (unit.field === 'history') {
       const summary = await MetaHistoryService.handle(account, value);
       // Passou do orçamento de tempo: o que entrou fica, e 500 faz a Meta reenviar o resto.

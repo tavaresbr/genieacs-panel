@@ -27,6 +27,7 @@ const {
 } = await import('./helpers/harness.js');
 const { rotearEvolution } = await import('./helpers/evolutionRoute.js');
 const fs = await import('node:fs');
+const { default: WaConversation } = await import('../src/models/WaConversation.js');
 const path = await import('node:path');
 const { PNG } = await import('./helpers/attachmentSamples.js');
 const { DATA_DIR } = await import('../src/config/paths.js');
@@ -633,5 +634,91 @@ describe('histórico (B4): importado sem reabrir nada', () => {
     const tenant = await tenantOfA();
     assert.equal(await getDb()('wa_messages').where({ external_id: 'wamid.BETA-H', tenant_id: tenant }).first(), undefined);
     assert.ok(await getDb()('wa_messages').where({ external_id: 'wamid.BETA-H', tenant_id: ids.betaTenant }).first());
+  });
+});
+
+describe('contatos da agenda (B5): só dão nome a conversa que já existe', () => {
+  const contact = (phone, extra = {}) => ({
+    type: 'contact', action: 'add', metadata: { timestamp: '1739321024' },
+    contact: { full_name: 'Pablo Morales', first_name: 'Pablo', phone_number: phone, user_id: `BR.${phone}` }, ...extra
+  });
+  const syncDelivery = (...items) => delivery([WABA_A, [['smb_app_state_sync', PHONE_A, { state_sync: items }]]]);
+  const seed = (phone, pushName = '', { accountId = ids.a, tenantId = null } = {}) => {
+    const make = () => WaConversation.ensure({ accountId, externalThreadId: `${phone}@s.whatsapp.net`, waPhone: phone, waLid: '', pushName });
+    return tenantId ? runInTenant(tenantId, make) : asTenant(make);
+  };
+  const nameOf = (phone) => getDb()('wa_conversations').where({ wa_phone_e164: phone, account_id: ids.a }).first();
+
+  it('dá o nome da agenda à conversa que ainda não tem nome', async () => {
+    await seed('5511988880001');
+    const res = await post(syncDelivery(contact('5511988880001')));
+    assert.equal(res.status, 200);
+    assert.equal(res.body.local[0].named, 1);
+    assert.equal((await nameOf('5511988880001')).push_name, 'Pablo Morales');
+  });
+
+  it('nunca troca o nome que já está lá (o do operador ou o do cliente)', async () => {
+    await seed('5511988880002', 'Nome que o operador corrigiu');
+    const res = await post(syncDelivery(contact('5511988880002')));
+    assert.equal(res.body.local[0].has_name, 1);
+    assert.equal((await nameOf('5511988880002')).push_name, 'Nome que o operador corrigiu');
+  });
+
+  it('contato sem conversa NÃO cria conversa nem guarda nada', async () => {
+    const before = await getDb()('wa_conversations').count({ n: '*' }).first();
+    const res = await post(syncDelivery(contact('5511988880003')));
+    assert.equal(res.body.local[0].no_conversation, 1);
+    const after = await getDb()('wa_conversations').count({ n: '*' }).first();
+    assert.equal(Number(after.n), Number(before.n));
+    assert.equal(await nameOf('5511988880003'), undefined);
+  });
+
+  it('remover da agenda não apaga o nome; sem telefone, sem nome, nome que é o próprio número e ação desconhecida são pulados', async () => {
+    await seed('5511988880004');
+    const res = await post(syncDelivery(
+      contact('5511988880004', { action: 'remove' }),
+      contact(undefined),
+      contact('5511988880004', { contact: { phone_number: '5511988880004' } }),
+      contact('5511988880004', { contact: { full_name: '5511988880004', phone_number: '5511988880004' } }),
+      contact('5511988880004', { action: 'merge' }),
+      { type: 'other' }
+    ));
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body.local[0].skipped, { removed: 1, no_phone: 1, no_name: 2, unknown_action: 1, not_contact: 1 });
+    assert.equal((await nameOf('5511988880004')).push_name ?? null, null);
+  });
+
+  it('o nome é texto de exibição: controle e espaços são limpos, e o comprimento é limitado', async () => {
+    await seed('5511988880005');
+    await post(syncDelivery(contact('5511988880005', { contact: { full_name: `  Ana\u0000\n  ${'x'.repeat(300)}`, phone_number: '5511988880005' } })));
+    const name = (await nameOf('5511988880005')).push_name;
+    assert.ok(name.startsWith('Ana '));
+    assert.ok(name.length <= 120);
+    assert.equal(/[\u0000-\u001f]/.test(name), false);
+  });
+
+  it('a mesma pessoa em outro provedor não ganha o nome: cada um tem a própria agenda', async () => {
+    await seed('5511988880006');
+    await seed('5511988880006', '', { accountId: ids.beta, tenantId: ids.betaTenant });
+    await post(syncDelivery(contact('5511988880006')));
+    assert.equal((await nameOf('5511988880006')).push_name, 'Pablo Morales');
+    const betaRow = await getDb()('wa_conversations').where({ wa_phone_e164: '5511988880006', account_id: ids.beta }).first();
+    assert.equal(betaRow.push_name ?? null, null);
+  });
+
+  it('estourou o prazo: 500 para a Meta reenviar; a reentrega completa', async () => {
+    await seed('5511988880007');
+    const body = syncDelivery(contact('5511988880007'));
+    const original = console.error;
+    console.error = () => {};
+    process.env.META_WA_HISTORY_BUDGET_MS = '0';
+    try {
+      assert.equal((await post(body)).status, 500);
+    } finally {
+      delete process.env.META_WA_HISTORY_BUDGET_MS;
+      console.error = original;
+    }
+    assert.equal((await post(body)).status, 200);
+    assert.equal((await nameOf('5511988880007')).push_name, 'Pablo Morales');
   });
 });
