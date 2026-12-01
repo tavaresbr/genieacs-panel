@@ -1,4 +1,4 @@
-import { getDb, tdb, tinsertReturningId } from '../config/database.js';
+import { getDb, tdb, tinsertReturningId, tbatchInsert, isUniqueViolation } from '../config/database.js';
 import { runUnscoped } from '../config/tenantContext.js';
 
 /** How long a message may sit in 'sending' before another pass may retake it. */
@@ -67,6 +67,50 @@ class WaMessage {
 
   static async getByExternalId(externalId) {
     return (await tdb('wa_messages').where({ external_id: externalId }).first()) || null;
+  }
+
+  /** Quais destes ids externos já têm linha (do provedor corrente). Em blocos: a lista pode ter milhares. */
+  static async existingExternalIds(ids) {
+    const found = new Set();
+    for (let i = 0; i < ids.length; i += 500) {
+      // eslint-disable-next-line no-await-in-loop
+      const rows = await tdb('wa_messages').whereIn('external_id', ids.slice(i, i + 500)).select('external_id');
+      for (const row of rows) found.add(row.external_id);
+    }
+    return found;
+  }
+
+  /**
+   * Linhas do histórico da Meta, de uma vez. O índice único de `external_id` é a
+   * deduplicação: se uma corrida fizer o bloco falhar por duplicata, cai para
+   * linha a linha e pula só as repetidas.
+   *
+   * @returns {Promise<number>} quantas linhas entraram
+   */
+  static async insertHistory(rows) {
+    if (!rows.length) return 0;
+    try {
+      await tbatchInsert('wa_messages', rows, 100);
+      return rows.length;
+    } catch (error) {
+      if (!isUniqueViolation(error)) throw error;
+    }
+    let inserted = 0;
+    for (const row of rows) {
+      try {
+        // eslint-disable-next-line no-await-in-loop
+        await tinsertReturningId('wa_messages', row);
+        inserted += 1;
+      } catch (error) {
+        if (!isUniqueViolation(error)) throw error;
+      }
+    }
+    return inserted;
+  }
+
+  /** Aplica o anexo baixado depois (mídia do histórico) à linha que só tinha o marcador. */
+  static async setAttachmentByExternalId(externalId, patch) {
+    return tdb('wa_messages').where({ external_id: externalId }).update({ ...patch, updated_at: new Date() });
   }
 
   /**
