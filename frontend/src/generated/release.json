@@ -1,28 +1,28 @@
 {
-  "version": "1.75.0",
-  "build": 2019,
-  "sourceCommit": "8e9f1e487207",
+  "version": "1.76.0",
+  "build": 2025,
+  "sourceCommit": "3cdf4dc393db",
   "releasedAt": "2026-12-01",
-  "basedOnTag": "v1.74.4",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/13492d7883dc...8e9f1e487207",
+  "basedOnTag": "v1.75.0",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/c27326ad1470...3cdf4dc393db",
   "changes": [
     {
-      "shortHash": "16192e34",
+      "shortHash": "64431c00",
       "date": "2026-12-01",
-      "title": "Ponte da Meta trata o eco do celular e account_update (B2)",
+      "title": "Importa o histórico do app da Meta sem reabrir nada (B4)",
       "category": "New"
     },
     {
-      "shortHash": "62a0818d",
+      "shortHash": "e6401dfe",
       "date": "2026-12-01",
-      "title": "React-router 8.5.3 (avisos GHSA-2rq8-3rm6-2w8f, GHSA-qhgm-jj2j-75wj, GHSA-mjj8-rxh9-q8f5)",
-      "category": "Fixed"
+      "title": "Mensagem nossa não dá nome ao contato; limpa conversas com o nome da empresa",
+      "category": "Maintenance"
     },
     {
-      "shortHash": "cf528c92",
+      "shortHash": "987bb9ab",
       "date": "2026-12-01",
-      "title": "Mídia do eco do celular baixada pela Graph (B3)",
-      "category": "New"
+      "title": "Ws 8.23.1 (aviso GHSA-37g9-w4hg-h9qr, auditoria de dependências)",
+      "category": "Maintenance"
     }
   ]
 }

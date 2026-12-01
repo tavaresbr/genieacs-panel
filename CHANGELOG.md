@@ -7,6 +7,19 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.76.0] - 2026-12-01
+
+### New
+
+- Importa o histórico do app da Meta sem reabrir nada (B4) (`64431c00`)
+
+### Maintenance
+
+- Mensagem nossa não dá nome ao contato; limpa conversas com o nome da empresa (`e6401dfe`)
+- Ws 8.23.1 (aviso GHSA-37g9-w4hg-h9qr, auditoria de dependências) (`987bb9ab`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/c27326ad1470...3cdf4dc393db)
+
 ## [1.75.0] - 2026-12-01
 
 ### New
