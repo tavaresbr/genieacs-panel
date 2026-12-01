@@ -34,7 +34,7 @@ function text(value, max) {
 
 /**
  * Um item de `message_echoes` → o item que `WaInboundService` espera em `data`.
- * `{ ok: true, item }` ou `{ ok: false, reason }`.
+ * `{ ok: true, item, media }` (`media`: `{ id, node }` ou `null`) ou `{ ok: false, reason }`.
  */
 export function traduzirEco(echo) {
   if (!echo || typeof echo !== 'object') return skip('invalid_echo');
@@ -54,13 +54,16 @@ export function traduzirEco(echo) {
 
   const type = typeof echo.type === 'string' ? echo.type : '';
   let message;
+  let media = null;
   if (type === 'text') {
     const body = text(echo.text?.body, MAX_BODY);
     if (!body) return skip('empty_text');
     message = { conversation: body };
   } else if (MEDIA_NODES[type]) {
-    // Sem bytes: a B3 baixa pela Graph. Aqui só o resumo do tipo, e a legenda.
+    // O eco só traz o ID da mídia: os bytes são baixados pela Graph (`metaMediaService`).
+    // Aqui só o resumo do tipo e a legenda; quem chama anexa os bytes se conseguir baixar.
     const node = echo[type] && typeof echo[type] === 'object' ? echo[type] : {};
+    if (typeof node.id === 'string' && node.id) media = { id: node.id, node: MEDIA_NODES[type] };
     message = {
       [MEDIA_NODES[type]]: {
         mimetype: text(node.mime_type, 128) || undefined,
@@ -81,7 +84,9 @@ export function traduzirEco(echo) {
       key: { remoteJid: `${phone}@s.whatsapp.net`, fromMe: true, id },
       message,
       ...(messageTimestamp ? { messageTimestamp } : {})
-    }
+    },
+    // Presente só quando o eco é de mídia e traz o id para baixar.
+    media
   };
 }
 
