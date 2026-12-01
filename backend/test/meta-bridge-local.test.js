@@ -26,6 +26,11 @@ const {
   asTenant, authHeaders, call, getDb, insertReturningId, runInTenant, startTestServers, stopTestServers
 } = await import('./helpers/harness.js');
 const { rotearEvolution } = await import('./helpers/evolutionRoute.js');
+const fs = await import('node:fs');
+const path = await import('node:path');
+const { PNG } = await import('./helpers/attachmentSamples.js');
+const { DATA_DIR } = await import('../src/config/paths.js');
+const { setMetaMediaDownloader, urlDaMidiaDaMeta } = await import('../src/services/metaMediaService.js');
 const { default: WhatsAppAccount } = await import('../src/models/WhatsAppAccount.js');
 const { resetPurgeThrottle } = await import('../src/services/metaBridgeService.js');
 const { default: WhatsAppConfigService } = await import('../src/services/whatsappConfigService.js');
@@ -209,7 +214,7 @@ describe('eco do celular → mensagem de saída', () => {
   it('um texto vira bolha de SAÍDA na conversa do cliente, enviada, sem mexer na janela de 24 h', async () => {
     const res = await post(echoDelivery(WABA_A, PHONE_A, echo()));
     assert.equal(res.status, 200);
-    assert.deepEqual(res.body.local, [{ field: 'smb_message_echoes', stored: 1, adopted: 0, duplicate: 0, skipped: {} }]);
+    assert.deepEqual(res.body.local, [{ field: 'smb_message_echoes', stored: 1, adopted: 0, duplicate: 0, skipped: {}, media: {} }]);
 
     const row = await messageByExternalId('wamid.ECO-1');
     assert.equal(row.direction, 'out');
@@ -372,5 +377,110 @@ describe('account_update', () => {
     await runInTenant(ids.betaTenant, () => WhatsAppAccount.update(ids.beta, { status: 'connected', last_error: null }));
     await post(accountUpdate(WABA_A, { event: 'ACCOUNT_OFFBOARDED' }));
     assert.equal((await statusOf(ids.beta, ids.betaTenant)).status, 'connected');
+  });
+});
+
+
+describe('mídia do eco (B3): baixada pela Graph com o token do número', () => {
+  const MEDIA_ID = '777000111222333';
+  const sha = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
+  const downloads = [];
+  let bytes = PNG;
+
+  const imageEcho = (id) => echo({
+    id, type: 'image', text: undefined, image: { id: MEDIA_ID, mime_type: 'image/png', caption: 'segue a foto' }
+  });
+  const lookup = (over = {}) => {
+    graph.body = { id: MEDIA_ID, url: 'https://lookaside.fbsbx.com/whatsapp_business/attachments/?mid=1', mime_type: 'image/png', sha256: sha(PNG), file_size: PNG.length, ...over };
+  };
+
+  beforeEach(() => {
+    downloads.length = 0;
+    bytes = PNG;
+    lookup();
+    setMetaMediaDownloader(async (url, token) => { downloads.push({ url: String(url), token }); return bytes; });
+  });
+  after(() => setMetaMediaDownloader(null));
+
+  it('guarda o arquivo como anexo da bolha de saída; o token vai só no cabeçalho, nunca na URL', async () => {
+    const res = await post(echoDelivery(WABA_A, PHONE_A, imageEcho('wamid.MIDIA-1')));
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body.local[0].media, { downloaded: 1 });
+
+    const row = await messageByExternalId('wamid.MIDIA-1');
+    assert.equal(row.direction, 'out');
+    assert.equal(row.body, 'segue a foto');
+    assert.equal(row.attachment_type, 'image/png');
+    assert.equal(fs.readFileSync(path.join(DATA_DIR, row.attachment_path)).length, PNG.length);
+
+    assert.equal(graphCalls.length, 1);
+    assert.match(graphCalls[0].url, new RegExp(`/${MEDIA_ID}$`));
+    assert.equal(graphCalls[0].url.includes(META_TOKEN), false);
+    assert.equal(graphCalls[0].init.headers.Authorization, `Bearer ${META_TOKEN}`);
+    assert.deepEqual(downloads.map((d) => d.token), [META_TOKEN]);
+  });
+
+  it('a reentrega não baixa de novo', async () => {
+    const body = echoDelivery(WABA_A, PHONE_A, imageEcho('wamid.MIDIA-2'));
+    await post(body);
+    const again = await post(body);
+    assert.equal(again.body.local[0].duplicate, 1);
+    assert.equal(downloads.length, 1);
+    assert.equal(graphCalls.length, 1);
+  });
+
+  it('host que não é da Meta: nem chama o download (o token não sai), a mensagem entra sem anexo', async () => {
+    for (const url of ['https://evil.example/x', 'http://lookaside.fbsbx.com/x', 'https://lookaside.fbsbx.com.evil.example/x', 'https://evilfbsbx.com/x', 'https://u:p@lookaside.fbsbx.com/x', 'https://lookaside.fbsbx.com:8443/x']) {
+      downloads.length = 0;
+      lookup({ url });
+      const id = `wamid.MIDIA-HOST-${Math.random().toString(36).slice(2, 8)}`;
+      const res = await post(echoDelivery(WABA_A, PHONE_A, imageEcho(id)));
+      assert.deepEqual(res.body.local[0].media, { media_untrusted_host: 1 }, url);
+      assert.equal(downloads.length, 0, url);
+      const row = await messageByExternalId(id);
+      assert.ok(row, 'a mensagem entra');
+      assert.equal(row.attachment_path ?? null, null);
+    }
+  });
+
+  it('SHA-256 que não bate: sem anexo, mensagem mantida', async () => {
+    bytes = Buffer.concat([PNG, Buffer.from('lixo')]);
+    const res = await post(echoDelivery(WABA_A, PHONE_A, imageEcho('wamid.MIDIA-SHA')));
+    assert.deepEqual(res.body.local[0].media, { media_hash_mismatch: 1 });
+    const row = await messageByExternalId('wamid.MIDIA-SHA');
+    assert.equal(row.attachment_path ?? null, null);
+    assert.equal(row.body, 'segue a foto');
+  });
+
+  it('a Graph recusa a consulta, arquivo grande demais ou download vazio: mensagem entra sem anexo, entrega 200', async () => {
+    graph.status = 400; graph.body = { error: { code: 100, message: 'nope' } };
+    let res = await post(echoDelivery(WABA_A, PHONE_A, imageEcho('wamid.MIDIA-G1')));
+    assert.deepEqual(res.body.local[0].media, { media_lookup_failed: 1 });
+    assert.equal(res.status, 200);
+
+    graph.status = 200; lookup({ file_size: 26 * 1024 * 1024 });
+    res = await post(echoDelivery(WABA_A, PHONE_A, imageEcho('wamid.MIDIA-G2')));
+    assert.deepEqual(res.body.local[0].media, { media_too_large: 1 });
+
+    lookup(); bytes = Buffer.alloc(0);
+    res = await post(echoDelivery(WABA_A, PHONE_A, imageEcho('wamid.MIDIA-G3')));
+    assert.deepEqual(res.body.local[0].media, { media_download_failed: 1 });
+    for (const id of ['wamid.MIDIA-G1', 'wamid.MIDIA-G2', 'wamid.MIDIA-G3']) assert.ok(await messageByExternalId(id));
+  });
+
+  it('id de mídia que não é numérico nunca vira caminho na Graph', async () => {
+    const res = await post(echoDelivery(WABA_A, PHONE_A, echo({
+      id: 'wamid.MIDIA-ID', type: 'image', text: undefined, image: { id: '../../me/accounts', caption: 'x' }
+    })));
+    assert.deepEqual(res.body.local[0].media, { media_invalid_id: 1 });
+    assert.equal(graphCalls.length, 0);
+  });
+
+  it('urlDaMidiaDaMeta aceita só https de host da Meta, sem credencial nem porta', () => {
+    assert.ok(urlDaMidiaDaMeta('https://lookaside.fbsbx.com/a?b=1'));
+    assert.ok(urlDaMidiaDaMeta('https://scontent.xx.fbcdn.net/a'));
+    for (const bad of ['', 'nao-e-url', 'ftp://lookaside.fbsbx.com/a', 'https://fbsbx.com.evil.example/a', 'https://127.0.0.1/a']) {
+      assert.equal(urlDaMidiaDaMeta(bad), null, bad);
+    }
   });
 });

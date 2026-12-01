@@ -238,6 +238,16 @@ O formato veio da **documentação** da Meta (`message_echoes[]` com `from/to/id
 - **Sem alerta novo de falhas seguidas:** o `account_update` muda o estado e o `wa_disconnected` já alerta.
 - **`wa_meta_events` continua só com metadados** — o corpo não é guardado (o eco é tratado na hora e a falha vira 500/reentrega).
 
+## Como ficou a B3
+
+Mídia do eco em `services/metaMediaService.js`: consulta `GET /{media-id}` na Graph, confere que a `url` devolvida é **https de
+um host da Meta** (`fbsbx.com`, `facebook.com`, `fbcdn.net`, `whatsapp.net`; sem credencial nem porta), baixa com o token do número
+em cabeçalho e **sem seguir redirecionamento** (o cabeçalho seguiria junto), respeita o teto de 25 MB e a cota de disco do provedor
+e confere o SHA-256 que a Meta informa. Os bytes entram pelo caminho de anexo que já existia (`base64` no nó da mídia), então tipo
+declarado × bytes, nome seguro e cota valem como para o resto. Reentrega não baixa de novo. Falha em qualquer passo: mensagem sem
+anexo, contador `media.<motivo>` na resposta, entrega 200 (a Meta não reenvia por causa de um anexo). O eco de mídia que o painel
+mesmo enviou ainda baixa o arquivo antes de a linha ser adotada; é desperdício pequeno e raro, aceito.
+
 ## Decisões que precisam de você
 
 1. A ponte só para números do **cadastro guiado** (D1) está bom, ou há provedor que precisa do recurso com o

@@ -1,8 +1,10 @@
 import { runInTenant } from '../config/tenantContext.js';
 import WhatsAppAccount from '../models/WhatsAppAccount.js';
 import WaInboundService from './waInboundService.js';
+import WaMessage from '../models/WaMessage.js';
 import { EVENTOS } from '../utils/wa/waEventos.js';
 import { efeitoDeAccountUpdate, traduzirEco } from '../utils/wa/metaEcho.js';
+import MetaMediaService from './metaMediaService.js';
 
 /**
  * O que a ponte da Meta trata LOCALMENTE (fase B2), além de encaminhar.
@@ -33,12 +35,33 @@ function count(map, key) {
 
 async function tratarEcos(account, value) {
   const echoes = Array.isArray(value?.message_echoes) ? value.message_echoes.slice(0, MAX_ECHOES) : [];
-  const summary = { stored: 0, adopted: 0, duplicate: 0, skipped: {} };
+  const summary = { stored: 0, adopted: 0, duplicate: 0, skipped: {}, media: {} };
   for (const echo of echoes) {
     const traduzido = traduzirEco(echo);
     if (!traduzido.ok) {
       count(summary.skipped, traduzido.reason);
       continue;
+    }
+    // Mídia: baixa pela Graph e entrega os bytes ao caminho de anexo que já
+    // existe (`base64` no nó). Sem bytes a mensagem entra sem anexo, com o resumo
+    // do tipo, e o motivo vira contador — nunca derruba a mensagem.
+    if (traduzido.media) {
+      // Reentrega: a mensagem já está aqui, e baixar de novo seria só gastar a Graph.
+      // eslint-disable-next-line no-await-in-loop
+      if (await WaMessage.getByExternalId(traduzido.item.key.id)) {
+        summary.duplicate += 1;
+        continue;
+      }
+      // eslint-disable-next-line no-await-in-loop
+      const baixada = await MetaMediaService.baixarDoEco(account, traduzido.media.id);
+      if (baixada.ok) {
+        const node = traduzido.item.message[traduzido.media.node];
+        node.base64 = baixada.base64;
+        if (baixada.mimetype) node.mimetype = baixada.mimetype;
+        count(summary.media, 'downloaded');
+      } else {
+        count(summary.media, baixada.reason);
+      }
     }
     // Sequencial de propósito: `WaConversation.ensure` é um get-or-create sem
     // transação, e dois ecos do mesmo cliente em paralelo abririam duas conversas.

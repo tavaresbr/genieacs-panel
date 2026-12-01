@@ -337,7 +337,10 @@ Evolution ignora (B2): o eco do celular e a desconexão/reconexão do número. O
 - **Tratamento local (B2)**, só para número do cadastro guiado (`meta_onboarding = 'embedded'`), depois de encaminhar:
   - `smb_message_echoes`: cada item de `message_echoes` vira mensagem de **saída** pelo caminho do `fromMe` que já
     existe (dedupe por `external_id`, adoção do que o painel enviou, sem bot, opt-out nem atribuição, sem mexer
-    em `last_inbound_at`). Entram `text` e mídia **sem anexo** (só o resumo do tipo); são **pulados com motivo**
+    em `last_inbound_at`). Entram `text` e mídia (B3: o arquivo é baixado pela Graph — `GET /{media-id}` e depois a `url` devolvida, os dois
+    com o token do número em cabeçalho; só https de host da Meta, sem seguir redirecionamento, teto de 25 MB, SHA-256
+    conferido quando a Meta o informa; qualquer falha deixa a mensagem **sem anexo** e vira contador `media.<motivo>`);
+    são **pulados com motivo**
     `no_phone` (cliente só com identificador da Meta), `invalid_phone`, `no_message_id`, `empty_text`, `echo_revoke`,
     `echo_edit`, `unsupported_type`. O resumo vem na resposta (`local[]`: contadores e motivos, nunca texto nem telefone).
   - `account_update`: `ACCOUNT_OFFBOARDED`, `ACCOUNT_DELETED` e `PARTNER_REMOVED` → número `disconnected` com
