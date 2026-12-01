@@ -7,6 +7,19 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.75.0] - 2026-12-01
+
+### New
+
+- Ponte da Meta trata o eco do celular e account_update (B2) (`16192e34`)
+- Mídia do eco do celular baixada pela Graph (B3) (`cf528c92`)
+
+### Fixed
+
+- React-router 8.5.3 (avisos GHSA-2rq8-3rm6-2w8f, GHSA-qhgm-jj2j-75wj, GHSA-mjj8-rxh9-q8f5) (`62a0818d`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/13492d7883dc...8e9f1e487207)
+
 ## [1.74.4] - 2026-12-01
 
 ### Fixed

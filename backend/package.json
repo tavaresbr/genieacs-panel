@@ -1,6 +1,6 @@
 {
   "name": "genieacs-panel-api",
-  "version": "1.74.4",
+  "version": "1.75.0",
   "description": "API for TR69 Controle",
   "main": "src/server.js",
   "type": "module",

@@ -1,34 +1,28 @@
 {
-  "version": "1.74.4",
-  "build": 2013,
-  "sourceCommit": "0a827f5787c2",
+  "version": "1.75.0",
+  "build": 2019,
+  "sourceCommit": "8e9f1e487207",
   "releasedAt": "2026-12-01",
-  "basedOnTag": "v1.74.3",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/7ca2062dfcd3...0a827f5787c2",
+  "basedOnTag": "v1.74.4",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/13492d7883dc...8e9f1e487207",
   "changes": [
     {
-      "shortHash": "b89273d9",
-      "date": "2026-11-30",
-      "title": "Avisar leitura da conversa ao WhatsApp (ao abrir ou ao responder; desligado por padrão)",
-      "category": "Maintenance"
-    },
-    {
-      "shortHash": "de0078f8",
-      "date": "2026-11-30",
-      "title": "Tipo do modo de leitura no formulário do WhatsApp (corrige o build)",
-      "category": "Maintenance"
-    },
-    {
-      "shortHash": "2c587ee6",
-      "date": "2026-11-30",
-      "title": "Migrações: 0158_wa_read_sent depois da 0157 (ordem crescente)",
-      "category": "Maintenance"
-    },
-    {
-      "shortHash": "9e6a8bf6",
+      "shortHash": "16192e34",
       "date": "2026-12-01",
-      "title": "Sobe react-router 8.3.0 -> 8.5.3 (npm audit)",
+      "title": "Ponte da Meta trata o eco do celular e account_update (B2)",
+      "category": "New"
+    },
+    {
+      "shortHash": "62a0818d",
+      "date": "2026-12-01",
+      "title": "React-router 8.5.3 (avisos GHSA-2rq8-3rm6-2w8f, GHSA-qhgm-jj2j-75wj, GHSA-mjj8-rxh9-q8f5)",
       "category": "Fixed"
+    },
+    {
+      "shortHash": "cf528c92",
+      "date": "2026-12-01",
+      "title": "Mídia do eco do celular baixada pela Graph (B3)",
+      "category": "New"
     }
   ]
 }
