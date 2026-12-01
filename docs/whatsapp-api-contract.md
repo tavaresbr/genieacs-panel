@@ -306,11 +306,11 @@ rotas pedem `whatsapp.config` e têm teto próprio (12/min por usuário).
   app volta ao navegador.
 - `POST /api/whatsapp/accounts/:id/coexistence-sync` — "tentar de novo".
 
-**Ponte de eventos da Meta (fase B1, modo sombra).** Para a coexistência, o painel pode
+**Ponte de eventos da Meta (B1 sombra + B2 eco e `account_update`).** Para a coexistência, o painel pode
 ficar no meio do caminho entre a Meta e o Evolution (desenho e fases:
-`docs/whatsapp-coexistencia-ponte-plan.md`). Na B1 ela **não trata evento nenhum**: entrega
-ao Evolution do número o corpo que a Meta mandou, byte a byte e com a assinatura original, e
-mede. Ligar a ponte, portanto, não muda nada do que o painel grava.
+`docs/whatsapp-coexistencia-ponte-plan.md`). A ponte entrega ao Evolution do número o corpo que a Meta
+mandou, byte a byte e com a assinatura original, e mede — e, **além disso**, trata localmente o que o
+Evolution ignora (B2): o eco do celular e a desconexão/reconexão do número. O encaminhamento não muda.
 
 - **Ambiente** (plataforma): `META_WA_BRIDGE=1`, `META_APP_SECRET` (confere a assinatura),
   `META_WA_VERIFY_TOKEN` (o da ponte; **não** é o do Evolution) e `PUBLIC_BASE_URL` em https
@@ -334,6 +334,18 @@ mede. Ligar a ponte, portanto, não muda nada do que o painel grava.
   `meta_bridge_unconfigured` e `meta_bridge_requires_embedded` (409), `meta_webhook_failed` (502: a Meta recusou, e o
   número **não** muda de lado). `meta_bridge` na conta diz onde o callback está e é regravado a cada registro bem-sucedido,
   então "registrar de novo" respeita a escolha.
+- **Tratamento local (B2)**, só para número do cadastro guiado (`meta_onboarding = 'embedded'`), depois de encaminhar:
+  - `smb_message_echoes`: cada item de `message_echoes` vira mensagem de **saída** pelo caminho do `fromMe` que já
+    existe (dedupe por `external_id`, adoção do que o painel enviou, sem bot, opt-out nem atribuição, sem mexer
+    em `last_inbound_at`). Entram `text` e mídia **sem anexo** (só o resumo do tipo); são **pulados com motivo**
+    `no_phone` (cliente só com identificador da Meta), `invalid_phone`, `no_message_id`, `empty_text`, `echo_revoke`,
+    `echo_edit`, `unsupported_type`. O resumo vem na resposta (`local[]`: contadores e motivos, nunca texto nem telefone).
+  - `account_update`: `ACCOUNT_OFFBOARDED`, `ACCOUNT_DELETED` e `PARTNER_REMOVED` → número `disconnected` com
+    `last_error` `meta_offboarded|meta_account_deleted|meta_<motivo>` (o alerta `wa_disconnected` já observa o estado);
+    `ACCOUNT_RECONNECTED` → `connected`. Se o evento cita `phone_number`, só esse número da WABA muda. Outros
+    eventos só são encaminhados (`skipped: not_handled`).
+  - Falha ao tratar → `500` (a Meta reenvia; a duplicata é absorvida). **Formato baseado na documentação da Meta,
+    ainda sem payload real** (a B0 captura): o que não se reconhece é pulado, nunca adivinhado.
 - **Medida:** `wa_meta_events` (uma linha por entrega encaminhada: quando, `fields`, `changes`, `bytes`, resultado e um
   motivo curto — `timeout`, `unreachable`, `http_502`…). **Nunca o corpo** (texto e telefone ficam de fora); apagada
   com 14 dias. `GET /api/whatsapp/health` ganha `metaBridge: { enabled, ok24h, failed24h, lastEventAt, accounts[] }`

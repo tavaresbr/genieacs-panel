@@ -114,6 +114,21 @@ class WhatsAppAccount {
    *
    * tenant-scope-exempt: é assim que se descobre o provedor.
    */
+  static async listByMetaWabaId(wabaId) {
+    return runUnscoped(
+      'the Meta delivery arrives with no session; the WABA id names the provider(s)',
+      async () => getDb()('whatsapp_accounts')
+        .where({ meta_waba_id: String(wabaId), integration: 'cloud' })
+        .orderBy('id')
+        .limit(50)
+    );
+  }
+
+  /**
+   * O primeiro número da WABA, para quem só precisa do provedor.
+   *
+   * tenant-scope-exempt: é assim que se descobre o provedor.
+   */
   static async getByMetaWabaId(wabaId) {
     return runUnscoped(
       'the Meta delivery arrives with no session; the WABA id names the provider',

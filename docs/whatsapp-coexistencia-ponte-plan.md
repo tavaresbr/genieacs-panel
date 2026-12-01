@@ -224,6 +224,20 @@ Implementada em modo sombra: rota, assinatura, resolução do provedor, encaminh
   o nginx com o `location = /api/meta-webhook` e o número vindo do cadastro guiado. **Reverter:** `enabled: false` no número
   (devolve o callback ao Evolution); `META_WA_BRIDGE=0` esconde a rota (404) e o painel volta a registrar sempre para o Evolution.
 
+## Como ficou a B2
+
+Eco de texto/mídia (sem bytes) e `account_update`, em `utils/wa/metaEcho.js` (tradutor puro) e `services/metaBridgeLocal.js`.
+O formato veio da **documentação** da Meta (`message_echoes[]` com `from/to/id/timestamp/type`; `account_update.event`);
+**nenhum payload real foi visto**, então o tratamento é conservador. Desvios do desenho:
+- **Sem coluna de origem nem selo "enviada pelo celular"** na B2: precisa de migração e de tela, e o ganho é só visual. A linha
+  de eco já se distingue (saída sem usuário que enviou).
+- **Edição e exclusão do eco (`edit`/`revoke`) são puladas** com motivo `echo_edit`/`echo_revoke`: mexem numa mensagem que já
+  existe e merecem teste com payload real.
+- **Cliente só com identificador da Meta (sem telefone)** é pulado (`no_phone`): a documentação já diz que `to` some quando o
+  cliente adota nome de usuário. O suporte a esse identificador é uma decisão de modelo (o painel hoje identifica por telefone/LID).
+- **Sem alerta novo de falhas seguidas:** o `account_update` muda o estado e o `wa_disconnected` já alerta.
+- **`wa_meta_events` continua só com metadados** — o corpo não é guardado (o eco é tratado na hora e a falha vira 500/reentrega).
+
 ## Decisões que precisam de você
 
 1. A ponte só para números do **cadastro guiado** (D1) está bom, ou há provedor que precisa do recurso com o
