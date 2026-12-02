@@ -3,6 +3,10 @@
 import { useMemo, useState } from 'react'
 import { formatMoney } from '@/lib/money'
 import { Icon } from '@/components/ui/icon'
+import { useAuth } from '@/contexts/auth-context'
+import { useModules } from '@/contexts/modules-context'
+import { ROLE_LABEL_KEYS, normalizeRole } from '@/lib/permissions'
+import { ModuleAccessDialog, accessSummary } from '@/components/settings/module-access-dialog'
 import { useTranslation } from '@/contexts/language-context'
 import { moduleDescriptionKey, moduleNameKey, useModuleActions } from '@/components/settings/use-module-actions'
 
@@ -26,6 +30,11 @@ export function ModulesTab({ onConfigure }: { onConfigure: (tab: string, code: s
   } = useModuleActions()
   const [filter, setFilter] = useState<Filter>('all')
   const [query, setQuery] = useState('')
+  const { can } = useAuth()
+  const { setOverview } = useModules()
+  const canManageAccess = can('operators.manage')
+  const [accessFor, setAccessFor] = useState<string | null>(null)
+  const roleLabel = (role: string) => t(ROLE_LABEL_KEYS[normalizeRole(role)])
 
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase()
@@ -147,6 +156,16 @@ export function ModulesTab({ onConfigure }: { onConfigure: (tab: string, code: s
                       )
                     ) : (
                       <>
+                        {canManageAccess && item.enabled && (
+                          <button
+                            type="button"
+                            className="text-left text-sm text-muted-foreground hover:text-foreground hover:underline"
+                            aria-label={t('modules.access.buttonAria', { name: nameOf(item.code) })}
+                            onClick={() => setAccessFor(item.code)}
+                          >
+                            {t('modules.access.button', { summary: accessSummary(item.access, t, roleLabel) })}
+                          </button>
+                        )}
                         {item.source === 'addon' && canWrite && (
                           item.addon?.subscription?.cancelAt ? (
                             <button
@@ -203,6 +222,14 @@ export function ModulesTab({ onConfigure }: { onConfigure: (tab: string, code: s
             )
           })}
         </ul>
+      )}
+      {accessFor && (
+        <ModuleAccessDialog
+          code={accessFor}
+          rule={modules.find((m) => m.code === accessFor)?.access}
+          onClose={() => setAccessFor(null)}
+          onSaved={setOverview}
+        />
       )}
     </section>
   )

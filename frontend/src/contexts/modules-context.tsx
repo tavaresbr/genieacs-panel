@@ -7,8 +7,13 @@ import { useAuth } from '@/contexts/auth-context'
 interface ModulesContextValue {
   modules: PanelModule[]
   overview: ModulesOverview | null
-  /** `true` até a lista chegar: sem ela nada some do menu (o padrão é tudo ligado). */
+  /**
+   * O menu mostra o módulo: ligado, liberado para esta pessoa e não escondido
+   * por ela em "Meu menu". `true` até a lista chegar: sem ela nada some.
+   */
   isModuleEnabled: (code: string | undefined) => boolean
+  /** A pessoa pode usar o módulo (ligado e liberado), escondido ou não: vale para as telas de configuração. */
+  isModuleUsable: (code: string | undefined) => boolean
   reload: () => Promise<void>
   setOverview: (overview: ModulesOverview) => void
 }
@@ -48,7 +53,12 @@ export function ModulesProvider({ children }: { children: ReactNode }) {
     isModuleEnabled: (code) => {
       if (!code) return true
       const found = modules.find((item) => item.code === code)
-      return found ? found.enabled : true
+      return found ? found.enabled && found.allowed && !found.hidden : true
+    },
+    isModuleUsable: (code) => {
+      if (!code) return true
+      const found = modules.find((item) => item.code === code)
+      return found ? found.enabled && found.allowed : true
     },
     reload,
     setOverview

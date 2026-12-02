@@ -124,6 +124,8 @@ class AuditLog {
     // O provedor ligou ou desligou um módulo (Configurações > Módulos). O `detail` guarda o código e os dependentes que pararam.
     MODULE_ENABLED: 'module.enabled',
     MODULE_DISABLED: 'module.disabled',
+    // O administrador mudou quem pode usar um módulo (perfis e pessoas). O `detail` guarda a regra de antes e de depois.
+    MODULE_ACCESS_CHANGED: 'module.access_changed',
     WHATSAPP_ACCOUNT_CHANGED: 'whatsapp.account_changed',
     WHATSAPP_MESSAGE_DELETED: 'whatsapp.message_deleted',
     WHATSAPP_MESSAGE_REACTED: 'whatsapp.message_reacted',

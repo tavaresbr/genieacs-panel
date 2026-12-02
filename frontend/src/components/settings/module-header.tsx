@@ -1,6 +1,11 @@
 'use client'
 
+import { useState } from 'react'
 import { Icon } from '@/components/ui/icon'
+import { useAuth } from '@/contexts/auth-context'
+import { useModules } from '@/contexts/modules-context'
+import { ROLE_LABEL_KEYS, normalizeRole } from '@/lib/permissions'
+import { ModuleAccessDialog, accessSummary } from '@/components/settings/module-access-dialog'
 import { useTranslation } from '@/contexts/language-context'
 import { formatMoney } from '@/lib/money'
 import { moduleDescriptionKey, moduleNameKey, useModuleActions } from '@/components/settings/use-module-actions'
@@ -13,8 +18,12 @@ import { moduleDescriptionKey, moduleNameKey, useModuleActions } from '@/compone
 export function ModuleHeader({ code, onBack }: { code: string; onBack: () => void }) {
   const { t } = useTranslation()
   const { modules, busy, canWrite, nameOf, toggle, sourceLabel } = useModuleActions()
+  const { can } = useAuth()
+  const { setOverview } = useModules()
+  const [accessOpen, setAccessOpen] = useState(false)
   const item = modules.find((m) => m.code === code)
   if (!item) return null
+  const roleLabel = (role: string) => t(ROLE_LABEL_KEYS[normalizeRole(role)])
 
   const dependsOn = item.dependsOn.map(nameOf).join(', ')
   const usedBy = modules.filter((m) => m.dependsOn.includes(code)).map((m) => nameOf(m.code)).join(', ')
@@ -78,6 +87,21 @@ export function ModuleHeader({ code, onBack }: { code: string; onBack: () => voi
             <dt className="text-muted-foreground">{t('modules.about.billing')}</dt>
             <dd className="text-right text-foreground">{billing}</dd>
           </div>
+          {can('operators.manage') && (
+            <div className="flex justify-between gap-3">
+              <dt className="text-muted-foreground">{t('modules.about.access')}</dt>
+              <dd className="text-right">
+                <button
+                  type="button"
+                  className="text-sm font-medium text-primary hover:underline"
+                  aria-label={t('modules.access.buttonAria', { name: nameOf(code) })}
+                  onClick={() => setAccessOpen(true)}
+                >
+                  {accessSummary(item.access, t, roleLabel)}
+                </button>
+              </dd>
+            </div>
+          )}
           <div className="flex justify-between gap-3">
             <dt className="text-muted-foreground">{t('modules.about.ifOff')}</dt>
             <dd className="text-right text-foreground">{t('modules.about.ifOffText')}</dd>
@@ -93,6 +117,9 @@ export function ModuleHeader({ code, onBack }: { code: string; onBack: () => voi
           </div>
         </dl>
       </div>
+      {accessOpen && (
+        <ModuleAccessDialog code={code} rule={item.access} onClose={() => setAccessOpen(false)} onSaved={setOverview} />
+      )}
     </div>
   )
 }

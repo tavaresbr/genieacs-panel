@@ -1,4 +1,5 @@
 import { PushNotificationsCard } from '@/components/push-notifications-card'
+import { ModulesMenuCard } from '@/components/modules-menu-card'
 import { OperatorAvatar } from '@/components/settings/operator-avatar'
 import { normalizeRole, ROLE_LABEL_KEYS } from '@/lib/permissions'
 import { useAuth } from '@/contexts/auth-context'
@@ -41,6 +42,7 @@ export default function AccountPage() {
         </div>
         <div className="modern-card max-w-3xl p-4 sm:p-6">
           {podePush && <PushNotificationsCard />}
+          {podePush && <ModulesMenuCard />}
         </div>
       </div>
     </div>

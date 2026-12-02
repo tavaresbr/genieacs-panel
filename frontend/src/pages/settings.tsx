@@ -248,7 +248,7 @@ export default function Settings() {
   // A página de um módulo (Módulos › WhatsApp): a mesma tela de configuração de
   // sempre, com o cabeçalho do módulo em cima. `keepModule` deixa a troca de
   // aba que o próprio módulo pediu passar sem apagar o módulo aberto.
-  const { modules: panelModules, isModuleEnabled } = useModules()
+  const { modules: panelModules, isModuleUsable } = useModules()
   const [moduleView, setModuleView] = useState<string | null>(null)
   const keepModule = useRef(false)
   const openModule = (tab: string, code: string) => {
@@ -263,7 +263,7 @@ export default function Settings() {
   // Aba de um módulo desligado (ou bloqueado): a tela vai para a lista de módulos,
   // onde o provedor vê por que e pode ligar de novo.
   useEffect(() => {
-    const parado = panelModules.find((m) => m.settingsTab === activeTab && !m.enabled)
+    const parado = panelModules.find((m) => m.settingsTab === activeTab && !(m.enabled && m.allowed))
     if (parado) setActiveTab('modules')
   }, [panelModules, activeTab])
   const tabRailRef = useRef<HTMLDivElement>(null)
@@ -1902,7 +1902,7 @@ export default function Settings() {
             >
               {t('settings.tab.customerPortal')}
             </button>
-            {isModuleEnabled('provisioning') && (
+            {isModuleUsable('provisioning') && (
               <button
                 onClick={() => setActiveTab('provisioning')}
                 className="tab-button"
@@ -1984,7 +1984,7 @@ export default function Settings() {
             canChatbot={can('whatsapp.config')}
             canTelegram={can('whatsapp.config')}
             canMessenger={can('whatsapp.config')}
-            moduleEnabled={isModuleEnabled}
+            moduleEnabled={isModuleUsable}
           />
         )}
         {moduleView && (
