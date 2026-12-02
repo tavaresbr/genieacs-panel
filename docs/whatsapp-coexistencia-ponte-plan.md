@@ -264,6 +264,18 @@ mesmo enviou ainda baixa o arquivo antes de a linha ser adotada; é desperdício
   **Medir em modo sombra com um número real antes de religar a ponte para quem tem muito histórico** (D7 já pedia).
 - Cliente só com identificador (sem telefone) é pulado, como no eco.
 
+## Como ficou a B5
+
+`services/metaContactsService.js` (+ `WaConversation.fillNameFromContact`). Segue D8 à risca: só preenche o nome de uma conversa
+que já existe e não tem nome; não cria conversa nem contato e **não guarda a agenda**.
+
+**O limite que isto deixa aberto, e a decisão que é sua:** a Meta manda a agenda (`smb_app_state_sync`) **antes** do histórico, e
+quase nenhuma conversa existe ainda nesse momento. Na prática o nome só chega às conversas que já estavam no painel. Para o nome
+chegar também às conversas que nascem depois (pelo histórico ou por uma mensagem nova) seria preciso **guardar** a agenda do
+provedor — nome e telefone de cada contato — numa tabela nova (migração, retenção, inventário LGPD, exclusão). É coletar mais
+dado pessoal do que o necessário para o resto da ponte, e por isso não foi feito sem a sua decisão. Se quiser, a tabela é um PR
+pequeno e isolado (`wa_meta_contacts`: provedor, conta, telefone, nome; aplicada quando a conversa é criada).
+
 ## Decisões que precisam de você
 
 1. A ponte só para números do **cadastro guiado** (D1) está bom, ou há provedor que precisa do recurso com o

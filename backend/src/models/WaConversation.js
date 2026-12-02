@@ -105,6 +105,22 @@ class WaConversation {
     if (Object.keys(patch).length) await this.update(id, patch);
   }
 
+  /**
+   * O nome que o provedor deu ao contato na agenda do app (B5): preenche o nome de
+   * exibição de uma conversa que JÁ EXISTE e ainda não tem nome. Nunca cria
+   * conversa, nunca troca um nome que já esteja lá (o do operador ou o do cliente).
+   *
+   * @returns {Promise<'named'|'has_name'|'no_conversation'>}
+   */
+  static async fillNameFromContact(accountId, phone, name) {
+    const conversation = (await this.getByThread(accountId, `${phone}@s.whatsapp.net`))
+      || (await this.getByPhoneSpelling(accountId, phone));
+    if (!conversation) return 'no_conversation';
+    if (conversation.push_name) return 'has_name';
+    await this.update(conversation.id, { push_name: name });
+    return 'named';
+  }
+
   static async update(id, patch) {
     await tdb('wa_conversations')
       .where({ id })
