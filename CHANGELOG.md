@@ -7,6 +7,14 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.77.2] - 2026-12-02
+
+### Maintenance
+
+- Módulos por pessoa: Quem pode usar (administrador) e Meu menu (cada pessoa) (`2b827439`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/def984c24980...a1c1220f0797)
+
 ## [1.77.1] - 2026-12-02
 
 ### Maintenance

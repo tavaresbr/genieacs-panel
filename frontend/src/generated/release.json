@@ -1,21 +1,15 @@
 {
-  "version": "1.77.1",
-  "build": 2034,
-  "sourceCommit": "3e2ef6c6521d",
+  "version": "1.77.2",
+  "build": 2037,
+  "sourceCommit": "a1c1220f0797",
   "releasedAt": "2026-12-02",
-  "basedOnTag": "v1.77.0",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/44801060b059...3e2ef6c6521d",
+  "basedOnTag": "v1.77.1",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/def984c24980...a1c1220f0797",
   "changes": [
     {
-      "shortHash": "3b4e85bd",
+      "shortHash": "2b827439",
       "date": "2026-12-02",
-      "title": "Ícones dos filtros da lista com cor e desenho novos",
-      "category": "Maintenance"
-    },
-    {
-      "shortHash": "2fb1aac2",
-      "date": "2026-12-02",
-      "title": "Opção Mostrar grupos (aba Grupos, autor por mensagem, sem bot/IA/régua em grupo)",
+      "title": "Módulos por pessoa: Quem pode usar (administrador) e Meu menu (cada pessoa)",
       "category": "Maintenance"
     }
   ]
