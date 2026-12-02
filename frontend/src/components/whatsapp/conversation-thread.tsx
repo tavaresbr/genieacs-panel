@@ -306,6 +306,12 @@ export function ConversationThread({
               <TagPicker conversation={conversation} onChange={onLinked} />
               <MarketingOptOutControl conversation={conversation} onChange={onLinked} />
               <AiChips conversation={conversation} />
+              {conversation.isGroup && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-purple-500/40 bg-purple-500/10 px-2 py-0.5 text-[0.68rem] font-semibold text-purple-700 dark:text-purple-300" title={t('whatsapp.inbox.groupNotice')}>
+                  <Icon name="contacts" size={12} />
+                  {t('whatsapp.inbox.groupBadge')} · {t('whatsapp.inbox.groupNotice')}
+                </span>
+              )}
               {closed && conversation.noContact && can('whatsapp.send') && (
                 <button
                   type="button"
@@ -336,7 +342,7 @@ export function ConversationThread({
             grupo quebra linha em vez de sair da tela. */}
         {!compact && (
           <div className="flex flex-wrap items-center gap-2 max-lg:order-2 max-lg:flex-nowrap max-lg:gap-1">
-            {can('whatsapp.send') && (
+            {can('whatsapp.send') && !conversation.isGroup && (
               <button
                 type="button"
                 className={actionClass}
@@ -366,7 +372,7 @@ export function ConversationThread({
               <span className={labelClass}>{t(closed ? 'whatsapp.inbox.reopen' : 'whatsapp.inbox.close')}</span>
             </button>
 
-            {onSummarize && (
+            {onSummarize && !conversation.isGroup && (
               <button
                 type="button"
                 className={actionClass}
@@ -404,7 +410,7 @@ export function ConversationThread({
               </a>
             )}
 
-            {onToggleSgpPanel && (
+            {onToggleSgpPanel && !conversation.isGroup && (
               <button
                 type="button"
                 className={actionClass}

@@ -356,6 +356,38 @@ export function markReadRequest(flavor, name, { remoteJid, ids }) {
   };
 }
 
+/**
+ * Dados de um grupo (o nome está em `subject`). Só o v2 tem a rota medida; o GO
+ * devolve `null` e quem chama segue sem nome.
+ */
+export function groupInfoRequest(flavor, name, groupJid) {
+  if (flavor === 'go') return null;
+  return {
+    path: `/group/findGroupInfos/${enc(name)}?groupJid=${encodeURIComponent(groupJid)}`,
+    method: 'GET',
+    key: 'instance'
+  };
+}
+
+/** As configurações da instância no v2 (`groupsIgnore`, `rejectCall`...). */
+export function settingsFindRequest(flavor, name) {
+  if (flavor === 'go') return null;
+  return { path: `/settings/find/${enc(name)}`, method: 'GET', key: 'instance' };
+}
+
+/**
+ * Grava as configurações da instância no v2. O servidor exige o conjunto
+ * inteiro, então quem chama manda o que leu de `settingsFindRequest` com
+ * `groupsIgnore` trocado: o resto não pode mudar.
+ */
+export function settingsSetRequest(flavor, name, settings) {
+  if (flavor === 'go') return null;
+  const keep = ['rejectCall', 'msgCall', 'groupsIgnore', 'alwaysOnline', 'readMessages', 'readStatus', 'syncFullHistory'];
+  const body = {};
+  for (const key of keep) if (settings[key] !== undefined && settings[key] !== null) body[key] = settings[key];
+  return { path: `/settings/set/${enc(name)}`, method: 'POST', key: 'instance', body };
+}
+
 /** Apagar para todos uma mensagem NOSSA já enviada (revoga no WhatsApp). */
 export function deleteMessageRequest(flavor, name, { remoteJid, id }) {
   if (flavor === 'go') {

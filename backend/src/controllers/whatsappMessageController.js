@@ -1,4 +1,5 @@
 import WaMessageActionService, { revokesRemotely } from '../services/waMessageActionService.js';
+import WhatsAppConfigService from '../services/whatsappConfigService.js';
 import AuditLog from '../models/AuditLog.js';
 import WaSendService from '../services/waSendService.js';
 import WaConversationService from '../services/waConversationService.js';
@@ -83,7 +84,11 @@ class WhatsAppMessageController {
   /** `GET /conversations/unread-count` — quantas conversas abertas têm mensagem não lida (o ícone da lista). */
   static async unreadCount(req, res) {
     try {
-      return res.json(createResponse(req.t('whatsapp.conversationsLoaded', { count: 0 }), { unread: await WaConversationService.unreadCount() }));
+      return res.json(createResponse(req.t('whatsapp.conversationsLoaded', { count: 0 }), {
+        unread: await WaConversationService.unreadCount(),
+        // A lista só mostra a aba "Grupos" quando o provedor ligou a opção.
+        showGroups: (await WhatsAppConfigService.getConfig()).showGroups === true
+      }));
     } catch (error) {
       return handleError(req, res, error, 'whatsapp.conversationsLoadFailed');
     }

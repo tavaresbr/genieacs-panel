@@ -1914,6 +1914,16 @@ async function nomesProprios(db) {
     .select('tenant_id', 'push_name');
 }
 
+/** Conversas de grupo do WhatsApp e o autor de cada mensagem dentro delas. */
+const WA_CONVERSATION_GROUP_COLUMNS = [
+  ['is_group', (t) => t.boolean('is_group').notNullable().defaultTo(false)],
+  ['group_name', (t) => t.string('group_name', 128)]
+];
+const WA_MESSAGE_SENDER_COLUMNS = [
+  ['sender_name', (t) => t.string('sender_name', 128)],
+  ['sender_phone', (t) => t.string('sender_phone', 24)]
+];
+
 const WA_MESSAGE_BILLING_COLUMNS = [
   ['billing', (t) => t.boolean('billing').notNullable().defaultTo(false)]
 ];
@@ -8806,6 +8816,22 @@ export const migrations = [
         // eslint-disable-next-line no-await-in-loop
         await db('wa_conversations').where({ tenant_id: tenantId, push_name: nome }).where(semMensagemDoCliente(db)).update({ push_name: null });
       }
+    }
+  },
+  {
+    /** Grupos do WhatsApp — ver `WA_CONVERSATION_GROUP_COLUMNS` e `WA_MESSAGE_SENDER_COLUMNS`. */
+    id: '0160_wa_groups',
+    async isApplied(db) {
+      if (!(await db.schema.hasTable('wa_conversations')) || !(await db.schema.hasTable('wa_messages'))) return true;
+      return (await missingColumns(db, 'wa_conversations', WA_CONVERSATION_GROUP_COLUMNS)).length === 0
+        && (await missingColumns(db, 'wa_messages', WA_MESSAGE_SENDER_COLUMNS)).length === 0;
+    },
+    async up(db) {
+      if (!(await db.schema.hasTable('wa_conversations')) || !(await db.schema.hasTable('wa_messages'))) return;
+      const faltaConversa = await missingColumns(db, 'wa_conversations', WA_CONVERSATION_GROUP_COLUMNS);
+      if (faltaConversa.length) await db.schema.alterTable('wa_conversations', (t) => { for (const add of faltaConversa) add(t); });
+      const faltaMensagem = await missingColumns(db, 'wa_messages', WA_MESSAGE_SENDER_COLUMNS);
+      if (faltaMensagem.length) await db.schema.alterTable('wa_messages', (t) => { for (const add of faltaMensagem) add(t); });
     }
   }
 ];

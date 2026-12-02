@@ -688,6 +688,8 @@ class WaBotService {
    */
   static async responder({ conversation, messageId, body, direction } = {}) {
     try {
+      // Grupo: o bot nunca responde (defesa em profundidade; a entrada já não chama).
+      if (conversation?.is_group) return { replied: false, reason: 'group' };
       const resultado = await respondendoA.run(
         Number.isInteger(Number(messageId)) && Number(messageId) > 0 ? Number(messageId) : null,
         () => this.rotear({ conversation, messageId, body, direction })

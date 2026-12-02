@@ -364,10 +364,12 @@ class WaHealthService {
   static async inbox() {
     const [unreadRow] = await tdb('wa_conversations')
       .where('unread_count', '>', 0)
+      .where('is_group', false)
       .whereNull('closed_at')
       .count({ total: '*' });
 
     const [openRow] = await tdb('wa_conversations')
+      .where('is_group', false)
       .whereNull('closed_at')
       .count({ total: '*' });
 

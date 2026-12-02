@@ -1,5 +1,6 @@
 import WaMetaTemplateService from '../services/waMetaTemplateService.js';
 import WhatsAppConfigService, { WaError } from '../services/whatsappConfigService.js';
+import WaGroupService from '../services/waGroupService.js';
 import EvolutionInstanceService from '../services/evolutionInstanceService.js';
 import WhatsAppEmbeddedSignupService, { embeddedSignupAvailable } from '../services/whatsappEmbeddedSignupService.js';
 import MetaWebhookService from '../services/metaWebhookService.js';
@@ -224,6 +225,7 @@ class WhatsAppController {
   static async updateConfig(req, res) {
     try {
       const body = req.body ?? {};
+      const antes = body.showGroups === undefined ? null : await WhatsAppConfigService.getConfig();
       const config = await WhatsAppConfigService.saveConfig({
         enabled: body.enabled,
         allowedHosts: body.allowedHosts,
@@ -233,6 +235,7 @@ class WhatsAppController {
         botEnabled: body.botEnabled,
         botUnlockEnabled: body.botUnlockEnabled,
         markReadMode: body.markReadMode,
+        showGroups: body.showGroups,
         rateLimitPerMin: body.rateLimitPerMin,
         bulkIntervalMinSec: body.bulkIntervalMinSec,
         bulkIntervalMaxSec: body.bulkIntervalMaxSec,
@@ -256,6 +259,8 @@ class WhatsAppController {
         // DENTRO de um provedor, e o servidor se troca pela sessão dela mesma.
         allowServerFields: !req.user?.impersonation && await PlatformAdmin.has(req.user?.userId)
       });
+      // Mostrar grupos mudou: ajusta o servidor Evolution em segundo plano (nunca derruba o salvamento).
+      if (antes && (antes.showGroups === true) !== (config.showGroups === true)) void WaGroupService.applyToAccounts(config.showGroups === true);
       await AuditLog.fromRequest(req, {
         action: AuditLog.ACTIONS.WHATSAPP_CONFIG_SAVED,
         subjectType: 'whatsapp_config',

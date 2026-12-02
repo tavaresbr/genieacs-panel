@@ -5441,6 +5441,8 @@ export interface WhatsAppConfig {
   botUnlockEnabled: boolean
   /** Avisar o WhatsApp de que a conversa foi lida: desligado, ao abrir ou ao responder. */
   markReadMode: 'off' | 'open' | 'reply'
+  /** Mostrar os grupos do WhatsApp nas Conversas (só Evolution v2). Desligado por padrão. */
+  showGroups: boolean
   /** Days a stored attachment is kept. 0 means forever, and is the default. */
   mediaRetentionDays: number
   /** Days a message row is kept. 0 is forever, and is the default. */
@@ -6244,6 +6246,9 @@ export interface WhatsAppConversation {
   waPhoneE164: string | null
   waLid: string | null
   pushName: string | null
+  /** Conversa de grupo do WhatsApp: sem telefone, sem bot, sem assinante. */
+  isGroup?: boolean
+  groupName?: string | null
   deviceId: string | null
   contract: string | null
   /** The SGP client with no contract this thread is bound to, if any. */
@@ -6553,6 +6558,9 @@ export interface WhatsAppMessage {
   /** `template` quando saiu como modelo aprovado da Meta, fora da janela. */
   sentAs?: 'text' | 'template' | null
   readAt: string | null
+  /** Em grupo: quem escreveu. */
+  senderName?: string | null
+  senderPhone?: string | null
   createdAt: string | null
   updatedAt: string | null
 }
@@ -7514,14 +7522,14 @@ export const whatsappAPI = {
   // ones: a closed thread is done, and an inbox that shows everything forever
   // stops being a list of what needs answering.
   /** Quantas conversas abertas têm mensagem não lida (o ícone da lista). */
-  getUnreadCount: () => apiClient.get<{ unread: number }>('/whatsapp/conversations/unread-count'),
+  getUnreadCount: () => apiClient.get<{ unread: number; showGroups?: boolean }>('/whatsapp/conversations/unread-count'),
 
   listConversations: (params: {
     limit?: number
     offset?: number
     search?: string
     /** 'noreply': só envios automáticos, o cliente ainda não respondeu. */
-    status?: 'open' | 'noreply' | 'closed' | 'all'
+    status?: 'open' | 'noreply' | 'closed' | 'all' | 'groups'
     /** 'me': só as minhas; 'unassigned': sem atendente. */
     assignee?: 'me' | 'unassigned'
     /** Só as conversas com esta etiqueta. */

@@ -98,6 +98,8 @@ const DEFAULT_CONFIG = Object.freeze({
   // Avisar o WhatsApp de que a conversa foi lida: 'off' (padrão), 'open' (ao abrir
   // a conversa) ou 'reply' (quando o atendente responde). Só conexão Evolution v2.
   markReadMode: 'off',
+  // Mostrar os grupos do WhatsApp nas Conversas (só conexão Evolution v2). Desligado por padrão.
+  showGroups: false,
   // Per-minute ceiling for outbound messages, shared by the outbox worker and
   // any campaign that does not set its own.
   rateLimitPerMin: 20,
@@ -211,6 +213,7 @@ class WhatsAppConfigService {
       botEnabled: stored.botEnabled !== false,
       botUnlockEnabled: stored.botUnlockEnabled === true,
       markReadMode: normalizeMarkReadMode(stored.markReadMode),
+      showGroups: stored.showGroups === true,
       rateLimitPerMin: Number(stored.rateLimitPerMin) > 0
         ? Math.min(Number(stored.rateLimitPerMin), 120)
         : DEFAULT_CONFIG.rateLimitPerMin,
@@ -240,6 +243,7 @@ class WhatsAppConfigService {
       botEnabled: stored.botEnabled !== false,
       botUnlockEnabled: stored.botUnlockEnabled === true,
       markReadMode: normalizeMarkReadMode(stored.markReadMode),
+      showGroups: stored.showGroups === true,
       rateLimitPerMin: Number(stored.rateLimitPerMin) > 0
         ? Math.min(Number(stored.rateLimitPerMin), 120)
         : DEFAULT_CONFIG.rateLimitPerMin,
@@ -377,6 +381,9 @@ class WhatsAppConfigService {
       markReadMode: patch.markReadMode === undefined
         ? current.markReadMode
         : normalizeMarkReadMode(patch.markReadMode),
+      showGroups: patch.showGroups === undefined
+        ? current.showGroups === true
+        : patch.showGroups === true,
       mediaRetentionDays: patch.mediaRetentionDays === undefined
         ? current.mediaRetentionDays
         : normalizeRetentionDays(patch.mediaRetentionDays),

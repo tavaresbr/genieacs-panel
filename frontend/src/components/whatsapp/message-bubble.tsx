@@ -12,6 +12,21 @@ import { isAudioType } from '@/lib/wa-audio'
 
 type DeliveryStatus = NonNullable<WhatsAppMessage['deliveryStatus']>
 
+/** Uma cor estável por pessoa do grupo (mesmo nome/número, mesma cor). */
+function senderColor(seed: string): string {
+  let hash = 0
+  for (let i = 0; i < seed.length; i += 1) hash = (hash * 31 + seed.charCodeAt(i)) % 360
+  return `hsl(${hash} 65% 62%)`
+}
+
+/** O número de quem escreveu num grupo, em forma legível: +55 93 98111-0001. */
+function senderNumber(phone: string): string {
+  const digits = phone.replace(/\D/g, '')
+  if (digits.length === 13 && digits.startsWith('55')) return `+55 ${digits.slice(2, 4)} ${digits.slice(4, 9)}-${digits.slice(9)}`
+  if (digits.length === 12 && digits.startsWith('55')) return `+55 ${digits.slice(2, 4)} ${digits.slice(4, 8)}-${digits.slice(8)}`
+  return `+${digits}`
+}
+
 const DELIVERY_LABEL: Record<DeliveryStatus, TranslationKey> = {
   queued: 'whatsapp.delivery.queued',
   sending: 'whatsapp.delivery.sending',
@@ -372,6 +387,18 @@ export function MessageBubble({ message, onResend, resending, onReply, onForward
               : 'border-primary/30 bg-primary/10 text-foreground'
         }`}
       >
+        {inbound && (message.senderName || message.senderPhone) && (
+          <p
+            className="mb-0.5 truncate text-xs font-bold"
+            style={{ color: senderColor(message.senderPhone || message.senderName || '') }}
+            title={message.senderPhone ? senderNumber(message.senderPhone) : undefined}
+          >
+            {message.senderName || senderNumber(message.senderPhone as string)}
+            {message.senderName && message.senderPhone && (
+              <span className="ms-1.5 font-mono font-normal text-muted-foreground">{senderNumber(message.senderPhone)}</span>
+            )}
+          </p>
+        )}
         {!message.deletedAt && quote}
         {body}
         {attachment}

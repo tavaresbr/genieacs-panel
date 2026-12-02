@@ -6,6 +6,7 @@ import { WAIT_BADGE, WAIT_BAR, waitBand } from '@/lib/wa-wait-band'
 import { useEffect, useState } from 'react'
 import { AiChips } from '@/components/whatsapp/ai-chips'
 import { Icon } from '@/components/ui/icon'
+import { InboxFilterIcon } from '@/components/whatsapp/inbox-filter-icon'
 import { useTranslation } from '@/contexts/language-context'
 import type { WhatsAppAccount, WhatsAppConversation } from '@/lib/api'
 import { accountTag } from '@/lib/wa-account-color'
@@ -29,7 +30,8 @@ function maskNumber(number: string): string {
  */
 export function conversationTitle(conversation: WhatsAppConversation): string {
   return (
-    conversation.clientName
+    (conversation.isGroup ? conversation.groupName : null)
+    || conversation.clientName
     || conversation.pushName
     || (conversation.waPhoneE164 ? maskNumber(conversation.waPhoneE164) : null)
     || conversation.waLid
@@ -172,6 +174,12 @@ export function ConversationList({ conversations, accounts, selectedId, onSelect
               )}
 
               <span className="flex flex-wrap items-center gap-1.5">
+                {conversation.isGroup && (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-purple-500/40 bg-purple-500/10 px-2 py-0.5 text-[0.68rem] font-semibold text-purple-700 dark:text-purple-300">
+                    <InboxFilterIcon name="inbox-group" size={12} />
+                    {t('whatsapp.inbox.groupBadge')}
+                  </span>
+                )}
                 {numero?.showName && <AccountChip name={numero.name} />}
                 {/* Only ever visible under the closed or the all pile, which is
                     exactly where a row's state stops being obvious. */}

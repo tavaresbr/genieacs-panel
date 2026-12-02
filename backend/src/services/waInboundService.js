@@ -23,6 +23,7 @@ import { DATA_DIR } from '../config/paths.js';
 import PushService from './pushService.js';
 import WhatsAppConfigService from './whatsappConfigService.js';
 import WaInboundQueue from './waInboundQueue.js';
+import WaGroupService, { GROUP_JID } from './waGroupService.js';
 
 /**
  * Os quatro tratadores do webhook de entrada.
@@ -269,10 +270,13 @@ async function gravarMensagem(account, item) {
   const fromMe = chave.fromMe === true || info.IsFromMe === true;
 
   // 1. O endereço, e o que fazemos com o que ele não é.
-  if (info.IsGroup === true) return pular('group');
   const enderecoCru = typeof chave.remoteJid === 'string' ? chave.remoteJid : (typeof info.Chat === 'string' ? info.Chat : '');
   const endereco = classificarJid(enderecoCru);
-  if (endereco.tipo === 'grupo') return pular('group');
+  // Grupo: ignorado, a não ser que o provedor tenha ligado "Mostrar grupos" e o
+  // endereço seja mesmo o de um grupo (dígitos e hífen, domínio g.us).
+  const grupoJid = String(enderecoCru).trim().toLowerCase();
+  const ehGrupo = endereco.tipo === 'grupo' || info.IsGroup === true;
+  if (ehGrupo && !(GROUP_JID.test(grupoJid) && (await WhatsAppConfigService.getConfig()).showGroups === true)) return pular('group');
   if (endereco.tipo === 'broadcast') return pular('broadcast');
   // Domínio novo: melhor perder a mensagem do que gravar a parte local como se
   // fosse telefone, que é o defeito que `waJid.js` existe para não repetir.
@@ -280,8 +284,8 @@ async function gravarMensagem(account, item) {
   if (!endereco.valor || endereco.valor.length > MAX.lid) return pular('no_address');
 
   // 2. As duas identidades possíveis.
-  const { waPhone, waLid } = identidades({ enderecoCru, chave, info, fromMe });
-  if (!waPhone && !waLid) return pular('no_identity');
+  const { waPhone, waLid } = ehGrupo ? { waPhone: '', waLid: '' } : identidades({ enderecoCru, chave, info, fromMe });
+  if (!ehGrupo && !waPhone && !waLid) return pular('no_identity');
 
   const externalId = cortar(String(chave.id ?? info.ID ?? '').trim(), MAX.externalId + 1);
   if (!externalId) return pular('no_external_id');
@@ -292,7 +296,7 @@ async function gravarMensagem(account, item) {
   // O fio é identificado pela forma canônica, não pelo JID cru: uma sessão de
   // WhatsApp Web acrescenta sufixo de device (`:22`) e abriria uma segunda
   // conversa com a mesma pessoa.
-  const threadId = cortar(`${endereco.valor}@${endereco.dominio || 's.whatsapp.net'}`, MAX.threadId);
+  const threadId = ehGrupo ? grupoJid : cortar(`${endereco.valor}@${endereco.dominio || 's.whatsapp.net'}`, MAX.threadId);
 
   // Redelivery é rotina nos dois servidores. Sair aqui evita baixar o mesmo
   // anexo de novo; a corrida que escapar é pega pelo índice único, abaixo.
@@ -301,14 +305,31 @@ async function gravarMensagem(account, item) {
   // 3. e 4. A conversa.
   const mensagem = dados.message ?? dados.Message ?? null;
   // Numa mensagem NOSSA o pushName é o perfil da empresa, nunca o do contato.
-  const pushName = fromMe ? '' : nomeExibido(dados.pushName ?? info.PushName, waPhone, waLid);
+  const pushName = fromMe || ehGrupo ? '' : nomeExibido(dados.pushName ?? info.PushName, waPhone, waLid);
+  // Em grupo: quem escreveu. O telefone sai do `participant` (ou do alternativo,
+  // quando o servidor entrega LID); o nome é o que a pessoa usa no WhatsApp.
+  let autor = { nome: null, telefone: null };
+  if (ehGrupo) {
+    let telefone = '';
+    for (const cru of [chave.participantAlt, chave.participantPn, chave.participant, info.SenderAlt, info.Sender]) {
+      const classe = classificarJid(typeof cru === 'string' ? cru : '');
+      if (classe.tipo === 'phone' && classe.valor && classe.valor.length <= MAX.phone) { telefone = classe.valor; break; }
+    }
+    autor = {
+      nome: fromMe ? null : (nomeExibido(dados.pushName ?? info.PushName, telefone, '') || null),
+      telefone: fromMe ? null : (telefone || null)
+    };
+  }
   const conversation = await WaConversation.ensure({
     accountId: account.id,
     externalThreadId: threadId,
     waPhone,
     waLid,
-    pushName
+    pushName,
+    isGroup: ehGrupo
   });
+  // O nome do grupo vem do servidor, na primeira mensagem, sem esperar.
+  if (ehGrupo && !conversation.group_name) void WaGroupService.fetchName(account, conversation);
 
   const texto = cortar(textoDaMensagem(mensagem), MAX.body);
 
@@ -349,6 +370,8 @@ async function gravarMensagem(account, item) {
     // Uma mensagem que já saiu do celular do provedor está, no mínimo, enviada.
     // `applyReceipt` nunca anda para trás, então o ✓✓ que vier depois manda.
     delivery_status: fromMe ? 'sent' : null,
+    sender_name: autor.nome,
+    sender_phone: autor.telefone,
     // A hora é a da CHEGADA, não a `messageTimestamp` do evento. Um servidor que
     // reconecta despeja o histórico com carimbo antigo; ordenar por ele enterra
     // a mensagem nova no meio da conversa, onde ninguém a vê.
@@ -420,7 +443,7 @@ async function gravarMensagem(account, item) {
     // 7. O pedido de saída, SÓ na entrada.
     // Um eco de saída com "sair" é o operador digitando no próprio celular; tratá-lo
     // como opt-out descadastraria o cliente por uma palavra que o provedor escreveu.
-    if (!fromMe && pedeSaida(texto)) {
+    if (!ehGrupo && !fromMe && pedeSaida(texto)) {
       await WaOptOut.record({
         waPhone,
         waLid,
@@ -472,6 +495,9 @@ async function gravarMensagem(account, item) {
  * qualquer forma, só traria uma reentrega que a deduplicação descartaria.
  */
 async function depoisDeGravar({ conversation, encerradaNaChegada, dados, mensagem, texto, fromMe, anexo, messageId, direction, agora }) {
+  // Grupo: nada automático (promoção, pesquisa, vínculo, comprovante, bot, IA,
+  // distribuição, push). Só um atendente escreve.
+  if (conversation.is_group) return;
   // 7a. O pedido de não receber PROMOÇÃO ("parar", o botão "Parar promoções"
   // da Meta) e a volta ("VOLTAR"). Grava, responde uma vez e consome a
   // mensagem: o bot não a responde de novo e ela não vai para a fila. Nunca

@@ -402,6 +402,9 @@ class WaConversationService {
       waPhoneE164: row.wa_phone_e164 || null,
       waLid: row.wa_lid || null,
       pushName: row.push_name || null,
+      // Grupo do WhatsApp: o nome vem do servidor; sem telefone, sem bot, sem pesquisa.
+      isGroup: Boolean(row.is_group),
+      groupName: row.group_name || null,
       deviceId: row.device_id || null,
       contract: row.contract || null,
       sgpContactId: row.sgp_contact_id ? Number(row.sgp_contact_id) : null,
@@ -504,7 +507,7 @@ class WaConversationService {
       assignee: assignee === 'me' ? { userId } : (assignee === 'unassigned' ? 'unassigned' : null),
       limit: Math.min(Math.max(Number(limit) || 50, 1), 200),
       offset: Math.max(Number(offset) || 0, 0),
-      status: ['open', 'noreply', 'closed', 'all'].includes(status) ? status : 'open',
+      status: ['open', 'noreply', 'closed', 'all', 'groups'].includes(status) ? status : 'open',
       search: term,
       searchContracts: term ? await this.contractsMatchingClientName(term) : [],
       searchContactIds: term ? await this.contactIdsMatchingClientName(term) : []
@@ -769,6 +772,8 @@ class WaConversationService {
     const resultado = status === 'closed' && !conversation.closed_at ? await this.lerResultadoDaVenda(conversation, lead) : null;
     const closing = status === 'closed';
     const wasOpen = !conversation.closed_at;
+    // Grupo nunca recebe pesquisa nem "não perturbe": não tem cliente do outro lado.
+    if (conversation.is_group) { survey = false; noContact = false; lead = null; }
     // Reopening an open thread and closing a closed one are both writes that
     // change nothing; letting them through keeps the route idempotent, which is
     // what a double-click on the button deserves.
