@@ -7,6 +7,18 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.77.0] - 2026-12-02
+
+### New
+
+- Nome da agenda do app preenche conversa sem nome (B5) (`b2cf44be`)
+
+### Fixed
+
+- Ws 8.23.1 (GHSA-37g9-w4hg-h9qr) (`c0d6813a`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/5983c0e384d7...401c0b2de9de)
+
 ## [1.76.0] - 2026-12-01
 
 ### New
