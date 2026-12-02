@@ -15,6 +15,7 @@ import { Icon } from '@/components/ui/icon'
 import { InboxFilterButton, InboxFilterChips } from '@/components/whatsapp/inbox-filters'
 import { ForwardDialog } from '@/components/whatsapp/forward-dialog'
 import { conversationTitle } from '@/components/whatsapp/conversation-list'
+import { InboxFilterIcon } from '@/components/whatsapp/inbox-filter-icon'
 import type { AssigneeFilter } from '@/lib/inbox-filters'
 import { useToast } from '@/components/ui/toast'
 import { useTranslation } from '@/contexts/language-context'
@@ -104,14 +105,14 @@ const SEARCH_DEBOUNCE_MS = 350
 type ConversationStatus = 'open' | 'unread' | 'noreply' | 'closed' | 'all'
 /** The piles, in the order an operator reaches for them. */
 const FILTERS = [
-  ['open', 'whatsapp.inbox.filterOpen', 'chat'],
+  ['open', 'whatsapp.inbox.filterOpen', 'inbox-chat', 'green'],
   // Conversas abertas com mensagem do cliente ainda não vista (como no WhatsApp).
-  ['unread', 'whatsapp.inbox.filterUnread', 'mail'],
+  ['unread', 'whatsapp.inbox.filterUnread', 'inbox-mail', 'blue'],
   // Conversas que só receberam envio automático (régua, campanha, alerta):
   // ficam fora de "Abertas" até o cliente responder.
-  ['noreply', 'whatsapp.inbox.filterNoReply', 'bell'],
-  ['closed', 'whatsapp.inbox.filterClosed', 'check'],
-  ['all', 'whatsapp.inbox.filterAll', 'menu']
+  ['noreply', 'whatsapp.inbox.filterNoReply', 'inbox-bell', 'amber'],
+  ['closed', 'whatsapp.inbox.filterClosed', 'inbox-done', 'teal'],
+  ['all', 'whatsapp.inbox.filterAll', 'inbox-all', 'slate']
 ] as const
 
 /** The API caps the list at 200 and a thread at 500. */
@@ -129,7 +130,7 @@ const MESSAGE_PAGE = 60
 /** O número de conversas não lidas, em selo verde ("99+" acima de 99). */
 function UnreadCount({ count, className = '' }: { count: number; className?: string }) {
   return (
-    <span className={`inline-flex min-w-4 items-center justify-center rounded-full bg-[hsl(var(--status-success))] px-1 text-[10px] font-bold leading-4 text-white ${className}`}>
+    <span className={`inline-flex min-w-4 items-center justify-center rounded-full bg-[rgb(var(--ft,22_163_74))] px-1 text-[10px] font-bold leading-4 text-white ${className}`}>
       {count > 99 ? '99+' : count}
     </span>
   )
@@ -1202,12 +1203,12 @@ function InboxTab({ initialConversation = null, backToList = 0 }: InboxTabProps)
                       largura; coluna estreita (celular ou lista ao lado da conversa) fica só o
                       ícone, larga fica só o nome. */}
                   <div className="tab-rail min-w-0 flex-1 flex-nowrap!" role="tablist" aria-label={t('whatsapp.inbox.title')}>
-                    {FILTERS.map(([id, labelKey, icon]) => (
+                    {FILTERS.map(([id, labelKey, icon, tone]) => (
                       <button
                         key={id}
                         type="button"
                         onClick={() => setStatus(id)}
-                        className="tab-button inline-flex min-w-0 flex-auto items-center justify-center whitespace-nowrap px-1.5 text-xs after:inset-x-1.5!"
+                        className={`tab-button inbox-filter-tab filter-tone-${tone} inline-flex min-w-0 flex-auto items-center justify-center whitespace-nowrap px-1.5 text-xs after:inset-x-1.5!`}
                         data-active={status === id}
                         role="tab"
                         aria-selected={status === id}
@@ -1215,7 +1216,7 @@ function InboxTab({ initialConversation = null, backToList = 0 }: InboxTabProps)
                         title={t(labelKey)}
                       >
                         <span className="relative inline-flex shrink-0 @min-[26rem]:hidden">
-                          <Icon name={icon} size={18} />
+                          <InboxFilterIcon name={icon} size={18} />
                           {id === 'unread' && unreadTotal > 0 && <UnreadCount count={unreadTotal} className="absolute -right-2 -top-2" />}
                         </span>
                         <span className="truncate @max-[26rem]:sr-only">{t(labelKey)}</span>
