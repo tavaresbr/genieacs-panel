@@ -7,6 +7,15 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.77.1] - 2026-12-02
+
+### Maintenance
+
+- Ícones dos filtros da lista com cor e desenho novos (`3b4e85bd`)
+- Opção Mostrar grupos (aba Grupos, autor por mensagem, sem bot/IA/régua em grupo) (`2fb1aac2`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/44801060b059...3e2ef6c6521d)
+
 ## [1.77.0] - 2026-12-02
 
 ### New
