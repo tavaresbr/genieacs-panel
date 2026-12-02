@@ -8974,6 +8974,13 @@ export type AddonPayload = Partial<{
 }>
 
 /** Um módulo que o provedor pode ligar e desligar (Configurações > Módulos). */
+/** Quem pode usar um módulo: os perfis marcados e as exceções por pessoa. O proprietário sempre pode. */
+export interface ModuleAccessRule {
+  roles: string[]
+  allow: number[]
+  deny: number[]
+}
+
 export interface PanelModule {
   code: string
   icon: string
@@ -8987,6 +8994,12 @@ export interface PanelModule {
   enabled: boolean
   /** O recurso exige add-on, o plano não o inclui e o provedor não o tem. */
   locked: boolean
+  /** A pessoa logada pode usar o módulo? (a regra de "Quem pode usar" do administrador). */
+  allowed: boolean
+  /** A pessoa escondeu o módulo do próprio menu ("Meu menu"). Só preferência. */
+  hidden: boolean
+  /** A regra de "Quem pode usar"; só vem para quem gerencia a equipe. `null` = todos os perfis. */
+  access?: ModuleAccessRule | null
   /** De onde vem o acesso: plano (ou livre), contratado avulso, liberado pelo console, ou travado. */
   source: 'included' | 'addon' | 'free' | 'locked'
   /** O add-on que vende o módulo avulso, quando o catálogo tem um. */
@@ -9022,6 +9035,14 @@ export const modulesAPI = {
    * Liga ou desliga. 409 `has_dependents` (com `data.dependents`) quando outros
    * módulos param junto: repita com `force: true` depois de confirmar.
    */
+  /** "Quem pode usar" (administrador da equipe). 400 `invalid_role`/`invalid_member`/`access_conflict`. */
+  setAccess: (code: string, rule: ModuleAccessRule) =>
+    apiClient.requestWithBody<ModulesOverview>('PUT', '/modules/access', { code, ...rule }),
+
+  /** "Meu menu": o que a pessoa esconde do próprio menu. Preferência, não bloqueio. */
+  setHidden: (hidden: string[]) =>
+    apiClient.requestWithBody<ModulesOverview>('PUT', '/modules/me', { hidden }),
+
   setEnabled: (code: string, enabled: boolean, force = false) =>
     apiClient.requestWithBody<ModulesOverview & { stopped: string[] }>(
       'PUT', '/modules', { code, enabled, force }

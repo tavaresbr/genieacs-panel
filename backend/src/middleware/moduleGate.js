@@ -23,18 +23,33 @@ export function requireModule(code, { except = [] } = {}) {
       if (livres.length && livre(String(req.path || ''))) return next();
       // Sem provedor no escopo (host da plataforma) não há módulo a conferir.
       if (!hasTenantContext()) return next();
-      if (await ModuleService.isEnabled(code)) return next();
-      const recusar = () => {
-        if (req.user?.platform) return next();
-        return res.status(403).json({
-          success: false,
-          code: 'module_disabled',
-          message: req.t ? req.t('modules.disabled') : 'module_disabled',
-          module: code
-        });
+      const ligado = await ModuleService.isEnabled(code);
+      // Ligado e sem regra de "quem pode usar" (o padrão): passa sem custo.
+      if (ligado && !(await ModuleService.accessRules())[code]) return next();
+      const conferir = async () => {
+        try {
+          if (req.user?.platform) return next();
+          if (!ligado) {
+            return res.status(403).json({
+              success: false,
+              code: 'module_disabled',
+              message: req.t ? req.t('modules.disabled') : 'module_disabled',
+              module: code
+            });
+          }
+          if (await ModuleService.userAllowed(code, req.user)) return next();
+          return res.status(403).json({
+            success: false,
+            code: 'module_forbidden',
+            message: req.t ? req.t('modules.forbidden') : 'module_forbidden',
+            module: code
+          });
+        } catch (error) {
+          return next(error);
+        }
       };
-      if (req.user) return recusar();
-      return authenticateToken(req, res, (erro) => (erro ? next(erro) : recusar()));
+      if (req.user) return conferir();
+      return authenticateToken(req, res, (erro) => (erro ? next(erro) : conferir()));
     } catch (error) {
       return next(error);
     }

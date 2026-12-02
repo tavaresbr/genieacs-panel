@@ -5,8 +5,11 @@ import AddonService from './addonService.js';
 import SubscriptionService from './subscriptionService.js';
 import { TenantCache } from '../config/tenantCache.js';
 import { TranslatableError } from '../i18n/index.js';
+import TenantUser from '../models/TenantUser.js';
+import { currentTenantId } from '../config/tenantContext.js';
 import {
-  DISABLED_SETTING_KEY, MODULES, dependentsOf, findModule, isEnabled, parseDisabled
+  ACCESS_ROLES, ACCESS_SETTING_KEY, DISABLED_SETTING_KEY, MODULES, canUseModule, dependentsOf, findModule,
+  hiddenSettingKey, isEnabled, normalizeAccessRule, parseAccess, parseDisabled, parseHidden
 } from '../config/modules.js';
 
 /**
@@ -17,6 +20,7 @@ import {
  * direito dos add-ons); quem muda a lista chama `invalidate`.
  */
 const cache = new TenantCache(15_000);
+const accessCache = new TenantCache(15_000);
 
 export class ModuleError extends TranslatableError {
   constructor(key, { code, status, vars = null, detail = null } = {}) {
@@ -31,6 +35,64 @@ class ModuleService {
     const guardado = cache.get();
     if (guardado) return guardado;
     return cache.set(parseDisabled(await Setting.getByKey(DISABLED_SETTING_KEY)));
+  }
+
+  /** As regras de "quem pode usar" do provedor: `{ [code]: { roles, allow, deny } }`. */
+  static async accessRules() {
+    const guardado = accessCache.get();
+    if (guardado) return guardado;
+    return accessCache.set(parseAccess(await Setting.getByKey(ACCESS_SETTING_KEY)));
+  }
+
+  /** Se a sessão pode usar o módulo (a do console passa sempre). */
+  static async userAllowed(code, user) {
+    if (user?.platform) return true;
+    return canUseModule((await ModuleService.accessRules())[code], { userId: user?.userId, role: user?.role });
+  }
+
+  /** O que a pessoa escondeu do próprio menu. */
+  static async hiddenFor(userId) {
+    return parseHidden(await Setting.getByKey(hiddenSettingKey(userId)));
+  }
+
+  /** Troca o que a pessoa esconde do próprio menu; códigos desconhecidos são ignorados. */
+  static async setHidden(userId, codes) {
+    const limpos = parseHidden(JSON.stringify(Array.isArray(codes) ? codes : []));
+    await Setting.upsert(hiddenSettingKey(userId), JSON.stringify(limpos));
+    return limpos;
+  }
+
+  /**
+   * Troca a regra de "quem pode usar" de um módulo. Perfil desconhecido e
+   * pessoa que não é do provedor são recusados; a pessoa não pode estar em
+   * `allow` e `deny` ao mesmo tempo.
+   *
+   * @returns {Promise<{ module: object, rule: object|null, before: object|null }>}
+   */
+  static async setAccess(code, { roles, allow, deny }) {
+    const modulo = findModule(code);
+    if (!modulo) throw new ModuleError('modules.notFound', { code: 'module_not_found', status: 404 });
+    const listaRoles = Array.isArray(roles) ? roles.map(String) : [];
+    if (listaRoles.some((role) => !ACCESS_ROLES.includes(role))) {
+      throw new ModuleError('modules.invalidRole', { code: 'invalid_role', status: 400 });
+    }
+    const pedidoAllow = Array.isArray(allow) ? allow.map(Number) : [];
+    const pedidoDeny = Array.isArray(deny) ? deny.map(Number) : [];
+    if (pedidoAllow.some((id) => pedidoDeny.includes(id))) {
+      throw new ModuleError('modules.accessConflict', { code: 'access_conflict', status: 400 });
+    }
+    const membros = new Set((await TenantUser.listForTenant(currentTenantId())).map((m) => Number(m.id)));
+    if ([...pedidoAllow, ...pedidoDeny].some((id) => !membros.has(id))) {
+      throw new ModuleError('modules.invalidMember', { code: 'invalid_member', status: 400 });
+    }
+    const regras = { ...(await ModuleService.accessRules()) };
+    const antes = regras[code] ?? null;
+    const regra = normalizeAccessRule({ roles: listaRoles, allow: pedidoAllow, deny: pedidoDeny });
+    if (regra) regras[code] = regra;
+    else delete regras[code];
+    await Setting.upsert(ACCESS_SETTING_KEY, JSON.stringify(regras));
+    accessCache.invalidate();
+    return { module: modulo, rule: regra, before: antes };
   }
 
   /** O módulo está ligado para ESTE provedor (a dependência conta). */
@@ -52,8 +114,10 @@ class ModuleService {
   }
 
   /** A lista mais o que a tela diz em cima: o plano e o que os módulos avulsos somam. */
-  static async overview() {
+  static async overview({ user = null, includeAccess = false } = {}) {
     const desligados = await ModuleService.disabledSet();
+    const regras = await ModuleService.accessRules();
+    const escondidos = user?.userId && !user.platform ? new Set(await ModuleService.hiddenFor(user.userId)) : new Set();
     const { subscription } = await SubscriptionService.current();
     const plan = subscription?.plan_id ? await Plan.findById(subscription.plan_id) : null;
     const doPlano = new Set(subscription?.plan_id ? await PlanModule.listForPlan(subscription.plan_id) : []);
@@ -78,6 +142,11 @@ class ModuleService {
         switchedOn: !desligados.has(modulo.code),
         enabled: !trava && isEnabled(modulo.code, desligados),
         locked: Boolean(trava),
+        // Camada 3: a pessoa que pergunta pode usar? (sem pessoa, o padrão é sim.)
+        allowed: user ? canUseModule(regras[modulo.code], { userId: user.userId, role: user.role }) || Boolean(user.platform) : true,
+        // Camada 4: o que ela escondeu do próprio menu.
+        hidden: escondidos.has(modulo.code),
+        ...(includeAccess ? { access: regras[modulo.code] ?? null } : {}),
         source,
         addon: addon ? {
           code: addon.code,

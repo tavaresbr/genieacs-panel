@@ -51,6 +51,53 @@ test('abre a página de um módulo, com o cabeçalho e a tela de configuração 
   await expect(page.getByRole('heading', { name: 'Módulos', level: 2 })).toBeVisible()
 })
 
+test('Quem pode usar: o administrador tira o Visualizador de um módulo e o resumo muda', async ({ page }) => {
+  await loginViaForm(page, DELTA_OWNER)
+  await page.goto('/settings?tab=modules')
+  const cartao = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Topologia da rede', level: 3 }) })
+  const botao = cartao.getByRole('button', { name: 'Mudar quem pode usar Topologia da rede' })
+  await expect(botao).toContainText('Todos os perfis')
+
+  await botao.click()
+  const dialogo = page.getByTestId('module-access')
+  await expect(dialogo).toBeVisible()
+  await dialogo.getByRole('checkbox', { name: 'Visualizador' }).uncheck()
+  await shot(page, 'modules-05-access-dialog')
+  await dialogo.getByRole('button', { name: 'Salvar' }).click()
+  await expect(page.getByText('Acesso ao módulo salvo').first()).toBeVisible()
+  await expect(botao).toContainText('Administrador, Técnico')
+
+  // Volta ao padrão.
+  await botao.click()
+  await page.getByTestId('module-access').getByRole('checkbox', { name: 'Visualizador' }).check()
+  await page.getByTestId('module-access').getByRole('button', { name: 'Salvar' }).click()
+  await expect(botao).toContainText('Todos os perfis')
+})
+
+test('Meu menu: esconder um módulo tira o item só do menu da pessoa', async ({ page }) => {
+  await loginViaForm(page, DELTA_OWNER)
+  await page.goto('/account')
+  const secao = page.getByTestId('modules-menu')
+  await expect(secao).toBeVisible()
+  const menu = page.getByRole('navigation', { name: 'Principal' })
+  const interruptor = secao.getByRole('switch', { name: 'Mostrar Topologia da rede no meu menu' })
+  await expect(interruptor).toHaveAttribute('aria-checked', 'true')
+  await expect(menu.getByRole('link', { name: /Topologia da rede/ })).toHaveCount(1)
+
+  await interruptor.click()
+  await expect(interruptor).toHaveAttribute('aria-checked', 'false')
+  await expect(menu.getByRole('link', { name: /Topologia da rede/ })).toHaveCount(0)
+  await shot(page, 'modules-06-my-menu')
+
+  // Escondido não é bloqueado: a tela continua abrindo pelo endereço.
+  await page.goto('/network-map')
+  await expect(page).toHaveURL(/network-map/)
+
+  await page.goto('/account')
+  await secao.getByRole('switch', { name: 'Mostrar Topologia da rede no meu menu' }).click()
+  await expect(menu.getByRole('link', { name: /Topologia da rede/ })).toHaveCount(1)
+})
+
 test.describe('o console', () => {
   test.use({ storageState: sessionFor(ADMIN) })
 
