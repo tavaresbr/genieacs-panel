@@ -102,12 +102,14 @@ const BACKOFF_CAP = 6
  */
 const SEARCH_DEBOUNCE_MS = 350
 
-type ConversationStatus = 'open' | 'unread' | 'noreply' | 'closed' | 'all'
+type ConversationStatus = 'open' | 'unread' | 'groups' | 'noreply' | 'closed' | 'all'
 /** The piles, in the order an operator reaches for them. */
 const FILTERS = [
   ['open', 'whatsapp.inbox.filterOpen', 'inbox-chat', 'green'],
   // Conversas abertas com mensagem do cliente ainda não vista (como no WhatsApp).
   ['unread', 'whatsapp.inbox.filterUnread', 'inbox-mail', 'blue'],
+  // Grupos do WhatsApp (só quando o provedor ligou "Mostrar grupos").
+  ['groups', 'whatsapp.inbox.filterGroups', 'inbox-group', 'purple'],
   // Conversas que só receberam envio automático (régua, campanha, alerta):
   // ficam fora de "Abertas" até o cliente responder.
   ['noreply', 'whatsapp.inbox.filterNoReply', 'inbox-bell', 'amber'],
@@ -276,6 +278,8 @@ function InboxTab({ initialConversation = null, backToList = 0 }: InboxTabProps)
 
   const [loadingList, setLoadingList] = useState(true)
   const [unreadConversations, setUnreadConversations] = useState(0)
+  // O provedor ligou "Mostrar grupos"? Vem junto da contagem de não lidas.
+  const [showGroups, setShowGroups] = useState(false)
   const [loadingThread, setLoadingThread] = useState(false)
   const [sending, setSending] = useState(false)
   const [filing, setFiling] = useState(false)
@@ -437,7 +441,11 @@ function InboxTab({ initialConversation = null, backToList = 0 }: InboxTabProps)
       // The open row's own count is written down as read here too: the server
       // cleared it when the thread was opened, and a row that re-grows a badge
       // for a second on every poll is worse than no badge at all.
-      void whatsappAPI.getUnreadCount().then((r) => { if (alive.current && r.success && r.data) setUnreadConversations(r.data.unread) }).catch(() => {})
+      void whatsappAPI.getUnreadCount().then((r) => {
+        if (!alive.current || !r.success || !r.data) return
+        setUnreadConversations(r.data.unread)
+        setShowGroups(r.data.showGroups === true)
+      }).catch(() => {})
       setConversations(openId === null
         ? rows
         : rows.map((row) => (row.id === openId ? { ...row, unreadCount: 0 } : row)))
@@ -905,6 +913,7 @@ function InboxTab({ initialConversation = null, backToList = 0 }: InboxTabProps)
 
   // Conversas com mensagem não lida, contadas no servidor (a lista carrega só 50).
   const unreadTotal = unreadConversations
+  useEffect(() => { if (!showGroups && status === 'groups') setStatus('open') }, [showGroups, status])
   // No celular, lista OU conversa; no computador, as duas (`lib/wa-inbox-pane.ts`).
   const panes = inboxPanes(conversation !== null)
   // A barra de atalhos do celular: some com a conversa aberta (o chat usa a
@@ -1159,7 +1168,7 @@ function InboxTab({ initialConversation = null, backToList = 0 }: InboxTabProps)
               // A conversa é `minmax(0,1fr)`, não `1fr`: o mínimo de um `1fr` é o
               // conteúdo, e uma palavra sem quebra (um código PIX) alargava a
               // coluna para além do cartão, que cortava a direita.
-              showSgpPanel && conversation
+              showSgpPanel && conversation && !conversation.isGroup
                 ? 'lg:grid-cols-[minmax(0,1fr)_minmax(16rem,20rem)] xl:grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)] 2xl:grid-cols-[minmax(16rem,20rem)_minmax(0,1fr)_minmax(18rem,22rem)]'
                 : 'lg:grid-cols-[minmax(17rem,22rem)_minmax(0,1fr)]'
             }`}
@@ -1171,7 +1180,7 @@ function InboxTab({ initialConversation = null, backToList = 0 }: InboxTabProps)
               ? { position: 'fixed', top: frame.top, left: 0, right: 0, height: frame.height, minHeight: 0, zIndex: 1300, borderRadius: 0, paddingTop: 'env(safe-area-inset-top)' }
               : cardHeight !== null ? { height: `${cardHeight}px`, minHeight: 0 } : undefined}
           >
-            <div className={`${showSgpPanel && conversation ? 'hidden 2xl:flex' : panes.list} min-h-0 flex-col border-border lg:border-e`}>
+            <div className={`${showSgpPanel && conversation && !conversation.isGroup ? 'hidden 2xl:flex' : panes.list} min-h-0 flex-col border-border lg:border-e`}>
               <div className="space-y-2 border-b border-border px-3 py-3">
                 <div className="flex items-center gap-2">
                   <input
@@ -1203,7 +1212,7 @@ function InboxTab({ initialConversation = null, backToList = 0 }: InboxTabProps)
                       largura; coluna estreita (celular ou lista ao lado da conversa) fica só o
                       ícone, larga fica só o nome. */}
                   <div className="tab-rail min-w-0 flex-1 flex-nowrap!" role="tablist" aria-label={t('whatsapp.inbox.title')}>
-                    {FILTERS.map(([id, labelKey, icon, tone]) => (
+                    {FILTERS.filter(([id]) => id !== 'groups' || showGroups).map(([id, labelKey, icon, tone]) => (
                       <button
                         key={id}
                         type="button"
@@ -1330,7 +1339,7 @@ function InboxTab({ initialConversation = null, backToList = 0 }: InboxTabProps)
                 above the mobile top bar (z 1200), whose height would otherwise
                 hide the drawer's own close button, and below the navigation
                 menu (z 2000). */}
-            {showSgpPanel && conversation && (
+            {showSgpPanel && conversation && !conversation.isGroup && (
               // Fundo escuro só enquanto é gaveta: tocar fora fecha, como
               // qualquer gaveta de celular.
               <div
@@ -1339,7 +1348,7 @@ function InboxTab({ initialConversation = null, backToList = 0 }: InboxTabProps)
                 onClick={toggleSgpPanel}
               />
             )}
-            {showSgpPanel && conversation && (
+            {showSgpPanel && conversation && !conversation.isGroup && (
               <div className="fixed inset-y-0 inset-e-0 z-1500 w-[min(22rem,100vw)] border-s border-border bg-card pr-[env(safe-area-inset-right)] shadow-xl lg:static lg:pr-0 lg:z-auto lg:h-full lg:min-h-0 lg:w-auto lg:shadow-none">
                 <SubscriberPanel
                   conversationId={conversation.id}

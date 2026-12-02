@@ -364,6 +364,9 @@ class WaSendService {
       // `template` quando saiu como modelo aprovado da Meta (fora da janela).
       sentAs: row.sent_as || null,
       readAt: row.read_at || null,
+      // Em grupo: quem escreveu (nome e número); vazio numa conversa comum.
+      senderName: row.sender_name || null,
+      senderPhone: row.sender_phone || null,
       createdAt: row.created_at || null,
       updatedAt: row.updated_at || null
     };
@@ -472,6 +475,11 @@ function parseMetaTemplate(raw) {
  * because the wrong number exists and belongs to someone else.
  */
 export function destinationFor(conversation) {
+  // Grupo: o destino é o JID do grupo (`...@g.us`), nunca um telefone.
+  if (conversation?.is_group) {
+    const jid = String(conversation.external_thread_id || '').toLowerCase();
+    return /^[0-9-]{5,40}@g\.us$/.test(jid) ? jid : null;
+  }
   const destino = destinoWa(conversation, conversation);
   if (!destino) return null;
   // A LID is not a phone number and must keep its domain, or the server reads

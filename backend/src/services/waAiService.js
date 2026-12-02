@@ -613,6 +613,7 @@ class WaAiService {
    * trouxe a mensagem não pode falhar por causa disso.
    */
   static async classificar(conversation) {
+    if (conversation?.is_group) return null;
     try {
       // O add-on de IA (0127), como no atendimento: sem ele, nenhuma chamada paga.
       // `ai.enabled` não entra: a classificação tem o próprio opt-in (`ai.classify`).
@@ -866,6 +867,7 @@ class WaAiService {
    * @returns {Promise<{texto: string|null, anexos: string[], intent: string|null, transferiu: boolean, link: object|null, permitidos: string[]}>}
    */
   static async conversar({ ai, conversation, link: linkInicial, modo }) {
+    if (conversation?.is_group) return null;
     let link = linkInicial;
     const { botUnlockEnabled } = await WhatsAppConfigService.getConfig();
     const { options } = await WaBotConfigService.getConfig();

@@ -44,7 +44,7 @@ class WaConversation {
    * back on every event; phone and LID are attributes of the contact that may
    * arrive later, or only one of the two ever.
    */
-  static async ensure({ accountId, externalThreadId, waPhone, waLid, pushName }) {
+  static async ensure({ accountId, externalThreadId, waPhone, waLid, pushName, isGroup = false, groupName = null }) {
     const existing = (await this.getByThread(accountId, externalThreadId))
       || (await this.getByPhoneSpelling(accountId, externalThreadId));
     const now = new Date();
@@ -56,6 +56,8 @@ class WaConversation {
       if (waPhone && !existing.wa_phone_e164) patch.wa_phone_e164 = waPhone;
       if (waLid && !existing.wa_lid) patch.wa_lid = waLid;
       if (pushName && !existing.push_name) patch.push_name = pushName;
+      if (isGroup && !existing.is_group) patch.is_group = true;
+      if (isGroup && groupName && !existing.group_name) patch.group_name = groupName;
       if (Object.keys(patch).length === 0) return existing;
       await tdb('wa_conversations').where({ id: existing.id }).update({ ...patch, updated_at: now });
       return this.getById(existing.id);
@@ -68,6 +70,7 @@ class WaConversation {
         wa_phone_e164: waPhone || null,
         wa_lid: waLid || null,
         push_name: pushName || null,
+        ...(isGroup ? { is_group: true, group_name: groupName || null } : {}),
         created_at: now,
         updated_at: now
       });
@@ -154,7 +157,7 @@ class WaConversation {
    */
   /** Quantas conversas abertas têm mensagem não lida (conversas, não mensagens). */
   static async countUnread() {
-    const [row] = await tdb('wa_conversations').whereNull('closed_at').where('unread_count', '>', 0).count({ total: '*' });
+    const [row] = await tdb('wa_conversations').where('is_group', false).whereNull('closed_at').where('unread_count', '>', 0).count({ total: '*' });
     return Number(row?.total || 0);
   }
 
@@ -162,6 +165,11 @@ class WaConversation {
     limit = 50, offset = 0, status = 'open', search = '', searchContracts = [], searchContactIds = [], assignee = null, tagId = null, unread = false
   } = {}) {
     const query = tdb('wa_conversations');
+
+    // Grupos moram só na aba "Grupos"; nas outras pilhas e nas contagens só
+    // entra cliente. A busca por nome ou telefone acha os dois.
+    if (status === 'groups') query.where('is_group', true);
+    else if (!String(search ?? '').trim()) query.where('is_group', false);
 
     // "Não lidas": só conversas abertas com mensagem do cliente ainda não vista.
     if (unread) query.whereNull('closed_at').where('unread_count', '>', 0);
@@ -177,7 +185,7 @@ class WaConversation {
 
     const raw = String(search ?? '').trim();
 
-    if (status === 'closed') query.whereNotNull('closed_at');
+    if (status === 'groups') { /* só o recorte de grupo, acima */ } else if (status === 'closed') query.whereNotNull('closed_at');
     else if (status === 'noreply') query.whereNull('closed_at').whereNull('engaged_at');
     else if (status !== 'all') {
       query.whereNull('closed_at');
