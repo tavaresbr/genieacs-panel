@@ -57,12 +57,38 @@ export async function decryptAndExtract({ encryptedFile, privateKey, destino }) 
   return path.join(destino, path.dirname(manifestos[0]));
 }
 
+/**
+ * O caminho de um arquivo do manifesto, garantido DENTRO de `dir`.
+ *
+ * O manifesto vem de dentro do arquivo de backup, e o arquivo vem de um bucket:
+ * quem tem a chave pública (que sela, mas não autentica) e escrita no bucket
+ * escreve o manifesto que quiser. Um nome com `..`, absoluto, com NUL, com
+ * unidade de Windows ou que vira um link simbólico para fora faria o painel
+ * abrir (e, no `panel.sqlite`/`database.*`, usar) arquivo de outro lugar.
+ */
+function arquivoConfinado(dir, nome) {
+  const invalido = () => new RestoreError(`The manifest lists a path outside the backup: ${JSON.stringify(String(nome).slice(0, 80))}`, 'unsafe_path');
+  if (typeof nome !== 'string' || !nome || nome.includes('\0')) throw invalido();
+  if (path.isAbsolute(nome) || path.win32.isAbsolute(nome) || /^[A-Za-z]:/.test(nome)) throw invalido();
+  const raiz = path.resolve(dir);
+  const arquivo = path.resolve(raiz, nome.replace(/\\/g, '/'));
+  const relativo = path.relative(raiz, arquivo);
+  if (!relativo || relativo === '..' || relativo.startsWith(`..${path.sep}`) || path.isAbsolute(relativo)) throw invalido();
+  if (/(^|[\\/])\.\.([\\/]|$)/.test(nome)) throw invalido();
+  if (fs.existsSync(arquivo)) {
+    const real = fs.realpathSync(arquivo);
+    const raizReal = fs.realpathSync(raiz);
+    if (real !== raizReal && !real.startsWith(`${raizReal}${path.sep}`)) throw invalido();
+  }
+  return arquivo;
+}
+
 /** Confere cada arquivo do manifesto pelo sha256. */
 export async function verifyManifest(dir) {
   const manifest = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
   const conferidos = [];
   for (const [nome, info] of Object.entries(manifest.files ?? {})) {
-    const arquivo = path.join(dir, nome);
+    const arquivo = arquivoConfinado(dir, nome);
     if (!fs.existsSync(arquivo)) throw new RestoreError(`${nome} is listed in the manifest but missing`, 'missing_file');
     // eslint-disable-next-line no-await-in-loop -- poucos arquivos
     const sha = await sha256Arquivo(arquivo);
@@ -141,6 +167,39 @@ async function checarPostgres(arquivo, target, { keep = false } = {}) {
   }
 }
 
+/**
+ * Os argumentos do cliente `mysql` que lê o `database.sql`.
+ *
+ * O `database.sql` também vem do arquivo de backup, e o cliente `mysql`
+ * interpreta, no meio do SQL, `\!` e `system` (rodam comando de shell),
+ * `source` e `\.` (leem arquivo), `tee` (escreve arquivo). `--binary-mode`
+ * desliga todos os comandos do cliente, menos `charset` e `delimiter`, quando a
+ * entrada não é interativa — que é o caso (stdin é o arquivo). Foi o flag
+ * escolhido, e não `--skip-system-command`/`--disable-system-command`, porque
+ * existe com a mesma semântica no mysql >= 5.7 e no mariadb, enquanto o flag que
+ * só desliga o `system` não existe em todo cliente e não cobre `source`/`tee`.
+ * Cliente velho demais para conhecê-lo sai com "unknown option", e
+ * `explainMysqlClientFailure` transforma isso em erro claro: o restore falha,
+ * não segue sem a proteção.
+ */
+export function mysqlClientArgs({ cred, target, nome }) {
+  return [
+    `--defaults-extra-file=${cred}`, '--binary-mode',
+    `--host=${target.host}`, `--port=${target.port}`, `--user=${target.user}`, nome
+  ];
+}
+
+/** "unknown option '--binary-mode'" vira um erro que diz o que fazer; o resto passa como está. */
+export function explainMysqlClientFailure(erro) {
+  if (/unknown (variable|option)[^\n]*binary-mode/i.test(String(erro?.message ?? ''))) {
+    return new RestoreError(
+      'The mysql client does not support --binary-mode, which the restore needs to keep a backup file from running client commands (\\!, system, source). Install a current mysql or mariadb client.',
+      'mysql_client_unsupported'
+    );
+  }
+  return erro;
+}
+
 /** MySQL: o mesmo, com `CREATE DATABASE`, o cliente `mysql` e `DROP DATABASE`. */
 async function checarMysql(arquivo, target, { keep = false } = {}) {
   const { default: mysql } = await import('mysql2/promise');
@@ -151,9 +210,8 @@ async function checarMysql(arquivo, target, { keep = false } = {}) {
   try {
     await conexao.query(`CREATE DATABASE \`${nome}\``);
     try {
-      await rodar(process.env.SKYGP_MYSQL || 'mysql', [
-        `--defaults-extra-file=${cred}`, `--host=${target.host}`, `--port=${target.port}`, `--user=${target.user}`, nome
-      ], { stdinFile: arquivo });
+      await rodar(process.env.SKYGP_MYSQL || 'mysql', mysqlClientArgs({ cred, target, nome }), { stdinFile: arquivo })
+        .catch((erro) => { throw explainMysqlClientFailure(erro); });
       const [[t]] = await conexao.query(
         "SELECT COUNT(*) AS n FROM information_schema.tables WHERE table_schema = ? AND table_type = 'BASE TABLE'", [nome]
       );

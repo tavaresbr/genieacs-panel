@@ -644,7 +644,7 @@ install -m 0640 -o skygenpanel <pasta>/panel.sqlite /var/lib/skygenpanel/panel.s
 # Postgres
 pg_restore --clean --if-exists --no-owner --dbname="$DATABASE_URL" <pasta>/database.dump
 # MySQL
-mysql --defaults-extra-file=cred.cnf skygp < <pasta>/database.sql
+mysql --defaults-extra-file=cred.cnf --binary-mode skygp < <pasta>/database.sql
 # anexos
 tar -xzf <pasta>/wa-media.tar.gz -C /var/lib/skygenpanel
 skygenpanel backup verify             # as impressões das chaves batem?
