@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { getDb, tdb } from '../config/database.js';
-import { currentTenantId, hasTenantContext, runUnscoped } from '../config/tenantContext.js';
+import { currentTenantId, hasTenantContext, runInTenant, runUnscoped } from '../config/tenantContext.js';
 import AppState from '../models/AppState.js';
 import WhatsAppAccount from '../models/WhatsAppAccount.js';
 import EvolutionInstanceService from './evolutionInstanceService.js';
@@ -312,15 +312,40 @@ class WhatsAppEmbeddedSignupService {
    * Quem já tem este número: nesta conta (reaproveita) ou em outra (recusa).
    * O índice não é único no banco — os ids da Meta não são segredo, mas um
    * número só atende por um provedor, então a conferência é daqui.
+   *
+   * Exceção: a linha de OUTRO provedor que NÃO veio do cadastro guiado (id
+   * digitado à mão, nunca provado) não segura o número. Aqui a Meta acabou de
+   * devolver o número da WABA a este provedor — é a prova que lá faltou —, então
+   * o cadastro guiado vence e a outra linha é marcada com erro (`flagUnproven`).
    */
   static async findExisting(phoneNumberId) {
     const mine = await tdb('whatsapp_accounts').where({ meta_phone_number_id: phoneNumberId }).first();
     if (mine) return mine;
-    const anyone = await WhatsAppAccount.getMetaPhoneOwner(phoneNumberId);
-    if (anyone && (anyone.tenant_id ?? null) !== tenantNow()) {
+    const others = (await WhatsAppAccount.listMetaPhoneOwners(phoneNumberId))
+      .filter((row) => (row.tenant_id ?? null) !== tenantNow());
+    if (others.some((row) => row.meta_onboarding === 'embedded')) {
       throw fail('metaNumberInUse', 'meta_number_in_use', 409);
     }
     return null;
+  }
+
+  /** Marca as linhas manuais, de outros provedores, que reivindicavam o número que o cadastro guiado provou. */
+  static async flagUnproven(phoneNumberId) {
+    const others = (await WhatsAppAccount.listMetaPhoneOwners(phoneNumberId))
+      .filter((row) => (row.tenant_id ?? null) !== tenantNow() && row.meta_onboarding !== 'embedded');
+    for (const row of others) {
+      try {
+        // eslint-disable-next-line no-await-in-loop
+        await runInTenant(row.tenant_id, () => WhatsAppAccount.update(row.id, {
+          meta_bridge: false,
+          meta_webhook_status: 'error',
+          meta_webhook_error: 'phone_number_claimed_by_verified_signup',
+          last_error: 'phone_number_claimed_by_verified_signup'
+        }));
+      } catch {
+        // A marca é aviso ao outro provedor; o cadastro de quem provou não depende dela.
+      }
+    }
   }
 
   /**
@@ -353,8 +378,9 @@ class WhatsAppEmbeddedSignupService {
       ({ account } = await EvolutionInstanceService.updateCloudToken(existing.id, { metaToken: token, adminKey }));
     } else {
       ({ account } = await EvolutionInstanceService.createAccount({
-        baseUrl, adminKey, label, purpose, kind: 'cloud', metaToken: token, phoneNumberId: phone, wabaId: waba
+        baseUrl, adminKey, label, purpose, kind: 'cloud', metaToken: token, phoneNumberId: phone, wabaId: waba, provenByMeta: true
       }));
+      await this.flagUnproven(phone);
     }
 
     account = await WhatsAppAccount.update(account.id, {

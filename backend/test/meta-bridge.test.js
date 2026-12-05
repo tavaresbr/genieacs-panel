@@ -105,9 +105,20 @@ async function post(rawOrObject, { signature, headers = {} } = {}) {
   return { status: res.status, body: await res.json().catch(() => null), raw };
 }
 
+/** Os números semeados nascem com a ponte ligada (só número provado e ligado recebe); estes casos testam o "desligado". */
+const desligarPonteDeTodos = async () => {
+  const { runUnscoped } = await import('../src/config/tenantContext.js');
+  await runUnscoped('teste: tira a ponte de todos os números semeados', () => getDb()('whatsapp_accounts').update({ meta_bridge: false }));
+};
+const religarPonteDeTodos = async () => {
+  const { runUnscoped } = await import('../src/config/tenantContext.js');
+  await runUnscoped('teste: religa a ponte dos números do cadastro guiado', () => getDb()('whatsapp_accounts')
+    .where({ meta_onboarding: 'embedded' }).update({ meta_bridge: true }));
+};
+
 const events = () => getDb()('wa_meta_events').orderBy('id');
 
-async function seedAccount({ tenantId = null, name, phone, waba, base, embedded = true, bridge = false, integration = 'cloud' }) {
+async function seedAccount({ tenantId = null, name, phone, waba, base, embedded = true, bridge = true, integration = 'cloud' }) {
   const create = () => WhatsAppAccount.create({
     name,
     purpose: 'support',
@@ -174,6 +185,7 @@ beforeEach(async () => {
   process.env.META_WA_BRIDGE = '1';
   whatsappSignupLimiter.resetKey(`user:${userId}`);
   await getDb()('wa_meta_events').del();
+  await religarPonteDeTodos();
 });
 
 after(async () => {
@@ -344,6 +356,56 @@ describe('POST /api/meta-webhook — o encaminhamento (modo sombra)', () => {
   });
 });
 
+describe('POST /api/meta-webhook — só número provado e ligado recebe', () => {
+  const reivindicar = (over) => seedAccount({ tenantId: ids.betaTenant, base: EVO_B, ...over });
+  const apagar = (...rows) => Promise.all(rows.map((row) => runInTenant(row.tenant_id ?? ids.betaTenant, () => WhatsAppAccount.remove(row.id))));
+
+  it('número digitado à mão por outro provedor (manual) não recebe a entrega nem a do número de outro', async () => {
+    // O beta "reivindica" a WABA do alfa com um número qualquer e nunca provou nada.
+    const claim = await reivindicar({ name: 'skygp_bridge_claim_waba', phone: '109876543210777', waba: WABA_A, embedded: false });
+    try {
+      const res = await post(delivery([WABA_A, [['account_update', null, { event: 'ACCOUNT_OFFBOARDED' }]]]));
+      assert.equal(res.status, 200);
+      assert.equal(stubs.a.received.length, 1, 'o dono provado recebe');
+      assert.equal(stubs.b.received.length, 0, 'quem só digitou o id não recebe');
+    } finally {
+      await apagar(claim);
+    }
+  });
+
+  it('o phone_number_id digitado à mão não desvia: sem linha provada e ligada, ninguém recebe', async () => {
+    const claim = await reivindicar({ name: 'skygp_bridge_claim_phone', phone: '109876543210888', waba: '200000000000888', embedded: false });
+    try {
+      const res = await post(delivery(['200000000000888', [['messages', '109876543210888', textMessage]]]));
+      assert.equal(res.status, 200);
+      assert.equal(res.body.skipped, 'unknown_account');
+      assert.equal(stubs.b.received.length, 0);
+    } finally {
+      await apagar(claim);
+    }
+  });
+
+  it('cadastro guiado com a ponte DESLIGADA no número também não é roteado', async () => {
+    await asTenant(() => WhatsAppAccount.update(ids.a, { meta_bridge: false }));
+    const res = await post(delivery([WABA_A, [['messages', PHONE_A, textMessage]]]));
+    assert.equal(res.status, 200);
+    assert.equal(res.body.skipped, 'unknown_account');
+    assert.equal(stubs.a.received.length, 0);
+  });
+
+  it('a mesma WABA em linhas PROVADAS de dois provedores é ambígua: falha fechada, ninguém recebe', async () => {
+    const dup = await reivindicar({ name: 'skygp_bridge_dup_waba', phone: '109876543210999', waba: WABA_A });
+    try {
+      const res = await post(delivery([WABA_A, [['account_update', null, { event: 'ACCOUNT_OFFBOARDED' }]]]));
+      assert.equal(res.status, 200);
+      assert.equal(res.body.skipped, 'unknown_account');
+      assert.equal(stubs.a.received.length + stubs.b.received.length, 0);
+    } finally {
+      await apagar(dup);
+    }
+  });
+});
+
 describe('POST /api/meta-webhook — quando o Evolution não aceita', () => {
   it('recusa (5xx): 500, para a Meta reenviar, e a falha fica nos metadados', async () => {
     stubs.a.behavior.status = 502;
@@ -432,6 +494,7 @@ describe('os metadados da ponte', () => {
   });
 
   it('a saúde mostra, por número ligado, a última entrega e quantas o Evolution aceitou ou recusou', async () => {
+    await desligarPonteDeTodos();
     await asTenant(() => WhatsAppAccount.update(ids.a, { meta_bridge: true }));
     try {
       await post(delivery([WABA_A, [['messages', PHONE_A, textMessage]]]));
@@ -453,12 +516,15 @@ describe('os metadados da ponte', () => {
   });
 
   it('sem número ligado, a saúde diz zero', async () => {
+    await desligarPonteDeTodos();
     const { body } = await call(`${panelUrl}/api/whatsapp/health`, { headers: authHeaders(userToken) });
     assert.deepEqual(body.data.metaBridge, { enabled: 0, ok24h: 0, failed24h: 0, lastEventAt: null, accounts: [] });
   });
 });
 
 describe('POST /api/whatsapp/accounts/:id/meta-bridge (liga e desliga por número)', () => {
+  beforeEach(desligarPonteDeTodos);
+
   const toggle = (id, body) => call(`${panelUrl}/api/whatsapp/accounts/${id}/meta-bridge`, {
     method: 'POST', headers: authHeaders(userToken), body
   });
@@ -498,6 +564,7 @@ describe('POST /api/whatsapp/accounts/:id/meta-bridge (liga e desliga por númer
   });
 
   it('a Meta recusando o registro: 502, e o número NÃO muda de lado', async () => {
+    await desligarPonteDeTodos();
     graph.status = 400;
     graph.body = { error: { message: 'Callback verification failed', code: 2200 } };
     const res = await toggle(ids.b, { enabled: true });

@@ -257,6 +257,35 @@ describe('start', () => {
   });
 });
 
+describe('cadastro manual: o token tem de enxergar o número na WABA', () => {
+  const manual = (over = {}) => post('/accounts', {
+    kind: 'cloud', baseUrl: EVO_BASE, adminKey: 'chave-global', label: 'Manual', metaToken: META_TOKEN,
+    phoneNumberId: PHONE, wabaId: WABA, ...over
+  });
+
+  it('número que a Graph não lista na WABA é recusado e nada é criado', async () => {
+    graph.phones = { status: 200, body: { data: [{ id: '999999999999999' }] } };
+    const { status, body } = await manual();
+    assert.equal(status, 409, JSON.stringify(body));
+    assert.equal(body.code, 'meta_phone_waba_mismatch');
+    assert.equal((await asTenant(() => WhatsAppAccount.getAll())).length, 0);
+  });
+
+  it('Graph que recusa o token também impede a criação', async () => {
+    graph.phones = { status: 400, body: { error: { message: 'Invalid OAuth access token', code: 190 } } };
+    const { status, body } = await manual();
+    assert.equal(status, 502, JSON.stringify(body));
+    assert.equal((await asTenant(() => WhatsAppAccount.getAll())).length, 0);
+  });
+
+  it('com o número na WABA, cria como antes (e a linha continua sem ser do cadastro guiado)', async () => {
+    const { status, body } = await manual();
+    assert.equal(status, 201, JSON.stringify(body));
+    assert.notEqual(body.data.account.metaOnboarding, 'embedded');
+    assert.ok(graphCalls.some((c) => c.path === `/${WABA}/phone_numbers`));
+  });
+});
+
 describe('verify — a página do popup confere o retorno antes de entregar o code', () => {
   const verify = (q) => call(`${panelUrl}/api/whatsapp-signup/verify?${new URLSearchParams(q)}`);
   const base = (d) => ({ state: d.state, return: d.returnOrigin, app: d.appId, config: d.configId });
@@ -409,21 +438,27 @@ describe('complete — número novo', () => {
     assert.equal((await asTenant(() => WhatsAppAccount.getAll())).length, 1);
   });
 
-  it('número já ligado a outro provedor é recusado, e a conta dele não é tocada', async () => {
+  const linhaDoBeta = (over = {}) => ({
+    name: 'skygp_beta_1',
+    purpose: 'support',
+    flavor: 'v2',
+    integration: 'cloud',
+    meta_phone_number_id: PHONE,
+    meta_waba_id: WABA,
+    base_url: 'https://evo.beta.com.br',
+    status: 'connected',
+    is_default: true,
+    ...WhatsAppConfigService.encryptInstanceToken('token-beta'),
+    ...WhatsAppConfigService.encryptWebhookToken('webhook-beta'),
+    ...over
+  });
+  const limparBeta = (beta) => runInTenant(beta, async () => {
+    for (const row of await WhatsAppAccount.getAll()) await WhatsAppAccount.remove(row.id);
+  });
+
+  it('número já PROVADO por outro provedor (cadastro guiado) é recusado, e a conta dele não é tocada', async () => {
     const beta = await insertReturningId('tenants', { slug: 'beta-signup', name: 'Provedor Beta', status: 'active' });
-    await runInTenant(beta, () => WhatsAppAccount.create({
-      name: 'skygp_beta_1',
-      purpose: 'support',
-      flavor: 'v2',
-      integration: 'cloud',
-      meta_phone_number_id: PHONE,
-      meta_waba_id: WABA,
-      base_url: 'https://evo.beta.com.br',
-      status: 'connected',
-      is_default: true,
-      ...WhatsAppConfigService.encryptInstanceToken('token-beta'),
-      ...WhatsAppConfigService.encryptWebhookToken('webhook-beta')
-    }));
+    await runInTenant(beta, () => WhatsAppAccount.create(linhaDoBeta({ meta_onboarding: 'embedded' })));
     try {
       const { status, body } = await concluir();
       assert.equal(status, 409, JSON.stringify(body));
@@ -432,10 +467,26 @@ describe('complete — número novo', () => {
       const doBeta = await runInTenant(beta, () => WhatsAppAccount.getAll());
       assert.equal(doBeta.length, 1);
       assert.equal(doBeta[0].name, 'skygp_beta_1');
+      assert.equal(doBeta[0].meta_webhook_error, null, 'a linha provada não é marcada');
     } finally {
-      await runInTenant(beta, async () => {
-        for (const row of await WhatsAppAccount.getAll()) await WhatsAppAccount.remove(row.id);
-      });
+      await limparBeta(beta);
+    }
+  });
+
+  it('linha de outro provedor só digitada à mão (nunca provada) não segura o número: o cadastro guiado vence e a outra é marcada com erro', async () => {
+    const beta = await insertReturningId('tenants', { slug: 'beta-signup-2', name: 'Provedor Beta 2', status: 'active' });
+    await runInTenant(beta, () => WhatsAppAccount.create(linhaDoBeta({ meta_onboarding: 'manual', meta_bridge: true })));
+    try {
+      const { status, body } = await concluir();
+      assert.equal(status, 201, JSON.stringify(body));
+      assert.equal(body.data.account.metaOnboarding, 'embedded');
+      const [doBeta] = await runInTenant(beta, () => WhatsAppAccount.getAll());
+      assert.equal(doBeta.meta_webhook_status, 'error');
+      assert.equal(doBeta.meta_webhook_error, 'phone_number_claimed_by_verified_signup');
+      assert.equal(Boolean(doBeta.meta_bridge), false, 'a ponte da linha não provada é desligada');
+      assert.equal(doBeta.name, 'skygp_beta_1', 'a conta do outro não é apagada');
+    } finally {
+      await limparBeta(beta);
     }
   });
 });

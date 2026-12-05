@@ -10,6 +10,12 @@ import { runUnscoped } from '../config/tenantContext.js';
  * field — the same reason `evolutionApi.readInstances()` does not spread the
  * server's response.
  */
+/**
+ * O que prova um número para a ponte da Meta: veio do cadastro guiado e a ponte
+ * está ligada nele. Um id digitado à mão não prova nada (não é segredo).
+ */
+const BRIDGED = { meta_onboarding: 'embedded', meta_bridge: true };
+
 class WhatsAppAccount {
   static async getAll() {
     return tdb('whatsapp_accounts').orderBy([{ column: 'is_default', order: 'desc' }, { column: 'id' }]);
@@ -62,6 +68,23 @@ class WhatsAppAccount {
   }
 
   /**
+   * TODAS as contas com este Phone Number ID, em qualquer provedor, só com o que
+   * a decisão do cadastro guiado usa (`id`, `tenant_id`, `meta_onboarding`).
+   *
+   * tenant-scope-exempt: a pergunta é quem, em qualquer provedor, tem o número.
+   */
+  static async listMetaPhoneOwners(phoneNumberId) {
+    return runUnscoped(
+      'a Meta number can only serve one provider; the lookup must see every provider',
+      async () => getDb()('whatsapp_accounts')
+        .where({ meta_phone_number_id: String(phoneNumberId) })
+        .orderBy('id')
+        .limit(20)
+        .select('id', 'tenant_id', 'meta_onboarding')
+    );
+  }
+
+  /**
    * A conta oficial deste Phone Number ID da Meta, em QUALQUER provedor.
    *
    * A ponte de eventos recebe a entrega da Meta sem sessão nenhuma: o
@@ -75,8 +98,11 @@ class WhatsAppAccount {
     return runUnscoped(
       'the Meta delivery arrives with no session; the phone number id names the provider',
       async () => {
+        // Só número PROVADO: do cadastro guiado (a Meta devolveu o número da WABA
+        // àquele provedor) e com a ponte ligada. O id digitado à mão por um
+        // provedor não prova nada, e não pode desviar a entrega de outro.
         const rows = await getDb()('whatsapp_accounts')
-          .where({ meta_phone_number_id: String(phoneNumberId), integration: 'cloud' })
+          .where({ meta_phone_number_id: String(phoneNumberId), integration: 'cloud', ...BRIDGED })
           .orderBy('id')
           .limit(2);
         // Mais de uma conta com o mesmo número: não há como saber de quem é a
@@ -125,17 +151,29 @@ class WhatsAppAccount {
   }
 
   /**
-   * O primeiro número da WABA, para quem só precisa do provedor.
+   * A conta oficial da WABA, para quem só precisa do provedor. Só número provado
+   * (cadastro guiado, ponte ligada) e SEM ambiguidade: se linhas de mais de um
+   * provedor reivindicam a mesma WABA, ninguém recebe — o id da WABA não é
+   * segredo, e escolher "o de menor id" entregaria a um deles o que é do outro.
+   * Vários números do MESMO provedor não são ambiguidade: vale o de menor id.
    *
    * tenant-scope-exempt: é assim que se descobre o provedor.
    */
   static async getByMetaWabaId(wabaId) {
     return runUnscoped(
       'the Meta delivery arrives with no session; the WABA id names the provider',
-      async () => (await getDb()('whatsapp_accounts')
-        .where({ meta_waba_id: String(wabaId), integration: 'cloud' })
-        .orderBy('id')
-        .first()) || null
+      async () => {
+        const rows = await getDb()('whatsapp_accounts')
+          .where({ meta_waba_id: String(wabaId), integration: 'cloud', ...BRIDGED })
+          .orderBy('id')
+          .limit(50);
+        if (!rows.length) return null;
+        if (new Set(rows.map((row) => row.tenant_id)).size > 1) {
+          console.warn('[wa] ponte da Meta: a WABA é reivindicada por mais de um provedor; entrega recusada');
+          return null;
+        }
+        return rows[0];
+      }
     );
   }
 

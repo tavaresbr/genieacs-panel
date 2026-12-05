@@ -318,9 +318,13 @@ class EvolutionInstanceService {
    * touches is therefore recorded, including a create that only got half way —
    * see the persist step.
    */
-  static async createAccount({ baseUrl, adminKey, label, purpose, kind, metaToken, phoneNumberId, wabaId } = {}) {
+  static async createAccount({
+    baseUrl, adminKey, label, purpose, kind, metaToken, phoneNumberId, wabaId, provenByMeta = false
+  } = {}) {
     if (kind === 'cloud') {
-      return this.createCloudAccount({ baseUrl, adminKey, label, purpose, metaToken, phoneNumberId, wabaId });
+      return this.createCloudAccount({
+        baseUrl, adminKey, label, purpose, metaToken, phoneNumberId, wabaId, provenByMeta
+      });
     }
     const config = await this.requireConfig({ requireWebhook: true });
     const target = this.resolveTarget(config, { baseUrl, adminKey });
@@ -418,7 +422,9 @@ class EvolutionInstanceService {
    * provedor configura no app dele, e o servidor repassa ao webhook do painel
    * gravado abaixo, no formato de sempre.
    */
-  static async createCloudAccount({ baseUrl, adminKey, label, purpose, metaToken, phoneNumberId, wabaId } = {}) {
+  static async createCloudAccount({
+    baseUrl, adminKey, label, purpose, metaToken, phoneNumberId, wabaId, provenByMeta = false
+  } = {}) {
     const token = String(metaToken ?? '').trim();
     const numberId = String(phoneNumberId ?? '').trim();
     const businessId = String(wabaId ?? '').trim();
@@ -426,13 +432,22 @@ class EvolutionInstanceService {
       throw new WaError('whatsapp.error.invalidMetaCredentials', { code: 'invalid_meta_credentials', status: 400 });
     }
     // Um Phone Number ID da Meta serve a UM provedor: quem cadastra o número de
-    // outro não prova que é dono dele (o id e a WABA não são segredo), e a ponte
-    // de eventos passaria a entregar as mensagens do dono verdadeiro a quem
-    // cadastrou depois. Já existir em OUTRO provedor recusa (o mesmo provedor
-    // repetir o próprio número é conferência dele).
-    const dono = await WhatsAppAccount.getMetaPhoneOwner(numberId);
-    if (dono && (dono.tenant_id ?? null) !== (currentTenantId() ?? null)) {
+    // outro não prova que é dono dele (o id e a WABA não são segredo). Já existir
+    // em OUTRO provedor recusa (o mesmo provedor repetir o próprio número é
+    // conferência dele). Só o cadastro guiado (`provenByMeta`, a Meta acabou de
+    // devolver o número da WABA a este provedor) passa por cima de uma linha
+    // digitada à mão de outro provedor — que o chamador marca com erro depois —,
+    // mas nunca por cima de um número que o outro também provou.
+    const donos = (await WhatsAppAccount.listMetaPhoneOwners(numberId))
+      .filter((row) => (row.tenant_id ?? null) !== (currentTenantId() ?? null));
+    if (donos.some((row) => !provenByMeta || row.meta_onboarding === 'embedded')) {
       throw new WaError('whatsapp.error.metaNumberInUse', { code: 'meta_number_in_use', status: 409 });
+    }
+    // Manual: o token digitado precisa enxergar ESTE número NESTA WABA na Graph;
+    // senão o id seria só uma reivindicação (o cadastro guiado já conferiu).
+    if (!provenByMeta) {
+      const { default: EmbeddedSignup } = await import('./whatsappEmbeddedSignupService.js');
+      await EmbeddedSignup.assertPhoneBelongsToWaba({ wabaId: businessId, phoneNumberId: numberId, token });
     }
     const config = await this.requireConfig({ requireWebhook: true });
     const target = this.resolveTarget(config, { baseUrl, adminKey });
