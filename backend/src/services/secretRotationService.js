@@ -132,6 +132,27 @@ const COLUNAS = Object.freeze([
 ]);
 
 /**
+ * Um segredo guardado numa coluna de texto só, como o envelope em JSON
+ * (`{ v: 1, password_ciphertext, password_iv, password_tag, password_key_version }`),
+ * em vez do trio `_ciphertext`/`_iv`/`_tag`.
+ */
+const COLUNAS_JSON = Object.freeze([
+  {
+    // O token da Página do Messenger — ver `messengerPageService`.
+    tabela: 'messenger_pages',
+    coluna: 'page_token',
+    contexto: 'skygenpanel-messenger-page-token-v1'
+  },
+  {
+    // O token do bot do Telegram do atendimento aos assinantes — ver
+    // `telegramCustomerBotService`.
+    tabela: 'telegram_customer_bots',
+    coluna: 'token',
+    contexto: 'skygenpanel-telegram-customer-bot-v1'
+  }
+]);
+
+/**
  * Um segredo guardado dentro de um JSON em `app_state`.
  *
  * `caminho` é onde o envelope mora no objeto. E o envelope é
@@ -223,6 +244,12 @@ const BLOBS = Object.freeze([
     contexto: 'skygenpanel-push-vapid-v1'
   },
   {
+    // O token da API do FocusChat do provedor — ver `focusChatService`.
+    chave: 'focuschat_integration_config',
+    caminho: ['token'],
+    contexto: 'skygenpanel-focuschat-token-v1'
+  },
+  {
     // A conexão do backup externo (endpoint, bucket, prefixo, access key e
     // secret do S3), num envelope só, na caixa da plataforma — ver
     // `backup/externalBackupSettings.js`. A chave pública do backup mora no
@@ -260,7 +287,7 @@ const COLUNAS_COMPARTILHADAS = Object.freeze([
  */
 function caixas() {
   const porContexto = new Map();
-  for (const contexto of [...COLUNAS, ...COLUNAS_COMPARTILHADAS, ...BLOBS].map((s) => s.contexto)) {
+  for (const contexto of [...COLUNAS, ...COLUNAS_JSON, ...COLUNAS_COMPARTILHADAS, ...BLOBS].map((s) => s.contexto)) {
     if (!porContexto.has(contexto)) porContexto.set(contexto, createSecretBox(contexto));
   }
   return porContexto;
@@ -294,6 +321,7 @@ class SecretUnreadableError extends Error {
 class SecretRotationService {
   static get COLUNAS() { return COLUNAS; }
   static get COLUNAS_COMPARTILHADAS() { return COLUNAS_COMPARTILHADAS; }
+  static get COLUNAS_JSON() { return COLUNAS_JSON; }
   static get BLOBS() { return BLOBS; }
 
   /**
@@ -321,6 +349,9 @@ class SecretRotationService {
       await runInTenant(tenant.id, async () => {
         for (const alvo of COLUNAS) {
           await this.rotacionarColuna(alvo, boxes.get(alvo.contexto), { dryRun, contar, resumo });
+        }
+        for (const alvo of COLUNAS_JSON) {
+          await this.rotacionarColunaJson(alvo, boxes.get(alvo.contexto), { dryRun, contar, resumo });
         }
         for (const alvo of BLOBS) {
           await this.rotacionarBlob(alvo, boxes.get(alvo.contexto), { dryRun, contar, resumo });
@@ -359,6 +390,35 @@ class SecretRotationService {
         [`${prefixo}_iv`]: cifrado.password_iv,
         [`${prefixo}_tag`]: cifrado.password_tag,
         [versao]: cifrado.password_key_version
+      });
+      resumo.reescritas += 1;
+    }
+  }
+
+  static async rotacionarColunaJson(alvo, box, { dryRun, contar, resumo }) {
+    const { tabela, coluna } = alvo;
+    const linhas = await tdb(tabela).whereNotNull(coluna).select('id', coluna);
+
+    for (const linha of linhas) {
+      let envelope;
+      try {
+        envelope = JSON.parse(linha[coluna]);
+      } catch {
+        // Texto que não é envelope não é segredo cifrado por esta caixa.
+        continue;
+      }
+      if (!envelope || typeof envelope !== 'object' || !temSegredo(envelope)) continue;
+      contar(Number(envelope.password_key_version) || LEGACY_KEY_VERSION);
+
+      const aberto = box.decrypt(envelope);
+      if (aberto === null) throw new SecretUnreadableError(`${tabela}#${linha.id}.${coluna}`);
+      if (dryRun) continue;
+
+      // `v` preservado, como nos blobs: é a versão do formato do envelope.
+      const { v } = envelope;
+      const cifrado = box.encrypt(aberto);
+      await tdb(tabela).where({ id: linha.id }).update({
+        [coluna]: JSON.stringify({ ...(v === undefined ? {} : { v }), ...cifrado })
       });
       resumo.reescritas += 1;
     }

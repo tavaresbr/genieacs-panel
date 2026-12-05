@@ -1,5 +1,8 @@
 import { after, afterEach, before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   asTenant, getDb, insertReturningId, runInTenant, startTestServers, stopTestServers
 } from './helpers/harness.js';
@@ -272,5 +275,152 @@ describe('o token do bot do Telegram dos alertas entra na rotação', () => {
     } finally {
       await runInTenant(tenantId, () => AppState.upsert('whatsapp_alert_settings', JSON.stringify({})));
     }
+  });
+});
+
+describe('os tokens guardados num envelope só entram na rotação', () => {
+  const FOCUSCHAT = 'skygenpanel-focuschat-token-v1';
+  const MESSENGER = 'skygenpanel-messenger-page-token-v1';
+  const TELEGRAM_CLIENTES = 'skygenpanel-telegram-customer-bot-v1';
+
+  it('o token do FocusChat, em app_state, continua legível sem a chave anterior', async () => {
+    process.env.SECRET_BOX_KEY = CHAVE_ANTIGA;
+    await runInTenant(tenantId, () => AppState.upsert('focuschat_integration_config', JSON.stringify({
+      enabled: true,
+      token: { v: 1, ...createSecretBox(FOCUSCHAT).encrypt('token-do-focuschat') }
+    })));
+
+    try {
+      emRotacao();
+      await SecretRotationService.run();
+
+      anteriorRemovida();
+      const guardado = JSON.parse(await runInTenant(tenantId, () => AppState.get('focuschat_integration_config')));
+      assert.equal(createSecretBox(FOCUSCHAT).decrypt(guardado.token), 'token-do-focuschat');
+      assert.equal(guardado.token.v, 1);
+      assert.equal(guardado.enabled, true);
+    } finally {
+      await runInTenant(tenantId, () => AppState.upsert('focuschat_integration_config', JSON.stringify({})));
+    }
+  });
+
+  it('o token da Página do Messenger, numa coluna de texto, continua legível sem a chave anterior', async () => {
+    process.env.SECRET_BOX_KEY = CHAVE_ANTIGA;
+    const guardado = JSON.stringify({ v: 1, ...createSecretBox(MESSENGER).encrypt('token-da-pagina') });
+    await getDb()('messenger_pages').insert({
+      tenant_id: tenantId, page_id: 'pagina-rot-1', page_token: guardado
+    });
+
+    try {
+      emRotacao();
+      await SecretRotationService.run();
+
+      anteriorRemovida();
+      const linha = await getDb()('messenger_pages').where({ page_id: 'pagina-rot-1' }).first();
+      const envelope = JSON.parse(linha.page_token);
+      assert.equal(createSecretBox(MESSENGER).decrypt(envelope), 'token-da-pagina',
+        'o token da Página ficou ilegível ao largar a chave anterior');
+      assert.equal(envelope.v, 1);
+    } finally {
+      await getDb()('messenger_pages').where({ page_id: 'pagina-rot-1' }).del();
+    }
+  });
+
+  it('o token do bot do Telegram dos assinantes também', async () => {
+    process.env.SECRET_BOX_KEY = CHAVE_ANTIGA;
+    const guardado = JSON.stringify({ v: 1, ...createSecretBox(TELEGRAM_CLIENTES).encrypt('123:token-do-bot') });
+    await getDb()('telegram_customer_bots').insert({ tenant_id: tenantId, token: guardado });
+
+    try {
+      emRotacao();
+      await SecretRotationService.run();
+
+      anteriorRemovida();
+      const linha = await getDb()('telegram_customer_bots').where({ tenant_id: tenantId }).first();
+      assert.equal(createSecretBox(TELEGRAM_CLIENTES).decrypt(JSON.parse(linha.token)), '123:token-do-bot',
+        'o token do bot ficou ilegível ao largar a chave anterior');
+    } finally {
+      await getDb()('telegram_customer_bots').where({ tenant_id: tenantId }).del();
+    }
+  });
+
+  it('e o --dry-run conta esses segredos sem escrever', async () => {
+    process.env.SECRET_BOX_KEY = CHAVE_ANTIGA;
+    const guardado = JSON.stringify({ v: 1, ...createSecretBox(MESSENGER).encrypt('token-da-pagina') });
+    await getDb()('messenger_pages').insert({
+      tenant_id: tenantId, page_id: 'pagina-rot-2', page_token: guardado
+    });
+    try {
+      emRotacao();
+      const resumo = await SecretRotationService.run({ dryRun: true });
+      assert.equal(resumo.reescritas, 0);
+      assert.ok(Object.values(resumo.versoes).reduce((a, b) => a + b, 0) >= 1);
+      const linha = await getDb()('messenger_pages').where({ page_id: 'pagina-rot-2' }).first();
+      assert.equal(linha.page_token, guardado);
+    } finally {
+      await getDb()('messenger_pages').where({ page_id: 'pagina-rot-2' }).del();
+    }
+  });
+});
+
+describe('todo contexto do secretBox tem alvo na rotação', () => {
+  // Contextos que de propósito ficam FORA da rotação, com o motivo. Vazia
+  // enquanto todo segredo cifrado é re-cifrável: quem acrescentar aqui está
+  // afirmando que o segredo se regenera sozinho ou nunca é guardado.
+  const ISENTOS = {};
+
+  const SRC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'src');
+
+  function arquivos(dir) {
+    return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (
+      e.isDirectory() ? arquivos(path.join(dir, e.name)) : (e.name.endsWith('.js') ? [path.join(dir, e.name)] : [])
+    ));
+  }
+
+  /** Cada `createSecretBox(arg)` em src, com `arg` resolvido para o texto do contexto. */
+  function contextosUsados() {
+    const achados = [];
+    for (const arquivo of arquivos(SRC)) {
+      if (arquivo.endsWith(path.join('utils', 'secretBox.js'))) continue;
+      if (arquivo.endsWith('secretRotationService.js')) continue;
+      const texto = fs.readFileSync(arquivo, 'utf8');
+      for (const m of texto.matchAll(/createSecretBox\(\s*([^)]+?)\s*\)/g)) {
+        const arg = m[1];
+        const literal = /^['"`]([^'"`]+)['"`]$/.exec(arg);
+        if (literal) {
+          achados.push({ arquivo, contexto: literal[1] });
+          continue;
+        }
+        const def = new RegExp(`(?:const|let)\\s+${arg}\\s*=\\s*['"\`]([^'"\`]+)['"\`]`).exec(texto);
+        achados.push({ arquivo, contexto: def ? def[1] : null, arg });
+      }
+    }
+    return achados;
+  }
+
+  it('o `createSecretBox(...)` de qualquer serviço aponta para um contexto listado', () => {
+    const alvos = new Set([
+      ...SecretRotationService.COLUNAS,
+      ...SecretRotationService.COLUNAS_JSON,
+      ...SecretRotationService.COLUNAS_COMPARTILHADAS,
+      ...SecretRotationService.BLOBS
+    ].map((alvo) => alvo.contexto));
+
+    const usados = contextosUsados();
+    assert.ok(usados.length >= 25, 'a varredura deixou de achar os createSecretBox');
+
+    const irresolvidos = usados.filter((u) => u.contexto === null)
+      .map((u) => `${path.relative(SRC, u.arquivo)}: createSecretBox(${u.arg})`);
+    assert.deepEqual(irresolvidos, [], 'contexto que o teste não conseguiu resolver para um texto');
+
+    const faltando = [...new Set(usados.map((u) => u.contexto))]
+      .filter((contexto) => !alvos.has(contexto) && !ISENTOS[contexto]);
+    assert.deepEqual(faltando, [],
+      'contexto do secretBox sem alvo em secretRotationService: ao largar a chave anterior esse segredo fica ilegível');
+  });
+
+  it('e a lista de isentos não guarda contexto que deixou de existir', () => {
+    const usados = new Set(contextosUsados().map((u) => u.contexto));
+    assert.deepEqual(Object.keys(ISENTOS).filter((c) => !usados.has(c)), []);
   });
 });
