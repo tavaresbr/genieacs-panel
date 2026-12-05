@@ -129,8 +129,10 @@ class DeviceSwap {
   /** Every swap this device took part in, whichever end of it. */
   static async listForDevice(deviceId, limit = 10) {
     return tdb('device_swaps')
-      .where({ device_id: deviceId })
-      .orWhere({ previous_device_id: deviceId })
+      // O par vai agrupado: um `orWhere` solto na cadeia viraria
+      // `tenant_id = ? AND device_id = ? OR previous_device_id = ?` e o ramo do
+      // OR escaparia do filtro do provedor.
+      .where((q) => q.where({ device_id: deviceId }).orWhere({ previous_device_id: deviceId }))
       .orderBy('occurred_at', 'desc')
       .orderBy('id', 'desc')
       .limit(Math.min(Math.max(Number(limit) || 10, 1), 100));
