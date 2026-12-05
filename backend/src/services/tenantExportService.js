@@ -39,42 +39,98 @@ import Tenant from '../models/Tenant.js';
  * de novo do outro lado — e credencial exportada, ainda que inutilizável, é
  * hábito que a próxima coluna herda (ver `token_hash` abaixo).
  */
-const SUFIXOS_OMITIDOS = ['_ciphertext', '_iv', '_tag', '_token_hash'];
+const SUFIXOS_OMITIDOS = ['_ciphertext', '_iv', '_tag', '_token_hash', '_hash', '_token', '_secret'];
 
 /**
  * Colunas que também não saem, nomeadas uma a uma porque não têm padrão.
  *
- * `password_hash` é o hash da senha do portal do assinante: não é reversível,
- * mas é material de ataque offline, e quem recebe o export não precisa dele
- * para nada — a senha é redefinida do outro lado. `token_hash` é o digest de um
- * convite ainda aberto, e quem tivesse o arquivo poderia... nada, porque o
- * digest não volta a ser token. Sai assim mesmo: exportar credencial, ainda que
- * inutilizável, é hábito que a próxima coluna herda.
+ * `password` é a senha em si (hash bcrypt, onde existir). `password_hash` é o
+ * hash da senha do portal do assinante: não é reversível, mas é material de
+ * ataque offline, e quem recebe o export não precisa dele para nada — a senha é
+ * redefinida do outro lado. `token_hash` é o digest de um convite ainda aberto.
+ * `token` é a credencial por extenso (o bot do Telegram do assinante guarda o
+ * token cifrado numa coluna só, sem o trio `_ciphertext`/`_iv`/`_tag`).
+ * `qr_code` é o código de pareamento do WhatsApp: enquanto vale, quem o lê
+ * entra na conta do provedor.
  */
-const COLUNAS_OMITIDAS = new Set(['password_hash', 'token_hash']);
+const COLUNAS_OMITIDAS = new Set([
+  'password', 'password_hash', 'token_hash', 'token', 'qr_code', 'otp_hash', 'code_hash'
+]);
+
+/**
+ * Colunas cujo nome tem cara de segredo mas que são dado de negócio, decididas
+ * uma a uma (o teste do schema as confere):
+ *
+ * - `identity_hash`: sha256(firmware, login PPPoE), a chave que reencontra a
+ *   conta do assinante; o login PPPoE já sai em claro na mesma linha.
+ * - `payload_hash`: digest do conteúdo enviado à TeiaH, serve à idempotência.
+ * - `endpoint_hash`: digest da URL da inscrição push; a URL em si fica cifrada.
+ * - `installation_tag`: rótulo da instalação, texto livre do técnico (o sufixo
+ *   `_tag` o derrubava por engano).
+ */
+const COLUNAS_NAO_SECRETAS = new Set([
+  'identity_hash', 'payload_hash', 'endpoint_hash', 'installation_tag'
+]);
 
 /** Se uma coluna entra no arquivo. */
 export function exportaColuna(nome) {
+  if (COLUNAS_NAO_SECRETAS.has(nome)) return true;
   if (COLUNAS_OMITIDAS.has(nome)) return false;
+  // "secret" em qualquer parte do nome: `webhook_secret_hash`, `totp_secret`...
+  if (/secret/.test(nome)) return false;
   return !SUFIXOS_OMITIDOS.some((sufixo) => nome.endsWith(sufixo));
 }
 
 /**
- * Segredo dentro de um valor JSON: o filtro por coluna não o vê. A configuração
- * do bot guarda a chave da IA (cifrada) em `ai.apiKey` dentro do valor de
- * `app_state`; quem recebe o arquivo não precisa dela, e credencial exportada,
- * ainda que cifrada, é hábito que a próxima coluna herda.
+ * Nome de chave, dentro de um JSON, com cara de credencial. Casa em camelCase e
+ * snake_case (`apiKey`, `botToken`, `webhookSecret`, `private_key`).
+ */
+const CHAVE_SECRETA = /(secret|password|passwd|token|api[_-]?key|private[_-]?key|access[_-]?key|ciphertext)/i;
+
+/** O envelope do `secretBox`: `{ v, password_ciphertext, password_iv, ... }`. */
+const ehEnvelope = (valor) => valor && typeof valor === 'object' && !Array.isArray(valor)
+  && Object.keys(valor).some((k) => k.endsWith('_ciphertext') || k === 'ciphertext');
+
+function limpa(valor, mudou) {
+  if (Array.isArray(valor)) return valor.map((item) => limpa(item, mudou));
+  if (!valor || typeof valor !== 'object') return valor;
+  const saida = {};
+  for (const [chave, filho] of Object.entries(valor)) {
+    const secreta = CHAVE_SECRETA.test(chave)
+      && ((typeof filho === 'string' && filho !== '') || (filho && typeof filho === 'object'));
+    if (secreta || ehEnvelope(filho)) {
+      saida[chave] = null;
+      mudou.sim = true;
+    } else {
+      saida[chave] = limpa(filho, mudou);
+    }
+  }
+  return saida;
+}
+
+/**
+ * Segredo dentro de um valor JSON: o filtro por coluna não o vê. As
+ * configurações do painel (`app_state`, `settings`) guardam a chave da IA, o
+ * token do SGP, a chave do Asaas, o segredo do webhook... cifrados ou não, em
+ * qualquer ponto do objeto. Em vez de uma lista de caminhos que o próximo
+ * segredo esqueceria, anula todo envelope do `secretBox` e toda chave com nome
+ * de credencial. Quem recebe o arquivo não precisa deles, e credencial
+ * exportada, ainda que cifrada, é hábito que a próxima coluna herda.
  */
 export function semSegredoAninhado(tabela, linha) {
-  if (tabela !== 'app_state' || linha.key !== 'wa_bot_config' || typeof linha.value !== 'string') return linha;
+  if ((tabela !== 'app_state' && tabela !== 'settings') || typeof linha.value !== 'string') return linha;
+  let config;
   try {
-    const config = JSON.parse(linha.value);
-    if (config?.ai && typeof config.ai === 'object') config.ai.apiKey = null;
-    return { ...linha, value: JSON.stringify(config) };
+    config = JSON.parse(linha.value);
   } catch {
-    // Valor que não é JSON válido não sai: melhor omitir do que arriscar o segredo.
-    return { ...linha, value: null };
+    // `app_state` guarda também carimbos e contadores em texto puro, que não
+    // são JSON e não têm segredo: saem como estão. A configuração do bot é a
+    // exceção, porque ali um valor quebrado pode esconder a chave da IA.
+    return linha.key === 'wa_bot_config' ? { ...linha, value: null } : linha;
   }
+  const mudou = { sim: false };
+  const limpo = limpa(config, mudou);
+  return mudou.sim ? { ...linha, value: JSON.stringify(limpo) } : linha;
 }
 
 class TenantExportService {
@@ -162,6 +218,8 @@ class TenantExportService {
         omittedColumns: {
           bySuffix: SUFIXOS_OMITIDOS,
           byName: [...COLUNAS_OMITIDAS],
+          byNameContaining: ['secret'],
+          nestedJsonKeys: 'app_state/settings: envelopes cifrados e chaves com nome de credencial viram null',
           why: 'Segredos cifrados e hashes de senha não são exportados: são inúteis '
             + 'fora deste deployment e perigosos dentro de um arquivo que circula.'
         }
