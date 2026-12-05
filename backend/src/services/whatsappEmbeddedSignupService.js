@@ -252,6 +252,9 @@ class WhatsAppEmbeddedSignupService {
   static async verifyPopup({ state, returnOrigin, app, config } = {}) {
     if (!STATE_PATTERN.test(String(state ?? ''))) return false;
     const key = stateKey(state);
+    // tenant-scope-exempt: a página do popup roda no ápice, sem provedor em
+    // escopo; a chave é o hash do state (256 bits, imprevisível) e a resposta é
+    // só sim ou não.
     const row = await runUnscoped(
       'conferência pública do popup do Embedded Signup: a página roda no ápice, sem provedor; a chave é o hash do state',
       () => getDb()('app_state').where({ key }).first()

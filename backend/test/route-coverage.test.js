@@ -75,6 +75,7 @@ const PUBLICAS = new Map([
   ['POST /api/telegram-customer-webhook/:tenantId', 'entrega do Telegram do bot de CLIENTES de um provedor, montada antes do resolvedor; o segredo do cabeçalho É a credencial (só o hash fica guardado), e sem ele — ou com o bot desligado — é 401, igual para provedor inexistente; prova em telegram-customer-chat.test.js'],
   ['POST /api/telegram-webhook/:tenantId', 'entrega do Telegram do bot de um provedor, montada antes do resolvedor; o segredo do webhook no cabeçalho É a credencial (só o hash fica guardado), e sem ele — ou com o bot desligado — é 401, igual para provedor inexistente; prova em telegram-bot-commands.test.js'],
   ['GET /api/whatsapp-media/:id', 'anexo servido por um token assinado que já nomeia o provedor; prova em whatsapp-media-tenancy.test.js'],
+  ['GET /api/whatsapp-signup/verify', 'a conferência da página do popup do Embedded Signup, montada antes do resolvedor (a página roda no ápice); o state de 256 bits É a credencial, a resposta é só sim ou não, não consome o state e tem limitador próprio; prova em whatsapp-embedded-signup.test.js'],
   ['POST /api/auth/impersonate/redeem', 'o bilhete do console É a credencial: uso único, um minuto de vida, conferido por hash e contra o provedor do host'],
   ['POST /api/customer/login', 'a porta de entrada do assinante, no listener do portal'],
   ['GET /api/customer/referral', 'a página de indicação: o token assinado na query É a credencial e nomeia provedor e contrato; prova em customer-referrals.test.js'],
@@ -934,7 +935,11 @@ describe('a ordem das montagens em app.js', () => {
       // A do Asaas de cada provedor: mesma razão — o endereço colado no painel
       // do Asaas não nomeia provedor, que sai do TOKEN do cabeçalho.
       'app.use(ASAAS_WEBHOOK_PATH, asaasWebhookRoutes);',
-      "app.use('/api/whatsapp-media', whatsappMediaRoutes);"
+      "app.use('/api/whatsapp-media', whatsappMediaRoutes);",
+      // A conferência do popup do Embedded Signup: a página é servida no ápice,
+      // que não nomeia provedor; lê uma linha só, pelo hash do state, e
+      // responde sim ou não.
+      "app.use('/api/whatsapp-signup', whatsappSignupPublicRoutes);"
     ]);
   });
 
