@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import proxyaddr from 'proxy-addr';
+import { ipKeyGenerator } from 'express-rate-limit';
 import { WebSocket, WebSocketServer } from 'ws';
 import { TRUST_PROXY } from '../../config/proxy.js';
 import { TranslatableError } from '../../i18n/index.js';
@@ -70,6 +71,36 @@ const FAIL_LIMIT = 20;
 const FAIL_WINDOW_MS = 15 * 60_000;
 /** Acima disto o mapa de falhas é podado dos que já expiraram, para não crescer sem fim. */
 const FAIL_MAP_PRUNE_AT = 10_000;
+/** O teto duro: podado e ainda cheio, sai o mais antigo (o mapa guarda a ordem de inserção). */
+const FAIL_MAP_MAX = 10_000;
+/** O prefixo IPv6 que conta como um cliente só — o mesmo de `middleware/rateLimit.js`. */
+const IPV6_SUBNET = 64;
+
+/**
+ * O que o painel tolera de uma conexão de agente já autenticada.
+ *
+ * O `maxPayload` continua em 64 MiB porque o agente de verdade responde até
+ * 48 MiB de corpo, que em base64 são 64 MiB: baixar o teto quebraria a lista de
+ * equipamentos de um provedor grande. Em vez disso o painel não lê o que não
+ * pediu: sem pedido em curso, ou com o `id` do frame fora dos pendentes, um
+ * frame acima de `FRAME_PEQUENO_BYTES` é descartado SEM `JSON.parse` (o parse
+ * síncrono de 64 MiB trava o laço de eventos de todos os provedores).
+ *
+ * Frame inútil (inválido, tipo ou id desconhecido, hello repetido, grande sem
+ * pedido) vale uma violação; passar de `VIOLACOES_MAX` na janela fecha a
+ * conexão com 1008. O agente sadio não chega perto: o único frame legítimo "sem
+ * dono" é a resposta que chega depois do prazo, e essa o painel reconhece pelo
+ * id (`RECENTES_MAX`) e não conta. O orçamento de bytes (1 GiB por janela) é o
+ * dobro do pior pico legítimo — 8 pedidos simultâneos do agente × 64 MiB.
+ */
+const FRAME_PEQUENO_BYTES = 16 * 1024;
+const JANELA_MS = 60_000;
+const VIOLACOES_MAX = 10;
+const ORCAMENTO_BYTES = 1024 * 1024 * 1024;
+const RECENTES_MAX = 512;
+const INICIO_DO_FRAME_BYTES = 1024;
+/** Fechamento por abuso: 1008 (policy violation). */
+export const AGENT_CLOSE_ABUSE = 1008;
 
 /** A forma da chave: `sgpa_` e o base64url de 32 bytes. Nada mais chega ao banco. */
 const TOKEN_SHAPE = /^sgpa_[A-Za-z0-9_-]{43}$/;
@@ -127,6 +158,18 @@ function compilarConfianca(valor) {
   return proxyaddr.compile(String(valor).split(',').map((parte) => parte.trim()).filter(Boolean));
 }
 const confia = compilarConfianca(TRUST_PROXY);
+
+/** A chave de balde de um IP: o /64 do IPv6, o IPv4 inteiro (como `rateLimit.js`). */
+function baldeDe(ip) {
+  return ipKeyGenerator(String(ip ?? 'desconhecido').split('%')[0], IPV6_SUBNET);
+}
+
+/** O `id` do frame lido só do início do texto, sem parsear o resto. Nulo se não achar. */
+function idDoInicio(dados) {
+  const inicio = dados.subarray(0, INICIO_DO_FRAME_BYTES).toString('latin1');
+  const casou = /"id"\s*:\s*"([^"\\]{1,200})"/.exec(inicio);
+  return casou ? casou[1] : null;
+}
 
 function ipDe(req) {
   try {
@@ -195,6 +238,8 @@ class AgentHub {
     this.descartados = 0;
     this.pingIntervalMs = PING_INTERVAL_MS;
     this.pongDeadlineMs = PONG_DEADLINE_MS;
+    /** Bytes por conexão e janela; um campo para os testes trocarem. */
+    this.orcamentoBytes = ORCAMENTO_BYTES;
   }
 
   /** Passa a atender o upgrade do agente neste servidor HTTP. Idempotente. */
@@ -276,10 +321,11 @@ class AgentHub {
   }
 
   bloqueado(ip) {
-    const entrada = this.falhas.get(ip);
+    const balde = baldeDe(ip);
+    const entrada = this.falhas.get(balde);
     if (!entrada) return false;
     if (entrada.resetAt <= Date.now()) {
-      this.falhas.delete(ip);
+      this.falhas.delete(balde);
       return false;
     }
     return entrada.count >= FAIL_LIMIT;
@@ -287,14 +333,19 @@ class AgentHub {
 
   registrarFalha(ip) {
     const agora = Date.now();
+    const balde = baldeDe(ip);
     if (this.falhas.size >= FAIL_MAP_PRUNE_AT) {
       for (const [chave, entrada] of this.falhas) {
         if (entrada.resetAt <= agora) this.falhas.delete(chave);
       }
+      // Tudo ainda dentro da janela: o mais antigo sai, o mapa não passa do teto.
+      while (this.falhas.size >= FAIL_MAP_MAX) {
+        this.falhas.delete(this.falhas.keys().next().value);
+      }
     }
-    const entrada = this.falhas.get(ip);
+    const entrada = this.falhas.get(balde);
     if (!entrada || entrada.resetAt <= agora) {
-      this.falhas.set(ip, { count: 1, resetAt: agora + FAIL_WINDOW_MS });
+      this.falhas.set(balde, { count: 1, resetAt: agora + FAIL_WINDOW_MS });
     } else {
       entrada.count += 1;
     }
@@ -314,7 +365,15 @@ class AgentHub {
       ultimoPong: Date.now(),
       conectadaEm: new Date(),
       ultimaGravacao: 0,
-      version: null
+      version: null,
+      // Contas do que o agente manda sem ter sido pedido (ver `FRAME_PEQUENO_BYTES`).
+      janelaDesde: Date.now(),
+      bytesNaJanela: 0,
+      violacoes: 0,
+      descartes: 0,
+      helloVisto: false,
+      encerrando: false,
+      recentes: new Map()
     };
     this.conexoes.set(tenantId, conexao);
     if (anterior) this.encerrar(anterior, AGENT_CLOSE.REPLACED, 'replaced by a newer connection');
@@ -344,31 +403,77 @@ class AgentHub {
       });
   }
 
-  /** Um frame que não serve para nada: conta e registra, sem o corpo. */
+  /** Um frame que não serve para nada: conta e registra, sem o corpo (os 3 primeiros por conexão). */
   descartar(conexao, motivo) {
     this.descartados += 1;
-    console.warn(`[genieacs-agent] provedor ${conexao.tenantId}: frame descartado (${motivo}); ${this.descartados} no total`);
+    conexao.descartes += 1;
+    if (conexao.descartes <= 3) {
+      console.warn(`[genieacs-agent] provedor ${conexao.tenantId}: frame descartado (${motivo}); ${this.descartados} no total`);
+    }
+  }
+
+  /** Descarta e conta uma violação na janela; passou do limite, a conexão cai. */
+  violacao(conexao, motivo) {
+    this.descartar(conexao, motivo);
+    conexao.violacoes += 1;
+    if (conexao.violacoes > VIOLACOES_MAX) this.abusar(conexao, 'frames inválidos ou não pedidos demais');
+  }
+
+  /** Fecha a conexão que passou do que o painel tolera, uma vez e com um aviso só. */
+  abusar(conexao, motivo) {
+    if (conexao.encerrando) return;
+    conexao.encerrando = true;
+    console.warn(`[genieacs-agent] provedor ${conexao.tenantId}: conexão encerrada por abuso (${motivo})`);
+    this.encerrar(conexao, AGENT_CLOSE_ABUSE, 'protocol violation');
   }
 
   mensagem(conexao, dados, binario) {
-    if (binario) return this.descartar(conexao, 'binário');
+    if (conexao.encerrando) return undefined;
+    const agora = Date.now();
+    if (agora - conexao.janelaDesde > JANELA_MS) {
+      conexao.janelaDesde = agora;
+      conexao.bytesNaJanela = 0;
+      conexao.violacoes = 0;
+    }
+    const bruto = Buffer.isBuffer(dados) ? dados : Buffer.from(dados);
+    conexao.bytesNaJanela += bruto.length;
+    if (conexao.bytesNaJanela > this.orcamentoBytes) return this.abusar(conexao, 'orçamento de bytes da janela');
+    if (binario) return this.violacao(conexao, 'binário');
+
+    // Frame grande: só se lê o que um pedido em curso espera. O `id` sai do
+    // início do texto, sem parsear — o parse é justamente o que travaria.
+    if (bruto.length > FRAME_PEQUENO_BYTES) {
+      const id = idDoInicio(bruto);
+      if (!id || !conexao.pendentes.has(id)) {
+        // A resposta de um pedido que já passou do prazo não é abuso do agente.
+        if (id && conexao.recentes.has(id)) return undefined;
+        return this.violacao(conexao, 'frame grande sem pedido em curso');
+      }
+    }
+
     let msg;
     try {
-      msg = JSON.parse(dados.toString('utf8'));
+      msg = JSON.parse(bruto.toString('utf8'));
     } catch {
-      return this.descartar(conexao, 'JSON inválido');
+      return this.violacao(conexao, 'JSON inválido');
     }
-    if (!msg || typeof msg !== 'object' || Array.isArray(msg)) return this.descartar(conexao, 'não é objeto');
+    if (!msg || typeof msg !== 'object' || Array.isArray(msg)) return this.violacao(conexao, 'não é objeto');
 
     if (msg.type === 'hello') {
+      // Um por conexão: cada hello grava no banco, e um laço deles seria uma enxurrada de escritas.
+      if (conexao.helloVisto) return this.violacao(conexao, 'hello repetido');
+      conexao.helloVisto = true;
       conexao.version = sanitizeAgentVersion(msg.version);
       this.visto(conexao, { forcar: true, version: conexao.version });
       return undefined;
     }
-    if (msg.type !== 'response' && msg.type !== 'error') return this.descartar(conexao, 'tipo desconhecido');
+    if (msg.type !== 'response' && msg.type !== 'error') return this.violacao(conexao, 'tipo desconhecido');
 
     const pendente = typeof msg.id === 'string' ? conexao.pendentes.get(msg.id) : undefined;
-    if (!pendente) return this.descartar(conexao, 'id desconhecido');
+    if (!pendente) {
+      if (typeof msg.id === 'string' && conexao.recentes.has(msg.id)) return undefined;
+      return this.violacao(conexao, 'id desconhecido');
+    }
 
     if (msg.type === 'error') {
       const codigo = CODIGOS_DO_AGENTE.has(msg.code) ? msg.code : 'bad_request';
@@ -519,6 +624,9 @@ class AgentHub {
       const encerrar = () => {
         clearTimeout(timer);
         conexao.pendentes.delete(id);
+        // Lembrado para que a resposta tardia não seja tomada por abuso.
+        conexao.recentes.set(id, Date.now());
+        if (conexao.recentes.size > RECENTES_MAX) conexao.recentes.delete(conexao.recentes.keys().next().value);
         signal?.removeEventListener?.('abort', aoAbortar);
       };
       const pendente = {

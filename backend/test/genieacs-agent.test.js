@@ -394,6 +394,109 @@ describe('o protocolo, do lado do painel', () => {
   });
 });
 
+describe('o agente que abusa da conexão', () => {
+  const pedirDevices = (opcoes = {}) => runInTenant(alfa, async () => (await connectorFor()).request('devices', { unscoped: true, ...opcoes }));
+
+  it('frame inválido ou sem pedido em curso, em série: a conexão cai com 1008, sem inundar o log', async () => {
+    await modo(alfa, 'agent');
+    const agente = await ligarAgente(await gerarChave(alfa));
+    const avisos = [];
+    const original = console.warn;
+    console.warn = (...args) => { avisos.push(args.join(' ')); original(...args); };
+    try {
+      for (let i = 0; i < 40; i += 1) agente.ws.send('isto não é JSON');
+      assert.equal(await agente.fechado, 1008);
+    } finally {
+      console.warn = original;
+    }
+    const doHub = avisos.filter((linha) => linha.includes('[genieacs-agent]'));
+    assert.ok(doHub.length <= 6, `${doHub.length} linhas de log para um único agente abusivo`);
+    await ate(() => !agentHub.isConnected(alfa), 'o hub soltar a conexão');
+  });
+
+  it('frame grande sem pedido em curso nem é lido como JSON', async () => {
+    await modo(alfa, 'agent');
+    const agente = await ligarAgente(await gerarChave(alfa));
+    const parse = JSON.parse;
+    const lidos = [];
+    JSON.parse = (texto, ...resto) => {
+      if (typeof texto === 'string' && texto.length > 100_000) lidos.push(texto.length);
+      return parse(texto, ...resto);
+    };
+    try {
+      const grande = JSON.stringify({ type: 'response', id: 'ninguem-pediu', status: 200, headers: {}, body: 'A'.repeat(2 * 1024 * 1024) });
+      agente.ws.send(grande);
+      agente.ws.send(grande);
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    } finally {
+      JSON.parse = parse;
+    }
+    assert.deepEqual(lidos, [], 'o hub fez JSON.parse de um frame grande que ninguém esperava');
+    assert.equal(agentHub.isConnected(alfa), true);
+  });
+
+  it('o orçamento de bytes por janela derruba a conexão que o estoura', async () => {
+    await modo(alfa, 'agent');
+    const antes = agentHub.orcamentoBytes;
+    agentHub.orcamentoBytes = 3 * 1024 * 1024;
+    try {
+      const agente = await ligarAgente(await gerarChave(alfa));
+      const quase = JSON.stringify({ type: 'response', id: 'x', status: 200, headers: {}, body: 'A'.repeat(1024 * 1024) });
+      for (let i = 0; i < 4; i += 1) agente.ws.send(quase);
+      assert.equal(await agente.fechado, 1008);
+    } finally {
+      agentHub.orcamentoBytes = antes;
+    }
+  });
+
+  it('a resposta legítima grande continua passando, inclusive uma de 30 MiB', async () => {
+    await modo(alfa, 'agent');
+    const corpo = Buffer.alloc(30 * 1024 * 1024, 7);
+    await ligarAgente(await gerarChave(alfa), {
+      aoPedir: (msg, ws) => ws.send(JSON.stringify({ type: 'response', id: msg.id, status: 200, headers: {}, body: corpo.toString('base64') }))
+    });
+    const resposta = await pedirDevices({ timeoutMs: 20_000 });
+    assert.equal(resposta.status, 200);
+    assert.equal(agentHub.isConnected(alfa), true);
+  });
+
+  it('a resposta que chega depois do prazo não é abuso, nem se for grande e repetida', async () => {
+    await modo(alfa, 'agent');
+    const tardias = [];
+    const agente = await ligarAgente(await gerarChave(alfa), { aoPedir: (msg) => tardias.push(msg.id) });
+    for (let i = 0; i < 12; i += 1) {
+      await assert.rejects(pedirDevices({ timeoutMs: 30 }), (erro) => erro.name === 'TimeoutError');
+    }
+    for (const id of tardias) {
+      agente.ws.send(JSON.stringify({ type: 'response', id, status: 200, headers: {}, body: 'A'.repeat(64 * 1024) }));
+    }
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    assert.equal(agentHub.isConnected(alfa), true, 'o agente que só demorou foi tratado como abusivo');
+  });
+
+  it('hello repetido conta como abuso (cada um viraria uma gravação no banco)', async () => {
+    await modo(alfa, 'agent');
+    const agente = await ligarAgente(await gerarChave(alfa));
+    for (let i = 0; i < 40; i += 1) agente.ws.send(JSON.stringify({ type: 'hello', version: '9.9.9' }));
+    assert.equal(await agente.fechado, 1008);
+  });
+});
+
+describe('o limitador de falhas do upgrade', () => {
+  afterEach(() => agentHub.forgetFailures());
+
+  it('conta IPv6 pelo /64, como o resto do painel', () => {
+    for (let i = 0; i < 20; i += 1) agentHub.registrarFalha(`2001:db8:0:1::${i.toString(16)}`);
+    assert.equal(agentHub.bloqueado('2001:db8:0:1:ffff::9'), true);
+    assert.equal(agentHub.bloqueado('2001:db8:0:2::1'), false);
+  });
+
+  it('o mapa não passa do teto, mesmo com tudo ainda dentro da janela', () => {
+    for (let i = 0; i < 12_000; i += 1) agentHub.registrarFalha(`10.${(i >> 16) & 255}.${(i >> 8) & 255}.${i & 255}`);
+    assert.ok(agentHub.falhas.size <= 10_000, `o mapa chegou a ${agentHub.falhas.size}`);
+  });
+});
+
 describe('o pedido pelo agente é o pedido direto', () => {
   it('listar equipamentos: o GenieACS recebe o mesmo caminho, a mesma busca e a mesma credencial', async () => {
     // A primeira listagem do provedor ainda descobre onde o modelo publica a
