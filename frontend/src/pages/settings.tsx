@@ -855,9 +855,10 @@ export default function Settings() {
     }
   }
 
-  const [usernameForm, setUsernameForm] = useState<{ currentUsername: string; newUsername: string }>({
+  const [usernameForm, setUsernameForm] = useState<{ currentUsername: string; newUsername: string; currentPassword: string }>({
     currentUsername: '',
-    newUsername: ''
+    newUsername: '',
+    currentPassword: ''
   })
   const [passwordForm, setPasswordForm] = useState<{ currentPassword: string; newPassword: string; confirmNewPassword: string }>({
     currentPassword: '',
@@ -901,10 +902,10 @@ export default function Settings() {
   }
 
   const submitChangeUsername = async () => {
-    const res = await authAPI.changeUsername(usernameForm.currentUsername, usernameForm.newUsername)
+    const res = await authAPI.changeUsername(usernameForm.currentUsername, usernameForm.newUsername, usernameForm.currentPassword)
     if (res.success) {
       toast.success(res.message || t('settings.security.usernameUpdated'))
-      setUsernameForm({ currentUsername: '', newUsername: '' })
+      setUsernameForm({ currentUsername: '', newUsername: '', currentPassword: '' })
     } else {
       toast.error(res.message || t('settings.security.usernameFailed'))
     }
@@ -3501,6 +3502,20 @@ export default function Settings() {
                       onChange={(e) => setUsernameForm(f => ({ ...f, newUsername: e.target.value }))}
                       className="modern-input w-full"
                       placeholder={t('settings.security.newUsername').toLowerCase()}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium mb-1" htmlFor="username-current-password">
+                      {t('settings.security.currentPassword')}
+                    </label>
+                    <input
+                      id="username-current-password"
+                      type="password"
+                      autoComplete="current-password"
+                      value={usernameForm.currentPassword}
+                      onChange={(e) => setUsernameForm(f => ({ ...f, currentPassword: e.target.value }))}
+                      className="modern-input w-full"
+                      placeholder={t('settings.security.currentPassword').toLowerCase()}
                     />
                   </div>
                 </div>

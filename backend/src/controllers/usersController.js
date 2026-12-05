@@ -10,7 +10,7 @@ import PlatformAdmin from '../models/PlatformAdmin.js';
 import OperatorProfile, { summary as profileSummary } from '../models/OperatorProfile.js';
 import { validateProfileInput, parseAvatarDataUrl, isValidCpf, onlyDigits } from '../utils/operatorProfileValidation.js';
 import MfaService from '../services/mfaService.js';
-import { createResponse, createErrorResponse, isValidEmail } from '../utils/helpers.js';
+import { createResponse, createErrorResponse, isValidEmail, usernameProblem, usernameLengthProblem } from '../utils/helpers.js';
 import { newPasswordProblem } from '../utils/passwordPolicy.js';
 import { ROLES, normalizeRole, roleHas } from '../config/permissions.js';
 
@@ -162,10 +162,9 @@ class UsersController {
         );
       }
 
-      if (username.length < 3 || username.length > 64) {
-        return res.status(400).json(
-          createErrorResponse(req.t('auth.usernameLength'))
-        );
+      const nomeRuim = usernameProblem(username);
+      if (nomeRuim) {
+        return res.status(400).json(createErrorResponse(req.t(nomeRuim)));
       }
       // A regra da senha nova (ver `utils/passwordPolicy.js`).
       const senhaRuim = newPasswordProblem(password, { username, email });
@@ -343,8 +342,13 @@ class UsersController {
         if (id === req.user.userId) return { status: 400, key: 'users.loginSelf', code: 'login_self' };
         if (daPlataforma) return { status: 409, key: 'users.loginPlatform', code: 'login_platform' };
         if (vinculos.length > 1) return { status: 409, key: 'users.loginElsewhere', code: 'login_elsewhere' };
-        if (nextUsername !== undefined && (nextUsername.length < 3 || nextUsername.length > 64)) {
-          return { status: 400, key: 'auth.usernameLength' };
+        // Só o valor NOVO: o nome que a pessoa já tem (com `@`, de antes desta
+        // regra) não é recusado quando o PATCH o repete.
+        const nomeRuim = nextUsername !== undefined && nextUsername !== user.username
+          ? usernameProblem(nextUsername)
+          : (nextUsername !== undefined ? usernameLengthProblem(nextUsername) : null);
+        if (nomeRuim) {
+          return { status: 400, key: nomeRuim };
         }
         if (nextEmail !== undefined && (!nextEmail || !isValidEmail(nextEmail))) {
           return { status: 400, key: 'auth.emailInvalid' };

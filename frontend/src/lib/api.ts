@@ -1057,8 +1057,8 @@ export const authAPI = {
   changePassword: (currentPassword: string, newPassword: string) =>
     apiClient.post('/auth/change-password', { currentPassword, newPassword }),
 
-  changeUsername: (currentUsername: string, newUsername: string) =>
-    apiClient.post('/auth/change-username', { currentUsername, newUsername }),
+  changeUsername: (currentUsername: string, newUsername: string, currentPassword: string) =>
+    apiClient.post('/auth/change-username', { currentUsername, newUsername, currentPassword }),
 
   /**
    * O e-mail de login da própria pessoa.

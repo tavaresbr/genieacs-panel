@@ -84,3 +84,36 @@ export function usernameLengthProblem(username, key = 'auth.usernameLength') {
   if (text.length < USERNAME_MIN_LENGTH || text.length > USERNAME_MAX_LENGTH) return key;
   return null;
 }
+
+/**
+ * O nome de usuário que pode ser GRAVADO, como chave do catálogo — ou null.
+ *
+ * Tamanho e mais uma regra: sem `@`. Nome e e-mail vivem no mesmo espaço de
+ * nomes (`User.loginConflict`), então um nome com `@` pode ser o endereço de
+ * outra pessoa ainda sem conta — e quem se renomeia para ele o declara
+ * "tomado" no deploy inteiro. Só vale para valor NOVO: quem já tem `@` no nome
+ * continua entrando (o login não passa por aqui) e não é obrigado a trocar.
+ */
+export function usernameProblem(username, lengthKey = 'auth.usernameLength') {
+  const comprimento = usernameLengthProblem(username, lengthKey);
+  if (comprimento) return comprimento;
+  if (String(username).includes('@')) return 'auth.signupUsernameAt';
+  return null;
+}
+
+/**
+ * O nome do provedor no cadastro público, que é texto de um anônimo e acaba
+ * em e-mail para a equipe, no console e na tela de cobrança. Letras de
+ * qualquer alfabeto, dígitos, espaço e `. , & ' ’ - ( ) /` (para "Ltda.",
+ * "S/A", "D'Ávila"). Nada que forme um endereço (`://`, `www.`, `nome.tld`),
+ * quebra de linha ou caractere de controle. Devolve a chave do catálogo.
+ */
+export function providerNameProblem(name) {
+  const text = String(name ?? '');
+  if (!/^[\p{L}\p{M}\p{N} .,&'’\-()/]+$/u.test(text)) return 'auth.signupProviderNameInvalid';
+  if (text.includes('://') || /www\./i.test(text)) return 'auth.signupProviderNameInvalid';
+  // `golpe.com`, `promo.xyz/abc`: dois ou mais caracteres, ponto, duas ou mais
+  // letras. "S.A." e "Ltda." (ponto no fim) passam.
+  if (/[\p{L}\p{N}-]{2,}\.\p{L}{2,}/u.test(text)) return 'auth.signupProviderNameInvalid';
+  return null;
+}

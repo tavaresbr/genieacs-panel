@@ -12,7 +12,7 @@ import { CONSOLE_AUDIENCE, PANEL_AUDIENCE, decodeOwnSessionToken, generateConsol
 import RefreshToken, { describeUserAgent } from '../models/RefreshToken.js';
 import { clearRefreshCookie, readRefreshCookie, setRefreshCookie } from '../middleware/sessionCookie.js';
 import { openConsoleSession, openPanelSession } from '../services/panelSessionService.js';
-import { createResponse, createErrorResponse, isValidEmail, usernameLengthProblem } from '../utils/helpers.js';
+import { createResponse, createErrorResponse, isValidEmail, usernameLengthProblem, usernameProblem, providerNameProblem } from '../utils/helpers.js';
 import { segredosIguais } from '../utils/wa/waWebhookAuth.js';
 import Tenant from '../models/Tenant.js';
 import PlatformAudit from '../models/PlatformAudit.js';
@@ -365,6 +365,12 @@ async function lerCorpoDoCadastro(req) {
     if (name.length < 1 || name.length > SIGNUP_NAME_MAX) {
       throw new RespostaDoCadastro((req, res) => res.status(400).json(createErrorResponse(req.t('auth.signupInvalid'))));
     }
+    // O nome é texto de um anônimo: sem URL, sem quebra de linha (ver
+    // `providerNameProblem`).
+    const nomeDoProvedorRuim = providerNameProblem(name);
+    if (nomeDoProvedorRuim) {
+      throw new RespostaDoCadastro((req, res) => res.status(400).json(createErrorResponse(req.t(nomeDoProvedorRuim))));
+    }
     const nomeRuim = usernameLengthProblem(username, 'auth.signupInvalid');
     if (nomeRuim) {
       throw new RespostaDoCadastro((req, res) => res.status(400).json(createErrorResponse(req.t(nomeRuim))));
@@ -400,7 +406,13 @@ async function lerCorpoDoCadastro(req) {
     }
     const fiscal = {};
     if (taxId) fiscal.billing_tax_id = taxId;
-    if (phone) fiscal.billing_phone = phone;
+    if (phone) {
+      fiscal.billing_phone = phone;
+      // O WhatsApp de boas-vindas só sai depois da prova do e-mail do dono
+      // (`confirmEmailVerification`): até lá o número é só o que um anônimo
+      // digitou, e a mensagem sairia do número oficial da plataforma.
+      fiscal.signup_welcome_phone = phone;
+    }
     if (taxId) {
       const legalName = String(body.legalName ?? '').trim().slice(0, 160);
       if (legalName) fiscal.billing_legal_name = legalName;
@@ -570,17 +582,9 @@ class AuthController {
       // (`PUBLIC_BASE_URL`), onde ele entra com o login que acabou de criar.
       const panelUrl = panelUrlFor(tenant);
 
-      // Boas-vindas pelo WhatsApp da plataforma, e o aviso para a equipe.
-      // Fora do caminho da resposta: nenhum dos dois pode atrasar nem
-      // derrubar o cadastro.
-      if (phone) {
-        PlatformNotifyService.sendWhatsapp(phone, translate(DEFAULT_LOCALE, 'auth.signupWelcomeWhatsapp', {
-          provider: tenant.name,
-          product: PRODUCT_NAME,
-          link: panelUrl || '',
-          username
-        })).catch(() => {});
-      }
+      // O aviso para a equipe, fora do caminho da resposta: não pode atrasar
+      // nem derrubar o cadastro. A boas-vindas pelo WhatsApp da plataforma NÃO
+      // sai aqui — só depois da prova do e-mail (`confirmEmailVerification`).
       PlatformNotifyService.notifyTeam({
         subject: translate(DEFAULT_LOCALE, 'auth.signupTeamSubject', { provider: tenant.name }),
         text: translate(DEFAULT_LOCALE, 'auth.signupTeamBody', {
@@ -1158,10 +1162,9 @@ class AuthController {
       }
 
       const normalizedUsername = String(username).trim();
-      if (normalizedUsername.length < 3 || normalizedUsername.length > 64) {
-        return res.status(400).json(
-          createErrorResponse(req.t('auth.usernameLength'))
-        );
+      const nomeRuim = usernameProblem(normalizedUsername);
+      if (nomeRuim) {
+        return res.status(400).json(createErrorResponse(req.t(nomeRuim)));
       }
 
       // Conta NOVA nasce com e-mail, sem exceção — e a primeira de todas menos
@@ -1737,19 +1740,18 @@ class AuthController {
   static async changeUsername(req, res) {
     try {
       const userId = req.user.userId;
-      const { currentUsername, newUsername } = req.body;
+      const { currentUsername, newUsername, currentPassword } = req.body ?? {};
       
-      if (!currentUsername || !newUsername) {
+      if (!currentUsername || !newUsername || !currentPassword) {
         return res.status(400).json(
           createErrorResponse(req.t('auth.usernameChangeRequired'))
         );
       }
 
       const normalizedUsername = String(newUsername).trim();
-      if (normalizedUsername.length < 3 || normalizedUsername.length > 64) {
-        return res.status(400).json(
-          createErrorResponse(req.t('auth.newUsernameLength'))
-        );
+      const nomeRuim = usernameProblem(normalizedUsername, 'auth.newUsernameLength');
+      if (nomeRuim) {
+        return res.status(400).json(createErrorResponse(req.t(nomeRuim)));
       }
       
       const user = await User.findById(userId);
@@ -1765,6 +1767,19 @@ class AuthController {
           createErrorResponse(req.t('auth.currentUsernameIncorrect'))
         );
       }
+
+      // O nome é por onde se entra: trocá-lo sem provar a senha entregaria a
+      // quem alcançasse uma sessão aberta o identificador da conta. A mesma
+      // trava da troca de senha e de e-mail — é a mesma senha sendo adivinhada.
+      const tentativa = await AccountLockout.attempt(AccountLockout.forUser(user.id));
+      if (!tentativa.allowed) {
+        return AccountLockout.refuse(req, res, tentativa, currentPassword, { user, via: 'change_username' });
+      }
+      if (!await bcrypt.compare(String(currentPassword), user.password)) {
+        await AccountLockout.failed(req, tentativa, { user, via: 'change_username' });
+        return res.status(401).json(createErrorResponse(req.t('auth.currentPasswordIncorrect')));
+      }
+      await AccountLockout.clear(tentativa.subject);
       
       // Contra o espaço de nomes INTEIRO, e não só contra os nomes de usuário.
       //
@@ -2192,6 +2207,18 @@ class AuthController {
         detail: { email: ticket.email },
         ip: req.ip ?? null
       }));
+
+      // A boas-vindas do cadastro público, agora que o dono provou o e-mail:
+      // melhor esforço, fora do caminho da resposta, uma vez só (a marca é
+      // consumida) e com texto fixo — nada que o anônimo escreveu vai nela.
+      Tenant.claimSignupWelcomePhone(Number(ticket.tenant_id)).then(async (phone) => {
+        if (!phone) return;
+        const tenant = await Tenant.findById(Number(ticket.tenant_id));
+        await PlatformNotifyService.sendWhatsapp(phone, translate(DEFAULT_LOCALE, 'auth.signupWelcomeWhatsapp', {
+          product: PRODUCT_NAME,
+          link: panelUrlFor(tenant) || ''
+        }));
+      }).catch(() => {});
 
       return res.json(createResponse(req.t('auth.emailVerified'), { email: ticket.email }));
     } catch (error) {
