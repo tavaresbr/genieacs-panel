@@ -44,6 +44,7 @@ import https from 'node:https';
 import net from 'node:net';
 
 import { blockedAddressReason, isCustomerPrivateAddress } from './blockedRanges.js';
+import { tunnelAddressRefusal } from './tunnelPolicy.js';
 
 /** Tag on the error a body over the ceiling raises, so a caller can tell it apart. */
 export const RESPONSE_TOO_LARGE = 'EGRESS_RESPONSE_TOO_LARGE';
@@ -197,12 +198,21 @@ export class PinnedTransport {
    * matches on one of them.
    */
   static async vetTarget(hostname, {
-    lookup, signal, allowPrivateAddresses = false, allowPrivateRanges = false, refuse
+    lookup, signal, allowPrivateAddresses = false, allowPrivateRanges = false, allowedCidrs = null, refuse
   } = {}) {
     const host = bareHostname(hostname);
     const addresses = await this.addressesFor(host, lookup, signal);
     if (allowPrivateAddresses) return addresses;
     for (const { address } of addresses) {
+      // No túnel, além do que o modo libera: o próprio servidor e a lista de
+      // redes da plataforma (`tunnelPolicy.js`), sobre o endereço resolvido.
+      const tunnelReason = allowPrivateRanges ? tunnelAddressRefusal(address, allowedCidrs) : null;
+      if (tunnelReason) {
+        throw refuse(
+          `${host} resolves to ${address}, which is ${tunnelReason} and cannot be reached from here`,
+          { hostname: host, address, reason: tunnelReason }
+        );
+      }
       const reason = blockedAddressReason(address);
       // `allowPrivateRanges` é o modo túnel: só a rede privada de cliente passa
       // (`isCustomerPrivateAddress`); loopback e metadados continuam fora.

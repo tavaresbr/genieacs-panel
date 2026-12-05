@@ -82,6 +82,28 @@ async function authConfigWithManaged(config) {
 }
 
 /**
+ * Na SaaS, o provedor com ACS próprio em modo túnel não grava um endereço que
+ * o túnel não alcançaria: o do próprio servidor, a ponte de contêineres e, com
+ * `GENIEACS_TUNNEL_ALLOWED_CIDRS` definida, nada fora da lista da plataforma.
+ * É a mesma checagem da requisição (`resolveTarget`), feita já na gravação para
+ * o provedor ver o erro na tela. Nome que não resolve passa: a requisição
+ * falha sozinha e o DNS pode subir depois; o que importa é que, resolvendo
+ * para fora, ele é recusado AGORA e de novo a cada requisição.
+ */
+async function refusesTunnelOrigin(req, res, key, value) {
+  if (String(key) !== 'genieAcsUrl' || !(await platformManagesCurrentTenant())) return null;
+  const connector = await connectorFor();
+  if (connector.mode !== 'tunnel') return null;
+  try {
+    await GenieAcsEgress.resolveTarget(String(value), connector.egressOptions());
+  } catch (error) {
+    if (error?.code !== EGRESS_REFUSED) return null;
+    return res.status(400).json(createErrorResponse(req.t('settings.urlEgressRefused'), error.message));
+  }
+  return null;
+}
+
+/**
  * Na SaaS, o provedor com ACS próprio não grava o endereço do ACS de outro
  * provedor — ver `genieAcsOriginTakenByAnotherTenant`. 409 com código próprio,
  * que a tela traduz. Na self-hosted o dono da instalação é um só.
@@ -526,7 +548,8 @@ class SettingsController {
       if (validated.errorKey) {
         return res.status(400).json(createErrorResponse(req.t(validated.errorKey)));
       }
-      const recusada = await refusesTakenOrigin(req, res, key, validated.value);
+      const recusada = await refusesTakenOrigin(req, res, key, validated.value)
+        || await refusesTunnelOrigin(req, res, key, validated.value);
       if (recusada) return recusada;
 
       const teto = await auditRetentionAboveCap(String(key), validated.value);
@@ -565,7 +588,8 @@ class SettingsController {
       if (validated.errorKey) {
         return res.status(400).json(createErrorResponse(req.t(validated.errorKey)));
       }
-      const recusada = await refusesTakenOrigin(req, res, key, validated.value);
+      const recusada = await refusesTakenOrigin(req, res, key, validated.value)
+        || await refusesTunnelOrigin(req, res, key, validated.value);
       if (recusada) return recusada;
 
       const teto = await auditRetentionAboveCap(String(key), validated.value);
