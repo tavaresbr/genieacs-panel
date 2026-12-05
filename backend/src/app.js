@@ -137,6 +137,18 @@ const helmetOptions = {
     directives: {
       // Vite emits external hashed modules, so inline scripts remain blocked.
       scriptSrc: ["'self'"],
+      // Folhas de estilo e fontes só da própria origem (SEC-07, docs/seguranca-auditoria.md
+      // §4.1): o Vite emite o CSS como arquivo, o Leaflet vem empacotado e as
+      // páginas estáticas de `frontend/public` usam `.css` externo, então nada
+      // legítimo depende de `<style>` inline nem de `https:`. O `'unsafe-inline'`
+      // que sobra é só de ATRIBUTO: os marcadores e dicas do Leaflet são HTML
+      // montado como texto com `style="…"` (o `style={{}}` do React é CSSOM e
+      // não passa por aqui). Um `<style>` injetado em tempo de execução, ou uma
+      // folha de outro host, deixa de carregar.
+      styleSrc: ["'self'"],
+      styleSrcElem: ["'self'"],
+      styleSrcAttr: ["'unsafe-inline'"],
+      fontSrc: ["'self'", 'data:'],
       // The built-in server defaults to HTTP; upgrading relative assets would
       // make browsers request HTTPS from a port that has no TLS listener.
       // Opt-in for deployments behind a TLS proxy: CSP_UPGRADE_INSECURE_REQUESTS=true.
@@ -734,6 +746,12 @@ app.get(['/whatsapp-signup.html', '/messenger-connect.html'], helmet.contentSecu
   directives: {
     ...CSP_DIRECTIVES,
     scriptSrc: ["'self'", 'https://connect.facebook.net'],
+    // O SDK do Facebook injeta um `<style data-fbcssmodules>` em tempo de
+    // execução (`.fb_hidden`, `.fb_reset`, ...), e o conteúdo muda a cada versão
+    // dele, então nem hash serve. Barrado, o contêiner escondido do SDK aparece
+    // na página. Só nestas duas rotas, que já confiam no script dele, o elemento
+    // `<style>` inline é aceito; o resto do painel segue em `'self'`.
+    styleSrcElem: ["'self'", "'unsafe-inline'"],
     // O `xd_arbiter` do SDK e o status de login; `web.` é o host que a Meta
     // usa em parte do Brasil.
     frameSrc: ['https://www.facebook.com', 'https://web.facebook.com', 'https://staticxx.facebook.com'],

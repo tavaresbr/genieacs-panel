@@ -95,6 +95,19 @@ describe('a página do Embedded Signup da Meta', () => {
     assert.equal(response.headers.get('cache-control'), 'no-cache');
   });
 
+  it('style-src: só a própria origem; o `<style>` inline do SDK do Facebook entra nesta rota e só nela (SEC-07)', async () => {
+    const { response } = await call(`${panelUrl}/whatsapp-signup.html`);
+    const csp = response.headers.get('content-security-policy');
+    assert.match(csp, /style-src 'self';/);
+    assert.match(csp, /style-src-elem 'self' 'unsafe-inline';/);
+    assert.match(csp, /style-src-attr 'unsafe-inline'/);
+    assert.match(csp, /font-src 'self' data:/);
+    assert.doesNotMatch(csp, /style-src[^;]*https:/);
+
+    const resto = (await call(`${panelUrl}/login`)).response.headers.get('content-security-policy');
+    assert.match(resto, /style-src-elem 'self';/, 'o resto do painel segue sem <style> inline');
+  });
+
   it('o resto do painel continua sem o Facebook', async () => {
     const { response } = await call(`${panelUrl}/login`);
     const csp = response.headers.get('content-security-policy');

@@ -56,7 +56,7 @@ Os status possíveis são:
 | SEC-04 | Média | Webhook SGP | `backend/src/services/sgpService.js:854` | A proteção contra repetição (carimbo de tempo assinado e recente) vinha desligada por padrão. A deduplicação (`sgpEventService.ingestWebhook`, pelo id do evento ou pelo hash do corpo) só vale enquanto a linha do evento existe. Depois da poda por `eventRetentionDays`, uma entrega capturada pode ser reenviada e reprocessada (desbloqueio, baixa). | **corrigido para integrações novas**: veja o detalhe abaixo da tabela. |
 | SEC-05 | Média | CORS | `backend/src/app.js:98`, `backend/src/config/runtimeEnv.js` | Com `CORS_ORIGINS=*`, `isAllowedOrigin` deixa de checar a origem. Em produção, qualquer site aberto no navegador de um operador poderia chamar a API. | **corrigido**: em produção (`APP_ENV` ou `NODE_ENV=production`), o processo recusa subir com `*` e mostra uma mensagem clara. Em desenvolvimento nada muda. |
 | SEC-06 | Baixa | CORS | `backend/src/app.js:162` | `isAllowedOrigin` aceita a origem cujo host é igual ao `Host` da requisição. É necessário para o modelo multi-provedor (subdomínio por ISP). Atrás de um proxy que reescreve o `Host`, a confiança passa a ser a do proxy. | **aceito**: documentado em `docs/saas-multi-tenant-plan.md`. A proteção real das rotas autenticadas é o `Authorization: Bearer`, que um site de fora não tem. |
-| SEC-07 | Baixa | CSP | `backend/src/app.js:109` | `style-src` é o padrão do helmet (`'self' https: 'unsafe-inline'`). | **proposto**: veja a seção 4.1. Não dá para remover agora sem quebrar o mapa. |
+| SEC-07 | Baixa | CSP | `backend/src/app.js` | `style-src` era o padrão do helmet (`'self' https: 'unsafe-inline'`). | **corrigido**: `style-src 'self'`, `style-src-elem 'self'`, `style-src-attr 'unsafe-inline'` (só o atributo, para os marcadores do Leaflet) e `font-src 'self' data:`. Veja a seção 4.1. |
 | SEC-08 | Baixa | CSP | `backend/src/app.js:116` | `upgrade-insecure-requests` estava sempre desligado, porque o servidor embutido fala HTTP. | **corrigido (opt-in)**: `CSP_UPGRADE_INSECURE_REQUESTS=true` liga a diretiva para deploys atrás de proxy TLS. O padrão continua desligado para não deixar em branco o painel acessado por `http://IP:porta`. |
 | SEC-09 | Média | Logs | `backend/src/utils/logger.js:141`, `:220` | A redação de log era parcial: só a query e o segmento do recibo. Um `console.error('…', err)` com um erro do axios imprimia `config.headers.Authorization`, o corpo enviado (`password`, `apikey`) e `response.data`. | **corrigido**: veja o detalhe abaixo da tabela. |
 | SEC-10 | Baixa | CI | `.github/workflows/security.yml` | Não havia SAST nem varredura de segredos no CI. | **corrigido**: veja o detalhe abaixo da tabela. |
@@ -105,21 +105,22 @@ As duas actions estão fixadas por SHA. Os jobs são **não bloqueantes** (`cont
 
 ## 4. Detalhes das correções e decisões
 
-### 4.1 CSP: por que o `style-src` continua com `'unsafe-inline'`
+### 4.1 CSP: `style-src` sem `https:` e sem `'unsafe-inline'` para elementos
 
-Os `style={…}` do React **não** dependem de `'unsafe-inline'`: o React aplica o estilo pelo CSSOM (`element.style`), e a CSP não bloqueia isso. O que depende são os **atributos `style="…"` em HTML montado como texto**:
+**Estado atual (SEC-07 corrigido):** `style-src 'self'`, `style-src-elem 'self'`, `style-src-attr 'unsafe-inline'` e `font-src 'self' data:`. Nenhuma folha de estilo ou fonte de outro host é aceita, e um `<style>` injetado ou embutido não aplica.
 
-- os marcadores do mapa (`L.divIcon({ html })`) em `frontend/src/pages/network-map.tsx:768` e `frontend/src/components/location-picker.tsx:17`;
-- as dicas `bindTooltip` com `<strong style=…>`;
-- o `<style>` embutido de `frontend/public/whatsapp-signup.html`.
+O que ainda depende de `'unsafe-inline'`, e por isso `style-src-attr` o mantém: os **atributos `style="…"` em HTML montado como texto** — os marcadores do mapa (`L.divIcon({ html })`) em `frontend/src/pages/network-map.tsx` e `frontend/src/components/location-picker.tsx`, e as dicas `bindTooltip` com `<strong style=…>`. Os `style={…}` do React **não** dependem dele: o React aplica o estilo pelo CSSOM (`element.style`), que a CSP não bloqueia, assim como o próprio Leaflet. Um atributo inline não executa script nem carrega recurso externo; o risco que `style-src-elem` fecha (folha de estilo injetada ou de terceiros) está fechado.
 
-Sem `'unsafe-inline'` (ou `style-src-attr 'unsafe-inline'`), os marcadores do mapa somem. Por isso a diretiva ficou como estava.
+O que foi feito:
+1. O `<style>` embutido das páginas estáticas de `frontend/public` virou `.css` externo: `whatsapp-signup.css`, `messenger-connect.css`, `legal-page.css` (termos, privacidade e exclusão de dados, que tinham o mesmo CSS) e `offline.css` (que o service worker guarda junto da página offline).
+2. Conferido que nada carrega estilo ou fonte de terceiros: não há `fonts.googleapis`, unpkg, CDN nem `@import` de URL no frontend, o CSS do Leaflet é importado (`leaflet/dist/leaflet.css`) e entra no bundle, e as dependências de runtime são só React, React Router e Leaflet, nenhuma injeta `<style>` em tempo de execução.
+3. Teste de CSP em `backend/test/csp-style-src.test.js` e `backend/test/frontend-serving.test.js`, e e2e em `frontend/e2e/csp-styles.spec.ts` (páginas estáticas com o CSS aplicado e o mapa sem violação).
 
-Caminho para remover depois:
-1. Trocar os estilos inline dos marcadores por classes CSS. As cores dinâmicas viram variáveis CSS aplicadas pelo CSSOM depois que o Leaflet cria o elemento (`marker.getElement().style.setProperty('--cor', …)`), ou classes por estado.
-2. Mover o `<style>` de `whatsapp-signup.html` para um `.css` externo.
-3. Trocar o `style-src` por `'self'` (e tirar o `https:`, que hoje aceita folha de estilo de qualquer host HTTPS). Para o caso de escapar algum ponto, manter por um ciclo `style-src-attr 'unsafe-inline'` separado de `style-src-elem 'self'`.
-4. Conferir no e2e (`npm run e2e`) o mapa, o seletor de localização e a página do Embedded Signup.
+Exceção dentro da CSP do painel: as duas páginas que carregam o SDK do Facebook (`/whatsapp-signup.html` e `/messenger-connect.html`, com CSP própria em `app.js`) aceitam `style-src-elem 'unsafe-inline'`. O SDK injeta em tempo de execução um `<style data-fbcssmodules>` (`.fb_hidden`, `.fb_reset`, ...) cujo conteúdo muda a cada versão dele, então hash não serve, e sem o estilo o contêiner escondido do SDK aparece na página. Essas rotas já confiam no script do Facebook; o resto do painel, não. É a única biblioteca que injeta `<style>` (o frontend só tem React, React Router e Leaflet).
+
+Exceções que **não** passam pela CSP do painel e continuam com a CSP própria: o recibo público (`RECEIPT_CSP` em `chargeReceiptService.js`, `style-src 'unsafe-inline'`, num iframe sem scripts) e o anexo do Messenger (`default-src 'none'; sandbox`).
+
+Para tirar também o `style-src-attr 'unsafe-inline'` (opcional): trocar os estilos inline dos marcadores por classes CSS, com as cores dinâmicas como variáveis CSS aplicadas pelo CSSOM depois que o Leaflet cria o elemento (`marker.getElement().style.setProperty('--cor', …)`).
 
 ### 4.2 Proteção contra repetição do SGP: como ligar nas integrações antigas
 
@@ -224,7 +225,7 @@ Prova em `backend/test/push-notifications.test.js`.
 
 1. **Tokens em cookie httpOnly com rotação** (seção 5, SEC-12 e SEC-13).
 2. **Tornar bloqueantes o gitleaks e o CodeQL** depois da triagem do primeiro lote (SEC-10). Se houver falsos positivos em fixtures de teste, criar um `.gitleaks.toml` com uma allowlist restrita a `backend/test/`.
-3. **Tirar o `'unsafe-inline'` do `style-src`** pelo caminho da seção 4.1 (SEC-07).
+3. ~~Tirar o `'unsafe-inline'` do `style-src`~~ feito para elementos (SEC-07, seção 4.1); resta só o atributo `style=""` dos marcadores do mapa.
 4. **`npm audit` no CI**, não bloqueante no início (SEC-25).
 5. **Tirar a versão do `/api/health`**, a cargo da seção C (SEC-14).
 6. **Ligar `CSP_UPGRADE_INSECURE_REQUESTS=true`** no SaaS e em todo deploy atrás de TLS (SEC-08), e incluir a variável no `deploy/saas.env.example` na próxima revisão de deploy.
