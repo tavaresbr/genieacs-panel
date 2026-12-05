@@ -109,6 +109,8 @@ before(async () => {
   process.env.META_APP_ID = '2151827142378177';
   process.env.META_APP_SECRET = APP_SECRET;
   process.env.META_WA_CONFIG_ID = '1477066904263675';
+  // O painel "de verdade" desta instalação: o `start` só aceita retorno para ele.
+  process.env.PUBLIC_BASE_URL = ORIGIN;
   ({ panelUrl } = await startTestServers());
   const v2 = await startStub();
   evoServer = v2.server;
@@ -146,6 +148,7 @@ after(async () => {
   delete process.env.META_APP_ID;
   delete process.env.META_APP_SECRET;
   delete process.env.META_WA_CONFIG_ID;
+  delete process.env.PUBLIC_BASE_URL;
   await new Promise((resolve) => evoServer.close(resolve));
   await stopTestServers();
 });
@@ -207,6 +210,38 @@ describe('start', () => {
     }
   });
 
+  it('recusa https que não é o painel deste provedor (o code iria para o site do atacante)', async () => {
+    const antes = (await getDb()('app_state').where('key', 'like', 'wa_signup:%')).length;
+    for (const returnOrigin of ['https://attacker.example', 'https://painel.provedor.test.attacker.example', 'https://evil-painel.provedor.test']) {
+      const { status, body } = await post('/accounts/embedded-signup/start', { returnOrigin });
+      assert.equal(status, 400, returnOrigin);
+      assert.equal(body.code, 'signup_return_origin_invalid');
+    }
+    assert.equal((await getDb()('app_state').where('key', 'like', 'wa_signup:%')).length, antes, 'nenhum state emitido');
+  });
+
+  it('com o painel configurado, o Origin do pedido não amplia o que vale (o corpo e o Origin vêm do mesmo cliente)', async () => {
+    const { default: svc } = await import('../src/services/whatsappEmbeddedSignupService.js');
+    await assert.rejects(
+      asTenant(() => svc.start({
+        userId: null, returnOrigin: 'https://attacker.example', requestOrigin: 'https://attacker.example'
+      })),
+      { code: 'signup_return_origin_invalid' }
+    );
+  });
+
+  it('desenvolvimento em http://localhost vale quando é o Origin do próprio pedido', async () => {
+    const { default: svc } = await import('../src/services/whatsappEmbeddedSignupService.js');
+    const dev = await asTenant(() => svc.start({
+      userId: null, returnOrigin: 'http://localhost:4321', requestOrigin: 'http://localhost:4321'
+    }));
+    assert.equal(dev.returnOrigin, 'http://localhost:4321');
+    await assert.rejects(
+      asTenant(() => svc.start({ userId: null, returnOrigin: 'http://localhost:4321', requestOrigin: null })),
+      { code: 'signup_return_origin_invalid' }
+    );
+  });
+
   it('tem teto por usuário: o 13º pedido no minuto é recusado', async () => {
     let ultimo;
     for (let i = 0; i < 13; i += 1) ultimo = await post('/accounts/embedded-signup/start', { returnOrigin: ORIGIN });
@@ -219,6 +254,59 @@ describe('start', () => {
       method: 'POST', body: { returnOrigin: ORIGIN }
     });
     assert.equal(status, 401);
+  });
+});
+
+describe('verify — a página do popup confere o retorno antes de entregar o code', () => {
+  const verify = (q) => call(`${panelUrl}/api/whatsapp-signup/verify?${new URLSearchParams(q)}`);
+  const base = (d) => ({ state: d.state, return: d.returnOrigin, app: d.appId, config: d.configId });
+
+  it('responde sim para o trio emitido, sem sessão, e não consome o state', async () => {
+    const d = await iniciar();
+    const r = await verify(base(d));
+    assert.equal(r.status, 200);
+    assert.deepEqual(r.body, { ok: true });
+    assert.deepEqual((await verify(base(d))).body, { ok: true }, 'conferir não gasta');
+    assert.equal((await concluir({ state: d.state })).status, 201, 'a conclusão ainda consome');
+    assert.deepEqual((await verify(base(d))).body, { ok: false }, 'depois de concluído não vale mais');
+  });
+
+  it('responde não para outra origem, outro app/config, state inventado ou vencido', async () => {
+    const d = await iniciar();
+    const falsos = [
+      { ...base(d), return: 'https://attacker.example' },
+      { ...base(d), app: '999999999' },
+      { ...base(d), config: '999999999' },
+      { ...base(d), state: 'f'.repeat(64) },
+      { ...base(d), state: 'abc' },
+      { state: d.state }
+    ];
+    for (const q of falsos) {
+      const r = await verify(q);
+      assert.deepEqual(r.body, { ok: false }, JSON.stringify(q));
+    }
+    await getDb()('app_state').where('key', 'like', 'wa_signup:%').update({
+      value: JSON.stringify({ userId: null, origin: ORIGIN, appId: d.appId, configId: d.configId, expiresAt: Date.now() - 1000 })
+    });
+    assert.deepEqual((await verify(base(d))).body, { ok: false });
+  });
+});
+
+describe('complete — o Origin do pedido', () => {
+  it('Origin diferente da origem para a qual o state foi emitido é recusado', async () => {
+    const { default: svc } = await import('../src/services/whatsappEmbeddedSignupService.js');
+    const { state } = await iniciar();
+    await assert.rejects(
+      asTenant(() => svc.consumeState(state, null, 'https://attacker.example')),
+      { code: 'signup_state_invalid' }
+    );
+  });
+
+  it('o mesmo Origin passa', async () => {
+    const { default: svc } = await import('../src/services/whatsappEmbeddedSignupService.js');
+    const { state } = await iniciar();
+    const saved = await asTenant(() => svc.consumeState(state, null, ORIGIN));
+    assert.equal(saved.origin, ORIGIN);
   });
 });
 

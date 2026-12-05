@@ -69,6 +69,7 @@ import whatsappBillingRoutes from './routes/whatsappBilling.js';
 import whatsappSalesPlanRoutes from './routes/whatsappSalesPlans.js';
 import whatsappAiKnowledgeRoutes from './routes/whatsappAiKnowledge.js';
 import whatsappWebhookRoutes from './routes/whatsappWebhook.js';
+import whatsappSignupPublicRoutes from './routes/whatsappSignupPublic.js';
 import billingWebhookRoutes from './routes/billingWebhook.js';
 import { BILLING_WEBHOOK_PATH } from './config/billingWebhookPath.js';
 import asaasWebhookRoutes from './routes/asaasWebhook.js';
@@ -353,6 +354,8 @@ app.use(ASAAS_WEBHOOK_PATH, asaasWebhookRoutes);
 // campaign with attachments would otherwise spend a bucket sized for a human
 // clicking around; the route declares its own ceiling.
 app.use('/api/whatsapp-media', whatsappMediaRoutes);
+// A conferência pública da página do Embedded Signup (antes do `resolveTenant`: roda no ápice).
+app.use('/api/whatsapp-signup', whatsappSignupPublicRoutes);
 
 app.use('/api', apiLimiter);
 
