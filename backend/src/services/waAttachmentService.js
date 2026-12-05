@@ -11,6 +11,7 @@ import {
   MAX_ATTACHMENT_MB
 } from '../config/waAttachmentTypes.js';
 import { matchesDeclaredType } from '../utils/wa/sniffAttachment.js';
+import { heicWithinPixelLimit } from '../utils/wa/heicSize.js';
 
 /**
  * The file the OPERATOR sends, on its way in.
@@ -143,9 +144,21 @@ function trocarExtensao(nome, type) {
  * Qualquer falha — arquivo truncado, HEIC com a marca certa e o miolo errado —
  * vira a mesma recusa de conteúdo: o que o operador mandou não é o que disse.
  */
+// Só para os testes provarem que o guarda barra ANTES de decodificar.
+let convertOverride = null;
+export function setHeicConverterForTests(fn) {
+  convertOverride = typeof fn === 'function' ? fn : null;
+}
+
 async function converter(buffer, destino) {
   if (destino !== 'image/jpeg') throw new Error(`conversão não suportada: ${destino}`);
-  const { default: convert } = await import('heic-convert');
+  // Antes de decodificar: o `heic-convert` roda síncrono no processo do painel e
+  // seu custo é a área da imagem, não os bytes do arquivo (16 MB cabem em
+  // bilhões de pixels). O tamanho vem do `ispe` do contêiner; sem ele legível,
+  // ou acima do teto, nada é decodificado. Não vai para uma worker thread: o
+  // painel não tem esse mecanismo hoje, e o teto de pixels já limita o custo.
+  if (!heicWithinPixelLimit(buffer)) throw new Error('heic fora do limite de pixels ou sem tamanho legível');
+  const convert = convertOverride || (await import('heic-convert')).default;
   const saida = await convert({ buffer, format: 'JPEG', quality: 0.9 });
   return Buffer.from(saida);
 }
