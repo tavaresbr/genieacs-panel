@@ -12,6 +12,7 @@ import {
 const { default: Subscription } = await import('../src/models/Subscription.js');
 const { default: Plan } = await import('../src/models/Plan.js');
 const { default: SubscriptionService } = await import('../src/services/subscriptionService.js');
+const { affiliateLoginLimiter } = await import('../src/middleware/rateLimit.js');
 const { default: AffiliateService, addMonths, normalizeAffiliateCode, commissionCents } = await import('../src/services/affiliateService.js');
 const { default: AffiliatePayoutService, previousPeriod, periodEnd } = await import('../src/services/affiliatePayoutService.js');
 const { saveProfile, invalidatePlatformProfile } = await import('../src/services/platformProfileService.js');
@@ -830,6 +831,25 @@ describe('o portal do afiliado', () => {
     assert.equal((await noPortal('/overview', { cookie })).status, 200);
     await AffiliateService.update(af.id, { email: `trocado-${af.id}@afiliados.test` });
     assert.equal((await noPortal('/overview', { cookie })).status, 401);
+  });
+
+  it('sair encerra também o cookie que alguém tenha copiado', async () => {
+    // O balde do login do portal (vinte por quarto de hora) já vem quase cheio
+    // dos casos de antes; este caso entra três vezes e devolve o balde vazio.
+    await affiliateLoginLimiter.resetKey('127.0.0.1');
+    const af = await afiliado();
+    const cookie = await entrarComo(af, 'uma-senha-boa-78');
+    const copia = cookie; // o mesmo valor, em outro navegador
+    assert.equal((await noPortal('/overview', { cookie })).status, 200);
+    const saiu = await noPortal('/logout', { method: 'POST', cookie });
+    assert.equal(saiu.status, 200, JSON.stringify(saiu.body));
+    // Limpar o cookie do navegador de quem saiu não basta: a cópia não vale mais.
+    assert.equal((await noPortal('/overview', { cookie: copia })).status, 401);
+    // E entrar de novo emite uma sessão que vale.
+    const nova = await noPortal('/login', { method: 'POST', body: { email: af.email, password: 'uma-senha-boa-78' } });
+    assert.equal(nova.status, 200, JSON.stringify(nova.body));
+    assert.equal((await noPortal('/overview', { cookie: nova.response.headers.get('set-cookie').split(';')[0] })).status, 200);
+    await affiliateLoginLimiter.resetKey('127.0.0.1');
   });
 
   it('a sessão só vale assinada em HS256', async () => {

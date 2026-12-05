@@ -19,6 +19,7 @@ import Tenant from '../models/Tenant.js';
 import { currentTenantId } from '../config/tenantContext.js';
 import { readDateFormat } from '../utils/dateFormat.js';
 import AccountLockout from '../models/AccountLockout.js';
+import { ipKey } from '../middleware/rateLimit.js';
 import AuditLog from '../models/AuditLog.js';
 import { notifyWifiChanged } from '../services/portalWifiNoticeService.js';
 import PortalTwoFactorService from '../services/portalTwoFactorService.js';
@@ -121,8 +122,12 @@ class CustomerPortalController {
       // por endereço não segura quem distribui os palpites; este conta pelo alvo.
       // O sujeito é o mesmo para ID que existe e que não existe (anti-enumeração)
       // e leva o provedor, porque o mesmo ID pode existir em dois.
+      // Com o endereço do cliente: um endereço só trava a si mesmo, e a conta
+      // do cliente só trava com o triplo de palpites somando todos eles.
       const tentativa = await AccountLockout.attempt(
-        AccountLockout.forIdentifier(`portal:${currentTenantId()}:${customerId}`)
+        AccountLockout.forIdentifier(`portal:${currentTenantId()}:${customerId}`),
+        Date.now(),
+        { address: ipKey(req) }
       );
       if (!tentativa.allowed) {
         if (tentativa.justLocked) {

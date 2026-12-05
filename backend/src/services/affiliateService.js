@@ -182,6 +182,11 @@ const tabela = () => getDb()('affiliates');
 const bumpSessionVersion = () => getDb().raw('session_version + 1');
 
 class AffiliateService {
+  /** Encerra toda sessão aberta do portal deste afiliado (o "sair"). */
+  static async bumpSession(id) {
+    await tabela().where({ id: Number(id) }).update({ session_version: bumpSessionVersion() });
+  }
+
   static async findById(id, trx = null) {
     const numero = Number(id);
     if (!Number.isInteger(numero) || numero <= 0) return null;

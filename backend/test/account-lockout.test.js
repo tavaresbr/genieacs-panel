@@ -82,6 +82,15 @@ async function linha(subject) {
   return getDb()('account_lockouts').where({ subject }).first();
 }
 
+/**
+ * As linhas da conta E dos pares (conta, endereço): o login informa o endereço,
+ * então a trava de quem erra vive na linha do par, e a da conta só fecha com o
+ * triplo de palpites.
+ */
+const daConta = (subject) => getDb()('account_lockouts')
+  .where({ subject })
+  .orWhere('subject', 'like', `${subject}@%`);
+
 async function travasNaTrilha(userId) {
   return getDb()('audit_log')
     .where({ action: AuditLog.ACTIONS.USER_ACCOUNT_LOCKED, subject_id: String(userId) });
@@ -120,7 +129,8 @@ describe('a senha', () => {
     // Pelo e-mail é a mesma conta, e a mesma trava.
     assertTravada(await entrar(alvo.email, alvo.password));
 
-    const travada = await linha(AccountLockout.forUser(alvo.id));
+    // Todos os palpites vieram de um endereço só: quem fechou foi o par dele.
+    const travada = await daConta(AccountLockout.forUser(alvo.id)).whereNotNull('locked_until').first();
     assert.ok(Number(travada.locked_until) > Date.now());
   });
 
@@ -146,9 +156,7 @@ describe('a senha', () => {
     assertTravada(await entrar(alvo.username, alvo.password));
 
     // Em vez de esperar quinze minutos, o relógio da linha anda para trás.
-    await getDb()('account_lockouts')
-      .where({ subject: AccountLockout.forUser(alvo.id) })
-      .update({ locked_until: Date.now() - 1000 });
+    await daConta(AccountLockout.forUser(alvo.id)).update({ locked_until: Date.now() - 1000 });
 
     const { status, body } = await entrar(alvo.username, alvo.password);
     assert.equal(status, 200, JSON.stringify(body));
@@ -170,9 +178,7 @@ describe('a senha', () => {
   it('a janela vencida recomeça a contagem', async () => {
     const alvo = await pessoa();
     await errarSenha(alvo, LOCKOUT_MAX_ATTEMPTS - 1);
-    await getDb()('account_lockouts')
-      .where({ subject: AccountLockout.forUser(alvo.id) })
-      .update({ window_started_at: Date.now() - 16 * 60 * 1000 });
+    await daConta(AccountLockout.forUser(alvo.id)).update({ window_started_at: Date.now() - 16 * 60 * 1000 });
     // Nove erros velhos não somam aos de agora.
     await errarSenha(alvo, LOCKOUT_MAX_ATTEMPTS - 1);
     assert.equal((await entrar(alvo.username, alvo.password)).status, 200);
@@ -325,6 +331,50 @@ describe('ativar o 2FA', () => {
     assert.equal(body.code, 'mfa_invalid');
     assert.equal(await linha(AccountLockout.forUser(alvo.id)), undefined);
   });
+});
+
+describe('desligar o 2FA e trocar os códigos de recuperação', () => {
+  /**
+   * A senha pedida aqui é o mesmo oráculo da ativação: quem só tem a sessão
+   * confere palpites nela sem esbarrar em nada além do limitador do 2FA, que
+   * conta por pessoa. Tem que somar na mesma trava.
+   */
+  async function comDoisFatores() {
+    const alvo = await pessoa();
+    const token = (await entrar(alvo.username, alvo.password)).body.data.token;
+    const setup = await call(`${panelUrl}/api/auth/mfa/setup`, { method: 'POST', headers: authHeaders(token), body: {} });
+    const segredo = setup.body.data.secret;
+    const ligado = await call(`${panelUrl}/api/auth/mfa/enable`, {
+      method: 'POST', headers: authHeaders(token), body: { password: alvo.password, code: totpCode(segredo, totpStep()) }
+    });
+    assert.equal(ligado.status, 200, JSON.stringify(ligado.body));
+    return { alvo, token: ligado.body.data.token, segredo };
+  }
+
+  for (const [rota, via] of [['mfa/disable', 'mfa_disable'], ['mfa/recovery-codes', 'mfa_recovery']]) {
+    it(`${rota}: a senha errada conta na trava, e travada não passa nem com a certa`, async () => {
+      const { alvo, token, segredo } = await comDoisFatores();
+      const tentar = async (password) => {
+        await mfaLimiter.resetKey(`user:${alvo.id}`);
+        return call(`${panelUrl}/api/auth/${rota}`, {
+          method: 'POST', headers: authHeaders(token), body: { password, code: totpCode(segredo, totpStep() + 1) }
+        });
+      };
+      for (let i = 0; i < LOCKOUT_MAX_ATTEMPTS; i += 1) {
+        // eslint-disable-next-line no-await-in-loop
+        const { status, body } = await tentar(ERRADA);
+        assert.equal(status, 401, JSON.stringify(body));
+        assert.equal(body.code, 'invalid_password');
+      }
+      const travada = await tentar(alvo.password);
+      assert.equal(travada.status, 429, JSON.stringify(travada.body));
+      assert.equal(travada.body.code, 'account_locked');
+      // É a mesma trava do login.
+      assertTravada(await entrar(alvo.username, alvo.password));
+      const linhas = await travasNaTrilha(alvo.id);
+      assert.equal(JSON.parse(linhas[0].detail).via, via);
+    });
+  }
 });
 
 describe('a troca de senha', () => {

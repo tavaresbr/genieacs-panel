@@ -1,5 +1,6 @@
 import bcrypt from 'bcryptjs';
 import AccountLockout from '../models/AccountLockout.js';
+import { ipKey } from '../middleware/rateLimit.js';
 import PlatformAudit from '../models/PlatformAudit.js';
 import AffiliateService, { AffiliateError } from '../services/affiliateService.js';
 import AffiliatePayoutService, { PayoutError } from '../services/affiliatePayoutService.js';
@@ -50,7 +51,8 @@ class AffiliateController {
       const afiliado = await AffiliateService.findByEmail(email);
       // A trava por conta, a mesma do login do painel, com sujeitos do afiliado.
       const sujeito = afiliado ? `affiliate:${afiliado.id}` : AccountLockout.forIdentifier(`affiliate:${email}`);
-      const tentativa = await AccountLockout.attempt(sujeito);
+      // Com o endereço do cliente: um endereço só trava a si mesmo (ver `AccountLockout`).
+      const tentativa = await AccountLockout.attempt(sujeito, Date.now(), { address: ipKey(req) });
       if (!tentativa.allowed) return AccountLockout.refuse(req, res, tentativa, senha, { via: 'affiliate_login' });
       const ok = await bcrypt.compare(senha, afiliado?.password_hash || DUMMY_HASH);
       if (!afiliado || !afiliado.password_hash || !ok || afiliado.status !== 'active') {
@@ -92,6 +94,11 @@ class AffiliateController {
   }
 
   static async logout(req, res) {
+    // Encerra também o cookie que alguém tenha copiado: sobe a versão da sessão,
+    // como o "sair" do portal do assinante.
+    await AffiliateService.bumpSession(req.affiliate.id).catch((error) => {
+      console.error('Affiliate logout bump failed:', String(error?.message).replace(/[\r\n]+/g, ' ').slice(0, 300));
+    });
     res.clearCookie(AFFILIATE_COOKIE_NAME, affiliateClearCookieOptions(req));
     return res.json(createResponse('Logged out', null, 'logout_ok'));
   }

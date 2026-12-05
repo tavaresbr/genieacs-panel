@@ -26,7 +26,7 @@ const {
 } = await import('./helpers/harness.js');
 const { totpCode, totpStep } = await import('../src/utils/totp.js');
 const { authLimiter, mfaLimiter } = await import('../src/middleware/rateLimit.js');
-const { generateImpersonationToken } = await import('../src/middleware/auth.js');
+const { generateImpersonationToken, generateTokens } = await import('../src/middleware/auth.js');
 const { platformRequiresMfa } = await import('../src/config/platformMfa.js');
 
 const DONA = { username: 'dona', password: 'senha-da-dona-1', email: 'dona@exemplo.test' };
@@ -125,6 +125,20 @@ describe('com a chave ligada e sem 2FA', () => {
     assert.equal(equipe.status, 200, JSON.stringify(equipe.body));
   });
 
+  it('a sessão do PAINEL de quem opera a plataforma, sem 2FA, também é recusada no console', async () => {
+    // Sem domínio-base o painel e o console dividem o endereço: a pessoa do
+    // cadastro da plataforma entra com a sessão de um provedor e alcançava
+    // /api/platform/* com a senha só, ignorando a chave.
+    process.env.PLATFORM_REQUIRE_MFA = 'true';
+    const { status, body } = await entrar({ tenantId: alfa });
+    assert.equal(status, 200, JSON.stringify(body));
+    const provedores = await get('/api/platform/tenants', body.data.token);
+    assert.equal(provedores.status, 403, JSON.stringify(provedores.body));
+    assert.equal(provedores.body.code, 'mfa_enrollment_required');
+    // A conta dela segue alcançável (é por onde se ativa o 2FA).
+    assert.equal((await get('/api/auth/user', body.data.token)).status, 200);
+  });
+
   it('nem a personificação, que já foi aberta de um console', async () => {
     process.env.PLATFORM_REQUIRE_MFA = 'true';
     const dona = await getDb()('users').where({ username: DONA.username }).first();
@@ -164,5 +178,15 @@ describe('com a chave ligada e sem 2FA', () => {
     assert.equal(desligar.status, 409, JSON.stringify(desligar.body));
     assert.equal(desligar.body.code, 'mfa_required_by_platform');
     assert.ok((await getDb()('users').where({ username: DONA.username }).first()).totp_enabled_at);
+  });
+
+  it('com o 2FA ativo, a sessão do painel da mesma pessoa alcança o console', async () => {
+    process.env.PLATFORM_REQUIRE_MFA = 'true';
+    // Token do painel montado direto: a janela do TOTP não deixa um segundo
+    // login no mesmo passo, e o que se mede aqui é a guarda, não o login.
+    const dona = await getDb()('users').where({ username: DONA.username }).first();
+    const { accessToken } = generateTokens(dona, { tenant_id: alfa, role: 'admin' });
+    const provedores = await get('/api/platform/tenants', accessToken);
+    assert.equal(provedores.status, 200, JSON.stringify(provedores.body));
   });
 });

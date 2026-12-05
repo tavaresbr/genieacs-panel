@@ -26,6 +26,7 @@ import { recordPanelActivity } from '../services/dashboardSchedule.js';
 import { mailTransport, panelUrlFor } from '../services/mail/index.js';
 import MfaService, { mfaEnabled } from '../services/mfaService.js';
 import AccountLockout from '../models/AccountLockout.js';
+import { ipKey } from '../middleware/rateLimit.js';
 import { PRODUCT_NAME } from '../config/brand.js';
 import Plan from '../models/Plan.js';
 import OperatorProfile from '../models/OperatorProfile.js';
@@ -744,8 +745,13 @@ class AuthController {
       // contada pelo id — nome e e-mail são o mesmo alvo e dividem os dez
       // palpites —; login inventado é contado pelo que foi digitado, e trava
       // do mesmo jeito, para que a trava não diga quem tem conta.
+      // Com o endereço do cliente (o mesmo `ipKey` dos limitadores): um endereço
+      // só trava a si mesmo nos dez palpites, e a conta só trava com o triplo
+      // somando todos eles. Ver `AccountLockout`.
       const tentativa = await AccountLockout.attempt(
-        user ? AccountLockout.forUser(user.id) : AccountLockout.forIdentifier(normalizedUsername)
+        user ? AccountLockout.forUser(user.id) : AccountLockout.forIdentifier(normalizedUsername),
+        Date.now(),
+        { address: ipKey(req) }
       );
       if (!tentativa.allowed) {
         return AccountLockout.refuse(req, res, tentativa, password, { user, via: 'login' });

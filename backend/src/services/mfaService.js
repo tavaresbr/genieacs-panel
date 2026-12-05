@@ -7,6 +7,7 @@ import { TranslatableError } from '../i18n/index.js';
 import TenantUser from '../models/TenantUser.js';
 import { mfaRequired } from '../models/Tenant.js';
 import PlatformAdmin from '../models/PlatformAdmin.js';
+import AccountLockout from '../models/AccountLockout.js';
 import { platformRequiresMfa } from '../config/platformMfa.js';
 import { PRODUCT_NAME } from '../config/brand.js';
 
@@ -216,13 +217,36 @@ class MfaService {
     return gastou > 0 ? { ok: true, via: 'recovery' } : { ok: false, via: null };
   }
 
-  /** Senha e segundo fator, as duas coisas que desligar ou trocar os códigos exige. */
-  static async confirmIdentity(user, password, code) {
+  /**
+   * Senha e segundo fator, as duas coisas que desligar ou trocar os códigos exige.
+   *
+   * Passa pela trava por conta (`AccountLockout`), como o login, a ativação e a
+   * troca de senha: para quem só tem a sessão, a senha aqui é um oráculo, e o
+   * limitador do 2FA conta por pessoa, não por palpite nela. Errar a senha ou o
+   * código soma na mesma trava do login; travada, a resposta é a mesma com a
+   * senha certa ou errada (429 `account_locked`) e a conferência nem é feita.
+   * Só zera quando a prova inteira passa — acertar a senha e errar o código não
+   * devolve palpites ao código. Sem `req` aqui, o `Retry-After` não sai; a
+   * trilha da trava sai do mesmo jeito, só sem o endereço.
+   */
+  static async confirmIdentity(user, password, code, via) {
+    const tentativa = await AccountLockout.attempt(AccountLockout.forUser(user.id));
+    if (!tentativa.allowed) {
+      await AccountLockout.refuseQuietly(null, tentativa, password, { user, via });
+      throw recusa('auth.accountLocked', 'account_locked', 429);
+    }
     const senhaOk = typeof password === 'string' && password.length > 0 && password.length <= 128
       && await bcrypt.compare(password, user.password);
-    if (!senhaOk) throw recusa('auth.currentPasswordIncorrect', 'invalid_password', 401);
+    if (!senhaOk) {
+      await AccountLockout.failed(null, tentativa, { user, via });
+      throw recusa('auth.currentPasswordIncorrect', 'invalid_password', 401);
+    }
     const { ok } = await this.verifySecondFactor(user, code);
-    if (!ok) throw recusa('auth.mfaInvalid', 'mfa_invalid');
+    if (!ok) {
+      await AccountLockout.failed(null, tentativa, { user, via });
+      throw recusa('auth.mfaInvalid', 'mfa_invalid');
+    }
+    await AccountLockout.clear(tentativa.subject);
   }
 
   /**
@@ -248,7 +272,7 @@ class MfaService {
     if (platformRequiresMfa() && await PlatformAdmin.has(userId)) {
       throw recusa('auth.mfaRequiredByPlatform', 'mfa_required_by_platform', 409);
     }
-    await this.confirmIdentity(user, password, code);
+    await this.confirmIdentity(user, password, code, 'mfa_disable');
     await getDb().transaction(async (trx) => {
       await trx('users').where({ id: userId }).update({
         ...SEM_SEGREDO,
@@ -295,7 +319,7 @@ class MfaService {
     const user = await this.findUser(userId);
     if (!user) throw recusa('auth.userNotFound', 'user_not_found', 404);
     if (!mfaEnabled(user)) throw recusa('auth.mfaNotEnabled', 'mfa_not_enabled', 409);
-    await this.confirmIdentity(user, password, code);
+    await this.confirmIdentity(user, password, code, 'mfa_recovery');
     const codes = generateRecoveryCodes();
     await getDb().transaction(async (trx) => {
       await trx('users').where({ id: userId }).update({

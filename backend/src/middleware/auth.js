@@ -861,6 +861,29 @@ async function requirePlatformAdmin(req, res, next) {
     });
   }
 
+  // A exigência de 2FA da plataforma vale para QUALQUER sessão que chegue aqui,
+  // e não só a do console: sem domínio-base o painel e o console dividem o
+  // endereço, e quem está no cadastro entra com a sessão de um provedor e
+  // alcançaria o console só com a senha. A sessão do console já carrega o
+  // `mfaEnrollmentRequired` (recusada em `authenticateToken`); a do painel lê
+  // a linha da pessoa agora, a cada requisição, como a hidratação do console.
+  if (!req.user.platform && platformRequiresMfa()) {
+    let semSegundoFator;
+    try {
+      const pessoa = await User.findById(req.user.userId);
+      semSegundoFator = !pessoa?.totp_enabled_at;
+    } catch (error) {
+      return next(error);
+    }
+    if (semSegundoFator) {
+      return res.status(403).json({
+        success: false,
+        code: 'mfa_enrollment_required',
+        message: req.t('auth.platformMfaEnrollmentRequired')
+      });
+    }
+  }
+
   return next();
 }
 
