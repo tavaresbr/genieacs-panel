@@ -329,7 +329,7 @@ class WhatsAppController {
         return res.json(createResponse(req.t('whatsapp.embeddedSignupUnavailable'), { available: false }));
       }
       const data = await WhatsAppEmbeddedSignupService.start({
-        userId: req.user?.id ?? null,
+        userId: req.user?.userId ?? null,
         returnOrigin: req.body?.returnOrigin,
         requestOrigin: req.get('origin')
       });
@@ -369,7 +369,7 @@ class WhatsAppController {
         wabaId: body.wabaId,
         phoneNumberId: body.phoneNumberId,
         event: body.event,
-        userId: req.user?.id ?? null,
+        userId: req.user?.userId ?? null,
         label: body.label,
         purpose: body.purpose,
         baseUrl: body.baseUrl,

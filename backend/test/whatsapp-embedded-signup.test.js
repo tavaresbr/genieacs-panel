@@ -322,11 +322,20 @@ describe('verify — a página do popup confere o retorno antes de entregar o co
 });
 
 describe('complete — o Origin do pedido', () => {
+  // O state é preso a quem o pediu: o id vem da linha gravada pelo `start`.
+  const donoDoState = async () => {
+    const rows = await getDb()('app_state').where('key', 'like', 'wa_signup:%').select('value');
+    const userId = rows.map((r) => JSON.parse(r.value).userId).find(Boolean);
+    assert.ok(userId, 'o start grava quem pediu');
+    return userId;
+  };
+
   it('Origin diferente da origem para a qual o state foi emitido é recusado', async () => {
     const { default: svc } = await import('../src/services/whatsappEmbeddedSignupService.js');
     const { state } = await iniciar();
+    const quem = await donoDoState();
     await assert.rejects(
-      asTenant(() => svc.consumeState(state, null, 'https://attacker.example')),
+      asTenant(() => svc.consumeState(state, quem, 'https://attacker.example')),
       { code: 'signup_state_invalid' }
     );
   });
@@ -334,7 +343,8 @@ describe('complete — o Origin do pedido', () => {
   it('o mesmo Origin passa', async () => {
     const { default: svc } = await import('../src/services/whatsappEmbeddedSignupService.js');
     const { state } = await iniciar();
-    const saved = await asTenant(() => svc.consumeState(state, null, ORIGIN));
+    const quem = await donoDoState();
+    const saved = await asTenant(() => svc.consumeState(state, quem, ORIGIN));
     assert.equal(saved.origin, ORIGIN);
   });
 });
