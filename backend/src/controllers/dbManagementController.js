@@ -1,7 +1,28 @@
 import * as dbManagement from '../services/dbManagementService.js';
 import { translateError } from '../i18n/index.js';
+import TenantUser from '../models/TenantUser.js';
+import { normalizeRole } from '../config/permissions.js';
+import { createErrorResponse } from '../utils/helpers.js';
 
 const DbManagementController = {
+  /**
+   * Só o `owner` troca o banco — e o `admin` onde a provedor não tem nenhum
+   * `owner` (o `/setup` da edição self-hosted cria o primeiro operador como
+   * `admin`; sem esta metade ninguém conseguiria trocar). A mesma regra de quem
+   * liga a exigência do 2FA em `tenantController`.
+   */
+  async requireOwner(req, res, next) {
+    try {
+      const papel = normalizeRole(req.user?.role);
+      const governa = papel === 'owner'
+        || (papel === 'admin' && (await TenantUser.countByRole(req.tenantId, 'owner')) === 0);
+      if (!governa) return res.status(403).json(createErrorResponse(req.t('users.ownerOnly')));
+      return next();
+    } catch (error) {
+      return next(error);
+    }
+  },
+
   async getConfig(req, res) {
     try {
       const config = dbManagement.getActiveConfig();
