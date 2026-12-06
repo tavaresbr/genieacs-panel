@@ -7,6 +7,22 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.81.0] - 2026-12-06
+
+### New
+
+- Telas Meu Wi-Fi (força da senha) e Aparelhos conectados (`8aa4a422`)
+
+### Fixed
+
+- Erro de faturas aparece só na aba Início no celular (`2fd4cdf3`)
+
+### Maintenance
+
+- Instalador não trava mais em ambientes com rm-guard no PATH (`eaf911f1`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/078b95bfa811...8561d8a56da5)
+
 ## [1.80.0] - 2026-12-06
 
 ### New

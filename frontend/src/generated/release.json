@@ -1,22 +1,28 @@
 {
-  "version": "1.80.0",
-  "build": 2058,
-  "sourceCommit": "09e115c9d9e8",
+  "version": "1.81.0",
+  "build": 2064,
+  "sourceCommit": "8561d8a56da5",
   "releasedAt": "2026-12-06",
-  "basedOnTag": "v1.79.0",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/6b263b872b48...09e115c9d9e8",
+  "basedOnTag": "v1.80.0",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/078b95bfa811...8561d8a56da5",
   "changes": [
     {
-      "shortHash": "4b5a9cd5",
+      "shortHash": "8aa4a422",
       "date": "2026-12-06",
-      "title": "Diagnóstico automático no detalhe do equipamento e régua de sinal",
+      "title": "Telas Meu Wi-Fi (força da senha) e Aparelhos conectados",
       "category": "New"
     },
     {
-      "shortHash": "e7bf1501",
+      "shortHash": "2fd4cdf3",
       "date": "2026-12-06",
-      "title": "Portal do assinante em abas no celular — Início, Wi-Fi, Faturas e Ajuda",
-      "category": "New"
+      "title": "Erro de faturas aparece só na aba Início no celular",
+      "category": "Fixed"
+    },
+    {
+      "shortHash": "eaf911f1",
+      "date": "2026-12-06",
+      "title": "Instalador não trava mais em ambientes com rm-guard no PATH",
+      "category": "Maintenance"
     }
   ]
 }
