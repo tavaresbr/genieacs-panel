@@ -20,6 +20,16 @@ import type { Permission } from '@/lib/permissions'
 /** Em que parte do produto a tela mora — os grupos do mapa. */
 export type ScreenGroup = 'operation' | 'administration' | 'platform'
 
+/**
+ * Os quatro blocos do menu lateral — o que o operador faz, e não a que parte
+ * do produto a tela pertence (isso é `ScreenGroup`, o do mapa). Os rótulos são
+ * `sidebar.group.<grupo>`.
+ */
+export type NavGroup = 'operate' | 'attend' | 'control' | 'settings'
+
+/** A ordem em que os blocos aparecem. */
+export const NAV_GROUP_ORDER: readonly NavGroup[] = ['operate', 'attend', 'control', 'settings']
+
 export type MenuScreen = {
   href: string
   labelKey: TranslationKey
@@ -32,6 +42,8 @@ export type MenuScreen = {
    */
   permission: Permission
   group: ScreenGroup
+  /** Em qual bloco do menu lateral o item aparece. */
+  navGroup: NavGroup
   /** Tela sobre assinatura não tem o que mostrar num install sem assinatura. */
   saasOnly?: true
   /**
@@ -55,17 +67,17 @@ export type MenuScreen = {
  * mesmo canto desde sempre não é ganho nenhum. O mapa reagrupa na tela dele.
  */
 export const MENU_SCREENS: readonly MenuScreen[] = [
-  { href: '/dashboard', labelKey: 'sidebar.nav.dashboard', descriptionKey: 'sidebar.nav.dashboardDescription', icon: 'dashboard', permission: 'devices.list', group: 'operation' },
-  { href: '/whatsapp', labelKey: 'sidebar.nav.whatsapp', descriptionKey: 'sidebar.nav.whatsappDescription', icon: 'chat', permission: 'whatsapp.read', group: 'operation', module: 'whatsapp' },
-  { href: '/messenger', labelKey: 'sidebar.nav.messenger', descriptionKey: 'sidebar.nav.messengerDescription', icon: 'chat', permission: 'whatsapp.read', group: 'operation', module: 'messenger' },
-  { href: '/telegram-chat', labelKey: 'sidebar.nav.telegramChat', descriptionKey: 'sidebar.nav.telegramChatDescription', icon: 'chat', permission: 'whatsapp.read', group: 'operation', module: 'telegram' },
-  { href: '/devices', labelKey: 'sidebar.nav.devices', descriptionKey: 'sidebar.nav.devicesDescription', icon: 'devices', permission: 'devices.list', group: 'operation' },
-  { href: '/contacts', labelKey: 'sidebar.nav.contacts', descriptionKey: 'sidebar.nav.contactsDescription', icon: 'contacts', permission: 'whatsapp.read', group: 'operation' },
-  { href: '/network-map', labelKey: 'sidebar.nav.networkMap', descriptionKey: 'sidebar.nav.networkMapDescription', icon: 'map', permission: 'map.read', group: 'operation', module: 'network-map' },
-  { href: '/audit', labelKey: 'sidebar.nav.audit', descriptionKey: 'sidebar.nav.auditDescription', icon: 'trail', permission: 'audit.read', group: 'administration' },
-  { href: '/plan', labelKey: 'sidebar.nav.plan', descriptionKey: 'sidebar.nav.planDescription', icon: 'invoice', permission: 'settings.read', group: 'administration', saasOnly: true },
-  { href: '/platform', labelKey: 'sidebar.nav.platform', descriptionKey: 'sidebar.nav.platformDescription', icon: 'settings', permission: 'settings.read', group: 'platform', platformOnly: true },
-  { href: '/settings', labelKey: 'sidebar.nav.settings', descriptionKey: 'sidebar.nav.settingsDescription', icon: 'settings', permission: 'settings.read', group: 'administration' },
+  { href: '/dashboard', labelKey: 'sidebar.nav.dashboard', descriptionKey: 'sidebar.nav.dashboardDescription', icon: 'dashboard', permission: 'devices.list', group: 'operation', navGroup: 'operate' },
+  { href: '/whatsapp', labelKey: 'sidebar.nav.whatsapp', descriptionKey: 'sidebar.nav.whatsappDescription', icon: 'chat', permission: 'whatsapp.read', group: 'operation', navGroup: 'attend', module: 'whatsapp' },
+  { href: '/messenger', labelKey: 'sidebar.nav.messenger', descriptionKey: 'sidebar.nav.messengerDescription', icon: 'chat', permission: 'whatsapp.read', group: 'operation', navGroup: 'attend', module: 'messenger' },
+  { href: '/telegram-chat', labelKey: 'sidebar.nav.telegramChat', descriptionKey: 'sidebar.nav.telegramChatDescription', icon: 'chat', permission: 'whatsapp.read', group: 'operation', navGroup: 'attend', module: 'telegram' },
+  { href: '/devices', labelKey: 'sidebar.nav.devices', descriptionKey: 'sidebar.nav.devicesDescription', icon: 'devices', permission: 'devices.list', group: 'operation', navGroup: 'operate' },
+  { href: '/contacts', labelKey: 'sidebar.nav.contacts', descriptionKey: 'sidebar.nav.contactsDescription', icon: 'contacts', permission: 'whatsapp.read', group: 'operation', navGroup: 'attend' },
+  { href: '/network-map', labelKey: 'sidebar.nav.networkMap', descriptionKey: 'sidebar.nav.networkMapDescription', icon: 'map', permission: 'map.read', group: 'operation', navGroup: 'operate', module: 'network-map' },
+  { href: '/audit', labelKey: 'sidebar.nav.audit', descriptionKey: 'sidebar.nav.auditDescription', icon: 'trail', permission: 'audit.read', group: 'administration', navGroup: 'control' },
+  { href: '/plan', labelKey: 'sidebar.nav.plan', descriptionKey: 'sidebar.nav.planDescription', icon: 'invoice', permission: 'settings.read', group: 'administration', navGroup: 'control', saasOnly: true },
+  { href: '/platform', labelKey: 'sidebar.nav.platform', descriptionKey: 'sidebar.nav.platformDescription', icon: 'settings', permission: 'settings.read', group: 'platform', navGroup: 'settings', platformOnly: true },
+  { href: '/settings', labelKey: 'sidebar.nav.settings', descriptionKey: 'sidebar.nav.settingsDescription', icon: 'settings', permission: 'settings.read', group: 'administration', navGroup: 'settings' },
 ]
 
 /**
@@ -92,6 +104,19 @@ export function visibleMenuScreens(
     && (!item.platformOnly || isPlatformAdmin)
     && (!item.saasOnly || isSaas)
     && (!isModuleEnabled || isModuleEnabled(item.module)))
+}
+
+/**
+ * Os itens visíveis, repartidos nos blocos do menu. Mantém a ordem relativa de
+ * `MENU_SCREENS` dentro de cada bloco e não devolve bloco vazio: quem só abre
+ * aparelhos não ganha um cabeçalho "Atender" sem nada embaixo.
+ */
+export function groupMenuScreens(
+  items: readonly MenuScreen[]
+): { group: NavGroup, items: MenuScreen[] }[] {
+  return NAV_GROUP_ORDER
+    .map((group) => ({ group, items: items.filter((item) => item.navGroup === group) }))
+    .filter((entry) => entry.items.length > 0)
 }
 
 export type InnerScreen = {

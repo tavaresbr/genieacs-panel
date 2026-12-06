@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
-import { devicesAPI, sgpAPI, type SgpFleetOverview } from '@/lib/api'
+import { devicesAPI, mappingAPI, sgpAPI, type SgpFleetOverview } from '@/lib/api'
 import { Icon } from '@/components/ui/icon'
 import { useAuth } from '@/contexts/auth-context'
 import { readDashboardSnapshot, writeDashboardSnapshot } from '@/lib/dashboard-snapshot'
@@ -14,6 +14,10 @@ import { PieChart } from '@/components/charts/pie-chart'
 import { BarChart } from '@/components/charts/bar-chart'
 import { TrendChart } from '@/components/charts/trend-chart'
 import { DeviceSwapsCard } from '@/components/device-swaps-card'
+import { AttentionStrip } from '@/components/attention-strip'
+import { OntTape } from '@/components/ont-tape'
+import { useModules } from '@/contexts/modules-context'
+import type { LiveStatus } from '@/lib/map-status'
 import { OnboardingChecklist } from '@/components/onboarding-checklist'
 import { OutagePanel } from '@/components/outages/outage-panel'
 import { MaintenancePanel } from '@/components/maintenance/maintenance-panel'
@@ -141,6 +145,24 @@ function DashboardView({ owner }: { owner: string | null }) {
   const [sgpOverview, setSgpOverview] = useState<SgpFleetOverview | null>(null)
   const faultsLoadedRef = useRef(false)
   const { user, can } = useAuth()
+  const { isModuleEnabled } = useModules()
+  // O estado ao vivo da Topologia alimenta a faixa de atenção (rompimentos) e o
+  // tapete de ONTs. Sem permissão do mapa, ou com o módulo desligado, nem se pede.
+  const showTopology = can('map.read') && isModuleEnabled('network-map')
+  const [live, setLive] = useState<LiveStatus | null>(null)
+  useEffect(() => {
+    if (!showTopology) return
+    let alive = true
+    const load = async () => {
+      try {
+        const response = await mappingAPI.liveStatus()
+        if (alive && response.success && response.data) setLive(response.data)
+      } catch { /* a faixa e o tapete só somem: o resto da tela não depende deles */ }
+    }
+    void load()
+    const timer = window.setInterval(() => { void load() }, 60_000)
+    return () => { alive = false; window.clearInterval(timer) }
+  }, [showTopology])
   const { t, formatDateTime, formatTime } = useTranslation()
   const toast = useToast()
   // Duas capacidades e não uma: a matriz dá `devices.inspect` e `devices.write`
@@ -369,6 +391,11 @@ function DashboardView({ owner }: { owner: string | null }) {
           </div>
         )}
 
+        <AttentionStrip
+          counts={{ outages: live?.outages?.length ?? 0, offline: data.stats.offline, signalRisk, faults: data.faults.length }}
+          availability={availability}
+        />
+
         {/* Só com queda em andamento; some sozinho quando ela acaba. */}
         {can('whatsapp.read') && <OutagePanel onlyOpen />}
         {can('whatsapp.read') && <MaintenancePanel compact />}
@@ -409,12 +436,14 @@ function DashboardView({ owner }: { owner: string | null }) {
           })}
         </section>
 
+        {showTopology && live && <OntTape boxes={live.boxes ?? []} />}
+
         <section className="mb-5 grid gap-4 lg:grid-cols-[1.35fr_0.65fr]">
           <div className="modern-card overflow-hidden">
             <div className="grid min-h-56 sm:grid-cols-[1fr_1.3fr]">
-              <div className="flex flex-col justify-between bg-[#173f35] p-6 text-[#f4f3ed] sm:p-7">
-                <div><p className="text-[0.68rem] font-bold uppercase tracking-[0.14em] text-[#b7c7be]">{t('dashboard.availability.label')}</p><p className="mt-3 font-mono text-5xl font-semibold tracking-tighter">{availability}%</p></div>
-                <p className="mt-8 text-sm leading-6 text-[#c8d4ce]">{t('dashboard.availability.description', { online: data.stats.online, total: data.stats.total })}</p>
+              <div className="flex flex-col justify-between bg-[#0B1D2C] p-6 text-[#EEF3F8] sm:p-7">
+                <div><p className="text-[0.68rem] font-bold uppercase tracking-[0.14em] text-[#9FB3C6]">{t('dashboard.availability.label')}</p><p className="mt-3 font-mono text-5xl font-semibold tracking-tighter">{availability}%</p></div>
+                <p className="mt-8 text-sm leading-6 text-[#C4D3E2]">{t('dashboard.availability.description', { online: data.stats.online, total: data.stats.total })}</p>
               </div>
               <div className="grid grid-cols-2">
                 <Link to="/devices?focus=weak-signal" className="block border-b border-e border-border p-5 transition-colors hover:text-primary"><p className="metric-label">{t('dashboard.metric.opticalRisk')}</p><p className="metric-value text-[hsl(var(--status-warning))]">{signalRisk}</p></Link>

@@ -1,3 +1,5 @@
+@import '@fontsource-variable/bricolage-grotesque/wght.css';
+@import '@fontsource-variable/instrument-sans/wght.css';
 @import 'tailwindcss';
 
 @import 'tw-animate-css';
@@ -405,32 +407,36 @@
 
 @layer base {
   :root {
-    --background: 48 18% 96%;
-    --foreground: 155 18% 14%;
-    --card: 45 25% 99%;
-    --card-foreground: 155 18% 14%;
-    --popover: 45 25% 99%;
-    --popover-foreground: 155 18% 14%;
-    --primary: 159 48% 25%;
-    --primary-foreground: 45 33% 98%;
-    --secondary: 48 13% 91%;
-    --secondary-foreground: 155 18% 17%;
-    --muted: 48 13% 92%;
-    --muted-foreground: 155 7% 38%;
-    --accent: 36 88% 45%;
-    --accent-foreground: 30 33% 10%;
-    --destructive: 2 63% 43%;
+    --background: 210 27% 95%;
+    --foreground: 207 58% 13%;
+    --card: 0 0% 100%;
+    --card-foreground: 207 58% 13%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 207 58% 13%;
+    --primary: 229 80% 52%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 210 27% 92%;
+    --secondary-foreground: 207 50% 16%;
+    --muted: 210 25% 93%;
+    --muted-foreground: 209 19% 36%;
+    --accent: 191 82% 41%;
+    --accent-foreground: 207 58% 13%;
+    --destructive: 352 68% 50%;
     --destructive-foreground: 45 33% 98%;
-    --border: 150 8% 81%;
-    --input: 150 8% 76%;
-    --ring: 36 88% 45%;
-    --surface-subtle: 48 18% 93%;
-    --surface-strong: 157 23% 18%;
-    --text-subtle: 155 7% 38%;
-    --status-success: 151 55% 31%;
-    --status-warning: 35 92% 40%;
-    --status-danger: 2 63% 43%;
-    --status-info: 205 62% 38%;
+    --border: 210 25% 88%;
+    --input: 210 20% 80%;
+    --ring: 229 80% 52%;
+    --surface-subtle: 210 27% 96%;
+    --surface-strong: 207 62% 11%;
+    --text-subtle: 209 19% 36%;
+    --status-success: 156 79% 33%;
+    --status-warning: 33 90% 38%;
+    --status-danger: 352 68% 50%;
+    --status-info: 191 82% 33%;
+    /* O balão das respostas do provedor no WhatsApp. Era o `--primary`; com o
+       primário azul, ele cairia ao lado de quatro cores de número (azul, índigo,
+       violeta, ciano). Fica no verde, que nenhuma delas ocupa. */
+    --reply: 156 79% 33%;
     /* A cor de cada número do WhatsApp (`lib/wa-account-color.ts`). Sem
        vermelho, verde nem amarelo: essas são as de estado, logo acima — nem
        verde-azulado, perto demais do `--primary` das respostas. Tom de
@@ -448,32 +454,33 @@
   }
 
   .dark {
-    --background: 150 9% 8%;
-    --foreground: 48 17% 91%;
-    --card: 150 9% 11%;
-    --card-foreground: 48 17% 91%;
-    --popover: 150 9% 11%;
-    --popover-foreground: 48 17% 91%;
-    --primary: 151 39% 54%;
-    --primary-foreground: 153 25% 8%;
-    --secondary: 150 8% 17%;
-    --secondary-foreground: 48 17% 91%;
-    --muted: 150 8% 16%;
-    --muted-foreground: 145 7% 65%;
-    --accent: 38 89% 54%;
+    --background: 208 55% 8%;
+    --foreground: 210 30% 93%;
+    --card: 208 48% 12%;
+    --card-foreground: 210 30% 93%;
+    --popover: 208 48% 12%;
+    --popover-foreground: 210 30% 93%;
+    --primary: 226 100% 74%;
+    --primary-foreground: 208 55% 8%;
+    --secondary: 208 36% 18%;
+    --secondary-foreground: 210 30% 93%;
+    --muted: 208 34% 17%;
+    --muted-foreground: 210 18% 68%;
+    --accent: 191 76% 52%;
     --accent-foreground: 30 33% 10%;
-    --destructive: 2 64% 54%;
+    --destructive: 352 75% 58%;
     --destructive-foreground: 48 17% 95%;
-    --border: 150 7% 23%;
-    --input: 150 7% 30%;
-    --ring: 38 89% 54%;
-    --surface-subtle: 150 8% 14%;
-    --surface-strong: 150 10% 6%;
-    --text-subtle: 145 7% 65%;
-    --status-success: 149 49% 51%;
-    --status-warning: 38 89% 54%;
-    --status-danger: 2 64% 58%;
-    --status-info: 202 72% 61%;
+    --border: 208 32% 24%;
+    --input: 208 28% 31%;
+    --ring: 226 100% 74%;
+    --surface-subtle: 208 40% 15%;
+    --surface-strong: 208 60% 6%;
+    --text-subtle: 210 18% 68%;
+    --status-success: 156 60% 48%;
+    --status-warning: 33 90% 56%;
+    --status-danger: 352 80% 64%;
+    --status-info: 191 72% 58%;
+    --reply: 156 60% 48%;
     --wa-blue: 217 85% 67%;
     --wa-violet: 262 72% 73%;
     --wa-pink: 330 72% 69%;
@@ -498,7 +505,7 @@
 
   body {
     @apply bg-background text-foreground;
-    font-family: "IBM Plex Sans", "Aptos", "Segoe UI Variable", "Segoe UI", sans-serif;
+    font-family: "Instrument Sans Variable", "IBM Plex Sans", "Aptos", "Segoe UI Variable", "Segoe UI", sans-serif;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -511,6 +518,7 @@
   h2,
   h3,
   h4 {
+    font-family: "Bricolage Grotesque Variable", "Instrument Sans Variable", sans-serif;
     text-wrap: balance;
     letter-spacing: -0.018em;
   }
@@ -609,4 +617,20 @@
 html[data-tabbar='on'] { --tabbar-h: calc(4rem + env(safe-area-inset-bottom)); }
 @media (min-width: 64rem) {
   html[data-tabbar='on'] { --tabbar-h: 0px; }
+}
+
+/* Cabeçalho de grupo dentro da fileira de abas das Configurações. Não é aba:
+   só separa Conexões, Equipamentos etc. */
+.tab-group-label {
+  align-self: center;
+  flex-shrink: 0;
+  padding: 0 0.25rem 0 0.75rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: hsl(var(--muted-foreground));
+  border-left: 1px solid hsl(var(--border));
+}
+.tab-group-label:first-child {
+  border-left: 0;
+  padding-left: 0;
 }

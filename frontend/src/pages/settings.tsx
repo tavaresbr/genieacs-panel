@@ -1846,6 +1846,7 @@ export default function Settings() {
 
         <div className="mb-6">
           <div ref={tabRailRef} className="tab-rail" role="tablist" aria-label={t('settings.sectionsAria')}>
+            <span className="tab-group-label" role="presentation" data-group="connections">{t('settings.group.connections')}</span>
             {/* As integrações (SGP, TeiaH, WhatsApp, chatbot) moram numa aba
                 só, em cards; é a primeira da trilha e a que a tela abre. A trilha
                 a acende enquanto uma delas está aberta. */}
@@ -1869,19 +1870,6 @@ export default function Settings() {
                 {t('settings.tab.provider')}
               </button>
             )}
-            {/* Na SaaS o ACS costuma ser da plataforma: "Painel e ACS" o mostra
-                só para leitura, e os parâmetros TR-069 só existem para quem os
-                configura — a self-hosted, a caixa da plataforma e o provedor
-                que o console marcou como dono do próprio servidor. */}
-            <button
-              onClick={() => setActiveTab('general')}
-              className="tab-button"
-              data-active={activeTab === 'general'}
-              role="tab"
-              aria-selected={activeTab === 'general'}
-            >
-              {t('settings.tab.general')}
-            </button>
             {!genieAcsManaged && (
               <button
                 onClick={() => setActiveTab('virtual-params')}
@@ -1893,15 +1881,7 @@ export default function Settings() {
                 {t('settings.tab.virtualParams')}
               </button>
             )}
-            <button
-              onClick={() => setActiveTab('customer-portal')}
-              className="tab-button"
-              data-active={activeTab === 'customer-portal'}
-              role="tab"
-              aria-selected={activeTab === 'customer-portal'}
-            >
-              {t('settings.tab.customerPortal')}
-            </button>
+            <span className="tab-group-label" role="presentation" data-group="devices">{t('settings.group.devices')}</span>
             {isModuleUsable('provisioning') && (
               <button
                 onClick={() => setActiveTab('provisioning')}
@@ -1913,24 +1893,6 @@ export default function Settings() {
                 {t('settings.tab.provisioning')}
               </button>
             )}
-            <button
-              onClick={() => setActiveTab('modules')}
-              className="tab-button"
-              data-active={activeTab === 'modules' || moduleView !== null}
-              role="tab"
-              aria-selected={activeTab === 'modules' || moduleView !== null}
-            >
-              {t('settings.tab.modules')}
-            </button>
-            <button
-              onClick={() => setActiveTab('security')}
-              className="tab-button"
-              data-active={activeTab === 'security'}
-              role="tab"
-              aria-selected={activeTab === 'security'}
-            >
-              {t('settings.tab.security')}
-            </button>
             <button
               onClick={() => setActiveTab('vendors')}
               className="tab-button"
@@ -1949,6 +1911,49 @@ export default function Settings() {
             >
               {t('settings.tab.wifiSecurity')}
             </button>
+            <span className="tab-group-label" role="presentation" data-group="support">{t('settings.group.support')}</span>
+            <button
+              onClick={() => setActiveTab('customer-portal')}
+              className="tab-button"
+              data-active={activeTab === 'customer-portal'}
+              role="tab"
+              aria-selected={activeTab === 'customer-portal'}
+            >
+              {t('settings.tab.customerPortal')}
+            </button>
+            <span className="tab-group-label" role="presentation" data-group="account">{t('settings.group.account')}</span>
+            {/* Na SaaS o ACS costuma ser da plataforma: "Painel e ACS" o mostra
+                só para leitura, e os parâmetros TR-069 só existem para quem os
+                configura — a self-hosted, a caixa da plataforma e o provedor
+                que o console marcou como dono do próprio servidor. */}
+            <button
+              onClick={() => setActiveTab('general')}
+              className="tab-button"
+              data-active={activeTab === 'general'}
+              role="tab"
+              aria-selected={activeTab === 'general'}
+            >
+              {t('settings.tab.general')}
+            </button>
+            <button
+              onClick={() => setActiveTab('security')}
+              className="tab-button"
+              data-active={activeTab === 'security'}
+              role="tab"
+              aria-selected={activeTab === 'security'}
+            >
+              {t('settings.tab.security')}
+            </button>
+            <button
+              onClick={() => setActiveTab('modules')}
+              className="tab-button"
+              data-active={activeTab === 'modules' || moduleView !== null}
+              role="tab"
+              aria-selected={activeTab === 'modules' || moduleView !== null}
+            >
+              {t('settings.tab.modules')}
+            </button>
+            <span className="tab-group-label" role="presentation" data-group="system">{t('settings.group.system')}</span>
             {/* Switching databases wipes the target; the SaaS edition does not
                 mount the route, so it does not show the tab either. */}
             {!isSaas && (
