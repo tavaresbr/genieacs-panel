@@ -1,57 +1,21 @@
 {
-  "version": "1.78.0",
-  "build": 2049,
-  "sourceCommit": "30e03fc7601d",
+  "version": "1.79.0",
+  "build": 2054,
+  "sourceCommit": "134e32a6109a",
   "releasedAt": "2026-12-06",
-  "basedOnTag": "v1.77.2",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/360a778a5694...30e03fc7601d",
+  "basedOnTag": "v1.78.0",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/f3b14be4262d...134e32a6109a",
   "changes": [
     {
-      "shortHash": "cb750147",
+      "shortHash": "d2c22bbb",
       "date": "2026-12-06",
-      "title": "Proposta visual de redesenho (mockups de todas as telas)",
-      "category": "Maintenance"
-    },
-    {
-      "shortHash": "46defe02",
-      "date": "2026-12-06",
-      "title": "Redesenho fase 1 — tema cobalto/tinta, fontes, menu em grupos, busca Ctrl K, régua de sinal",
+      "title": "Portal do assinante — veredito da conexão no topo, em linguagem leve, com régua de sinal",
       "category": "New"
     },
     {
-      "shortHash": "f58a9b7b",
+      "shortHash": "be3fe350",
       "date": "2026-12-06",
-      "title": "Redesenho fase 2 — faixa de atenção, tapete de ONTs por caixa, tendência de sinal",
-      "category": "New"
-    },
-    {
-      "shortHash": "4f5db1be",
-      "date": "2026-12-06",
-      "title": "Configuração em 5 grupos na fileira de abas",
-      "category": "New"
-    },
-    {
-      "shortHash": "f78d7ca4",
-      "date": "2026-12-06",
-      "title": "Espera o link de senha de fato copiado em vez de um aviso genérico",
-      "category": "Maintenance"
-    },
-    {
-      "shortHash": "165fe95a",
-      "date": "2026-12-06",
-      "title": "Redesenho fase 3 — etapas nomeadas no primeiro acesso, vitrine em tinta/cobalto, rótulos sem caixa alta",
-      "category": "New"
-    },
-    {
-      "shortHash": "0c43fcac",
-      "date": "2026-12-06",
-      "title": "Redesenho fase 3 — etapas nomeadas no primeiro acesso, vitrine em tinta/cobalto, rótulos sem caixa alta",
-      "category": "New"
-    },
-    {
-      "shortHash": "0c268630",
-      "date": "2026-12-06",
-      "title": "Vitrine em layout claro — hero com tapete de ONTs, faixas em tinta, planos sobre névoa",
+      "title": "Portal do assinante — veredito da conexão no topo, em linguagem leve, com régua de sinal",
       "category": "New"
     }
   ]

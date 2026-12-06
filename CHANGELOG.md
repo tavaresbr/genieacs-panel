@@ -7,6 +7,15 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.79.0] - 2026-12-06
+
+### New
+
+- Portal do assinante — veredito da conexão no topo, em linguagem leve, com régua de sinal (`d2c22bbb`)
+- Portal do assinante — veredito da conexão no topo, em linguagem leve, com régua de sinal (`be3fe350`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/f3b14be4262d...134e32a6109a)
+
 ## [1.78.0] - 2026-12-06
 
 ### New
