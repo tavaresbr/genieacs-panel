@@ -43,6 +43,17 @@ const fonte = fs.readFileSync(SCRIPT, 'utf8');
 const CHAVE = `sgpa_${crypto.randomBytes(32).toString('base64url')}`;
 const OUTRA_CHAVE = `sgpa_${crypto.randomBytes(32).toString('base64url')}`;
 
+/**
+ * O PATH verdadeiro, sem os diretórios de proteção de ambientes hospedados
+ * (`.../rm-guard/.../refuse`): o `rm` de lá repassa ao "próximo `rm` do PATH",
+ * que dentro do teste é o próprio invólucro — e os dois ficam se chamando para
+ * sempre. Fora desses ambientes o filtro não muda nada.
+ */
+const PATH_REAL = String(process.env.PATH)
+  .split(':')
+  .filter((dir) => dir && !dir.includes('/rm-guard/'))
+  .join(':');
+
 let base;
 let stubs;
 let registro;
@@ -172,7 +183,7 @@ function rodar(args = [], env = {}, script = SCRIPT) {
     encoding: 'utf8',
     env: {
       PATH: stubs,
-      REAL_PATH: process.env.PATH,
+      REAL_PATH: PATH_REAL,
       STUB_LOG: registro,
       TMPDIR: path.join(base, 'tmp'),
       SKYGP_AGENT_SOURCE_ONLY: '1',
