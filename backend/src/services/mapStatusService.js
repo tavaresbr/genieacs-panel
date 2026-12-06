@@ -2,7 +2,7 @@ import DeviceService from './deviceService.js';
 import MappingNode from '../models/MappingNode.js';
 import MappingEdge from '../models/MappingEdge.js';
 import WaAlertService, { DEFAULT_RULES } from './waAlertService.js';
-import { detectOutages } from './outageDetector.js';
+import { detectOutages, summarizeBoxes } from './outageDetector.js';
 import OutageEvent from '../models/OutageEvent.js';
 import MaintenanceService from './maintenanceService.js';
 import { currentTenantId } from '../config/tenantContext.js';
@@ -97,7 +97,7 @@ class MapStatusService {
     if (!nodes.length) {
       // Sem cliente no mapa não há rompimento; o que estava aberto fecha.
       await OutageEvent.observe([]).catch(() => {});
-      return { generatedAt: new Date().toISOString(), items: [], summary, outages: [] };
+      return { generatedAt: new Date().toISOString(), items: [], summary, outages: [], boxes: [] };
     }
 
     const byPppoe = new Map();
@@ -153,7 +153,8 @@ class MapStatusService {
     await OutageEvent.observe(outages).catch((error) => {
       console.warn(`Outage history not recorded: ${error.message}`);
     });
-    return { generatedAt: new Date().toISOString(), items, summary, outages };
+    const boxes = summarizeBoxes({ nodes: allNodes, edges: await MappingEdge.getAll(), items });
+    return { generatedAt: new Date().toISOString(), items, summary, outages, boxes };
   }
 }
 

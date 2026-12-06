@@ -23,11 +23,23 @@ export interface LiveOutage {
   clients: string[]
 }
 
+export interface LiveBox {
+  node_id: string
+  name: string
+  type: string
+  total: number
+  counts: Record<LiveState, number>
+  /** O estado de cada cliente da caixa, na ordem em que o desenho os pinta. */
+  cells: LiveState[]
+}
+
 export interface LiveStatus {
   generatedAt: string
   items: LiveItem[]
   summary: Record<LiveState, number>
   outages?: LiveOutage[]
+  /** Cada caixa com o estado dos seus clientes (o tapete do painel). */
+  boxes?: LiveBox[]
 }
 
 export const LIVE_STATES: LiveState[] = ['online', 'weak', 'offline', 'unknown']

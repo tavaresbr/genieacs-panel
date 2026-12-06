@@ -126,3 +126,38 @@ export function clientsBeneath(nodeId, nodes, edges) {
   }
   return clientes;
 }
+
+/**
+ * Cada caixa com os seus clientes lado a lado — o "tapete" do painel.
+ *
+ * `items` é a lista do estado ao vivo (`{ node_id, state }`). Só entram caixas
+ * que têm cliente no mapa; a ordem põe primeiro quem tem mais problema
+ * (offline pesa mais que sinal fraco), depois o nome. `cells` guarda só o
+ * estado de cada cliente, na ordem de nó, para o painel desenhar sem outra
+ * consulta. `limit` evita devolver milhares de caixas a um provedor grande.
+ */
+export function summarizeBoxes({ nodes, edges, items, limit = 40 }) {
+  const parentOf = parentBoxes(nodes, edges);
+  const stateOf = new Map(items.map((item) => [item.node_id, item.state]));
+  const boxes = new Map();
+  for (const [clientId, box] of parentOf) {
+    const state = stateOf.get(clientId);
+    if (!state) continue;
+    const entry = boxes.get(box.node_id) ?? {
+      node_id: box.node_id,
+      name: box.name,
+      type: box.type,
+      total: 0,
+      counts: { online: 0, weak: 0, offline: 0, unknown: 0 },
+      cells: []
+    };
+    entry.total += 1;
+    entry.counts[state] = (entry.counts[state] ?? 0) + 1;
+    entry.cells.push(state);
+    boxes.set(box.node_id, entry);
+  }
+  const weight = (b) => b.counts.offline * 2 + b.counts.weak;
+  return [...boxes.values()]
+    .sort((a, b) => weight(b) - weight(a) || String(a.name).localeCompare(String(b.name)))
+    .slice(0, limit);
+}
