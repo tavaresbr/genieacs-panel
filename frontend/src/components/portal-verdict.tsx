@@ -13,7 +13,7 @@ const BADGE: Record<ReturnType<typeof portalVerdict>, string> = {
  * O cartão de cima do portal: uma frase sobre a conexão, a régua de sinal e,
  * se o provedor deixou contato, o caminho para falar com ele.
  */
-export function PortalVerdictCard({ status, rxPower, hasContact }: { status: string | null | undefined; rxPower: unknown; hasContact: boolean }) {
+export function PortalVerdictCard({ status, rxPower, hasContact, onContact }: { status: string | null | undefined; rxPower: unknown; hasContact: boolean; onContact?: () => void }) {
   const { t } = useTranslation()
   const verdict = portalVerdict(status, rxPower)
   return (
@@ -30,9 +30,17 @@ export function PortalVerdictCard({ status, rxPower, hasContact }: { status: str
         </div>
       )}
       {verdict !== 'ok' && hasContact && (
-        <a href="#portal-contact-title" className="mt-5 inline-flex min-h-11 items-center rounded-lg bg-white px-5 text-sm font-bold text-[#0B1D2C]">
+        <button
+          type="button"
+          onClick={() => {
+            onContact?.()
+            // No celular o contato mora em outra aba: espera ela aparecer.
+            requestAnimationFrame(() => document.getElementById('portal-contact-title')?.scrollIntoView({ block: 'start' }))
+          }}
+          className="mt-5 inline-flex min-h-11 items-center rounded-lg bg-white px-5 text-sm font-bold text-[#0B1D2C]"
+        >
           {t('portal.verdict.contact')}
-        </a>
+        </button>
       )}
     </section>
   )
