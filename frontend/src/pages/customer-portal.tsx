@@ -6,6 +6,7 @@ import { QrCode } from '@/components/qr-code'
 import { useWifiStatusFilter, WifiStatusFilterControl } from '@/components/wifi-status-filter'
 import { filterWifiByStatus } from '@/lib/wifi-filter'
 import { looksLikeBrCode } from '@/lib/qr/encode'
+import { PortalVerdictCard } from '@/components/portal-verdict'
 import { LanguageSwitcher } from '@/components/language-switcher'
 import { useTranslation } from '@/contexts/language-context'
 import { getActiveLocale, isCustomerSessionCode, translate } from '@/lib/i18n'
@@ -719,13 +720,13 @@ export default function CustomerPortal() {
       </header>
 
       <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
-        <div className="mb-6 flex flex-col gap-4 border-b border-border pb-5 sm:flex-row sm:items-end sm:justify-between">
+        <div className="mb-5 flex flex-row items-end justify-between gap-4 border-b border-border pb-4 sm:mb-6 sm:pb-5">
           <div>
             <p className="page-kicker">{t('portal.overview.kicker')}</p>
             <h1 className="page-title">{t('portal.overview.title')}</h1>
-            <p className="page-description">{t('portal.overview.description')}</p>
+            <p className="page-description hidden sm:block">{t('portal.overview.description')}</p>
           </div>
-          <button type="button" className="modern-button-secondary" onClick={() => void loadOverview()} disabled={loading}>
+          <button type="button" className="modern-button-secondary self-start" onClick={() => void loadOverview()} disabled={loading}>
             <Icon name="refresh" size={17} className={loading ? 'animate-spin' : ''} />
             {t('portal.overview.refresh')}
           </button>
@@ -757,6 +758,7 @@ export default function CustomerPortal() {
                 {t('portal.overview.offlineWarning')}
               </div>
             )}
+            <PortalVerdictCard status={overview.status} rxPower={overview.optical.rxPower} hasContact={hasContact(providerContact)} />
             <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label={t('portal.overview.metricsAria')}>
               <MetricCard
                 icon="power"
