@@ -2378,6 +2378,8 @@ class DeviceService {
         `InternetGatewayDevice.LANDevice.1.WLANConfiguration.${index}.TotalAssociations`
       );
     }
+    // Os aparelhos ligados à rede da casa (a tela "Aparelhos conectados").
+    projection.push('InternetGatewayDevice.LANDevice.1.Hosts.Host', 'Device.Hosts.Host');
 
     const data = await this.fetchFromGenieAcs('', {
       query: JSON.stringify({ _id: deviceId }),
@@ -2429,8 +2431,52 @@ class DeviceService {
       },
       connectedDevices: getValue(virtualParams.vpActiveDevices),
       wifi,
+      clients: this.portalClients(item),
       generatedAt: new Date().toISOString()
     };
+  }
+
+  /**
+   * Os aparelhos da casa para o assinante: só o nome, como se ligam (Wi-Fi ou
+   * cabo) e se estão ligados agora. Sem MAC e sem IP de propósito — o assinante
+   * reconhece o aparelho pelo nome, e o resto é do painel do operador.
+   */
+  static portalClients(item) {
+    const valueOf = (host, key) => {
+      const node = host?.[key];
+      const raw = node && typeof node === 'object' && '_value' in node ? node._value : node;
+      return this.normalizeParameterValue(raw);
+    };
+    const kindOf = (host) => {
+      const text = `${valueOf(host, 'InterfaceType') ?? ''} ${valueOf(host, 'Layer2Interface') ?? ''}`.toLowerCase();
+      if (/802\.11|wi-?fi|wlan/.test(text)) return 'wifi';
+      if (/ethernet|lan|usb/.test(text)) return 'ethernet';
+      return 'unknown';
+    };
+    const seen = new Set();
+    const clients = [];
+    const collect = (collection) => {
+      if (!collection || typeof collection !== 'object') return;
+      for (const [instance, host] of Object.entries(collection)) {
+        if (instance.startsWith('_') || !host || typeof host !== 'object') continue;
+        const mac = valueOf(host, 'MACAddress') || valueOf(host, 'PhysAddress');
+        const identity = String(mac || `${instance}:${valueOf(host, 'IPAddress') ?? ''}`).toUpperCase();
+        if (seen.has(identity)) continue;
+        seen.add(identity);
+        const name = valueOf(host, 'HostName');
+        const active = valueOf(host, 'Active');
+        clients.push({
+          name: typeof name === 'string' && name.trim() ? name.trim().slice(0, 64) : null,
+          connection: kindOf(host),
+          active: active === null || active === undefined ? null : this.isEnabledValue(active)
+        });
+      }
+    };
+    collect(item?.InternetGatewayDevice?.LANDevice?.['1']?.Hosts?.Host);
+    collect(item?.Device?.Hosts?.Host);
+    // Ligados primeiro; dentro do grupo, pelo nome.
+    clients.sort((a, b) => Number(b.active === true) - Number(a.active === true) || String(a.name ?? '').localeCompare(String(b.name ?? '')));
+    return clients;
   }
 
   /**
