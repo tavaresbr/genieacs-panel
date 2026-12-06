@@ -1,21 +1,21 @@
 {
-  "version": "1.79.0",
-  "build": 2054,
-  "sourceCommit": "134e32a6109a",
+  "version": "1.80.0",
+  "build": 2058,
+  "sourceCommit": "09e115c9d9e8",
   "releasedAt": "2026-12-06",
-  "basedOnTag": "v1.78.0",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/f3b14be4262d...134e32a6109a",
+  "basedOnTag": "v1.79.0",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/6b263b872b48...09e115c9d9e8",
   "changes": [
     {
-      "shortHash": "d2c22bbb",
+      "shortHash": "4b5a9cd5",
       "date": "2026-12-06",
-      "title": "Portal do assinante — veredito da conexão no topo, em linguagem leve, com régua de sinal",
+      "title": "Diagnóstico automático no detalhe do equipamento e régua de sinal",
       "category": "New"
     },
     {
-      "shortHash": "be3fe350",
+      "shortHash": "e7bf1501",
       "date": "2026-12-06",
-      "title": "Portal do assinante — veredito da conexão no topo, em linguagem leve, com régua de sinal",
+      "title": "Portal do assinante em abas no celular — Início, Wi-Fi, Faturas e Ajuda",
       "category": "New"
     }
   ]

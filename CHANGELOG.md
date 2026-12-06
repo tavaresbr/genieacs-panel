@@ -7,6 +7,15 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.80.0] - 2026-12-06
+
+### New
+
+- Diagnóstico automático no detalhe do equipamento e régua de sinal (`4b5a9cd5`)
+- Portal do assinante em abas no celular — Início, Wi-Fi, Faturas e Ajuda (`e7bf1501`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/6b263b872b48...09e115c9d9e8)
+
 ## [1.79.0] - 2026-12-06
 
 ### New
