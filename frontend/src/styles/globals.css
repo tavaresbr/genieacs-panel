@@ -618,3 +618,19 @@ html[data-tabbar='on'] { --tabbar-h: calc(4rem + env(safe-area-inset-bottom)); }
 @media (min-width: 64rem) {
   html[data-tabbar='on'] { --tabbar-h: 0px; }
 }
+
+/* Cabeçalho de grupo dentro da fileira de abas das Configurações. Não é aba:
+   só separa Conexões, Equipamentos etc. */
+.tab-group-label {
+  align-self: center;
+  flex-shrink: 0;
+  padding: 0 0.25rem 0 0.75rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: hsl(var(--muted-foreground));
+  border-left: 1px solid hsl(var(--border));
+}
+.tab-group-label:first-child {
+  border-left: 0;
+  padding-left: 0;
+}
