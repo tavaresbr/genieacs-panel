@@ -3090,6 +3090,7 @@ const hi: Dictionary = {
   'whatsapp.inbox.closeHint': 'यह संग्रह है, हटाना नहीं। इतिहास बना रहता है, और उनका नया संदेश आते ही यह फिर खुल जाती है।',
   'whatsapp.inbox.filterOpen': 'खुली',
   'whatsapp.inbox.filterUnread': 'Unread',
+  'whatsapp.inbox.filterUnreadHint': "Unread and waiting for an agent reply",
   'whatsapp.inbox.filterGroups': "Groups",
   'whatsapp.inbox.groupBadge': "Group",
   'whatsapp.inbox.groupNotice': "Bot and AI off; only an agent writes.",

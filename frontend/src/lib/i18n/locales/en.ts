@@ -3115,6 +3115,7 @@ const en = {
   'whatsapp.inbox.closeHint': 'Filed away, not deleted. The history stays, and a new message from them reopens it.',
   'whatsapp.inbox.filterOpen': 'Open',
   'whatsapp.inbox.filterUnread': 'Unread',
+  'whatsapp.inbox.filterUnreadHint': "Unread and waiting for an agent reply",
   'whatsapp.inbox.filterGroups': "Groups",
   'whatsapp.inbox.groupBadge': "Group",
   'whatsapp.inbox.groupNotice': "Bot and AI off; only an agent writes.",

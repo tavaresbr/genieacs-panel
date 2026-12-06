@@ -2996,6 +2996,7 @@ const de: Dictionary = {
   'whatsapp.inbox.closeHint': 'Abgelegt, nicht gelöscht. Der Verlauf bleibt, und eine neue Nachricht öffnet sie wieder.',
   'whatsapp.inbox.filterOpen': 'Offen',
   'whatsapp.inbox.filterUnread': 'Unread',
+  'whatsapp.inbox.filterUnreadHint': "Unread and waiting for an agent reply",
   'whatsapp.inbox.filterGroups': "Groups",
   'whatsapp.inbox.groupBadge': "Group",
   'whatsapp.inbox.groupNotice': "Bot and AI off; only an agent writes.",
