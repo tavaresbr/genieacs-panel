@@ -7,6 +7,24 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.78.0] - 2026-12-06
+
+### New
+
+- Redesenho fase 1 — tema cobalto/tinta, fontes, menu em grupos, busca Ctrl K, régua de sinal (`46defe02`)
+- Redesenho fase 2 — faixa de atenção, tapete de ONTs por caixa, tendência de sinal (`f58a9b7b`)
+- Configuração em 5 grupos na fileira de abas (`4f5db1be`)
+- Redesenho fase 3 — etapas nomeadas no primeiro acesso, vitrine em tinta/cobalto, rótulos sem caixa alta (`165fe95a`)
+- Redesenho fase 3 — etapas nomeadas no primeiro acesso, vitrine em tinta/cobalto, rótulos sem caixa alta (`0c43fcac`)
+- Vitrine em layout claro — hero com tapete de ONTs, faixas em tinta, planos sobre névoa (`0c268630`)
+
+### Maintenance
+
+- Proposta visual de redesenho (mockups de todas as telas) (`cb750147`)
+- Espera o link de senha de fato copiado em vez de um aviso genérico (`f78d7ca4`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/360a778a5694...30e03fc7601d)
+
 ## [1.77.2] - 2026-12-02
 
 ### Maintenance

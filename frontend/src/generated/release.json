@@ -1,16 +1,58 @@
 {
-  "version": "1.77.2",
-  "build": 2037,
-  "sourceCommit": "a1c1220f0797",
-  "releasedAt": "2026-12-02",
-  "basedOnTag": "v1.77.1",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/def984c24980...a1c1220f0797",
+  "version": "1.78.0",
+  "build": 2049,
+  "sourceCommit": "30e03fc7601d",
+  "releasedAt": "2026-12-06",
+  "basedOnTag": "v1.77.2",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/360a778a5694...30e03fc7601d",
   "changes": [
     {
-      "shortHash": "2b827439",
-      "date": "2026-12-02",
-      "title": "Módulos por pessoa: Quem pode usar (administrador) e Meu menu (cada pessoa)",
+      "shortHash": "cb750147",
+      "date": "2026-12-06",
+      "title": "Proposta visual de redesenho (mockups de todas as telas)",
       "category": "Maintenance"
+    },
+    {
+      "shortHash": "46defe02",
+      "date": "2026-12-06",
+      "title": "Redesenho fase 1 — tema cobalto/tinta, fontes, menu em grupos, busca Ctrl K, régua de sinal",
+      "category": "New"
+    },
+    {
+      "shortHash": "f58a9b7b",
+      "date": "2026-12-06",
+      "title": "Redesenho fase 2 — faixa de atenção, tapete de ONTs por caixa, tendência de sinal",
+      "category": "New"
+    },
+    {
+      "shortHash": "4f5db1be",
+      "date": "2026-12-06",
+      "title": "Configuração em 5 grupos na fileira de abas",
+      "category": "New"
+    },
+    {
+      "shortHash": "f78d7ca4",
+      "date": "2026-12-06",
+      "title": "Espera o link de senha de fato copiado em vez de um aviso genérico",
+      "category": "Maintenance"
+    },
+    {
+      "shortHash": "165fe95a",
+      "date": "2026-12-06",
+      "title": "Redesenho fase 3 — etapas nomeadas no primeiro acesso, vitrine em tinta/cobalto, rótulos sem caixa alta",
+      "category": "New"
+    },
+    {
+      "shortHash": "0c43fcac",
+      "date": "2026-12-06",
+      "title": "Redesenho fase 3 — etapas nomeadas no primeiro acesso, vitrine em tinta/cobalto, rótulos sem caixa alta",
+      "category": "New"
+    },
+    {
+      "shortHash": "0c268630",
+      "date": "2026-12-06",
+      "title": "Vitrine em layout claro — hero com tapete de ONTs, faixas em tinta, planos sobre névoa",
+      "category": "New"
     }
   ]
 }
