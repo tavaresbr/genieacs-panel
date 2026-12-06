@@ -44,3 +44,18 @@ export const RX_BAND_STYLE: Record<RxBand, { color: string; badgeClass: string; 
   danger: { color: 'text-red-600 dark:text-red-400', badgeClass: 'modern-badge-error', labelKey: 'devices.signal.danger' },
   unknown: { color: 'text-gray-500 dark:text-gray-400', badgeClass: 'modern-badge', labelKey: 'common.na' }
 }
+
+/** A escala da régua de sinal: do pior (esquerda) ao melhor (direita) valor desenhado. */
+export const RX_METER_MIN = -34
+export const RX_METER_MAX = -8
+
+/**
+ * Onde o marcador cai na régua, de 0 a 100, ou `null` sem leitura válida.
+ * Usa a mesma leitura de `rxBand`: o que ela chama de "sem leitura" não ganha
+ * marcador, em vez de aparecer como um valor falso na ponta.
+ */
+export function rxMeterPosition(value: unknown): number | null {
+  if (rxBand(value) === 'unknown') return null
+  const pct = ((Number(value) - RX_METER_MIN) / (RX_METER_MAX - RX_METER_MIN)) * 100
+  return Math.max(0, Math.min(100, pct))
+}

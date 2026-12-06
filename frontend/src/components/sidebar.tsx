@@ -15,7 +15,8 @@ import { APP_RELEASE, ReleaseNotesModal } from '@/components/release-notes-modal
 /** "1.17.0 (3acef98)": a versão e o commit do build, quando há. */
 const APP_VERSION_LABEL = __APP_COMMIT__ ? `${APP_RELEASE.version} (${__APP_COMMIT__})` : APP_RELEASE.version
 import { normalizeRole, ROLE_LABEL_KEYS } from '@/lib/permissions'
-import { visibleMenuScreens } from '@/lib/screens'
+import { groupMenuScreens, visibleMenuScreens } from '@/lib/screens'
+import { CommandSearch } from '@/components/command-search'
 import { useModules } from '@/contexts/modules-context'
 import { wearingPlatformHat } from '@/lib/shell'
 import { lockBody } from '@/lib/body-lock'
@@ -48,6 +49,7 @@ export default function Sidebar() {
   const { t } = useTranslation()
   const [isCollapsed, setIsCollapsed] = useState(false)
   const [isMobileOpen, setIsMobileOpen] = useState(false)
+  const [searchOpen, setSearchOpen] = useState(false)
   const { pathname } = useLocation()
   const { user: sessionUser } = useAuth()
   const { tenant: hostTenant } = useTenant()
@@ -99,6 +101,7 @@ export default function Sidebar() {
       </header>
 
       <MobileTabBar onMore={() => setIsMobileOpen(true)} />
+      <CommandSearch open={searchOpen} onOpenChange={setSearchOpen} />
 
       {isMobileOpen && (
         <div className="fixed inset-0 z-2000 lg:hidden" role="dialog" aria-modal="true" aria-label={t('sidebar.mainNavigation')}>
@@ -108,23 +111,23 @@ export default function Sidebar() {
             onClick={() => setIsMobileOpen(false)}
             aria-label={t('sidebar.closeNavigation')}
           />
-          <aside className="relative flex h-full w-[min(86vw,19rem)] flex-col overscroll-contain bg-[#18211d] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] text-[#f4f3ed] shadow-2xl">
-            <SidebarContent isCollapsed={false} isActive={isActive} closeMobile={() => setIsMobileOpen(false)} />
+          <aside className="relative flex h-full w-[min(86vw,19rem)] flex-col overscroll-contain bg-[#0B1D2C] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] text-[#EEF3F8] shadow-2xl">
+            <SidebarContent isCollapsed={false} isActive={isActive} closeMobile={() => setIsMobileOpen(false)} onSearch={() => { setIsMobileOpen(false); setSearchOpen(true) }} />
           </aside>
         </div>
       )}
 
       <aside
-        className={`sticky top-0 z-1000 hidden h-screen max-h-screen shrink-0 self-start flex-col overflow-visible bg-[#18211d] text-[#f4f3ed] transition-[width] duration-200 lg:flex ${
+        className={`sticky top-0 z-1000 hidden h-screen max-h-screen shrink-0 self-start flex-col overflow-visible bg-[#0B1D2C] text-[#EEF3F8] transition-[width] duration-200 lg:flex ${
           isCollapsed ? 'w-19' : 'w-66'
         }`}
       >
-        <SidebarContent isCollapsed={isCollapsed} isActive={isActive} />
+        <SidebarContent isCollapsed={isCollapsed} isActive={isActive} onSearch={() => setSearchOpen(true)} />
         <button
           type="button"
           onClick={() => setIsCollapsed((value) => !value)}
           aria-label={isCollapsed ? t('sidebar.expandNavigation') : t('sidebar.collapseNavigation')}
-          className="absolute -inset-e-3 top-[5.1rem] z-10 flex size-7 items-center justify-center rounded-full border border-[#3a4942] bg-[#202c27] text-[#cad3ce] shadow-xs transition-colors hover:bg-[#2b3933] hover:text-white"
+          className="absolute -inset-e-3 top-[5.1rem] z-10 flex size-7 items-center justify-center rounded-full border border-[#25435D] bg-[#13293C] text-[#C4D3E2] shadow-xs transition-colors hover:bg-[#1D3A52] hover:text-white"
         >
           <Icon name={isCollapsed ? 'chevron-right' : 'chevron-left'} size={15} />
         </button>
@@ -137,10 +140,12 @@ function SidebarContent({
   isCollapsed,
   isActive,
   closeMobile,
+  onSearch,
 }: {
   isCollapsed: boolean
   isActive: (href: string) => boolean
   closeMobile?: () => void
+  onSearch: () => void
 }) {
   const { isDarkMode, toggleDarkMode } = useTheme()
   const { user, logout, can } = useAuth()
@@ -182,6 +187,7 @@ function SidebarContent({
   })
   const { isModuleEnabled } = useModules()
   const visibleItems = visibleMenuScreens({ can, isSaas, isPlatformAdmin, isModuleEnabled })
+  const groups = groupMenuScreens(visibleItems)
   const { t } = useTranslation()
   const displayName = user?.username || t('sidebar.defaultOperator')
   const initial = displayName.slice(0, 1).toUpperCase()
@@ -207,7 +213,7 @@ function SidebarContent({
               <div className="truncate text-[0.95rem] font-bold leading-tight text-white">
                 {naPlataforma ? t('console.header') : sessionName}
               </div>
-              <div className="mt-0.5 flex min-w-0 items-center gap-1 text-[0.63rem] font-bold uppercase tracking-[0.14em] text-[#9aa9a2]">
+              <div className="mt-0.5 flex min-w-0 items-center gap-1 text-[0.63rem] font-bold uppercase tracking-[0.14em] text-[#8FA5BA]">
                 {platformSession && <Icon name="lock" size={11} className="shrink-0" />}
                 <span className="truncate">{headerSubtitle}</span>
               </div>
@@ -218,7 +224,7 @@ function SidebarContent({
           <button
             type="button"
             onClick={closeMobile}
-            className="ms-auto -me-1.5 flex size-11 shrink-0 items-center justify-center rounded-md text-[#cad3ce] transition-colors hover:bg-white/8 hover:text-white"
+            className="ms-auto -me-1.5 flex size-11 shrink-0 items-center justify-center rounded-md text-[#C4D3E2] transition-colors hover:bg-white/8 hover:text-white"
             aria-label={t('sidebar.closeNavigation')}
           >
             <Icon name="x" size={21} />
@@ -226,12 +232,28 @@ function SidebarContent({
         )}
       </div>
 
-      <nav className={`min-h-0 flex-1 overflow-y-auto py-5 ${isCollapsed ? 'px-2.5' : 'px-3'}`} aria-label={t('sidebar.primaryNavigation')}>
-        {/* O rótulo da seção some na plataforma: ele encabeça a lista de
-            operação de UM provedor, e ali embaixo não há lista — há a saída. */}
-        {!isCollapsed && !naPlataforma && (
-          <div className="mb-2 px-3 text-[0.62rem] font-bold uppercase tracking-[0.16em] text-[#829188]">{t('sidebar.sectionLabel')}</div>
-        )}
+      {!naPlataforma && (
+        <div className={`pt-4 ${isCollapsed ? 'px-2.5' : 'px-3'}`}>
+          <button
+            type="button"
+            onClick={onSearch}
+            aria-label={t('search.aria')}
+            title={isCollapsed ? t('search.aria') : undefined}
+            data-testid="sidebar-search"
+            className={`flex min-h-11 w-full items-center rounded-md border border-[#25435D] bg-[#13293C] text-[#9FB3C6] transition-colors hover:border-[#3a6086] hover:text-white ${isCollapsed ? 'justify-center' : 'gap-2.5 px-3 text-sm'}`}
+          >
+            <Icon name="search" size={17} className="shrink-0" />
+            {!isCollapsed && (
+              <>
+                <span className="flex-1 truncate text-start">{t('search.trigger')}</span>
+                <kbd className="rounded border border-[#25435D] px-1.5 font-mono text-[0.65rem] text-[#8FA5BA]">Ctrl K</kbd>
+              </>
+            )}
+          </button>
+        </div>
+      )}
+
+      <nav className={`min-h-0 flex-1 overflow-y-auto py-3 ${isCollapsed ? 'px-2.5' : 'px-3'}`} aria-label={t('sidebar.primaryNavigation')}>
         <ul className="space-y-1">
           {naPlataforma ? (
             /* Os sete itens do provedor recolhem para um.
@@ -245,7 +267,7 @@ function SidebarContent({
                 to="/dashboard"
                 onClick={closeMobile}
                 title={isCollapsed ? `${t('sidebar.backToPanel')} — ${appName}` : undefined}
-                className={`group flex min-h-12 items-center rounded-md text-[#c9d2cd] transition-colors hover:bg-white/7 hover:text-white ${
+                className={`group flex min-h-12 items-center rounded-md text-[#C4D3E2] transition-colors hover:bg-white/7 hover:text-white ${
                   isCollapsed ? 'justify-center px-2' : 'gap-3 px-3'
                 }`}
               >
@@ -253,12 +275,20 @@ function SidebarContent({
                 {!isCollapsed && (
                   <span className="min-w-0">
                     <span className="block truncate text-sm font-semibold leading-tight">{t('sidebar.backToPanel')}</span>
-                    <span className="mt-0.5 block truncate text-[0.68rem] text-[#839189]">{appName}</span>
+                    <span className="mt-0.5 block truncate text-[0.68rem] text-[#7F95AA]">{appName}</span>
                   </span>
                 )}
               </Link>
             </li>
-          ) : visibleItems.map((item) => {
+          ) : groups.flatMap((group, groupIndex) => [
+            isCollapsed
+              ? (groupIndex > 0 ? <li key={`g-${group.group}`} aria-hidden="true" className="mx-3 my-2 h-px bg-white/10" /> : null)
+              : (
+                <li key={`g-${group.group}`} className={`px-3 pb-1 text-[0.72rem] font-semibold text-[#7F95AA] ${groupIndex > 0 ? 'pt-4' : 'pt-1'}`}>
+                  {t(`sidebar.group.${group.group}` as const)}
+                </li>
+              ),
+            ...group.items.map((item) => {
             const active = isActive(item.href)
             const label = t(item.labelKey)
             // O console é o único item que pode morar noutro endereço; os
@@ -268,8 +298,8 @@ function SidebarContent({
               isCollapsed ? 'justify-center px-2' : 'gap-3 px-3'
             } ${
               active
-                ? 'bg-[#eef0e8] text-[#173f35]'
-                : 'text-[#c9d2cd] hover:bg-white/7 hover:text-white'
+                ? 'bg-[#2447E8] text-white'
+                : 'text-[#C4D3E2] hover:bg-white/7 hover:text-white'
             }`
             const conteudo = (
               <>
@@ -277,7 +307,7 @@ function SidebarContent({
                 {!isCollapsed && (
                   <span className="min-w-0">
                     <span className="block truncate text-sm font-semibold leading-tight">{label}</span>
-                    <span className={`mt-0.5 block truncate text-[0.68rem] ${active ? 'text-[#52665d]' : 'text-[#839189]'}`}>
+                    <span className={`mt-0.5 block truncate text-[0.68rem] ${active ? 'text-[#DCE6FF]' : 'text-[#7F95AA]'}`}>
                       {t(item.descriptionKey)}
                     </span>
                   </span>
@@ -303,7 +333,7 @@ function SidebarContent({
                 )}
               </li>
             )
-          })}
+          })])}
         </ul>
       </nav>
 
@@ -319,7 +349,7 @@ function SidebarContent({
           <Link
             to="/sitemap"
             onClick={closeMobile}
-            className={`mb-2 flex min-h-11 w-full items-center rounded-md text-[#aab8b0] transition-colors hover:bg-white/8 hover:text-white ${
+            className={`mb-2 flex min-h-11 w-full items-center rounded-md text-[#9FB3C6] transition-colors hover:bg-white/8 hover:text-white ${
               isCollapsed ? 'justify-center px-1' : 'gap-2 px-2.5 text-xs font-semibold'
             }`}
             aria-current={isActive('/sitemap') ? 'page' : undefined}
@@ -332,7 +362,7 @@ function SidebarContent({
         <button
           type="button"
           onClick={() => setShowReleaseNotes(true)}
-          className={`mb-2 flex min-h-11 w-full items-center rounded-md text-[#aab8b0] transition-colors hover:bg-white/8 hover:text-white ${
+          className={`mb-2 flex min-h-11 w-full items-center rounded-md text-[#9FB3C6] transition-colors hover:bg-white/8 hover:text-white ${
             isCollapsed ? 'justify-center px-1' : 'justify-between gap-3 px-2.5'
           }`}
           aria-label={t('sidebar.releaseNotesAria', { version: APP_VERSION_LABEL })}
@@ -343,9 +373,9 @@ function SidebarContent({
           ) : (
             <>
               <span className="flex items-center gap-2 text-xs font-semibold"><Icon name="info" size={17} />{t('sidebar.whatsNew')}</span>
-              <span className="rounded bg-white/8 px-2 py-1 font-mono text-[0.65rem] font-bold text-[#d7dfda]">
+              <span className="rounded bg-white/8 px-2 py-1 font-mono text-[0.65rem] font-bold text-[#DCE6F0]">
                 v{APP_RELEASE.version}
-                {__APP_COMMIT__ && <span className="font-normal text-[#9aa9a2]"> · {__APP_COMMIT__}</span>}
+                {__APP_COMMIT__ && <span className="font-normal text-[#8FA5BA]"> · {__APP_COMMIT__}</span>}
               </span>
             </>
           )}
@@ -365,14 +395,14 @@ function SidebarContent({
               className="size-9 shrink-0 rounded-md object-cover" data-testid="sidebar-avatar-img"
             />
           ) : (
-            <div className="flex size-9 shrink-0 items-center justify-center rounded-md bg-[#d97706] text-sm font-bold text-[#1f251f]">
+            <div className="flex size-9 shrink-0 items-center justify-center rounded-md bg-[#2447E8] text-sm font-bold text-[#FFFFFF]">
               {initial}
             </div>
           )}
           {!isCollapsed && (
             <div className="min-w-0 flex-1">
               <div className="truncate text-sm font-semibold text-white">{displayName}</div>
-              <div className="text-[0.68rem] text-[#91a098]">
+              <div className="text-[0.68rem] text-[#8FA5BA]">
                 {/* O papel escrito por extenso, com o mesmo vocabulário do
                     seletor de operadores: dois rótulos aqui e quatro lá diriam
                     a um `tech` que ele é "acesso somente leitura". */}
@@ -386,7 +416,7 @@ function SidebarContent({
           <button
             type="button"
             onClick={toggleDarkMode}
-            className={`flex min-h-11 items-center justify-center rounded-md text-[#bdc8c2] transition-colors hover:bg-white/8 hover:text-white ${isCollapsed ? '' : 'gap-2 px-2 text-xs font-semibold'}`}
+            className={`flex min-h-11 items-center justify-center rounded-md text-[#B4C4D4] transition-colors hover:bg-white/8 hover:text-white ${isCollapsed ? '' : 'gap-2 px-2 text-xs font-semibold'}`}
             aria-label={isDarkMode ? t('sidebar.useLightTheme') : t('sidebar.useDarkTheme')}
             title={isCollapsed ? (isDarkMode ? t('sidebar.lightTheme') : t('sidebar.darkTheme')) : undefined}
           >

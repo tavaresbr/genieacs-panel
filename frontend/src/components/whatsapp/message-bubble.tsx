@@ -384,7 +384,7 @@ export function MessageBubble({ message, onResend, resending, onReply, onForward
               : 'border-border bg-card text-card-foreground'
             : failed
               ? 'border-[hsl(var(--status-danger))]/45 bg-[hsl(var(--status-danger))]/[0.07] text-foreground'
-              : 'border-primary/30 bg-primary/10 text-foreground'
+              : 'border-[hsl(var(--reply))]/30 bg-[hsl(var(--reply))]/10 text-foreground'
         }`}
       >
         {inbound && (message.senderName || message.senderPhone) && (

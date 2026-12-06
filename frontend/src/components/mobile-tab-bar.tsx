@@ -70,7 +70,7 @@ export function MobileTabBar({ onMore }: { onMore: () => void }) {
     <nav
       data-mobile-tab-bar
       aria-label={t('sidebar.tab.aria')}
-      className="fixed inset-x-0 bottom-0 z-1150 flex h-[calc(4rem+env(safe-area-inset-bottom))] items-stretch gap-1 border-t border-white/10 bg-[#18211d] px-1 pb-[env(safe-area-inset-bottom)] pt-1 pl-[max(0.25rem,env(safe-area-inset-left))] pr-[max(0.25rem,env(safe-area-inset-right))] text-[#f4f3ed] lg:hidden"
+      className="fixed inset-x-0 bottom-0 z-1150 flex h-[calc(4rem+env(safe-area-inset-bottom))] items-stretch gap-1 border-t border-white/10 bg-[#0B1D2C] px-1 pb-[env(safe-area-inset-bottom)] pt-1 pl-[max(0.25rem,env(safe-area-inset-left))] pr-[max(0.25rem,env(safe-area-inset-right))] text-[#EEF3F8] lg:hidden"
     >
       {items.map((screen) => {
         const active = isActive(screen.href)

@@ -412,9 +412,9 @@ function DashboardView({ owner }: { owner: string | null }) {
         <section className="mb-5 grid gap-4 lg:grid-cols-[1.35fr_0.65fr]">
           <div className="modern-card overflow-hidden">
             <div className="grid min-h-56 sm:grid-cols-[1fr_1.3fr]">
-              <div className="flex flex-col justify-between bg-[#173f35] p-6 text-[#f4f3ed] sm:p-7">
-                <div><p className="text-[0.68rem] font-bold uppercase tracking-[0.14em] text-[#b7c7be]">{t('dashboard.availability.label')}</p><p className="mt-3 font-mono text-5xl font-semibold tracking-tighter">{availability}%</p></div>
-                <p className="mt-8 text-sm leading-6 text-[#c8d4ce]">{t('dashboard.availability.description', { online: data.stats.online, total: data.stats.total })}</p>
+              <div className="flex flex-col justify-between bg-[#0B1D2C] p-6 text-[#EEF3F8] sm:p-7">
+                <div><p className="text-[0.68rem] font-bold uppercase tracking-[0.14em] text-[#9FB3C6]">{t('dashboard.availability.label')}</p><p className="mt-3 font-mono text-5xl font-semibold tracking-tighter">{availability}%</p></div>
+                <p className="mt-8 text-sm leading-6 text-[#C4D3E2]">{t('dashboard.availability.description', { online: data.stats.online, total: data.stats.total })}</p>
               </div>
               <div className="grid grid-cols-2">
                 <Link to="/devices?focus=weak-signal" className="block border-b border-e border-border p-5 transition-colors hover:text-primary"><p className="metric-label">{t('dashboard.metric.opticalRisk')}</p><p className="metric-value text-[hsl(var(--status-warning))]">{signalRisk}</p></Link>
