@@ -44,7 +44,10 @@ test.describe('o console', () => {
       void dialog.accept()
     })
     await cartao.getByRole('button', { name: 'Link de senha' }).click()
-    await expect(page.getByText(/Link de senha copiado|Afiliado/).filter({ visible: true }).first()).toBeVisible()
+    // O aviso "Afiliado cadastrado" ainda pode estar na tela e casaria com a
+    // espera de antes: espera o link de fato chegar à área de transferência
+    // (ou ao prompt) em vez de um texto genérico.
+    await expect.poll(async () => doPrompt ?? await page.evaluate(() => navigator.clipboard.readText().catch(() => '')), { timeout: 10_000 }).toMatch(/\/afiliados#senha=[0-9a-f]{64}$/)
     const link = doPrompt ?? await page.evaluate(() => navigator.clipboard.readText())
     expect(link).toMatch(/\/afiliados#senha=[0-9a-f]{64}$/)
     await shot(page, 'affiliates-02-console-created')
