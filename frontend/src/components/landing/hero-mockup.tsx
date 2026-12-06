@@ -21,9 +21,9 @@ export function HeroMockup({ copy }: { copy: LandingCopy }) {
   const m = copy.mockup
   return (
     <div aria-hidden="true" className="relative mx-auto w-full max-w-xl select-none">
-      <div className="absolute -inset-6 rounded-4xl bg-emerald-400/10 blur-3xl" />
+      <div className="absolute -inset-6 rounded-4xl bg-blue-500/15 blur-3xl" />
 
-      <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-[#0f1c18]/95 shadow-2xl shadow-black/50">
+      <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-[#10283B]/95 shadow-2xl shadow-black/50">
         <div className="flex items-center gap-2 border-b border-white/10 px-4 py-3">
           <span className="size-2.5 rounded-full bg-red-400/70" />
           <span className="size-2.5 rounded-full bg-amber-400/70" />
@@ -78,7 +78,7 @@ export function HeroMockup({ copy }: { copy: LandingCopy }) {
         </ul>
       </div>
 
-      <div className="absolute -bottom-6 -left-4 hidden max-w-60 rounded-2xl border border-white/10 bg-[#12251f] p-3 shadow-xl sm:block">
+      <div className="absolute -bottom-6 -left-4 hidden max-w-60 rounded-2xl border border-white/10 bg-[#14304A] p-3 shadow-xl sm:block">
         <div className="flex items-center gap-2 text-[0.7rem] font-semibold text-emerald-300">
           <span className="inline-flex size-5 items-center justify-center rounded-full bg-[#25d366] text-white">
             <Icon name="chat" size={12} />
@@ -88,7 +88,7 @@ export function HeroMockup({ copy }: { copy: LandingCopy }) {
         <p className="mt-1.5 text-xs leading-5 text-slate-300">{m.waText}</p>
       </div>
 
-      <div className="absolute -right-3 -top-4 hidden items-center gap-2 rounded-full border border-white/10 bg-[#12251f] px-3 py-1.5 text-[0.7rem] text-slate-300 shadow-xl sm:flex">
+      <div className="absolute -right-3 -top-4 hidden items-center gap-2 rounded-full border border-white/10 bg-[#14304A] px-3 py-1.5 text-[0.7rem] text-slate-300 shadow-xl sm:flex">
         <Icon name="wifi" size={14} className="text-emerald-400" />
         {m.wifiChanged}
       </div>

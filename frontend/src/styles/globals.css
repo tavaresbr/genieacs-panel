@@ -135,7 +135,7 @@
 }
 
 @utility page-kicker {
-  @apply mb-1.5 text-[0.68rem] font-bold uppercase tracking-[0.16em] text-[hsl(var(--primary))] dark:text-[hsl(var(--primary))];
+  @apply mb-1 text-sm font-semibold text-[hsl(var(--primary))];
 }
 
 @utility page-title {
