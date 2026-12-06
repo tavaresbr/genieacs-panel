@@ -1201,7 +1201,7 @@ export default function CustomerPortal() {
           )}
 
           {!billing && billingError && (
-            <section className="modern-card mt-5 border-destructive/40 p-4" role="alert">
+            <section className={`modern-card mt-5 border-destructive/40 p-4 ${show('home')}`} role="alert">
               <div className="flex items-start gap-3">
                 <Icon name="warning" className="mt-0.5 shrink-0 text-destructive" />
                 <div>
