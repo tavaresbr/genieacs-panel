@@ -13,6 +13,7 @@ import { LanguageSwitcher } from '@/components/language-switcher'
 import { useTranslation } from '@/contexts/language-context'
 import { getActiveLocale, isCustomerSessionCode, translate } from '@/lib/i18n'
 import { billingFailure } from '@/lib/portal-billing'
+import { wifiPasswordStrength } from '@/lib/wifi-password-strength'
 import { setActiveDateFormat } from '@/lib/date-format'
 import { useVisibleInterval } from '@/lib/visible-interval'
 import { confirmDialog } from '@/components/ui/confirm-dialog'
@@ -33,6 +34,11 @@ type PortalOverview = {
   }
   optical: { rxPower: unknown; temperature: unknown }
   connectedDevices: unknown
+  clients?: Array<{
+    name: string | null
+    connection: 'wifi' | 'ethernet' | 'unknown'
+    active: boolean | null
+  }>
   wifi: Array<{
     index: number
     ssid: unknown
@@ -582,7 +588,7 @@ export default function CustomerPortal() {
     (network) => network.enabled
   )
 
-  const tabs = portalTabs({ billing: Boolean(billing), contact: hasContact(providerContact) })
+  const tabs = portalTabs({ billing: Boolean(billing), contact: hasContact(providerContact), devices: Boolean(overview?.clients) })
   const tab = resolvePortalTab(wantedTab, tabs)
   // No celular cada aba é uma tela; de `sm` para cima a página mostra tudo.
   const show = (name: PortalTab) => (tab === name ? '' : 'hidden sm:block')
@@ -969,6 +975,20 @@ export default function CustomerPortal() {
                                   <Icon name={showWifiPassword ? 'eye-off' : 'eye'} size={18} />
                                 </button>
                               </div>
+                              {wifiEditor.password && (() => {
+                                const strength = wifiPasswordStrength(wifiEditor.password)
+                                const tone = ['', 'bg-destructive', 'bg-[hsl(var(--status-warning))]', 'bg-[hsl(var(--status-success))]', 'bg-[hsl(var(--status-success))]'][strength.level]
+                                return (
+                                  <div className="mt-2" role="status" aria-live="polite">
+                                    <div className="flex gap-1" aria-hidden="true">
+                                      {[1, 2, 3, 4].map((step) => (
+                                        <span key={step} className={`h-1.5 flex-1 rounded-full ${step <= strength.level ? tone : 'bg-secondary'}`} />
+                                      ))}
+                                    </div>
+                                    <p className="mt-1 text-xs font-semibold">{t(`portal.wifi.strength.${strength.label as 'short'}`)}</p>
+                                  </div>
+                                )
+                              })()}
                               <p className="field-hint">{t('portal.wifi.passwordHint')}</p>
                             </div>
                             <div className="rounded-md border border-[hsl(var(--status-warning))]/35 bg-[hsl(var(--status-warning))]/10 p-3 text-xs leading-5">
@@ -1196,6 +1216,35 @@ export default function CustomerPortal() {
                   </button>
                 </div>
               </div>
+            </section>
+          )}
+
+          {overview?.clients && (
+            <section className={`modern-card mt-5 p-4 sm:p-5 ${show('devices')}`} aria-labelledby="portal-devices-title">
+              <h2 id="portal-devices-title" className="section-heading">{t('portal.devices.title')} ({overview.clients.length})</h2>
+              <p className="section-description mb-4">{t('portal.devices.description')}</p>
+              {overview.clients.length === 0 ? (
+                <p className="rounded-md border border-dashed border-border p-6 text-center text-sm text-muted-foreground">{t('portal.devices.empty')}</p>
+              ) : (
+                <ul className="divide-y divide-border">
+                  {overview.clients.map((client, index) => (
+                    <li key={`${client.name ?? 'x'}-${index}`} className="flex items-center gap-3 py-3">
+                      <Icon name={client.connection === 'ethernet' ? 'server' : 'wifi'} size={20} className="text-muted-foreground" />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-semibold">{client.name ?? t('portal.devices.unnamed')}</p>
+                        {client.connection !== 'unknown' && (
+                          <p className="text-xs text-muted-foreground">{client.connection === 'wifi' ? t('portal.devices.viaWifi') : t('portal.devices.viaCable')}</p>
+                        )}
+                      </div>
+                      {client.active !== null && (
+                        <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${client.active ? 'bg-[hsl(var(--status-success))]/15 text-[hsl(var(--status-success))]' : 'bg-secondary text-muted-foreground'}`}>
+                          {client.active ? t('portal.devices.active') : t('portal.devices.idle')}
+                        </span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </section>
           )}
 
