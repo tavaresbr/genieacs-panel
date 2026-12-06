@@ -6,6 +6,8 @@ import { QrCode } from '@/components/qr-code'
 import { useWifiStatusFilter, WifiStatusFilterControl } from '@/components/wifi-status-filter'
 import { filterWifiByStatus } from '@/lib/wifi-filter'
 import { looksLikeBrCode } from '@/lib/qr/encode'
+import { PortalTabBar } from '@/components/portal-tab-bar'
+import { portalTabs, resolvePortalTab, type PortalTab } from '@/lib/portal-tabs'
 import { PortalVerdictCard } from '@/components/portal-verdict'
 import { LanguageSwitcher } from '@/components/language-switcher'
 import { useTranslation } from '@/contexts/language-context'
@@ -136,6 +138,7 @@ function MetricCard({
 export default function CustomerPortal() {
   const { t, formatDate, formatDateTime, intlLocale } = useTranslation()
   const [checkingSession, setCheckingSession] = useState(true)
+  const [wantedTab, setWantedTab] = useState<PortalTab>('home')
   const [authenticated, setAuthenticated] = useState(false)
   const [customerId, setCustomerId] = useState('')
   const [password, setPassword] = useState('')
@@ -579,6 +582,11 @@ export default function CustomerPortal() {
     (network) => network.enabled
   )
 
+  const tabs = portalTabs({ billing: Boolean(billing), contact: hasContact(providerContact) })
+  const tab = resolvePortalTab(wantedTab, tabs)
+  // No celular cada aba é uma tela; de `sm` para cima a página mostra tudo.
+  const show = (name: PortalTab) => (tab === name ? '' : 'hidden sm:block')
+
   if (checkingSession) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-background p-5">
@@ -719,8 +727,8 @@ export default function CustomerPortal() {
         </div>
       </header>
 
-      <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
-        <div className="mb-5 flex flex-row items-end justify-between gap-4 border-b border-border pb-4 sm:mb-6 sm:pb-5">
+      <div className="mx-auto max-w-6xl px-4 py-6 pb-24 sm:px-6 sm:py-8 sm:pb-8">
+        <div className={`mb-5 flex-row items-end justify-between gap-4 border-b border-border pb-4 sm:mb-6 sm:flex sm:pb-5 ${tab === 'home' ? 'flex' : 'hidden'}`}>
           <div>
             <p className="page-kicker">{t('portal.overview.kicker')}</p>
             <h1 className="page-title">{t('portal.overview.title')}</h1>
@@ -758,8 +766,8 @@ export default function CustomerPortal() {
                 {t('portal.overview.offlineWarning')}
               </div>
             )}
-            <PortalVerdictCard status={overview.status} rxPower={overview.optical.rxPower} hasContact={hasContact(providerContact)} />
-            <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label={t('portal.overview.metricsAria')}>
+            <div className={show('home')}><PortalVerdictCard status={overview.status} rxPower={overview.optical.rxPower} hasContact={hasContact(providerContact)} onContact={() => setWantedTab('help')} /></div>
+            <section className={`grid gap-3 sm:grid-cols-2 lg:grid-cols-4 ${tab === 'home' ? '' : 'max-sm:hidden'}`} aria-label={t('portal.overview.metricsAria')}>
               <MetricCard
                 icon="power"
                 label={t('portal.metric.status')}
@@ -773,7 +781,7 @@ export default function CustomerPortal() {
 
             {/* min-w-0: sem ele o item da grade cresce até o número de série e a página rola de lado no celular */}
             <div className="mt-5 grid gap-5 lg:grid-cols-[1.05fr_.95fr]">
-              <section className="modern-card min-w-0 p-5 sm:p-6">
+              <section className={`modern-card min-w-0 p-5 sm:p-6 ${show('home')}`}>
                 <h2 className="section-heading">{t('portal.ont.title')}</h2>
                 <p className="section-description mb-5">{t('portal.ont.description')}</p>
                 <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
@@ -795,7 +803,7 @@ export default function CustomerPortal() {
                 </dl>
               </section>
 
-              <section className="modern-card min-w-0 p-5 sm:p-6">
+              <section className={`modern-card min-w-0 p-5 sm:p-6 ${show('wifi')}`}>
                 <h2 className="section-heading">{t('portal.wifi.title')}</h2>
                 <p className="section-description mb-5">{t('portal.wifi.description')}</p>
                 {overview.wifi.length > 0 && (
@@ -1019,7 +1027,7 @@ export default function CustomerPortal() {
         ) : null}
 
           {billing && (
-            <section className="modern-card mt-5 p-5 sm:p-6" aria-label={t('portal.billing.title', { plan: billing.contract.plan || t('portal.billing.yourPlan') })}>
+            <section className={`modern-card mt-5 p-5 sm:p-6 ${show('billing')}`} aria-label={t('portal.billing.title', { plan: billing.contract.plan || t('portal.billing.yourPlan') })}>
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div>
                   <h2 className="section-heading">
@@ -1191,7 +1199,7 @@ export default function CustomerPortal() {
             </section>
           )}
 
-          <section className="modern-card mt-5 p-4 sm:p-5" aria-labelledby="portal-password-title">
+          <section className={`modern-card mt-5 p-4 sm:p-5 ${show('wifi')}`} aria-labelledby="portal-password-title">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 id="portal-password-title" className="section-heading">{t('portal.password.title')}</h2>
               {!pwOpen && (
@@ -1244,7 +1252,7 @@ export default function CustomerPortal() {
           </section>
 
           {hasContact(providerContact) && (
-            <section className="modern-card mt-5 p-4 sm:p-5" aria-labelledby="portal-contact-title">
+            <section className={`modern-card mt-5 p-4 sm:p-5 ${show('help')}`} aria-labelledby="portal-contact-title">
               <p className="page-kicker">{t('portal.contact.kicker')}</p>
               <h2 id="portal-contact-title" className="section-heading">
                 {providerContact.name ? t('portal.contact.titleNamed', { name: providerContact.name }) : t('portal.contact.title')}
@@ -1284,6 +1292,7 @@ export default function CustomerPortal() {
           )}
 
       </div>
+      <PortalTabBar tabs={tabs} active={tab} onChange={setWantedTab} />
     </main>
   )
 }
