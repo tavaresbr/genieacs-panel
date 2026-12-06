@@ -86,11 +86,11 @@ function PlanCard({
   return (
     <div
       className={`relative flex min-w-0 flex-col rounded-2xl border p-5 transition sm:p-7 duration-300 hover:-translate-y-1 ${plan.featured
-        ? 'border-emerald-400/70 bg-emerald-400/6 shadow-[0_0_40px_-12px] shadow-emerald-400/40'
+        ? 'border-sky-400/70 bg-sky-400/6 shadow-[0_0_40px_-12px] shadow-sky-400/40'
         : 'border-white/10 bg-white/3'}`}
     >
       {plan.featured && (
-        <span className="absolute -top-3 left-6 rounded-full bg-emerald-400 px-3 py-0.5 text-xs font-bold text-emerald-950">
+        <span className="absolute -top-3 left-6 rounded-full bg-[#2447E8] px-3 py-0.5 text-xs font-bold text-white">
           {copy.plans.featured}
         </span>
       )}
@@ -105,9 +105,9 @@ function PlanCard({
         {price > 0 && <span className="text-sm text-slate-400">{suffix}</span>}
       </div>
       {economia > 0 && (
-        <span className="mt-1 text-xs font-semibold text-emerald-300">{fill(copy.plans.yearlySave, { percent: economia })}</span>
+        <span className="mt-1 text-xs font-semibold text-sky-300">{fill(copy.plans.yearlySave, { percent: economia })}</span>
       )}
-      <p className="mt-2 text-sm text-emerald-300">
+      <p className="mt-2 text-sm text-sky-300">
         {plan.trialDays > 0 ? fill(copy.plans.trial, { days: plan.trialDays }) : copy.plans.noTrial}
       </p>
 
@@ -119,7 +119,7 @@ function PlanCard({
           ...plan.features
         ].map((item) => (
           <li key={item} className="flex gap-2">
-            <Icon name="check" size={18} className="mt-0.5 shrink-0 text-emerald-400" />
+            <Icon name="check" size={18} className="mt-0.5 shrink-0 text-sky-400" />
             <span className="min-w-0 wrap-anywhere">{item}</span>
           </li>
         ))}
@@ -128,8 +128,8 @@ function PlanCard({
       <Link
         to={`/signup?plano=${encodeURIComponent(plan.code)}`}
         className={`mt-8 inline-flex items-center justify-center rounded-lg px-4 py-3 text-sm font-bold transition ${plan.featured
-          ? 'bg-emerald-400 text-emerald-950 hover:bg-emerald-300'
-          : 'border border-white/15 text-white hover:border-emerald-400/60 hover:bg-white/5'}`}
+          ? 'bg-[#2447E8] text-white hover:bg-[#3A5BF0]'
+          : 'border border-white/15 text-white hover:border-sky-400/60 hover:bg-white/5'}`}
       >
         {copy.plans.choose}
       </Link>
@@ -186,7 +186,7 @@ function DemoDialog({
     }
   }
 
-  const field = 'w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-emerald-400 focus:outline-hidden'
+  const field = 'w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-sky-400 focus:outline-hidden'
 
   return (
     <div
@@ -194,7 +194,7 @@ function DemoDialog({
       role="dialog" aria-modal="true" aria-labelledby="demo-title"
       onClick={(e) => { if (e.target === e.currentTarget) onClose() }}
     >
-      <div className="max-h-[92dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-2xl border border-white/10 bg-[#0f1c18] p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:rounded-2xl sm:p-6">
+      <div className="max-h-[92dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-2xl border border-white/10 bg-[#10283B] p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:rounded-2xl sm:p-6">
         <div className="mb-4 flex items-start justify-between gap-4">
           <div className="min-w-0">
             <h2 id="demo-title" className="text-xl font-bold text-white">{copy.demo.title}</h2>
@@ -207,8 +207,8 @@ function DemoDialog({
 
         {state === 'done' ? (
           <div className="space-y-4">
-            <p className="rounded-lg border border-emerald-400/40 bg-emerald-400/10 p-4 text-sm text-emerald-200">{copy.demo.done}</p>
-            <button type="button" onClick={onClose} className="w-full rounded-lg bg-emerald-400 px-4 py-3 text-sm font-bold text-emerald-950">
+            <p className="rounded-lg border border-sky-400/40 bg-sky-400/10 p-4 text-sm text-sky-200">{copy.demo.done}</p>
+            <button type="button" onClick={onClose} className="w-full rounded-lg bg-[#2447E8] px-4 py-3 text-sm font-bold text-white">
               {copy.demo.close}
             </button>
           </div>
@@ -241,12 +241,12 @@ function DemoDialog({
                 do botão que o envia — e não só numa página que ninguém abre. */}
             <p className="text-xs leading-5 text-slate-400 sm:col-span-2">
               {copy.demo.privacyNotice}{' '}
-              <Link to="/privacidade" className="font-semibold text-emerald-400 underline hover:text-emerald-300">
+              <Link to="/privacidade" className="font-semibold text-sky-400 underline hover:text-sky-300">
                 {copy.demo.privacyLink}
               </Link>.
             </p>
             <button type="submit" disabled={state === 'sending'}
-              className="rounded-lg bg-emerald-400 px-4 py-3 text-sm font-bold text-emerald-950 hover:bg-emerald-300 disabled:opacity-60 sm:col-span-2">
+              className="rounded-lg bg-[#2447E8] px-4 py-3 text-sm font-bold text-white hover:bg-[#3A5BF0] disabled:opacity-60 sm:col-span-2">
               {state === 'sending' ? copy.demo.sending : copy.demo.submit}
             </button>
           </form>
@@ -304,11 +304,11 @@ export default function Landing() {
   const entrar = user?.platform ? '/platform' : '/login'
 
   return (
-    <div className="min-h-screen bg-[#0a1411] text-slate-200 antialiased">
-      <header className="sticky top-0 z-40 border-b border-white/10 bg-[#0a1411]/90 backdrop-blur-sm">
+    <div className="min-h-screen bg-[#0B1D2C] text-slate-200 antialiased">
+      <header className="sticky top-0 z-40 border-b border-white/10 bg-[#0B1D2C]/90 backdrop-blur-sm">
         <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-4 sm:px-6">
           <a href="#topo" className="text-xl font-extrabold tracking-tight text-white">
-            {marcaA}<span className="text-emerald-400">{marcaB}</span>
+            {marcaA}<span className="text-sky-400">{marcaB}</span>
           </a>
           <nav className="ml-6 hidden gap-6 text-sm text-slate-400 md:flex">
             <a href="#recursos" className="hover:text-white">{copy.nav.features}</a>
@@ -327,7 +327,7 @@ export default function Landing() {
                 {copy.nav.signIn}
               </Link>
             )}
-            <a href="#planos" className="inline-flex min-h-10 items-center whitespace-nowrap rounded-lg bg-emerald-400 px-3 py-2 text-sm font-bold text-emerald-950 hover:bg-emerald-300 sm:px-5 sm:py-2.5">
+            <a href="#planos" className="inline-flex min-h-10 items-center whitespace-nowrap rounded-lg bg-[#2447E8] px-3 py-2 text-sm font-bold text-white hover:bg-[#3A5BF0] sm:px-5 sm:py-2.5">
               {copy.nav.signUp}
             </a>
           </div>
@@ -338,7 +338,7 @@ export default function Landing() {
         <section className="relative overflow-hidden">
           {/* Fundo: brilho verde e uma grade sutil que some nas bordas. */}
           <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-            <div className="absolute left-1/2 -top-72 h-144 w-240 -translate-x-1/2 rounded-full bg-emerald-500/15 blur-3xl" />
+            <div className="absolute left-1/2 -top-72 h-144 w-240 -translate-x-1/2 rounded-full bg-blue-500/15 blur-3xl" />
             <div
               className="absolute inset-0 opacity-[0.07]"
               style={{
@@ -352,17 +352,17 @@ export default function Landing() {
 
           <div className="relative mx-auto grid max-w-6xl items-center gap-14 px-4 pb-20 pt-16 sm:px-6 sm:pt-24 lg:grid-cols-[1.05fr_1fr] lg:gap-10 lg:pb-28">
             <div className="text-center lg:text-left">
-              <span className="inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1 text-xs font-semibold text-emerald-300">
-                <span className="size-1.5 rounded-full bg-emerald-400" />
+              <span className="inline-flex items-center gap-2 rounded-full border border-sky-400/30 bg-sky-400/10 px-3 py-1 text-xs font-semibold text-sky-300">
+                <span className="size-1.5 rounded-full bg-sky-400" />
                 {copy.hero.kicker}
               </span>
               <h1 className="mt-5 text-4xl font-extrabold leading-[1.08] tracking-tight text-white sm:text-5xl lg:text-[3.5rem]">
                 {copy.hero.titleA}{' '}
-                <span className="bg-linear-to-r from-emerald-300 to-emerald-500 bg-clip-text text-transparent">{copy.hero.titleHighlight}</span>
+                <span className="bg-linear-to-r from-sky-300 to-blue-400 bg-clip-text text-transparent">{copy.hero.titleHighlight}</span>
               </h1>
               <p className="mx-auto mt-6 max-w-xl text-base leading-7 text-slate-400 sm:text-lg lg:mx-0">{copy.hero.subtitle}</p>
               <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row lg:justify-start">
-                <a href="#planos" className="rounded-lg bg-emerald-400 px-6 py-3.5 text-center text-sm font-bold text-emerald-950 shadow-lg shadow-emerald-500/20 transition hover:bg-emerald-300">
+                <a href="#planos" className="rounded-lg bg-[#2447E8] px-6 py-3.5 text-center text-sm font-bold text-white shadow-lg shadow-blue-500/20 transition hover:bg-[#3A5BF0]">
                   {copy.hero.ctaPlans}
                 </a>
                 <button type="button" onClick={() => setDemo('')} className="rounded-lg border border-white/15 px-6 py-3.5 text-sm font-bold text-white transition hover:bg-white/5">
@@ -372,7 +372,7 @@ export default function Landing() {
               <ul className="mt-8 flex flex-col items-center gap-2 text-sm text-slate-400 sm:flex-row sm:flex-wrap sm:justify-center lg:justify-start">
                 {copy.hero.chips.map((chip) => (
                   <li key={chip} className="flex items-center gap-1.5">
-                    <Icon name="check" size={16} className="text-emerald-400" />
+                    <Icon name="check" size={16} className="text-sky-400" />
                     {chip}
                   </li>
                 ))}
@@ -416,8 +416,8 @@ export default function Landing() {
             <div className="mt-14 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {copy.features.items.map((item, i) => (
                 <Reveal key={item.title} delay={(i % 3) * 100}>
-                  <div className="group h-full rounded-2xl border border-white/10 bg-linear-to-b from-white/5 to-white/1 p-7 transition duration-300 hover:-translate-y-1 hover:border-emerald-400/40 hover:shadow-xl hover:shadow-emerald-500/5">
-                    <span className="inline-flex size-12 items-center justify-center rounded-xl bg-emerald-400/10 text-emerald-400 ring-1 ring-emerald-400/20 transition group-hover:bg-emerald-400 group-hover:text-emerald-950">
+                  <div className="group h-full rounded-2xl border border-white/10 bg-linear-to-b from-white/5 to-white/1 p-7 transition duration-300 hover:-translate-y-1 hover:border-sky-400/40 hover:shadow-xl hover:shadow-blue-500/5">
+                    <span className="inline-flex size-12 items-center justify-center rounded-xl bg-sky-400/10 text-sky-400 ring-1 ring-sky-400/20 transition group-hover:bg-[#2447E8] group-hover:text-white">
                       <Icon name={item.icon} size={24} />
                     </span>
                     <h3 className="mt-5 text-lg font-bold text-white">{item.title}</h3>
@@ -437,11 +437,11 @@ export default function Landing() {
             </div>
             <ol className="relative mt-14 grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-4 lg:gap-6">
               {/* A linha que liga os passos, só onde eles ficam lado a lado. */}
-              <span aria-hidden="true" className="absolute left-[12.5%] right-[12.5%] top-6 hidden h-px bg-linear-to-r from-emerald-400/0 via-emerald-400/50 to-emerald-400/0 lg:block" />
+              <span aria-hidden="true" className="absolute left-[12.5%] right-[12.5%] top-6 hidden h-px bg-linear-to-r from-sky-400/0 via-sky-400/50 to-sky-400/0 lg:block" />
               {copy.how.steps.map((step, i) => (
                 <li key={step.title} className="relative text-center">
                   <Reveal delay={i * 120}>
-                    <span className="relative mx-auto flex size-12 items-center justify-center rounded-full border border-emerald-400/40 bg-[#0a1411] text-lg font-extrabold text-emerald-300 shadow-lg shadow-emerald-500/10">
+                    <span className="relative mx-auto flex size-12 items-center justify-center rounded-full border border-sky-400/40 bg-[#0B1D2C] text-lg font-extrabold text-sky-300 shadow-lg shadow-blue-500/10">
                       {i + 1}
                     </span>
                     <h3 className="mt-5 text-lg font-bold text-white">{step.title}</h3>
@@ -463,7 +463,7 @@ export default function Landing() {
                   {([false, true] as const).map((anual) => (
                     <button
                       key={String(anual)} type="button" onClick={() => setYearly(anual)} aria-pressed={yearly === anual}
-                      className={`rounded-md px-4 py-2.5 text-sm font-semibold sm:py-1.5 ${yearly === anual ? 'bg-emerald-400 text-emerald-950' : 'text-slate-300'}`}
+                      className={`rounded-md px-4 py-2.5 text-sm font-semibold sm:py-1.5 ${yearly === anual ? 'bg-[#2447E8] text-white' : 'text-slate-300'}`}
                     >
                       {anual ? copy.plans.yearly : copy.plans.monthly}
                     </button>
@@ -479,7 +479,7 @@ export default function Landing() {
             ) : plans.length === 0 ? (
               <div className="mx-auto mt-12 max-w-xl rounded-2xl border border-white/10 p-8 text-center">
                 <p className="text-slate-300">{copy.plans.empty}</p>
-                <button type="button" onClick={() => setDemo('')} className="mt-5 rounded-lg bg-emerald-400 px-5 py-3 text-sm font-bold text-emerald-950">
+                <button type="button" onClick={() => setDemo('')} className="mt-5 rounded-lg bg-[#2447E8] px-5 py-3 text-sm font-bold text-white">
                   {copy.hero.ctaDemo}
                 </button>
               </div>
@@ -535,12 +535,12 @@ export default function Landing() {
         </section>
 
         <section className="px-4 pb-24 sm:px-6">
-          <div className="relative mx-auto max-w-5xl overflow-hidden rounded-3xl border border-emerald-400/20 bg-linear-to-br from-emerald-500/20 via-emerald-500/5 to-transparent px-6 py-14 text-center sm:px-12">
-            <div aria-hidden="true" className="absolute -right-20 -top-20 size-64 rounded-full bg-emerald-400/20 blur-3xl" />
+          <div className="relative mx-auto max-w-5xl overflow-hidden rounded-3xl border border-sky-400/20 bg-linear-to-br from-blue-500/20 via-blue-500/5 to-transparent px-6 py-14 text-center sm:px-12">
+            <div aria-hidden="true" className="absolute -right-20 -top-20 size-64 rounded-full bg-sky-400/20 blur-3xl" />
             <h2 className="relative text-3xl font-bold text-white sm:text-4xl">{copy.cta.title}</h2>
             <p className="relative mt-3 text-slate-300">{copy.cta.text}</p>
             <div className="relative mt-8 flex flex-col justify-center gap-3 sm:flex-row">
-              <Link to="/signup" className="rounded-lg bg-emerald-400 px-6 py-3.5 text-sm font-bold text-emerald-950 hover:bg-emerald-300">
+              <Link to="/signup" className="rounded-lg bg-[#2447E8] px-6 py-3.5 text-sm font-bold text-white hover:bg-[#3A5BF0]">
                 {copy.cta.button}
               </Link>
               <button type="button" onClick={() => setDemo('')} className="rounded-lg border border-white/15 px-6 py-3.5 text-sm font-bold text-white hover:bg-white/5">
@@ -555,7 +555,7 @@ export default function Landing() {
         <div className="mx-auto grid max-w-6xl gap-10 px-4 py-14 sm:grid-cols-2 sm:px-6 lg:grid-cols-4">
           <div className="lg:col-span-1">
             <span className="text-xl font-extrabold tracking-tight text-white">
-              {marcaA}<span className="text-emerald-400">{marcaB}</span>
+              {marcaA}<span className="text-sky-400">{marcaB}</span>
             </span>
             <p className="mt-3 text-sm leading-6 text-slate-400">{copy.footer.tagline}</p>
             {redes.length > 0 && (
@@ -564,7 +564,7 @@ export default function Landing() {
                   <li key={rede}>
                     <a
                       href={url} target="_blank" rel="noreferrer" aria-label={SOCIAL_ICONS[rede].label}
-                      className="inline-flex size-10 items-center justify-center rounded-full border sm:size-9 border-white/10 text-slate-400 transition hover:border-emerald-400/50 hover:text-emerald-300"
+                      className="inline-flex size-10 items-center justify-center rounded-full border sm:size-9 border-white/10 text-slate-400 transition hover:border-sky-400/50 hover:text-sky-300"
                     >
                       <svg viewBox="0 0 24 24" className="size-4" fill="currentColor" aria-hidden="true">
                         <path d={SOCIAL_ICONS[rede].path} fillRule="evenodd" />
@@ -590,7 +590,7 @@ export default function Landing() {
               {whatsapp && info?.contactWhatsapp && (
                 <li>
                   <a href={whatsapp} target="_blank" rel="noreferrer" className="flex min-h-10 items-center gap-2 text-slate-300 hover:text-white sm:min-h-0">
-                    <Icon name="chat" size={16} className="text-emerald-400" />
+                    <Icon name="chat" size={16} className="text-sky-400" />
                     {formatPhone(info.contactWhatsapp)}
                   </a>
                 </li>

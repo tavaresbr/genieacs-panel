@@ -478,7 +478,6 @@ export default function Onboarding() {
   const kicker = inMiddle
     ? t('onboarding.kicker', { step: index + 1, total: middle.length })
     : t(step === 'welcome' ? 'onboarding.welcome.kicker' : 'onboarding.done.kicker')
-  const doneCount = step === 'done' ? middle.length : Math.max(index, 0)
 
   return (
     <div className="page-shell">
@@ -495,16 +494,29 @@ export default function Onboarding() {
         </header>
 
         {step !== 'welcome' && (
-          <div
-            className="mb-5 h-2 w-full overflow-hidden rounded-full bg-muted"
-            role="progressbar"
+          <ol
+            className="mb-5 flex flex-wrap gap-x-4 gap-y-2"
             aria-label={t('onboarding.progress')}
-            aria-valuemin={0}
-            aria-valuemax={middle.length}
-            aria-valuenow={doneCount}
           >
-            <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${Math.round((doneCount / middle.length) * 100)}%` }} />
-          </div>
+            {middle.map((s, i) => {
+              const done = step === 'done' || i < index
+              const current = s === step
+              return (
+                <li
+                  key={s}
+                  aria-current={current ? 'step' : undefined}
+                  className={`flex items-center gap-2 text-sm font-semibold ${current ? 'text-foreground' : done ? 'text-muted-foreground' : 'text-muted-foreground/60'}`}
+                >
+                  <span
+                    className={`flex h-6 w-6 items-center justify-center rounded-full text-xs ${current ? 'bg-primary text-primary-foreground' : done ? 'bg-[hsl(var(--status-success))] text-white' : 'bg-muted'}`}
+                  >
+                    {done ? <Icon name="check" size={12} /> : i + 1}
+                  </span>
+                  {t(`onboarding.stepName.${s as 'identity'}`)}
+                </li>
+              )
+            })}
+          </ol>
         )}
 
         <div className="modern-card space-y-5 p-5 sm:p-6">
