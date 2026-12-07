@@ -9,7 +9,7 @@ import WaOptOut from '../models/WaOptOut.js';
 import WhatsAppAccount from '../models/WhatsAppAccount.js';
 import WaSendService from './waSendService.js';
 import Reseller from '../models/Reseller.js';
-import { windowEnd } from './resellerRules.js';
+import { brasiliaClock, windowEnd } from './resellerRules.js';
 import { WaError } from './whatsappConfigService.js';
 import { whatsappPhoneOf } from './contactProfileService.js';
 import { normalizeTaxId } from '../utils/taxId.js';
@@ -88,10 +88,11 @@ const publicRow = (row) => ({
   resellerId: row.reseller_id ? Number(row.reseller_id) : null
 });
 
-const isoDay = (value) => {
+const isoDay = (value, { brasilia = false } = {}) => {
   if (value === null || value === undefined || value === '') return null;
   const date = value instanceof Date ? value : new Date(value);
-  return Number.isNaN(date.getTime()) ? null : date.toISOString().slice(0, 10);
+  if (Number.isNaN(date.getTime())) return null;
+  return (brasilia ? brasiliaClock(date) : date).toISOString().slice(0, 10);
 };
 
 /**
@@ -284,7 +285,8 @@ class CustomerReferralService {
     // Sem data de criação no SGP o sistema não decide: quem confirma decide.
     // Comparado por dia: o SGP dá só a data, e contrato do mesmo dia vale.
     const createdDay = isoDay(client.contract_created_at);
-    const referredDay = isoDay(referral.created_at);
+    // A indicação tem hora; o contrato do SGP só a data (de Brasília).
+    const referredDay = isoDay(referral.created_at, { brasilia: true });
     if (createdDay && referredDay && createdDay < referredDay) {
       throw invalid('whatsapp.referral.contractAlreadyClient', 'contract_already_client', 409);
     }

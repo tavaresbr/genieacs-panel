@@ -157,7 +157,7 @@ Proteções do login e das ações sensíveis:
 
 Regras: a revenda ganha um **bônus** na primeira fatura paga de cada cliente ligado (padrão R$ 50) e **5% de comissão** só sobre **mensalidade paga**, por **24 meses a partir da confirmação** do vínculo (24 meses por padrão, configurável de 1 a 60 por revenda); multa e juros não entram, e fatura estornada desfaz o valor. **O pagamento à revenda é feito pelo operador, fora do painel**, e registrado em "Marcar como pago". Uma conferência diária das faturas no SGP apura o que foi pago.
 
-O que identifica uma mensalidade é a descrição da fatura, que varia por instalação do SGP: o ajuste **`resellerInvoicePattern`** (Setting, padrão `mensalidade`) guarda a expressão usada para reconhecê-la.
+O que identifica uma mensalidade é a descrição da fatura, que varia por instalação do SGP: o ajuste **`resellerInvoicePattern`** (Setting) guarda a expressão usada para reconhecê-la. Sem o ajuste vale o padrão: a descrição contém `mensalidade` e NÃO contém `multa`, `juros` nem `acréscimo` (sem diferença de maiúsculas e acentos), então "Mensalidade 12/2026" conta e "Multa mensalidade" não. O ajuste, quando preenchido, substitui o padrão por inteiro. O dia das datas do programa (início e fim da janela, data de pagamento do SGP) é o de Brasília (UTC-3).
 
 **Portal (aba "Minha revenda")** — só existe para quem é revenda (`isReseller`). Lê `GET /api/customer/reseller`: quatro totais (clientes vinculados, em atraso, comissão a receber, já recebido) e uma lista com nome, situação do pagamento (em dia, atrasada N dias, sem informação, vínculo encerrado) e prazo. A revenda **não vê endereço nem telefone** dos clientes. Totais em centavos; `openAmount` de cada cliente em reais.
 

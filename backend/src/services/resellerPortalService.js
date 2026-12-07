@@ -2,6 +2,9 @@ import Reseller from '../models/Reseller.js';
 import BillingStatusService from './billingStatusService.js';
 import SgpService from './sgpService.js';
 import { tdb } from '../config/database.js';
+import { monthsUntil } from './resellerRules.js';
+
+export { monthsUntil };
 
 /** Leituras simultâneas no SGP e o tempo total que o painel espera por elas. */
 export const OPEN_AMOUNT_CONCURRENCY = 4;
@@ -54,16 +57,6 @@ export function shortName(full) {
   const cap = (w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
   const first = cap(words[0]);
   return words.length > 1 ? `${first} ${words[words.length - 1].charAt(0).toUpperCase()}.` : first;
-}
-
-/** Meses inteiros de `now` até `end`; 0 se já passou. */
-export function monthsUntil(end, now = new Date()) {
-  if (end.getTime() <= now.getTime()) return 0;
-  let months = (end.getFullYear() - now.getFullYear()) * 12 + (end.getMonth() - now.getMonth());
-  const anchor = new Date(now);
-  anchor.setMonth(anchor.getMonth() + months);
-  if (anchor.getTime() > end.getTime()) months -= 1;
-  return Math.max(months, 0);
 }
 
 /**

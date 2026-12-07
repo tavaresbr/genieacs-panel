@@ -198,6 +198,24 @@ describe('a corrida pelo mesmo contrato', () => {
   });
 });
 
+describe('o dia da indicação é o de Brasília', () => {
+  it('indicada às 23h30 de Brasília (já dia seguinte em UTC), contrato criado nesse mesmo dia local é aceito', async () => {
+    await getDb()('sgp_contacts').insert({
+      tenant_id: 1, contract: '208', client_name: 'NOVO NOITE', state: 'active', contract_created_at: '2026-12-06'
+    });
+    const id = await indicar('100', { created_at: new Date('2026-12-07T02:30:00Z') });
+    const r = await api(`/referrals/${id}/confirm`, { method: 'POST', body: { contract: '208' } });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    const antes = await indicar('100', { created_at: new Date('2026-12-07T02:30:00Z') });
+    await getDb()('sgp_contacts').insert({
+      tenant_id: 1, contract: '209', client_name: 'ANTIGO NOITE', state: 'active', contract_created_at: '2026-12-05'
+    });
+    const velho = await api(`/referrals/${antes}/confirm`, { method: 'POST', body: { contract: '209' } });
+    assert.equal(velho.status, 409);
+    assert.equal(velho.body.code, 'contract_already_client');
+  });
+});
+
 describe('indicador com o mesmo CPF/CNPJ', () => {
   before(async () => {
     const c = (contract, name, document) => ({ tenant_id: 1, contract, client_name: name, state: 'active', document });
