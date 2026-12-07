@@ -57,7 +57,7 @@ describe('padrões e tornar revenda', () => {
   it('sem padrões salvos, os de fábrica; PUT valida e salva', async () => {
     const r = await api('/resellers');
     assert.equal(r.status, 200, JSON.stringify(r.body));
-    assert.deepEqual(r.body.data.defaults, { bonusCents: 5000, commissionBp: 500, windowMonths: 24 });
+    assert.deepEqual(r.body.data.defaults, { bonusCents: 5000, commissionBp: 500, windowMonths: 24, reminderTemplateId: null });
     assert.deepEqual(r.body.data.resellers, []);
 
     for (const body of [
@@ -76,9 +76,9 @@ describe('padrões e tornar revenda', () => {
       method: 'PUT', body: { bonusCents: 3000, commissionBp: 700, windowMonths: 12 }
     });
     assert.equal(ok.status, 200, JSON.stringify(ok.body));
-    assert.deepEqual(ok.body.data.defaults, { bonusCents: 3000, commissionBp: 700, windowMonths: 12 });
+    assert.deepEqual(ok.body.data.defaults, { bonusCents: 3000, commissionBp: 700, windowMonths: 12, reminderTemplateId: null });
     const again = await api('/resellers');
-    assert.deepEqual(again.body.data.defaults, { bonusCents: 3000, commissionBp: 700, windowMonths: 12 });
+    assert.deepEqual(again.body.data.defaults, { bonusCents: 3000, commissionBp: 700, windowMonths: 12, reminderTemplateId: null });
   });
 
   it('tornar revenda copia os padrões atuais; duas vezes dá 409; contrato inexistente 404', async () => {

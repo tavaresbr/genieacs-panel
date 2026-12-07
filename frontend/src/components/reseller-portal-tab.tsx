@@ -1,5 +1,6 @@
+import { useState } from 'react'
 import { useTranslation } from '@/contexts/language-context'
-import { monthsLeftLabel, resellerStateLabelKey, type PortalReseller, type PortalResellerLink } from '@/lib/referrals'
+import { monthsLeftLabel, nextRemindLabel, remindErrorKey, resellerStateLabelKey, type PortalReseller, type PortalResellerLink } from '@/lib/referrals'
 
 const BADGE: Record<string, string> = {
   late: 'modern-badge-error',
@@ -8,12 +9,39 @@ const BADGE: Record<string, string> = {
   none: 'modern-badge',
 }
 
+/** O resultado de tocar em "Lembrar cliente": enviado, ou o código da recusa. */
+export type RemindOutcome = { ok: true } | { ok: false; code?: string; nextRemindAt?: string | null }
+
 /** "Minha revenda": o que a revenda vê dos clientes ligados a ela — só nome, situação do pagamento e prazo. */
-export function ResellerPortalTab({ data, className = '' }: { data: PortalReseller; className?: string }) {
+export function ResellerPortalTab({ data, onRemind, className = '' }: {
+  data: PortalReseller
+  /** Pede ao servidor o lembrete do vínculo; sem isto o botão não existe. */
+  onRemind?: (linkId: number) => Promise<RemindOutcome>
+  className?: string
+}) {
   const { t, formatDate, intlLocale } = useTranslation()
   const brl = (reais: number) => reais.toLocaleString(intlLocale, { style: 'currency', currency: 'BRL' })
   const fromCents = (cents: number) => brl((Number.isFinite(cents) ? cents : 0) / 100)
   const { summary, links } = data
+  const [busyId, setBusyId] = useState<number | null>(null)
+  const [notes, setNotes] = useState<Record<number, { ok: boolean; text: string }>>({})
+
+  const remind = async (link: PortalResellerLink) => {
+    if (!onRemind || busyId !== null) return
+    setBusyId(link.id)
+    setNotes((current) => { const next = { ...current }; delete next[link.id]; return next })
+    try {
+      const outcome = await onRemind(link.id)
+      const text = outcome.ok
+        ? t('portal.reseller.reminderSent')
+        : t(remindErrorKey(outcome.code), { days: nextRemindLabel(outcome.nextRemindAt)?.vars.days ?? 7 })
+      setNotes((current) => ({ ...current, [link.id]: { ok: outcome.ok, text } }))
+    } catch {
+      setNotes((current) => ({ ...current, [link.id]: { ok: false, text: t(remindErrorKey(null)) } }))
+    } finally {
+      setBusyId(null)
+    }
+  }
 
   const badgeText = (link: PortalResellerLink) =>
     link.state === 'late' && link.daysLate
@@ -61,13 +89,26 @@ export function ResellerPortalTab({ data, className = '' }: { data: PortalResell
         <ul className="mt-4 divide-y divide-border rounded-xl border border-border">
           {links.map((link, index) => {
             const sub = subLine(link)
+            const waiting = link.state === 'late' ? nextRemindLabel(link.nextRemindAt) : null
+            const note = notes[link.id]
+            const busy = busyId === link.id
             return (
-              <li key={`${link.displayName}-${index}`} className="flex flex-col gap-1 p-3 sm:flex-row sm:items-center sm:justify-between">
+              <li key={`${link.id ?? link.displayName}-${index}`} className="flex flex-col gap-1 p-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold">{link.displayName}</p>
                   {sub && <p className="text-xs text-muted-foreground">{sub}</p>}
+                  {waiting && <p className="text-xs text-muted-foreground">{t(waiting.key, waiting.vars)}</p>}
+                  <p role="status" aria-live="polite" className={`text-xs ${note?.ok ? 'text-emerald-600 dark:text-emerald-400' : 'text-destructive'}`}>{note?.text ?? ''}</p>
                 </div>
-                <span className={`${BADGE[link.state] ?? 'modern-badge'} self-start sm:self-auto`}>{badgeText(link)}</span>
+                <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+                  {onRemind && link.state === 'late' && link.canRemind && (
+                    <button type="button" className="modern-button-secondary text-xs" disabled={busyId !== null} aria-busy={busy} onClick={() => void remind(link)}>
+                      {busy && <span className="mr-1 inline-block h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true" />}
+                      {busy ? t('portal.reseller.reminding') : t('portal.reseller.remind')}
+                    </button>
+                  )}
+                  <span className={BADGE[link.state] ?? 'modern-badge'}>{badgeText(link)}</span>
+                </div>
               </li>
             )
           })}

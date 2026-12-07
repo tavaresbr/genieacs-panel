@@ -5,6 +5,7 @@ import {
   portalAccountLimiter,
   portalBillingLimiter,
   portalMutationLimiter,
+  portalRemindLimiter,
   portalOtpLimiter,
   portalRevealLimiter,
   portalUnlockLimiter,
@@ -75,6 +76,13 @@ router.get(
   portalAccountLimiter,
   portalBillingLimiter,
   CustomerPortalController.reseller
+);
+router.post(
+  '/reseller/remind',
+  authenticatePortalCustomer,
+  portalAccountLimiter,
+  portalRemindLimiter,
+  CustomerPortalController.remindReseller
 );
 router.post(
   '/billing/trust-unlock',

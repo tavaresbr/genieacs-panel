@@ -138,7 +138,15 @@ describe('o aviso a quem indicou', () => {
     }
     assert.ok(mensagem, 'a mensagem de aviso foi enfileirada');
     assert.match(mensagem.body, /^Olá, João! Carlos /);
-    const row = await getDb()('customer_referrals').where({ phone_e164: '5593991115555' }).first();
+    // A marca vem DEPOIS de a mensagem entrar na fila: espera por ela também.
+    let row = null;
+    for (let i = 0; i < 40; i += 1) {
+      // eslint-disable-next-line no-await-in-loop
+      row = await getDb()('customer_referrals').where({ phone_e164: '5593991115555' }).first();
+      if (row?.referrer_notified_at) break;
+      // eslint-disable-next-line no-await-in-loop
+      await new Promise((resolve) => { setTimeout(resolve, 50); });
+    }
     assert.ok(row.referrer_notified_at, 'o aviso fica marcado');
   });
 });

@@ -6,8 +6,8 @@ import { QrCode } from '@/components/qr-code'
 import { useWifiStatusFilter, WifiStatusFilterControl } from '@/components/wifi-status-filter'
 import { filterWifiByStatus } from '@/lib/wifi-filter'
 import { looksLikeBrCode } from '@/lib/qr/encode'
-import { ResellerPortalTab } from '@/components/reseller-portal-tab'
-import type { PortalReseller } from '@/lib/referrals'
+import { ResellerPortalTab, type RemindOutcome } from '@/components/reseller-portal-tab'
+import { applyReminderSent, type PortalReseller } from '@/lib/referrals'
 import { PortalTabBar } from '@/components/portal-tab-bar'
 import { portalTabs, resolvePortalTab, type PortalTab } from '@/lib/portal-tabs'
 import { PortalVerdictCard } from '@/components/portal-verdict'
@@ -78,7 +78,7 @@ type PortalBilling = {
   generatedAt: string
 }
 
-type ApiResult<T> = { success: boolean; message?: string; data?: T; code?: string }
+type ApiResult<T> = { success: boolean; message?: string; data?: T; code?: string; nextRemindAt?: string }
 
 type WifiEditor = { index: number; ssid: string; password: string }
 
@@ -269,6 +269,25 @@ export default function CustomerPortal() {
       setReseller(null)
     }
   }, [])
+
+  // "Lembrar cliente": o servidor confere tudo; aqui só se atualiza a linha.
+  const remindClient = useCallback(async (linkId: number): Promise<RemindOutcome> => {
+    const result = await portalRequest<{ nextRemindAt: string }>('/reseller/remind', {
+      method: 'POST',
+      body: JSON.stringify({ linkId }),
+    })
+    if (result.success && result.data) {
+      setReseller((current) => applyReminderSent(current, linkId, result.data?.nextRemindAt ?? null))
+      return { ok: true }
+    }
+    if (isCustomerSessionCode(result.code)) setAuthenticated(false)
+    if (result.code === 'too_soon' && result.nextRemindAt) {
+      setReseller((current) => applyReminderSent(current, linkId, result.nextRemindAt ?? null))
+    } else if (result.code === 'not_late' || result.code === 'no_template') {
+      void loadReseller()
+    }
+    return { ok: false, code: result.code, nextRemindAt: result.nextRemindAt }
+  }, [loadReseller])
 
   const loadBilling = useCallback(async () => {
     setBillingLoading(true)
@@ -1216,7 +1235,7 @@ export default function CustomerPortal() {
             </section>
           )}
 
-          {reseller?.isReseller && <ResellerPortalTab data={reseller} className={show('reseller')} />}
+          {reseller?.isReseller && <ResellerPortalTab data={reseller} onRemind={remindClient} className={show('reseller')} />}
 
           {!billing && billingError && (
             <section className={`modern-card mt-5 border-destructive/40 p-4 ${show('home')}`} role="alert">

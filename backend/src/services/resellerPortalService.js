@@ -1,16 +1,15 @@
 import Reseller from '../models/Reseller.js';
 import BillingStatusService from './billingStatusService.js';
-import SgpService from './sgpService.js';
+import { readOpenInvoice } from './resellerInvoice.js';
 import { tdb } from '../config/database.js';
 import { monthsUntil } from './resellerRules.js';
+import ResellerReminderService from './resellerReminderService.js';
 
 export { monthsUntil };
 
 /** Leituras simultâneas no SGP e o tempo total que o painel espera por elas. */
 export const OPEN_AMOUNT_CONCURRENCY = 4;
 const DEFAULT_BUDGET_MS = 8000;
-/** Faturas pedidas por cliente: o SGP filtra e ordena depois de cortar. */
-const INVOICES_PER_READ = 6;
 
 /**
  * Lê o valor da fatura em aberto de cada candidato, 4 por vez, dentro de um
@@ -28,9 +27,7 @@ async function readOpenAmounts(candidates) {
       const { row, contract } = queue.shift();
       try {
         // eslint-disable-next-line no-await-in-loop -- 4 trabalhadores, cada um um por vez
-        const { invoices } = await SgpService.listInvoices({ contract, onlyOpen: true, limit: INVOICES_PER_READ });
-        const match = (invoices || []).find((i) => !i.paid && String(i.dueDate || '').slice(0, 10) === row.dueDate);
-        const amount = match?.amount;
+        const amount = (await readOpenInvoice(contract, row.dueDate))?.amount;
         // Só grava enquanto o prazo vale; a leitura tardia é descartada.
         if (Date.now() <= deadline) row.openAmount = typeof amount === 'number' && Number.isFinite(amount) ? amount : null;
       } catch {
@@ -62,7 +59,8 @@ export function shortName(full) {
 /**
  * O painel da revenda no portal. Privacidade: dos clientes vinculados sai só o
  * primeiro nome com a inicial do sobrenome e a situação da fatura — nunca
- * telefone, endereço, documento, e-mail, contrato nem id.
+ * telefone, endereço, documento, e-mail nem contrato. O `id` é o do próprio
+ * vínculo da revenda (o servidor confere que é dela ao lembrar).
  */
 class ResellerPortalService {
   static async panelFor(contract, now = new Date()) {
@@ -81,6 +79,7 @@ class ResellerPortalService {
       Reseller.ledgerOf(account.id)
     ]);
     const nameOf = new Map(names.map((n) => [String(n.contract), n.client_name]));
+    const reminders = await ResellerReminderService.portalState(links, now);
 
     const rows = [];
     const candidates = [];
@@ -92,13 +91,17 @@ class ResellerPortalService {
       if (ended) state = 'ended';
       else if (late) state = 'late';
       else if (status) state = 'ok';
+      const remind = reminders.get(link.id) || { canRemind: false, nextRemindAt: null };
       const row = {
+        id: link.id,
         displayName: shortName(nameOf.get(String(link.client_contract))),
         state,
         daysLate: late ? status.daysOverdue : 0,
         openAmount: null,
         dueDate: !ended && status?.oldestDueDate ? status.oldestDueDate : null,
-        monthsLeft: link.ends_at ? monthsUntil(new Date(link.ends_at), now) : null
+        monthsLeft: link.ends_at ? monthsUntil(new Date(link.ends_at), now) : null,
+        canRemind: late && remind.canRemind,
+        nextRemindAt: late ? remind.nextRemindAt : null
       };
       rows.push(row);
       if (row.dueDate) candidates.push({ row, contract: link.client_contract });

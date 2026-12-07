@@ -613,6 +613,13 @@ class CustomerDataExportService {
           id, reseller_id: resellerId, client_contract: clientContract, started_at: startedAt, ends_at: endsAt
         }))
       : []);
+    // Os lembretes que uma revenda pediu a ELE (o contrato é o dele): quando e com
+    // que resultado. Sem a fatura nem a revenda; os lembretes que ELE pediu como
+    // revendedor citam o contrato de outra pessoa e ficam de fora.
+    guardar('reseller_reminders', contratos.length
+      ? (await tdb('reseller_reminders').whereIn('contract', contratos).orderBy('id'))
+        .map(({ id, contract, status, reason, created_at: createdAt }) => ({ id, contract, status, reason, created_at: createdAt }))
+      : []);
     guardar('reseller_ledger', revendas.length
       ? await tdb('reseller_ledger').whereIn('reseller_id', revendas.map((r) => r.id)).orderBy('id')
       : []);

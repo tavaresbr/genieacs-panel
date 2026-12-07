@@ -158,6 +158,7 @@ export function resellerRatesFromInput(input: { bonus: string; commission: strin
 export type ResellerLinkState = 'ok' | 'late' | 'none' | 'ended'
 
 export type PortalResellerLink = {
+  id: number
   displayName: string
   state: ResellerLinkState
   daysLate: number | null
@@ -165,6 +166,10 @@ export type PortalResellerLink = {
   openAmount: number | null
   dueDate: string | null
   monthsLeft: number | null
+  /** O botão "Lembrar cliente" aparece (há modelo e o limite de 7 dias não vale). */
+  canRemind?: boolean
+  /** Até quando o limite de 7 dias vale (ISO); nulo se não há lembrete recente. */
+  nextRemindAt?: string | null
 }
 
 export type PortalReseller = {
@@ -185,4 +190,75 @@ export function resellerStateLabelKey(state: string): TranslationKey {
 export function monthsLeftLabel(n: number): TranslationKey {
   if (!Number.isFinite(n) || n <= 0) return 'portal.reseller.monthsDone'
   return n === 1 ? 'portal.reseller.monthsLeftOne' : 'portal.reseller.monthsLeftMany'
+}
+
+const DAY_MS = 86_400_000
+
+/** Quantos dias faltam para o próximo lembrete (arredonda para cima, no mínimo 1); nulo sem data válida ou já passada. */
+export function daysUntilRemind(nextRemindAt: string | null | undefined, now: number = Date.now()): number | null {
+  if (!nextRemindAt) return null
+  const at = new Date(nextRemindAt).getTime()
+  if (!Number.isFinite(at) || at <= now) return null
+  return Math.max(1, Math.ceil((at - now) / DAY_MS))
+}
+
+/** "Próximo lembrete em N dias": a chave e as variáveis, ou nulo quando não há espera. */
+export function nextRemindLabel(
+  nextRemindAt: string | null | undefined,
+  now: number = Date.now()
+): { key: TranslationKey; vars: { days: number } } | null {
+  const days = daysUntilRemind(nextRemindAt, now)
+  if (days === null) return null
+  return { key: days === 1 ? 'portal.reseller.nextRemindOne' : 'portal.reseller.nextRemindMany', vars: { days } }
+}
+
+/** A chave da mensagem de cada recusa do lembrete; código desconhecido cai na genérica. */
+export function remindErrorKey(code: string | null | undefined): TranslationKey {
+  switch (code) {
+    case 'no_template': return 'portal.reseller.remindError.no_template'
+    case 'not_late': return 'portal.reseller.remindError.not_late'
+    case 'too_soon': return 'portal.reseller.remindError.too_soon'
+    case 'dunning_recent': return 'portal.reseller.remindError.dunning_recent'
+    case 'outside_hours': return 'portal.reseller.remindError.outside_hours'
+    case 'cannot_send': return 'portal.reseller.remindError.cannot_send'
+    case 'sgp_unavailable': return 'portal.reseller.remindError.sgp_unavailable'
+    case 'link_not_found': return 'portal.reseller.remindError.link_not_found'
+    default: return 'portal.reseller.remindError.generic'
+  }
+}
+
+/** A linha depois do lembrete enviado: o botão some e o limite de 7 dias passa a valer. */
+export function withReminderSent(link: PortalResellerLink, nextRemindAt: string | null): PortalResellerLink {
+  return { ...link, canRemind: false, nextRemindAt }
+}
+
+/** Aplica o lembrete enviado (ou o limite que o servidor informou) ao vínculo certo. */
+export function applyReminderSent(data: PortalReseller | null, linkId: number, nextRemindAt: string | null): PortalReseller | null {
+  if (!data) return data
+  return { ...data, links: data.links.map((l) => (l.id === linkId ? withReminderSent(l, nextRemindAt) : l)) }
+}
+
+/** O valor do `<select>` do modelo de lembrete: o id como texto, vazio para "sem modelo". */
+export function reminderTemplateSelectValue(id: number | null | undefined): string {
+  return typeof id === 'number' && Number.isInteger(id) && id > 0 ? String(id) : ''
+}
+
+/** De volta do `<select>`: o id, ou nulo para "sem modelo" (o servidor limpa). */
+export function reminderTemplateFromSelect(value: string | null | undefined): number | null {
+  const n = Number(value)
+  return Number.isInteger(n) && n > 0 ? n : null
+}
+
+/**
+ * O que o salvar manda de `reminderTemplateId`: nada quando a lista de modelos
+ * ainda não carregou (ou falhou) ou o operador não mexeu no seletor (um id antigo, hoje inativo,
+ * não pode travar o resto do salvar); o id novo, ou `null` para limpar, quando mexeu.
+ */
+export function reminderTemplatePayload(input: {
+  selected: string
+  initial: string
+  templates: 'loading' | 'loaded' | 'failed'
+}): { reminderTemplateId?: number | null } {
+  if (input.templates !== 'loaded' || input.selected === input.initial) return {}
+  return { reminderTemplateId: reminderTemplateFromSelect(input.selected) }
 }

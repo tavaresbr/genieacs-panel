@@ -319,6 +319,14 @@ export const portalMutationLimiter = limiter({
   message: limitMessage('rateLimit.portalWifi', 'rate_limited_wifi')
 });
 
+/** O "Lembrar cliente" da revenda: cada toque é uma mensagem de WhatsApp, com orçamento próprio. */
+export const portalRemindLimiter = limiter({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  keyGenerator: accountKey,
+  message: limitMessage('rateLimit.portalRemind', 'rate_limited_remind')
+});
+
 /** O envio do código de 2FA: poucos por conta, porque cada um é uma mensagem de WhatsApp. */
 export const portalOtpLimiter = limiter({
   windowMs: 15 * 60 * 1000,

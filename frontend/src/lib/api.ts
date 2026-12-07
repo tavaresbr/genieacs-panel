@@ -6076,6 +6076,8 @@ export interface WhatsAppResellerDefaults {
   bonusCents: number
   commissionBp: number
   windowMonths: number
+  /** O modelo do "Lembrar cliente" da revenda; nulo desliga o botão. */
+  reminderTemplateId?: number | null
 }
 
 export interface WhatsAppResellerList {

@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { whatsappAPI, type WhatsAppReseller, type WhatsAppResellerList, type WhatsAppResellerStatus } from '@/lib/api'
+import { whatsappAPI, type WhatsAppReseller, type WhatsAppTemplate, type WhatsAppResellerList, type WhatsAppResellerStatus } from '@/lib/api'
 import { useToast } from '@/components/ui/toast'
 import { confirmDialog } from '@/components/ui/confirm-dialog'
 import { StatTile } from '@/components/ui/stat-tile'
@@ -9,7 +9,7 @@ import { useTranslation } from '@/contexts/language-context'
 import { useAuth } from '@/contexts/auth-context'
 import { whatsappErrorMessage } from '@/components/whatsapp-connection'
 import { formatMoney } from '@/lib/money'
-import { percentFromBp, reaisFromCents, resellerPayOutcome, resellerRatesFromInput } from '@/lib/referrals'
+import { percentFromBp, reaisFromCents, reminderTemplatePayload, reminderTemplateSelectValue, resellerPayOutcome, resellerRatesFromInput } from '@/lib/referrals'
 import { ContactLink } from './contact-link'
 import type { TranslationKey } from '@/lib/i18n'
 
@@ -38,6 +38,10 @@ export function ResellersPanel() {
   const [bonus, setBonus] = useState('')
   const [commission, setCommission] = useState('')
   const [windowMonths, setWindowMonths] = useState('')
+  const [reminderTemplate, setReminderTemplate] = useState('')
+  const [reminderInitial, setReminderInitial] = useState('')
+  const [templates, setTemplates] = useState<WhatsAppTemplate[]>([])
+  const [templatesState, setTemplatesState] = useState<'loading' | 'loaded' | 'failed'>('loading')
   const [saving, setSaving] = useState(false)
   const [busyId, setBusyId] = useState<number | null>(null)
   const [editing, setEditing] = useState<WhatsAppReseller | null>(null)
@@ -52,6 +56,9 @@ export function ResellersPanel() {
         setBonus(reaisFromCents(list.defaults.bonusCents))
         setCommission(percentFromBp(list.defaults.commissionBp))
         setWindowMonths(String(list.defaults.windowMonths))
+        const saved = reminderTemplateSelectValue(list.defaults.reminderTemplateId)
+        setReminderTemplate(saved)
+        setReminderInitial(saved)
       } else {
         toast.error(res.message || whatsappErrorMessage(t, res.code))
       }
@@ -62,6 +69,19 @@ export function ResellersPanel() {
 
   useEffect(() => { void load() }, [load])
 
+  useEffect(() => {
+    let alive = true
+    void whatsappAPI.listTemplates().then((res) => {
+      if (alive && res.success && res.data) {
+        setTemplates(res.data.filter((tpl) => tpl.active))
+        setTemplatesState('loaded')
+      } else if (alive) {
+        setTemplatesState('failed')
+      }
+    }).catch(() => { if (alive) setTemplatesState('failed') })
+    return () => { alive = false }
+  }, [])
+
   const saveDefaults = async () => {
     const rates = resellerRatesFromInput({ bonus, commission, windowMonths })
     if (!rates) {
@@ -70,7 +90,7 @@ export function ResellersPanel() {
     }
     setSaving(true)
     try {
-      const res = await whatsappAPI.saveResellerDefaults(rates)
+      const res = await whatsappAPI.saveResellerDefaults({ ...rates, ...reminderTemplatePayload({ selected: reminderTemplate, initial: reminderInitial, templates: templatesState }) })
       if (!res.success) {
         toast.error(res.message || whatsappErrorMessage(t, res.code))
         return
@@ -158,6 +178,18 @@ export function ResellersPanel() {
               {t('whatsapp.reseller.defaultsSave')}
             </button>
           )}
+        </div>
+        <div>
+          <label className="field-label" htmlFor="reseller-reminder-template">{t('whatsapp.reseller.reminderTemplate')}</label>
+          <select id="reseller-reminder-template" className="modern-input w-full sm:max-w-md" value={reminderTemplate} disabled={!canManage} onChange={(e) => setReminderTemplate(e.target.value)}>
+            <option value="">{t('whatsapp.reseller.reminderTemplateNone')}</option>
+            {templatesState === 'loaded' && reminderTemplate && !templates.some((tpl) => String(tpl.id) === reminderTemplate) && (
+              <option value={reminderTemplate} disabled>{t('whatsapp.reseller.reminderTemplateInactive', { id: reminderTemplate })}</option>
+            )}
+            {templates.map((tpl) => <option key={tpl.id} value={String(tpl.id)}>{tpl.name}</option>)}
+          </select>
+          <p className="mt-1 text-xs text-muted-foreground">{t('whatsapp.reseller.reminderTemplateHint')}</p>
+          {templatesState === 'failed' && <p className="mt-1 text-xs text-destructive">{t('whatsapp.reseller.reminderTemplatesFailed')}</p>}
         </div>
       </div>
 
