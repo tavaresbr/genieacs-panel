@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { asTenant, authHeaders, call, getDb, startTestServers, stopTestServers } from './helpers/harness.js';
 
 const { default: SgpService } = await import('../src/services/sgpService.js');
+const { insertReturningId } = await import('../src/config/database.js');
 const { default: ResellerCommissionService } = await import('../src/services/resellerCommissionService.js');
 
 /**
@@ -17,7 +18,7 @@ const api = (rota, options = {}) => call(`${panelUrl}/api/whatsapp${rota}`, { he
 let seq = 0;
 async function indicar(referrerContract, extra = {}) {
   seq += 1;
-  const [id] = await getDb()('customer_referrals').insert({
+  const id = await insertReturningId('customer_referrals', {
     tenant_id: 1,
     referrer_contract: referrerContract,
     name: `Indicado ${seq}`,
