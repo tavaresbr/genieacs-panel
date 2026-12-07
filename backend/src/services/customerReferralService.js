@@ -12,6 +12,7 @@ import Reseller from '../models/Reseller.js';
 import { windowEnd } from './resellerRules.js';
 import { WaError } from './whatsappConfigService.js';
 import { whatsappPhoneOf } from './contactProfileService.js';
+import { normalizeTaxId } from '../utils/taxId.js';
 import { currentTenantId } from '../config/tenantContext.js';
 import { getDb, isUniqueViolation } from '../config/database.js';
 import { portalBaseDomain } from '../middleware/tenantResolver.js';
@@ -228,6 +229,11 @@ class CustomerReferralService {
     const patch = {};
     if (status !== undefined) {
       if (!REFERRAL_STATUSES.includes(status)) throw invalid('whatsapp.referral.invalidStatus', 'invalid_status');
+      // Ganha/recompensada nascem de Confirmar e Concedida: por aqui a indicação
+      // viraria "ganha" sem contrato, sem vínculo e sem recompensa devida.
+      if ((status === 'won' || status === 'rewarded') && status !== row.status) {
+        throw invalid('whatsapp.referral.useConfirm', 'use_confirm_flow', 409);
+      }
       patch.status = status;
     }
     if (note !== undefined) patch.note = String(note ?? '').trim().slice(0, 500) || null;
@@ -248,7 +254,7 @@ class CustomerReferralService {
   }
 
   /**
-   * O indicado virou cliente (`contract`). Se quem indicou é uma revenda ativa,
+   * O indicado virou cliente (`contract`). Se quem indicou é uma revenda (ativa ou suspensa),
    * nasce o vínculo (taxas copiadas da revenda agora) e não há mensalidade
    * grátis; senão a recompensa fica devida. Indicação e vínculo mudam juntos.
    */
@@ -265,6 +271,16 @@ class CustomerReferralService {
     const client = await SgpContact.getByContract(wanted);
     if (!client) throw invalid('whatsapp.referral.contractNotFound', 'contract_not_found', 404);
 
+    // Outro contrato da mesma pessoa (mesmo CPF/CNPJ) não é cliente novo: sem
+    // documento de um dos lados, não há o que comparar.
+    const clientDocument = normalizeTaxId(client.document);
+    if (clientDocument) {
+      const referrerContact = await SgpContact.getByContract(referral.referrer_contract);
+      if (clientDocument === normalizeTaxId(referrerContact?.document)) {
+        throw invalid('whatsapp.referral.contractSamePerson', 'contract_same_person', 409);
+      }
+    }
+
     // Sem data de criação no SGP o sistema não decide: quem confirma decide.
     // Comparado por dia: o SGP dá só a data, e contrato do mesmo dia vale.
     const createdDay = isoDay(client.contract_created_at);
@@ -275,7 +291,9 @@ class CustomerReferralService {
 
     const linked = () => invalid('whatsapp.referral.contractAlreadyLinked', 'contract_already_linked', 409);
     const reseller = await Reseller.getByContract(referral.referrer_contract);
-    const byReseller = reseller && reseller.status === 'active' ? reseller : null;
+    // Revenda suspensa também vincula: os lançamentos nascem retidos
+    // (`held`) e voltam com a reativação. Só a encerrada cai na mensalidade grátis.
+    const byReseller = reseller && reseller.status !== 'ended' ? reseller : null;
     const now = new Date();
 
     try {

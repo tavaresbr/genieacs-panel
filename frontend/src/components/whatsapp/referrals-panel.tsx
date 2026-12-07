@@ -187,7 +187,7 @@ function CustomersReferrals() {
     try {
       const res = await whatsappAPI.updateReferral(referral.id, { status })
       if (!res.success) {
-        toast.error(whatsappErrorMessage(t, res.code))
+        toast.error(res.message || whatsappErrorMessage(t, res.code))
         return
       }
       await load()
@@ -319,7 +319,12 @@ function CustomersReferrals() {
                       disabled={!canManage || busyId === referral.id}
                       onChange={(event) => void move(referral, event.target.value as WhatsAppReferralStatus)}
                     >
-                      {STATUSES.map((status) => <option key={status} value={status}>{t(STATUS_LABEL[status])}</option>)}
+                      {STATUSES.map((status) => (
+                        // Ganha e recompensada vêm de Confirmar e Concedida, não do seletor.
+                        <option key={status} value={status} disabled={(status === 'won' || status === 'rewarded') && status !== referral.status}>
+                          {t(STATUS_LABEL[status])}
+                        </option>
+                      ))}
                     </select>
                   </td>
                   <td className="text-xs">

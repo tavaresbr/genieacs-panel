@@ -1,6 +1,9 @@
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { authHeaders, call, getDb, startTestServers, stopTestServers } from './helpers/harness.js';
+import { asTenant, authHeaders, call, getDb, startTestServers, stopTestServers } from './helpers/harness.js';
+
+const { default: SgpService } = await import('../src/services/sgpService.js');
+const { default: ResellerCommissionService } = await import('../src/services/resellerCommissionService.js');
 
 /**
  * Modalidade 1: confirmar o indicado (vira cliente, com contrato) e conceder a
@@ -193,14 +196,114 @@ describe('a corrida pelo mesmo contrato', () => {
     const due = await getDb()('customer_referrals').where({ contract: '205', reward_status: 'due' });
     assert.equal(due.length, 1);
   });
+});
 
-  it('revenda suspensa não vincula: a recompensa fica devida', async () => {
-    await getDb()('reseller_accounts').insert({ tenant_id: 1, contract: '901', status: 'suspended', commission_bp: 1000, bonus_cents: 100, window_months: 12 });
+describe('indicador com o mesmo CPF/CNPJ', () => {
+  before(async () => {
+    const c = (contract, name, document) => ({ tenant_id: 1, contract, client_name: name, state: 'active', document });
+    await getDb()('sgp_contacts').insert([
+      c('700', 'FULANO TITULAR', '123.456.789-09'),
+      c('701', 'FULANO OUTRO CONTRATO', '12345678909'),
+      c('702', 'CICLANO', '987.654.321-00'),
+      c('703', 'SEM DOCUMENTO', null),
+      c('704', 'INDICADOR SEM DOC', null),
+      c('705', 'NOVO SEM DOC', null)
+    ]);
+  });
+
+  it('outro contrato da mesma pessoa (documento igual, com ou sem máscara) é 409 e nada muda', async () => {
+    const id = await indicar('700');
+    const r = await api(`/referrals/${id}/confirm`, { method: 'POST', body: { contract: '701' } });
+    assert.equal(r.status, 409, JSON.stringify(r.body));
+    assert.equal(r.body.code, 'contract_same_person');
+    const row = await getDb()('customer_referrals').where({ id }).first();
+    assert.equal(row.status, 'new');
+    assert.equal(row.confirmed_at, null);
+    assert.equal((await getDb()('reseller_links').where({ client_contract: '701' })).length, 0);
+  });
+
+  it('documento diferente, ou vazio de um dos lados, confirma normalmente', async () => {
+    const a = await indicar('700');
+    assert.equal((await api(`/referrals/${a}/confirm`, { method: 'POST', body: { contract: '702' } })).status, 200);
+    const b = await indicar('700');
+    assert.equal((await api(`/referrals/${b}/confirm`, { method: 'POST', body: { contract: '703' } })).status, 200);
+    const c = await indicar('704');
+    assert.equal((await api(`/referrals/${c}/confirm`, { method: 'POST', body: { contract: '705' } })).status, 200);
+  });
+});
+
+describe('PATCH /referrals/:id não confirma por fora', () => {
+  it('status won/rewarded pelo PATCH é 409 use_confirm_flow; as outras transições seguem', async () => {
+    const id = await indicar('100');
+    for (const status of ['won', 'rewarded']) {
+      // eslint-disable-next-line no-await-in-loop
+      const r = await api(`/referrals/${id}`, { method: 'PATCH', body: { status } });
+      assert.equal(r.status, 409, JSON.stringify(r.body));
+      assert.equal(r.body.code, 'use_confirm_flow');
+    }
+    const row = await getDb()('customer_referrals').where({ id }).first();
+    assert.equal(row.status, 'new');
+    assert.equal(row.reward_status, 'none');
+    for (const status of ['contacted', 'lost', 'new']) {
+      // eslint-disable-next-line no-await-in-loop
+      const r = await api(`/referrals/${id}`, { method: 'PATCH', body: { status, note: 'obs' } });
+      assert.equal(r.status, 200, JSON.stringify(r.body));
+      assert.equal(r.body.data.status, status);
+    }
+  });
+
+  it('uma indicação já ganha pode seguir ganha (nota) sem erro', async () => {
+    const id = await indicar('100');
+    await getDb()('customer_referrals').where({ id }).update({ status: 'won' });
+    const r = await api(`/referrals/${id}`, { method: 'PATCH', body: { status: 'won', note: 'ok' } });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+  });
+});
+
+describe('indicador com a revenda suspensa', () => {
+  const listInvoicesReal = SgpService.listInvoices;
+  const faturas = new Map();
+  before(() => {
+    SgpService.listInvoices = async ({ contract }) => ({ invoices: faturas.get(contract) ?? [], message: null });
+  });
+  after(() => { SgpService.listInvoices = listInvoicesReal; });
+
+  it('o vínculo nasce, a mensalidade grátis não; bônus e comissão nascem retidos e a reativação os libera', async () => {
+    await getDb()('reseller_accounts').insert({
+      tenant_id: 1, contract: '901', status: 'suspended', commission_bp: 1000, bonus_cents: 100, window_months: 12
+    });
+    const { id: resellerId } = await getDb()('reseller_accounts').where({ contract: '901' }).first();
     const id = await indicar('901');
     const r = await api(`/referrals/${id}/confirm`, { method: 'POST', body: { contract: '206' } });
     assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.equal(r.body.data.rewardStatus, 'none');
+    assert.equal(Number(r.body.data.resellerId), Number(resellerId));
+    const link = await getDb()('reseller_links').where({ client_contract: '206' }).first();
+    assert.equal(link.commission_bp, 1000);
+    assert.equal((await api(`/referrals/${id}/grant`, { method: 'POST' })).status, 409, 'sem mensalidade grátis');
+
+    faturas.set('206', [{
+      id: 'D1', sgpId: '5001', description: 'Mensalidade 12/2026', amount: 100,
+      dueDate: '2026-12-10', paidAt: new Date(Date.now() + 1000).toISOString(), paid: true
+    }]);
+    await asTenant(() => ResellerCommissionService.reconcileContract('206'));
+    const retidos = await getDb()('reseller_ledger').where({ link_id: link.id }).orderBy('id');
+    assert.deepEqual(retidos.map((x) => [x.kind, x.status, x.amount_cents]), [['commission', 'held', 1000], ['bonus', 'held', 100]]);
+
+    const ativa = await api(`/resellers/${resellerId}`, { method: 'PATCH', body: { status: 'active' } });
+    assert.equal(ativa.status, 200, JSON.stringify(ativa.body));
+    const livres = await getDb()('reseller_ledger').where({ link_id: link.id }).orderBy('id');
+    assert.deepEqual(livres.map((x) => x.status), ['accrued', 'accrued']);
+  });
+
+  it('revenda encerrada não vincula: a recompensa fica devida', async () => {
+    await getDb()('reseller_accounts').insert({ tenant_id: 1, contract: '902', status: 'ended', commission_bp: 1000, bonus_cents: 100, window_months: 12 });
+    await getDb()('sgp_contacts').insert({ tenant_id: 1, contract: '207', client_name: 'NOVO CLIENTE OITO', state: 'active' });
+    const id = await indicar('902');
+    const r = await api(`/referrals/${id}/confirm`, { method: 'POST', body: { contract: '207' } });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
     assert.equal(r.body.data.rewardStatus, 'due');
     assert.equal(r.body.data.resellerId, null);
-    assert.equal((await getDb()('reseller_links').where({ client_contract: '206' })).length, 0);
+    assert.equal((await getDb()('reseller_links').where({ client_contract: '207' })).length, 0);
   });
 });

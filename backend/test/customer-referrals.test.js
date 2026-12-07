@@ -153,10 +153,10 @@ describe('a lista de indicações', () => {
     assert.equal(counts.new, 2);
 
     const alvo = referrals.find((r) => r.name === 'Maria Souza');
-    const mudou = await api(`/referrals/${alvo.id}`, { method: 'PATCH', body: { status: 'won', note: 'Instalado' } });
+    const mudou = await api(`/referrals/${alvo.id}`, { method: 'PATCH', body: { status: 'contacted', note: 'Instalado' } });
     assert.equal(mudou.status, 200, JSON.stringify(mudou.body));
-    assert.equal(mudou.body.data.status, 'won');
-    assert.equal((await api('/referrals')).body.data.counts.won, 1);
+    assert.equal(mudou.body.data.status, 'contacted');
+    assert.equal((await api('/referrals')).body.data.counts.contacted, 1);
 
     const invalido = await api(`/referrals/${alvo.id}`, { method: 'PATCH', body: { status: 'xyz' } });
     assert.equal(invalido.status, 400);
