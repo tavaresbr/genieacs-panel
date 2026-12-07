@@ -119,7 +119,7 @@ describe('ajustes, suspensão e encerramento', () => {
   it('PATCH de taxa não altera vínculo existente e valida; suspender e reativar libera retidos', async () => {
     const r = (await post('/resellers', { contract: '802' })).body.data;
     const link = await asTenant(() => Reseller.createLink({
-      reseller_id: r.id, client_contract: '810', started_at: new Date(), ends_at: new Date('2999-01-01'),
+      reseller_id: r.id, client_contract: '810', started_at: new Date(), ends_at: new Date('2036-01-01'),
       commission_bp: 100, bonus_cents: 1000, window_months: 6
     }));
     const p = await api(`/resellers/${r.id}`, { method: 'PATCH', body: { commissionBp: 900, bonusCents: 7777 } });
@@ -165,7 +165,7 @@ describe('acerto', () => {
   it('paga só accrued (clawback abate), não toca held; lista soma devido e pago', async () => {
     const r = (await post('/resellers', { contract: '804' })).body.data;
     const link = await asTenant(() => Reseller.createLink({
-      reseller_id: r.id, client_contract: '811', started_at: new Date(), ends_at: new Date('2999-01-01'),
+      reseller_id: r.id, client_contract: '811', started_at: new Date(), ends_at: new Date('2036-01-01'),
       commission_bp: 100, bonus_cents: 0, window_months: 6
     }));
     await lancar(r.id, link.id, [
@@ -195,7 +195,7 @@ describe('acerto', () => {
   it('saldo líquido negativo: 409 negative_balance e nada é pago', async () => {
     const r = (await post('/resellers', { contract: '805' })).body.data;
     const link = await asTenant(() => Reseller.createLink({
-      reseller_id: r.id, client_contract: '812', started_at: new Date(), ends_at: new Date('2999-01-01'),
+      reseller_id: r.id, client_contract: '812', started_at: new Date(), ends_at: new Date('2036-01-01'),
       commission_bp: 100, bonus_cents: 0, window_months: 6
     }));
     await lancar(r.id, link.id, [['commission', 'accrued', 200], ['clawback', 'accrued', -900]]);
@@ -211,7 +211,7 @@ describe('acerto com valor conferido', () => {
   it('sem expectedCents inteiro: 400 e nada é pago', async () => {
     const r = (await post('/resellers', { contract: '820' })).body.data;
     const link = await asTenant(() => Reseller.createLink({
-      reseller_id: r.id, client_contract: '813', started_at: new Date(), ends_at: new Date('2999-01-01'),
+      reseller_id: r.id, client_contract: '813', started_at: new Date(), ends_at: new Date('2036-01-01'),
       commission_bp: 100, bonus_cents: 0, window_months: 6
     }));
     await lancar(r.id, link.id, [['commission', 'accrued', 1000]]);
@@ -228,7 +228,7 @@ describe('acerto com valor conferido', () => {
   it('o devido mudou depois que o operador viu o valor: 409 amount_changed com o valor atual e nada muda', async () => {
     const r = (await post('/resellers', { contract: '821' })).body.data;
     const link = await asTenant(() => Reseller.createLink({
-      reseller_id: r.id, client_contract: '814', started_at: new Date(), ends_at: new Date('2999-01-01'),
+      reseller_id: r.id, client_contract: '814', started_at: new Date(), ends_at: new Date('2036-01-01'),
       commission_bp: 100, bonus_cents: 0, window_months: 6
     }));
     await lancar(r.id, link.id, [['commission', 'accrued', 1000]]);
@@ -254,7 +254,7 @@ describe('acerto com valor conferido', () => {
   it('dois acertos simultâneos com o mesmo valor: um paga, o outro não paga nada', async () => {
     const r = (await post('/resellers', { contract: '822' })).body.data;
     const link = await asTenant(() => Reseller.createLink({
-      reseller_id: r.id, client_contract: '815', started_at: new Date(), ends_at: new Date('2999-01-01'),
+      reseller_id: r.id, client_contract: '815', started_at: new Date(), ends_at: new Date('2036-01-01'),
       commission_bp: 100, bonus_cents: 0, window_months: 6
     }));
     await lancar(r.id, link.id, [['commission', 'accrued', 700], ['bonus', 'accrued', 300]]);
