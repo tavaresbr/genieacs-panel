@@ -7,6 +7,28 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.85.0] - 2026-12-07
+
+### New
+
+- Lembrete ao cliente atrasado (backend) (`aa6e56ee`)
+- Botão Lembrar cliente no portal e modelo do lembrete nos padrões (`aacc2996`)
+
+### Fixed
+
+- Lembrete só marca skipped se a fila falhou; too_soon antes do SGP (`109242cd`)
+- Modelo de lembrete inativo não trava o salvar; aviso acessível (`ebc31498`)
+- Lembrete respeita a pausa da régua, deixa nota interna, limiter próprio e botão só com envio possível (`69521f8f`)
+- Estado de carga dos modelos no cartão de padrões e docs do lembrete (`cd723c09`)
+- Nota interna do lembrete não conta como atendimento humano (`251d1269`)
+
+### Maintenance
+
+- Desenho e plano da fase 2 (lembrete ao cliente atrasado) (`5bd21510`)
+- Corrida do aviso de indicação e data sem frações no MySQL (`8cc90bdb`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/a7381e4da4b2...719813e9f545)
+
 ## [1.84.0] - 2026-12-07
 
 ### New

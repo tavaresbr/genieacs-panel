@@ -1,147 +1,63 @@
 {
-  "version": "1.84.0",
-  "build": 2115,
-  "sourceCommit": "f2efdf0de812",
+  "version": "1.85.0",
+  "build": 2127,
+  "sourceCommit": "719813e9f545",
   "releasedAt": "2026-12-07",
-  "basedOnTag": "v1.83.0",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/f41778526a93...f2efdf0de812",
+  "basedOnTag": "v1.84.0",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/a7381e4da4b2...719813e9f545",
   "changes": [
     {
-      "shortHash": "883efbbd",
+      "shortHash": "5bd21510",
       "date": "2026-12-07",
-      "title": "Esquema das indicações com confirmação e das revendas",
-      "category": "New"
-    },
-    {
-      "shortHash": "9c758c60",
-      "date": "2026-12-07",
-      "title": "Dossiê sem contratos dos clientes da revenda e retenção das tabelas de revenda",
-      "category": "Fixed"
-    },
-    {
-      "shortHash": "d21135d8",
-      "date": "2026-12-07",
-      "title": "Regras puras de comissão e janela",
-      "category": "New"
-    },
-    {
-      "shortHash": "bc9f6ebe",
-      "date": "2026-12-07",
-      "title": "Confirmar indicado e conceder mensalidade grátis",
-      "category": "New"
-    },
-    {
-      "shortHash": "0608f7af",
-      "date": "2026-12-07",
-      "title": "Um contrato confirma uma indicação só (índice único)",
-      "category": "Fixed"
-    },
-    {
-      "shortHash": "d89b772f",
-      "date": "2026-12-07",
-      "title": "Comissão por fatura paga (evento e conferência diária)",
-      "category": "New"
-    },
-    {
-      "shortHash": "aaeded52",
-      "date": "2026-12-07",
-      "title": "Comissão paga de novo após estorno, clawback retido e aviso de lista cortada",
-      "category": "Fixed"
-    },
-    {
-      "shortHash": "571a8c7e",
-      "date": "2026-12-07",
-      "title": "Gestão de revendas e acerto de comissões",
-      "category": "New"
-    },
-    {
-      "shortHash": "9ff7dbfa",
-      "date": "2026-12-07",
-      "title": "API do painel da revenda no portal",
-      "category": "New"
-    },
-    {
-      "shortHash": "6b2ef660",
-      "date": "2026-12-07",
-      "title": "Leitura do valor no SGP com concorrência, prazo e prioridade aos atrasados",
-      "category": "Fixed"
-    },
-    {
-      "shortHash": "166bec7b",
-      "date": "2026-12-07",
-      "title": "Telas do operador (confirmar, conceder, revendas)",
-      "category": "New"
-    },
-    {
-      "shortHash": "76219d43",
-      "date": "2026-12-07",
-      "title": "Revenda por qualquer contrato, tiles sem filtro, validacoes",
-      "category": "Fixed"
-    },
-    {
-      "shortHash": "fc77b5d9",
-      "date": "2026-12-07",
-      "title": "Aba Minha revenda no portal e documentação",
-      "category": "New"
-    },
-    {
-      "shortHash": "c0e3d333",
-      "date": "2026-12-07",
-      "title": "Rótulo de prazo sem número fixo e ordem da aba de revenda",
-      "category": "Fixed"
-    },
-    {
-      "shortHash": "3fb73e8c",
-      "date": "2026-12-07",
-      "title": "Acerto da revenda confere o valor mostrado e edicao das taxas de uma revenda",
-      "category": "Fixed"
-    },
-    {
-      "shortHash": "62dbff81",
-      "date": "2026-12-07",
-      "title": "Mesma pessoa, revenda suspensa e status won/rewarded fora do PATCH",
-      "category": "Fixed"
-    },
-    {
-      "shortHash": "70ef6edb",
-      "date": "2026-12-07",
-      "title": "Dia de Brasilia nas regras da revenda e padrao de fatura sem multa/juros",
-      "category": "Fixed"
-    },
-    {
-      "shortHash": "e552096f",
-      "date": "2026-12-07",
-      "title": "Exclusao do cliente tambem apaga a indicacao pelo contrato confirmado",
-      "category": "Fixed"
-    },
-    {
-      "shortHash": "6fd668d3",
-      "date": "2026-12-07",
-      "title": "Livro da revenda nao some em cascata e varredura de tenant cobre vinculo e livro",
-      "category": "Fixed"
-    },
-    {
-      "shortHash": "1d2b44f2",
-      "date": "2026-12-07",
-      "title": "Higieniza valores nos logs (CodeQL log injection)",
-      "category": "Fixed"
-    },
-    {
-      "shortHash": "41f2eda7",
-      "date": "2026-12-07",
-      "title": "Mais logs higienizados (CodeQL)",
-      "category": "Fixed"
-    },
-    {
-      "shortHash": "632015e2",
-      "date": "2026-12-07",
-      "title": "Id do insert portável entre bancos",
+      "title": "Desenho e plano da fase 2 (lembrete ao cliente atrasado)",
       "category": "Maintenance"
     },
     {
-      "shortHash": "e6210618",
+      "shortHash": "aa6e56ee",
       "date": "2026-12-07",
-      "title": "Data de fim dentro do limite do TIMESTAMP do MySQL",
+      "title": "Lembrete ao cliente atrasado (backend)",
+      "category": "New"
+    },
+    {
+      "shortHash": "109242cd",
+      "date": "2026-12-07",
+      "title": "Lembrete só marca skipped se a fila falhou; too_soon antes do SGP",
+      "category": "Fixed"
+    },
+    {
+      "shortHash": "aacc2996",
+      "date": "2026-12-07",
+      "title": "Botão Lembrar cliente no portal e modelo do lembrete nos padrões",
+      "category": "New"
+    },
+    {
+      "shortHash": "ebc31498",
+      "date": "2026-12-07",
+      "title": "Modelo de lembrete inativo não trava o salvar; aviso acessível",
+      "category": "Fixed"
+    },
+    {
+      "shortHash": "69521f8f",
+      "date": "2026-12-07",
+      "title": "Lembrete respeita a pausa da régua, deixa nota interna, limiter próprio e botão só com envio possível",
+      "category": "Fixed"
+    },
+    {
+      "shortHash": "cd723c09",
+      "date": "2026-12-07",
+      "title": "Estado de carga dos modelos no cartão de padrões e docs do lembrete",
+      "category": "Fixed"
+    },
+    {
+      "shortHash": "251d1269",
+      "date": "2026-12-07",
+      "title": "Nota interna do lembrete não conta como atendimento humano",
+      "category": "Fixed"
+    },
+    {
+      "shortHash": "8cc90bdb",
+      "date": "2026-12-07",
+      "title": "Corrida do aviso de indicação e data sem frações no MySQL",
       "category": "Maintenance"
     }
   ]
