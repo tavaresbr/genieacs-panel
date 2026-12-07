@@ -24,7 +24,7 @@ const listar = (query = '') => call(
 
 const definirEstado = (id, status) => call(
   `${panelUrl}/api/whatsapp/conversations/${id}/status`,
-  { method: 'POST', headers: authHeaders(token), body: { status } }
+  { method: 'POST', headers: authHeaders(token), body: { status, reason: 'Motivo de teste do encerramento' } }
 );
 
 const linhaDe = (id) => getDb()('wa_conversations').where({ id }).first();
@@ -137,7 +137,8 @@ describe('closing a conversation', () => {
     assert.ok(linha, 'the conversation row survives');
     assert.equal(linha.push_name, 'Dona Benedita');
     const depois = await getDb()('wa_messages').where({ conversation_id: id }).count({ total: '*' });
-    assert.deepEqual(depois, antes);
+    // O encerramento deixa só a nota interna do motivo; nada é apagado.
+    assert.equal(Number(depois[0].total), Number(antes[0].total) + 1);
 
     await definirEstado(id, 'open');
   });
@@ -225,6 +226,8 @@ describe('finding a conversation', () => {
 describe('paging back through a thread', () => {
   it('walks the whole history with a cursor, and never repeats a message', async () => {
     const fio = fios.telefone;
+    // Mensagens que a conversa já tinha (por exemplo a nota do motivo de um encerramento).
+    const previas = Number((await getDb()('wa_messages').where({ conversation_id: fio }).count({ total: '*' }))[0].total);
     // Seven messages, read three at a time: two full pages and a short one,
     // which is how the screen learns there is nothing older left.
     for (let i = 1; i <= 7; i += 1) {
@@ -243,7 +246,7 @@ describe('paging back through a thread', () => {
 
     const vistos = [];
     let cursor = null;
-    for (let page = 0; page < 4; page += 1) {
+    for (let page = 0; page < 6; page += 1) {
       const query = `limit=3${cursor ? `&before=${cursor}` : ''}`;
       // eslint-disable-next-line no-await-in-loop -- a cursor is sequential by definition
       const { status, body } = await call(
@@ -257,8 +260,8 @@ describe('paging back through a thread', () => {
       cursor = ids.at(-1);
     }
 
-    assert.equal(vistos.length, 7, 'every message came back exactly once');
-    assert.equal(new Set(vistos).size, 7, 'and none of them came back twice');
+    assert.equal(vistos.length, 7 + previas, 'every message came back exactly once');
+    assert.equal(new Set(vistos).size, 7 + previas, 'and none of them came back twice');
     // Newest first, all the way down: the order the screen draws.
     assert.deepEqual([...vistos].sort((a, b) => b - a), vistos);
   });

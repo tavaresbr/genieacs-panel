@@ -53,6 +53,10 @@ webhook de entrada, que é público e tem credencial própria.
 | `invalid_webhook_url` | URL do webhook inválida | `whatsapp.error.invalidWebhookUrl` |
 | `invalid_portal_url` | URL do portal do cliente inválida | `whatsapp.error.invalidPortalUrl` |
 | `invalid_conversation_status` | conversa só é `open` ou `closed` | `whatsapp.error.invalidConversationStatus` |
+| `close_reason_required` | encerrar conversa aberta exige `reason` com 15 a 1000 caracteres úteis | `whatsapp.error.closeReasonRequired` |
+| `referral_invite_conflict` | `referral: true` não combina com `noContact` nem `survey: true` | `whatsapp.error.referralInviteConflict` |
+| `referral_invite_unavailable` | convite sem condição de sair (`reason`: `not_found`, `is_group`, `already_closed`, `marketing_opt_out`, `no_base_url`, `no_general_link`) | `whatsapp.error.referralInviteUnavailable` |
+| `invalid_general_link` | link geral de indicação não é http/https | `whatsapp.referral.invalidGeneralLink` |
 | `subscriber_not_found` | contrato inexistente em `sgp_links` | `whatsapp.error.subscriberNotFound` |
 | `template_mirrors` | modelo cita os dois espelhos de dias | `whatsapp.error.templateMirrors` |
 | `invalid_base_url` | URL do Evolution inválida | `whatsapp.error.invalidBaseUrl` |
@@ -2165,3 +2169,15 @@ dentro da janela**. Cada passada:
 | `POST /dunning/run` | `campaigns.manage` | Uma passada agora, em segundo plano (202). Recusa com a régua desligada, fora da janela ou com outra passada em curso. |
 | `GET /dunning/sends` | `campaigns.read` | Histórico paginado, filtros `contract`, `status`, `kind`. Um pulo por `template_incomplete` traz `missing: ['pix', …]` — as variáveis que faltaram (coluna `reason_detail`); a prévia traz o mesmo `missing` em cada item. |
 | `GET /dunning/stats?days=30` | `campaigns.read` | Mensagens, faturas pagas após cobrança, valor recuperado, por etapa. "Recuperado" é correlação, não prova. |
+
+
+## Encerrar com motivo e convite Indique e Ganhe
+
+`POST /conversations/:id/status` com `status: 'closed'` numa conversa **aberta** exige `reason` (texto).
+O motivo vira **nota interna** da conversa ("Motivo do encerramento: ..."), gravada antes de encerrar.
+`referral: true` enfileira, depois do encerramento, o convite Indique e Ganhe (texto fixo, `marketing`):
+com assinante vinculado vai o link pessoal ("uma mensalidade por cliente indicado"); sem vínculo vai o
+**link geral** (`PUT /referrals/general-link` `{ generalLink }`, `gestao`) e a mensagem diz que a
+indicação é paga em dinheiro. O convite desliga a pesquisa. Se o convite falhar depois do encerramento, a
+resposta traz a conversa com `inviteError`. `GET /conversations/:id/referral-invite` (`whatsapp.read`)
+devolve `{ available, reason, variant: 'linked'|'general', text }` para a prévia.

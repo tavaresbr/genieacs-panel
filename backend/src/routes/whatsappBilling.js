@@ -84,6 +84,7 @@ router.post('/broadcasts/:id/status', ...gestao, WhatsAppBillingController.setBr
 // onde o link abre. A página pública do link mora no portal do assinante.
 router.get('/referrals', ...leitura, ReferralController.list);
 router.put('/referrals/base-url', ...gestao, ReferralController.setBaseUrl);
+router.put('/referrals/general-link', ...gestao, ReferralController.setGeneralLink);
 router.patch('/referrals/:id', ...gestao, ReferralController.update);
 
 export default router;
