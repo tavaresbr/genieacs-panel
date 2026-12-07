@@ -567,12 +567,13 @@ describe('POST /api/customer/reseller/remind', () => {
 
     const depois = (await portal(sessions.rev, '/reseller')).body.data.links.find((l) => l.id === c.linkId);
     assert.equal(depois.canRemind, false);
-    assert.equal(depois.nextRemindAt, res.body.data.nextRemindAt);
+    // O MySQL guarda a data sem frações: lida do banco, pode diferir até 1 s.
+    assert.ok(Math.abs(new Date(depois.nextRemindAt) - new Date(res.body.data.nextRemindAt)) <= 1000);
 
     const again = await post(sessions.rev, { linkId: c.linkId });
     assert.equal(again.status, 409);
     assert.equal(again.body.code, 'too_soon');
-    assert.equal(again.body.nextRemindAt, res.body.data.nextRemindAt);
+    assert.ok(Math.abs(new Date(again.body.nextRemindAt) - new Date(res.body.data.nextRemindAt)) <= 1000);
     assert.equal((await messagesTo(c.phone)).length, 1);
 
     // Nenhuma resposta (nem do painel, nem do 200, nem do 409) leva telefone ou contrato.
