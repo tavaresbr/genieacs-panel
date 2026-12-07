@@ -15,6 +15,8 @@ import { isUniqueViolation, tdb, tinsertReturningId, withDeadlockRetry } from '.
 import { chaveDaFatura, diasEntre, renderCobranca, variaveisDeCobranca } from '../utils/wa/waCobranca.js';
 import { dentroDaJanela } from '../utils/wa/waJanela.js';
 import { logSafe } from '../utils/logger.js';
+import WaSendService from './waSendService.js';
+import { DEFAULT_LOCALE, translatorFor } from '../i18n/index.js';
 
 /** No máximo 1 lembrete a cada 7 dias por vínculo. */
 export const REMIND_INTERVAL_MS = 7 * 86_400_000;
@@ -69,10 +71,12 @@ class ResellerReminderService {
   static async portalState(links, now = new Date()) {
     const out = new Map();
     const template = await this.activeTemplate();
+    // Sem o complemento ou sem conta de cobrança o envio falharia: o botão nem aparece.
+    const canSend = !!template && await AddonService.allows('whatsapp') && !!(await WhatsAppAccount.getForPurpose('billing'));
     const waiting = await this.waitingUntil(links.map((l) => l.id), now);
     for (const link of links) {
       const until = waiting.get(Number(link.id)) || null;
-      out.set(link.id, { canRemind: !!template && !until, nextRemindAt: until ? until.toISOString() : null });
+      out.set(link.id, { canRemind: canSend && !until, nextRemindAt: until ? until.toISOString() : null });
     }
     return out;
   }
@@ -133,6 +137,8 @@ class ResellerReminderService {
     if (!(await AddonService.allows('whatsapp'))) throw cannot();
     const account = await WhatsAppAccount.getForPurpose('billing');
     if (!account) throw cannot();
+    // Pausa da régua (comprovante ou operador): o SGP ainda pode mostrar atraso, mas não se cobra.
+    if ((await WaDunningService.pausedContracts(now, [contract])).has(contract)) throw cannot();
     const { current: phone } = await WaConversationService.contractPhones(contract);
     if (!phone) throw cannot();
     if ((await WaOptOut.activePhones([phone], 'billing')).has(phone)) throw cannot();
@@ -187,6 +193,18 @@ class ResellerReminderService {
       await tdb('reseller_reminders').where({ id: claimId }).update({ message_id: message.id });
     } catch (error) {
       console.warn(`[reseller] lembrete: enfileirado, mas sem anotar message_id: ${JSON.stringify(logSafe(error?.code || error?.message, 80))}`);
+    }
+    // A trilha: nota interna na conversa do cliente (só nome da revenda, nunca telefone).
+    try {
+      const reseller = await Reseller.getById(resellerId);
+      const resellerName = (reseller && (await SgpContact.getByContract(reseller.contract))?.client_name) || '';
+      await WaSendService.enqueue({
+        conversationId: message.conversationId ?? message.conversation_id,
+        body: translatorFor(DEFAULT_LOCALE)('whatsapp.reseller.remind.note', { reseller: resellerName || '—' }),
+        isNote: true
+      });
+    } catch (error) {
+      console.warn(`[reseller] lembrete: enfileirado, mas sem a nota interna: ${JSON.stringify(logSafe(error?.code || error?.message, 80))}`);
     }
     return { nextRemindAt: new Date(now.getTime() + REMIND_INTERVAL_MS).toISOString() };
   }

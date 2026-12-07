@@ -72,6 +72,8 @@ export default {
   'rateLimit.portalLogin': '登录尝试次数过多。请等待 15 分钟后重试。',
   'rateLimit.portalRequests': '请求过于频繁。请稍后重试。',
   'rateLimit.portalWifi': 'Wi-Fi 修改过于频繁。请等待 15 分钟后重试。',
+  'rateLimit.portalRemind': 'Too many reminders in a row. Wait 15 minutes and try again.',
+  'whatsapp.reseller.remind.note': 'Billing reminder sent at the request of reseller {reseller}',
   'rateLimit.portalPassword': '密码请求过于频繁。请等待 15 分钟后重试。',
   'rateLimit.portalBilling': '账单查询过于频繁。请稍候后重试。',
   'rateLimit.portalUnlock': '信用开机申请已达上限。请稍后重试。',

@@ -5,6 +5,7 @@ import {
   portalAccountLimiter,
   portalBillingLimiter,
   portalMutationLimiter,
+  portalRemindLimiter,
   portalOtpLimiter,
   portalRevealLimiter,
   portalUnlockLimiter,
@@ -80,7 +81,7 @@ router.post(
   '/reseller/remind',
   authenticatePortalCustomer,
   portalAccountLimiter,
-  portalMutationLimiter,
+  portalRemindLimiter,
   CustomerPortalController.remindReseller
 );
 router.post(

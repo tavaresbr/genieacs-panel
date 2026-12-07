@@ -72,6 +72,8 @@ export default {
   'rateLimit.portalLogin': '로그인 시도가 너무 많습니다. 15분 후에 다시 시도하십시오.',
   'rateLimit.portalRequests': '요청이 너무 많습니다. 잠시 후 다시 시도하십시오.',
   'rateLimit.portalWifi': 'Wi-Fi 변경이 너무 많습니다. 15분 후에 다시 시도하십시오.',
+  'rateLimit.portalRemind': 'Too many reminders in a row. Wait 15 minutes and try again.',
+  'whatsapp.reseller.remind.note': 'Billing reminder sent at the request of reseller {reseller}',
   'rateLimit.portalPassword': '비밀번호 요청이 너무 많습니다. 15분 후에 다시 시도하십시오.',
   'rateLimit.portalBilling': '청구서 조회가 너무 많습니다. 잠시 후 다시 시도하십시오.',
   'rateLimit.portalUnlock': '신용 해제 요청 한도에 도달했습니다. 나중에 다시 시도하십시오.',

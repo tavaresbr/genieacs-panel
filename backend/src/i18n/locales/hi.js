@@ -70,6 +70,8 @@ export default {
   'rateLimit.portalLogin': 'बहुत अधिक लॉगिन प्रयास। 15 मिनट रुककर फिर कोशिश करें।',
   'rateLimit.portalRequests': 'बहुत अधिक अनुरोध। थोड़ी देर में फिर कोशिश करें।',
   'rateLimit.portalWifi': 'बहुत अधिक Wi-Fi बदलाव। 15 मिनट रुककर फिर कोशिश करें।',
+  'rateLimit.portalRemind': 'Too many reminders in a row. Wait 15 minutes and try again.',
+  'whatsapp.reseller.remind.note': 'Billing reminder sent at the request of reseller {reseller}',
   'rateLimit.portalPassword': 'बहुत अधिक पासवर्ड अनुरोध। 15 मिनट रुककर फिर कोशिश करें।',
   'rateLimit.portalBilling': 'बहुत अधिक चालान खोजें। थोड़ा रुककर फिर कोशिश करें।',
   'rateLimit.portalUnlock': 'भरोसे पर अनब्लॉक के अनुरोधों की सीमा पूरी हुई। बाद में फिर कोशिश करें।',

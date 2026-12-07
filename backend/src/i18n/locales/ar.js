@@ -70,6 +70,8 @@ export default {
   'rateLimit.portalLogin': 'محاولات دخول كثيرة جدًا. انتظر ١٥ دقيقة وأعد المحاولة.',
   'rateLimit.portalRequests': 'طلبات كثيرة جدًا. أعد المحاولة بعد قليل.',
   'rateLimit.portalWifi': 'تغييرات Wi-Fi كثيرة جدًا. انتظر ١٥ دقيقة وأعد المحاولة.',
+  'rateLimit.portalRemind': 'Too many reminders in a row. Wait 15 minutes and try again.',
+  'whatsapp.reseller.remind.note': 'Billing reminder sent at the request of reseller {reseller}',
   'rateLimit.portalPassword': 'طلبات كلمة مرور كثيرة جدًا. انتظر ١٥ دقيقة وأعد المحاولة.',
   'rateLimit.portalBilling': 'استعلامات فواتير كثيرة جدًا. انتظر قليلًا وأعد المحاولة.',
   'rateLimit.portalUnlock': 'بلغت حدّ طلبات فكّ الحجب الائتماني. أعد المحاولة لاحقًا.',

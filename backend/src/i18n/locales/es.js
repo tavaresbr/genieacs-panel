@@ -69,6 +69,8 @@ export default {
   'rateLimit.portalLogin': 'Demasiados intentos de inicio de sesión. Espera 15 minutos e inténtalo de nuevo.',
   'rateLimit.portalRequests': 'Demasiadas solicitudes. Inténtalo de nuevo en unos instantes.',
   'rateLimit.portalWifi': 'Demasiados cambios de WiFi. Espera 15 minutos e inténtalo de nuevo.',
+  'rateLimit.portalRemind': 'Demasiados recordatorios seguidos. Espera 15 minutos e inténtalo de nuevo.',
+  'whatsapp.reseller.remind.note': 'Recordatorio de cobro enviado a petición de la reventa {reseller}',
   'rateLimit.portalPassword': 'Demasiadas solicitudes de contraseña. Espera 15 minutos e inténtalo de nuevo.',
   'rateLimit.portalBilling': 'Demasiadas consultas de facturas. Espera un momento e inténtalo de nuevo.',
   'rateLimit.portalUnlock': 'Se alcanzó el límite de solicitudes de liberación. Inténtalo más tarde.',

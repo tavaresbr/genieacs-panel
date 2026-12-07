@@ -72,6 +72,8 @@ export default {
   'rateLimit.portalLogin': 'Zu viele Anmeldeversuche. Warten Sie 15 Minuten und versuchen Sie es erneut.',
   'rateLimit.portalRequests': 'Zu viele Anfragen. Versuchen Sie es in Kürze erneut.',
   'rateLimit.portalWifi': 'Zu viele WLAN-Änderungen. Warten Sie 15 Minuten und versuchen Sie es erneut.',
+  'rateLimit.portalRemind': 'Too many reminders in a row. Wait 15 minutes and try again.',
+  'whatsapp.reseller.remind.note': 'Billing reminder sent at the request of reseller {reseller}',
   'rateLimit.portalPassword': 'Zu viele Passwortanfragen. Warten Sie 15 Minuten und versuchen Sie es erneut.',
   'rateLimit.portalBilling': 'Zu viele Rechnungsabfragen. Warten Sie einen Moment und versuchen Sie es erneut.',
   'rateLimit.portalUnlock': 'Limit für Anfragen zur Vertrauensfreigabe erreicht. Versuchen Sie es später erneut.',

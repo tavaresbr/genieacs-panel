@@ -72,6 +72,8 @@ export default {
   'rateLimit.portalLogin': '登入嘗試次數過多。請等待 15 分鐘後重試。',
   'rateLimit.portalRequests': '要求過於頻繁。請稍後重試。',
   'rateLimit.portalWifi': 'Wi-Fi 變更過於頻繁。請等待 15 分鐘後重試。',
+  'rateLimit.portalRemind': 'Too many reminders in a row. Wait 15 minutes and try again.',
+  'whatsapp.reseller.remind.note': 'Billing reminder sent at the request of reseller {reseller}',
   'rateLimit.portalPassword': '密碼要求過於頻繁。請等待 15 分鐘後重試。',
   'rateLimit.portalBilling': '帳單查詢過於頻繁。請稍候後重試。',
   'rateLimit.portalUnlock': '信用復機申請已達上限。請稍後重試。',

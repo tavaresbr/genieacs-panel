@@ -9,6 +9,7 @@ const { default: CustomerPortalPasswordService } = await import('../src/services
 const { default: WhatsAppConfigService, WaError } = await import('../src/services/whatsappConfigService.js');
 const { default: WhatsAppAccount } = await import('../src/models/WhatsAppAccount.js');
 const { default: WaOptOut } = await import('../src/models/WaOptOut.js');
+const { default: WaSendService } = await import('../src/services/waSendService.js');
 const { default: WaDunningService } = await import('../src/services/waDunningService.js');
 const { default: ResellerReminderService, REMIND_INTERVAL_MS } = await import('../src/services/resellerReminderService.js');
 
@@ -83,7 +84,12 @@ const reminders = (linkId) => getDb()('reseller_reminders').where({ link_id: lin
 const messagesTo = async (phone) => {
   const convs = await getDb()('wa_conversations').where({ wa_phone_e164: phone }).select('id');
   if (!convs.length) return [];
-  return getDb()('wa_messages').whereIn('conversation_id', convs.map((c) => c.id));
+  return getDb()('wa_messages').whereIn('conversation_id', convs.map((c) => c.id)).where({ is_note: false });
+};
+const notesTo = async (phone) => {
+  const convs = await getDb()('wa_conversations').where({ wa_phone_e164: phone }).select('id');
+  if (!convs.length) return [];
+  return getDb()('wa_messages').whereIn('conversation_id', convs.map((c) => c.id)).where({ is_note: true });
 };
 
 async function entrar(customerId, deviceId, contract, n) {
@@ -306,6 +312,59 @@ describe('recusas', () => {
       await getDb()('whatsapp_accounts').where({ id: account.id }).update({ status: 'connected' });
     }
     assert.equal(new Set(erros).size, 1, 'a mesma mensagem: não revela a escolha do cliente');
+  });
+});
+
+describe('pausa da régua, nota interna e botão', () => {
+  it('contrato com a régua pausada: cannot_send, sem linha e sem mensagem', async () => {
+    const c = await cliente(resellerId);
+    await asTenant(() => WaDunningService.pause({ contract: c.contract, until: new Date(Date.now() + 5 * DAY), reason: 'receipt' }));
+    const e = await refused(remind(c.linkId));
+    assert.equal(e.code, 'cannot_send');
+    assert.equal((await reminders(c.linkId)).length, 0);
+    assert.deepEqual(await messagesTo(c.phone), []);
+  });
+
+  it('deixa nota interna na conversa com o nome da revenda, sem telefone', async () => {
+    const c = await cliente(resellerId);
+    await remind(c.linkId);
+    const notes = await notesTo(c.phone);
+    assert.equal(notes.length, 1);
+    assert.match(notes[0].body, /revenda/i);
+    assert.ok(!notes[0].body.includes(c.phone));
+  });
+
+  it('se a nota falha, a linha segue queued e não há reenvio', async () => {
+    const c = await cliente(resellerId);
+    const real = WaSendService.enqueue;
+    WaSendService.enqueue = async (args) => {
+      if (args?.isNote) throw new Error('nota fora do ar');
+      return real.call(WaSendService, args);
+    };
+    try {
+      await remind(c.linkId);
+    } finally {
+      WaSendService.enqueue = real;
+    }
+    const rows = await reminders(c.linkId);
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].status, 'queued');
+    assert.equal((await messagesTo(c.phone)).length, 1);
+    assert.deepEqual(await notesTo(c.phone), []);
+    assert.equal((await refused(remind(c.linkId))).code, 'too_soon');
+  });
+
+  it('canRemind é falso sem conta de cobrança conectada', async () => {
+    const c = await cliente(resellerId);
+    await getDb()('whatsapp_accounts').where({ id: account.id }).update({ status: 'disconnected' });
+    try {
+      const estado = await asTenant(() => ResellerReminderService.portalState([{ id: c.linkId }]));
+      assert.equal(estado.get(c.linkId).canRemind, false);
+    } finally {
+      await getDb()('whatsapp_accounts').where({ id: account.id }).update({ status: 'connected' });
+    }
+    const ok = await asTenant(() => ResellerReminderService.portalState([{ id: c.linkId }]));
+    assert.equal(ok.get(c.linkId).canRemind, true);
   });
 });
 

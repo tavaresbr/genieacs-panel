@@ -72,6 +72,8 @@ export default {
   'rateLimit.portalLogin': 'Too many login attempts. Wait 15 minutes and try again.',
   'rateLimit.portalRequests': 'Too many requests. Try again shortly.',
   'rateLimit.portalWifi': 'Too many WiFi changes. Wait 15 minutes and try again.',
+  'rateLimit.portalRemind': 'Too many reminders in a row. Wait 15 minutes and try again.',
+  'whatsapp.reseller.remind.note': 'Billing reminder sent at the request of reseller {reseller}',
   'rateLimit.portalPassword': 'Too many password requests. Wait 15 minutes and try again.',
   'rateLimit.portalBilling': 'Too many invoice lookups. Wait a moment and try again.',
   'rateLimit.portalUnlock': 'Trust-unlock request limit reached. Try again later.',

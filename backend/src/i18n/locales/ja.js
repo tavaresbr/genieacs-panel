@@ -72,6 +72,8 @@ export default {
   'rateLimit.portalLogin': 'ログインの試行回数が多すぎます。15 分待ってから再試行してください。',
   'rateLimit.portalRequests': 'リクエストが多すぎます。しばらくしてから再試行してください。',
   'rateLimit.portalWifi': 'Wi-Fi の変更が多すぎます。15 分待ってから再試行してください。',
+  'rateLimit.portalRemind': 'Too many reminders in a row. Wait 15 minutes and try again.',
+  'whatsapp.reseller.remind.note': 'Billing reminder sent at the request of reseller {reseller}',
   'rateLimit.portalPassword': 'パスワードの要求が多すぎます。15 分待ってから再試行してください。',
   'rateLimit.portalBilling': '請求書の照会が多すぎます。しばらくしてから再試行してください。',
   'rateLimit.portalUnlock': '一時解除の要求が上限に達しました。しばらくしてから再試行してください。',

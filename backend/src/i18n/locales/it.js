@@ -69,6 +69,8 @@ export default {
   'rateLimit.portalLogin': 'Troppi tentativi di accesso. Attendi 15 minuti e riprova.',
   'rateLimit.portalRequests': 'Troppe richieste. Riprova tra poco.',
   'rateLimit.portalWifi': 'Troppe modifiche al WiFi. Attendi 15 minuti e riprova.',
+  'rateLimit.portalRemind': 'Too many reminders in a row. Wait 15 minutes and try again.',
+  'whatsapp.reseller.remind.note': 'Billing reminder sent at the request of reseller {reseller}',
   'rateLimit.portalPassword': 'Troppe richieste di password. Attendi 15 minuti e riprova.',
   'rateLimit.portalBilling': 'Troppe consultazioni di fatture. Attendi un momento e riprova.',
   'rateLimit.portalUnlock': 'Limite di richieste di sblocco raggiunto. Riprova più tardi.',

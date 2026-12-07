@@ -72,6 +72,8 @@ export default {
   'rateLimit.portalLogin': 'Слишком много попыток входа. Подождите 15 минут и повторите попытку.',
   'rateLimit.portalRequests': 'Слишком много запросов. Повторите попытку чуть позже.',
   'rateLimit.portalWifi': 'Слишком много изменений Wi-Fi. Подождите 15 минут и повторите попытку.',
+  'rateLimit.portalRemind': 'Too many reminders in a row. Wait 15 minutes and try again.',
+  'whatsapp.reseller.remind.note': 'Billing reminder sent at the request of reseller {reseller}',
   'rateLimit.portalPassword': 'Слишком много запросов пароля. Подождите 15 минут и повторите попытку.',
   'rateLimit.portalBilling': 'Слишком много запросов счетов. Подождите немного и повторите попытку.',
   'rateLimit.portalUnlock': 'Достигнут предел запросов на разблокировку в кредит. Повторите попытку позже.',
