@@ -319,6 +319,29 @@ export const casos = [
     path: (id) => `/api/whatsapp/referrals/${id}/grant`,
     tabela: 'customer_referrals'
   },
+  // Revendas: a do vizinho dá 404 antes de qualquer validação ou acerto.
+  {
+    chave: 'reseller',
+    label: 'PATCH /api/whatsapp/resellers/:id',
+    method: 'PATCH',
+    path: (id) => `/api/whatsapp/resellers/${id}`,
+    body: { status: 'suspended' },
+    tabela: 'reseller_accounts'
+  },
+  {
+    chave: 'reseller',
+    label: 'POST /api/whatsapp/resellers/:id/pay',
+    method: 'POST',
+    path: (id) => `/api/whatsapp/resellers/${id}/pay`,
+    tabela: 'reseller_accounts'
+  },
+  {
+    chave: 'reseller',
+    label: 'DELETE /api/whatsapp/resellers/:id',
+    method: 'DELETE',
+    path: (id) => `/api/whatsapp/resellers/${id}`,
+    tabela: 'reseller_accounts'
+  },
   {
     chave: 'template',
     label: 'PUT /api/whatsapp/templates/:id',

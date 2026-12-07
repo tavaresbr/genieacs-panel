@@ -297,6 +297,23 @@ describe('ResellerCommissionService.onPayment', () => {
     assert.ok((await livro('G2')).every((l) => l.status !== 'accrued'));
   });
 
+  it('releaseHeld: clawback retido volta SEMPRE, mesmo com a janela vencida; comissão retida não', async () => {
+    const r5 = await run(() => Reseller.create({ contract: '905', commission_bp: 500 }));
+    await vincular(r5, 'G3', { ends_at: new Date('2026-12-20T00:00:00Z') });
+    const link = await run(() => Reseller.linkByClient('G3'));
+    await getDb()('reseller_ledger').insert([
+      { tenant_id: 1, reseller_id: r5.id, link_id: link.id, kind: 'commission', invoice_key: 'a', amount_cents: 500, status: 'held', created_at: new Date() },
+      { tenant_id: 1, reseller_id: r5.id, link_id: link.id, kind: 'clawback', invoice_key: 'a:rev', amount_cents: -500, status: 'held', created_at: new Date() }
+    ]);
+    const depois = new Date('2027-01-05T00:00:00Z');
+    const r = await run(() => ResellerCommissionService.releaseHeld(r5.id, { now: depois }));
+    assert.equal(r.released, 1);
+    assert.equal(r.kept, 1);
+    const rows = await livro('G3');
+    assert.equal(rows.find((l) => l.kind === 'clawback').status, 'accrued');
+    assert.equal(rows.find((l) => l.kind === 'commission').status, 'held');
+  });
+
   it('(h) contrato sem vínculo: listInvoices nem é chamado', async () => {
     faturas.set('H1', [mensalidade(801)]);
     await run(() => ResellerCommissionService.onPayment('H1'));

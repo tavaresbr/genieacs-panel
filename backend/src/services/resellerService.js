@@ -1,0 +1,181 @@
+import Reseller, { RESELLER_STATUSES } from '../models/Reseller.js';
+import SgpContact from '../models/SgpContact.js';
+import Setting from '../models/Setting.js';
+import ResellerCommissionService from './resellerCommissionService.js';
+import { WaError } from './whatsappConfigService.js';
+import { isUniqueViolation } from '../config/database.js';
+
+const invalid = (key, code, status = 400) => new WaError(key, { code, status });
+
+const DEFAULT_KEYS = Object.freeze({
+  bonusCents: 'resellerDefaultBonusCents',
+  commissionBp: 'resellerDefaultCommissionBp',
+  windowMonths: 'resellerDefaultWindowMonths'
+});
+const FACTORY = Object.freeze({ bonusCents: 5000, commissionBp: 500, windowMonths: 24 });
+const RANGES = Object.freeze({
+  bonusCents: [0, Number.MAX_SAFE_INTEGER],
+  commissionBp: [0, 10000],
+  windowMonths: [1, 60]
+});
+
+/** Inteiro de verdade (número JSON) dentro da faixa; nada de texto nem fração. */
+function validInt(field, value) {
+  const [min, max] = RANGES[field];
+  return typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max;
+}
+
+function checkField(field, value) {
+  if (!validInt(field, value)) throw invalid('whatsapp.reseller.invalidValue', 'invalid_value');
+  return value;
+}
+
+const publicRow = (row, name = null, extra = {}) => ({
+  id: Number(row.id),
+  contract: row.contract,
+  name,
+  status: row.status,
+  bonusCents: Number(row.bonus_cents),
+  commissionBp: Number(row.commission_bp),
+  windowMonths: Number(row.window_months),
+  ...extra
+});
+
+/** Revendas: padrões do provedor, tornar revenda, ajustes e acerto. */
+class ResellerService {
+  static async defaults() {
+    const out = {};
+    for (const [field, key] of Object.entries(DEFAULT_KEYS)) {
+      // eslint-disable-next-line no-await-in-loop
+      const raw = await Setting.getByKey(key);
+      const n = raw === null || raw === undefined || raw === '' ? NaN : Number(raw);
+      out[field] = validInt(field, n) ? n : FACTORY[field];
+    }
+    return out;
+  }
+
+  static async saveDefaults(body = {}) {
+    const values = {};
+    for (const field of Object.keys(DEFAULT_KEYS)) values[field] = checkField(field, body[field]);
+    for (const [field, key] of Object.entries(DEFAULT_KEYS)) {
+      // eslint-disable-next-line no-await-in-loop
+      await Setting.upsert(key, String(values[field]));
+    }
+    return values;
+  }
+
+  static async #load(id) {
+    const numeric = /^\d+$/.test(String(id ?? '')) ? Number(id) : 0;
+    const row = numeric ? await Reseller.getById(numeric) : null;
+    if (!row) throw invalid('whatsapp.reseller.notFound', 'reseller_not_found', 404);
+    return row;
+  }
+
+  static async #nameOf(contract) {
+    return (await SgpContact.getByContract(contract))?.client_name ?? null;
+  }
+
+  static async list() {
+    const [rows, defaults, counts, sums] = await Promise.all([
+      Reseller.list(), this.defaults(), Reseller.linkCounts(), Reseller.ledgerSums()
+    ]);
+    const contacts = await SgpContact.getByContracts(rows.map((r) => r.contract));
+    const names = new Map(contacts.map((c) => [String(c.contract), c.client_name]));
+    const resellers = rows.map((r) => publicRow(r, names.get(String(r.contract)) ?? null, {
+      linkCount: counts.get(Number(r.id)) ?? 0,
+      dueCents: sums.get(`${r.id}:accrued`) ?? 0,
+      paidCents: sums.get(`${r.id}:paid`) ?? 0
+    }));
+    const totals = resellers.reduce((acc, r) => ({
+      resellers: acc.resellers + 1,
+      linkCount: acc.linkCount + r.linkCount,
+      dueCents: acc.dueCents + r.dueCents,
+      paidCents: acc.paidCents + r.paidCents
+    }), { resellers: 0, linkCount: 0, dueCents: 0, paidCents: 0 });
+    return { resellers, defaults, totals };
+  }
+
+  static async create(contractInput) {
+    const contract = String(contractInput ?? '').trim();
+    if (!contract) throw invalid('whatsapp.reseller.contractRequired', 'contract_required');
+    const contact = await SgpContact.getByContract(contract);
+    if (!contact) throw invalid('whatsapp.reseller.contractNotFound', 'contract_not_found', 404);
+    if (await Reseller.getByContract(contract)) {
+      throw invalid('whatsapp.reseller.alreadyReseller', 'already_reseller', 409);
+    }
+    const defaults = await this.defaults();
+    try {
+      const row = await Reseller.create({
+        contract,
+        status: 'active',
+        bonus_cents: defaults.bonusCents,
+        commission_bp: defaults.commissionBp,
+        window_months: defaults.windowMonths
+      });
+      return publicRow(row, contact.client_name ?? null);
+    } catch (error) {
+      if (isUniqueViolation(error)) throw invalid('whatsapp.reseller.alreadyReseller', 'already_reseller', 409);
+      throw error;
+    }
+  }
+
+  /** Taxas novas valem só para vínculos futuros: os vínculos guardam as suas. */
+  static async update(id, body = {}) {
+    const reseller = await this.#load(id);
+    const patch = {};
+    if (body.status !== undefined) {
+      if (!RESELLER_STATUSES.includes(body.status)) throw invalid('whatsapp.reseller.invalidStatus', 'invalid_status');
+      patch.status = body.status;
+    }
+    if (body.bonusCents !== undefined) patch.bonus_cents = checkField('bonusCents', body.bonusCents);
+    if (body.commissionBp !== undefined) patch.commission_bp = checkField('commissionBp', body.commissionBp);
+    if (body.windowMonths !== undefined) patch.window_months = checkField('windowMonths', body.windowMonths);
+    if (Object.keys(patch).length === 0) return publicRow(reseller, await this.#nameOf(reseller.contract));
+    const updated = await Reseller.update(reseller.id, patch);
+    let released = null;
+    if (patch.status === 'active' && reseller.status !== 'active') {
+      released = await ResellerCommissionService.releaseHeld(reseller.id);
+    }
+    return { ...publicRow(updated, await this.#nameOf(updated.contract)), released };
+  }
+
+  static async end(id) {
+    const reseller = await this.#load(id);
+    const updated = await Reseller.update(reseller.id, { status: 'ended' });
+    return publicRow(updated, await this.#nameOf(updated.contract));
+  }
+
+  /**
+   * O acerto: paga só o que está `accrued` (comissões, bônus e clawbacks que
+   * já abatem). Retido nunca entra. Cada linha vira `paid` por atualização
+   * condicional, então um estorno concorrente não é pago. Líquido negativo não
+   * paga nada: os clawbacks ficam para o próximo período.
+   */
+  static async pay(id, actor) {
+    const reseller = await this.#load(id);
+    const rows = await Reseller.ledgerOf(reseller.id, { status: 'accrued' });
+    const net = rows.reduce((sum, r) => sum + Number(r.amount_cents), 0);
+    if (net < 0) throw invalid('whatsapp.reseller.negativeBalance', 'negative_balance', 409);
+    const paidAt = new Date();
+    const done = [];
+    for (const row of rows) {
+      // eslint-disable-next-line no-await-in-loop
+      const changed = await Reseller.transitionLedger(row.id, 'accrued', {
+        status: 'paid', paid_at: paidAt, paid_by: actor ? String(actor).slice(0, 120) : null
+      });
+      if (changed) done.push(row);
+    }
+    const total = done.reduce((sum, r) => sum + Number(r.amount_cents), 0);
+    if (total < 0) {
+      // Um estorno entrou no meio: desfaz o que pagou, para não pagar líquido negativo.
+      for (const row of done) {
+        // eslint-disable-next-line no-await-in-loop
+        await Reseller.transitionLedger(row.id, 'paid', { status: 'accrued', paid_at: null, paid_by: null });
+      }
+      throw invalid('whatsapp.reseller.negativeBalance', 'negative_balance', 409);
+    }
+    return { paidCents: total, count: done.length };
+  }
+}
+
+export default ResellerService;

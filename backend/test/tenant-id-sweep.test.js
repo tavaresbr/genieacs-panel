@@ -178,6 +178,10 @@ async function semear(tenantId, slug) {
       referrer_contract: '1001', name: 'Indicado Teste', phone_e164: '5511900000009', status: 'new'
     });
 
+    alvo.reseller = await semearLinha('reseller_accounts', {
+      contract: `rev-${slug}`, status: 'active', bonus_cents: 0, commission_bp: 0, window_months: 12
+    });
+
     alvo.account = await semearLinha('whatsapp_accounts', {
       name: `skygp_sweep_${slug}`,
       purpose: 'support',

@@ -277,7 +277,9 @@ class ResellerCommissionService {
    * abatimentos) dos vínculos cuja
    * janela ainda corre voltam a `accrued`. Os de janela já vencida ficam
    * retidos — a suspensão adia, não estica a janela, e perdê-los é decisão
-   * do operador, não daqui.
+   * do operador, não daqui. A exceção é o abatimento (`clawback`): ele volta
+   * SEMPRE, com a janela aberta ou não, porque retê-lo deixaria a revenda
+   * com um dinheiro que já saiu e foi estornado.
    *
    * @returns {Promise<{ released: number, kept: number }>}
    */
@@ -289,7 +291,7 @@ class ResellerCommissionService {
     for (const entry of held) {
       const link = links.get(Number(entry.link_id));
       const end = link?.ends_at ? new Date(link.ends_at).getTime() : null;
-      const open = link && (end === null || now.getTime() < end);
+      const open = entry.kind === 'clawback' || (link && (end === null || now.getTime() < end));
       // eslint-disable-next-line no-await-in-loop
       if (open && await Reseller.transitionLedger(entry.id, 'held', { status: 'accrued' })) released += 1;
       else kept += 1;

@@ -93,6 +93,19 @@ class Reseller {
     await tdb('reseller_ledger').where({ id }).update(patch);
     return (await tdb('reseller_ledger').where({ id }).first()) || null;
   }
+
+  /** Quantos vínculos cada revenda tem: `Map<resellerId, n>`. */
+  static async linkCounts() {
+    const rows = await tdb('reseller_links').select('reseller_id').count({ n: '*' }).groupBy('reseller_id');
+    return new Map(rows.map((r) => [Number(r.reseller_id), Number(r.n)]));
+  }
+
+  /** Soma do livro por revenda e situação: `Map<"id:status", cents>`. */
+  static async ledgerSums() {
+    const rows = await tdb('reseller_ledger').select('reseller_id', 'status')
+      .sum({ total: 'amount_cents' }).groupBy('reseller_id', 'status');
+    return new Map(rows.map((r) => [`${r.reseller_id}:${r.status}`, Number(r.total) || 0]));
+  }
 }
 
 export default Reseller;
