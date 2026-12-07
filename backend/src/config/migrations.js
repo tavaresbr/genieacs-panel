@@ -2406,10 +2406,13 @@ const resellerLedgerTable = (db) => (t) => {
   t.increments('id').primary();
   t.integer('tenant_id').unsigned().notNullable()
     .references('id').inTable('tenants').onDelete('CASCADE');
+  // Registro financeiro: apagar a revenda ou o vínculo NÃO leva o livro junto
+  // (RESTRICT nos dois; o vínculo cascateia da revenda, então só um não bastaria).
+  // A exclusão do provedor apaga o livro antes, na ordem inversa do schema.
   t.integer('reseller_id').unsigned().notNullable()
-    .references('id').inTable('reseller_accounts').onDelete('CASCADE');
+    .references('id').inTable('reseller_accounts').onDelete('RESTRICT');
   t.integer('link_id').unsigned().notNullable()
-    .references('id').inTable('reseller_links').onDelete('CASCADE');
+    .references('id').inTable('reseller_links').onDelete('RESTRICT');
   t.string('kind', 16).notNullable();
   t.string('invoice_key', 64).notNullable();
   t.integer('amount_cents').notNullable();

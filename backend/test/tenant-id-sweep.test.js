@@ -103,6 +103,13 @@ const ids = { alfa: {}, beta: {} };
 
 const PAINEL_BETA = 'beta.painel.exemplo.com';
 
+/** Vínculos e livro da revenda de um provedor, como estão agora. */
+let livroDoAlfa = null;
+const fotoDoLivro = async (tenantId) => ({
+  links: await getDb()('reseller_links').where({ tenant_id: tenantId }).orderBy('id'),
+  ledger: await getDb()('reseller_ledger').where({ tenant_id: tenantId }).orderBy('id')
+});
+
 /**
  * Semeia, para um provedor, uma linha de cada tabela que uma rota por id
  * alcança. Os valores colidem de propósito entre os dois provedores — o mesmo
@@ -180,6 +187,17 @@ async function semear(tenantId, slug) {
 
     alvo.reseller = await semearLinha('reseller_accounts', {
       contract: `rev-${slug}`, status: 'active', bonus_cents: 0, commission_bp: 0, window_months: 12
+    });
+
+    // O vínculo e o livro da revenda: sem rota por id própria, mas é por eles
+    // que o acerto do vizinho (`/resellers/:id/pay`) passaria, se vazasse.
+    alvo.resellerLink = await semearLinha('reseller_links', {
+      reseller_id: alvo.reseller, client_contract: `cli-${slug}`, commission_bp: 500, bonus_cents: 0, window_months: 12
+    });
+    alvo.resellerLedgerCents = 700;
+    alvo.resellerLedger = await semearLinha('reseller_ledger', {
+      reseller_id: alvo.reseller, link_id: alvo.resellerLink, kind: 'commission', invoice_key: 'fatura-1',
+      amount_cents: alvo.resellerLedgerCents, status: 'accrued'
     });
 
     alvo.account = await semearLinha('whatsapp_accounts', {
@@ -409,6 +427,7 @@ before(async () => {
 
   ids.alfa = await semear(alfa, 'alfa');
   ids.beta = await semear(beta, 'beta');
+  livroDoAlfa = await fotoDoLivro(alfa);
 
   // As sessões (0129): a família é da pessoa, então a do alfa é de alguém do
   // alfa, e a de controle é do PRÓPRIO operador do beta — é a única que ele
@@ -472,6 +491,13 @@ describe('o operador do beta pedindo, no host do beta, o id do alfa', () => {
         `${caso.label}: a linha do alfa foi tocada`);
     });
   }
+});
+
+describe('o vínculo e o livro da revenda do alfa, depois de tudo o que o beta tentou', () => {
+  it('ficam exatamente como estavam', async () => {
+    assert.ok(livroDoAlfa.links.length > 0 && livroDoAlfa.ledger.length > 0, 'o seed do alfa precisa ter o vínculo e o livro');
+    assert.deepEqual(await fotoDoLivro(alfa), livroDoAlfa);
+  });
 });
 
 /**

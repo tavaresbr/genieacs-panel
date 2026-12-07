@@ -154,10 +154,10 @@ class ResellerService {
    * clawbacks ficam para o próximo período.
    */
   static async pay(id, actor, expectedCents) {
+    const reseller = await this.#load(id);
     if (typeof expectedCents !== 'number' || !Number.isInteger(expectedCents)) {
       throw invalid('whatsapp.reseller.expectedRequired', 'expected_required');
     }
-    const reseller = await this.#load(id);
     return getDb().transaction(async (trx) => {
       const rows = await Reseller.ledgerOf(reseller.id, { status: 'accrued' }, trx);
       const net = rows.reduce((sum, r) => sum + Number(r.amount_cents), 0);

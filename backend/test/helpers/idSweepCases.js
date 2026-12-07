@@ -333,6 +333,9 @@ export const casos = [
     label: 'POST /api/whatsapp/resellers/:id/pay',
     method: 'POST',
     path: (id) => `/api/whatsapp/resellers/${id}/pay`,
+    // O valor certo do próprio beta: o controle paga de verdade (200), e o do
+    // alfa tem que dar 404 sem tocar no livro dele.
+    body: (semeados) => ({ expectedCents: semeados.resellerLedgerCents }),
     tabela: 'reseller_accounts'
   },
   {

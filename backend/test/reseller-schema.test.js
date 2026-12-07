@@ -82,4 +82,12 @@ describe('Reseller', () => {
       assert.equal((await Reseller.ledgerOf(r.id, { status: 'paid' })).length, 1);
     });
   });
+
+  it('o livro é registro financeiro: apagar a revenda ou o vínculo com lançamentos é recusado', async () => {
+    const r = await asTenant(() => Reseller.getByContract('900'));
+    const link = await asTenant(() => Reseller.linkByClient('C1'));
+    await assert.rejects(() => getDb()('reseller_accounts').where({ id: r.id }).del());
+    await assert.rejects(() => getDb()('reseller_links').where({ id: link.id }).del());
+    assert.equal((await getDb()('reseller_ledger').where({ reseller_id: r.id })).length, 2);
+  });
 });
