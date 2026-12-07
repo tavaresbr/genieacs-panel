@@ -10,6 +10,7 @@ import AsaasProviderService from './asaasProviderService.js';
 import AsaasImportService from './asaasImportService.js';
 import TeiahExportService from './teiahExportService.js';
 import WaDunningService from './waDunningService.js';
+import ResellerCommissionService from './resellerCommissionService.js';
 import { TENANT_JOB_CONCURRENCY, forEachTenant, forEveryTenant } from '../config/tenantJobs.js';
 import { currentTenantId } from '../config/tenantContext.js';
 import { AUDIT_RETENTION, BOT_EVENTS_RETENTION_DAYS, MESSENGER_LINK_TOKEN_RETENTION_DAYS, TELEGRAM_LINK_TOKEN_RETENTION_DAYS } from '../config/retention.js';
@@ -577,6 +578,14 @@ class SchedulerService {
           }
         });
       }
+
+      // A conferência diária das comissões de revenda: uma varredura por dia,
+      // em páginas de `RECONCILE_BATCH` contratos por volta (o cursor e o
+      // relógio moram em `app_state` deste provedor). No fundo, como a régua:
+      // é uma ida ao SGP por contrato, e o serviço recusa a sobreposição.
+      void ResellerCommissionService.schedulerPass({}).catch((error) => {
+        console.warn(`Reseller commission pass failed: ${error.code || error.message}`);
+      });
     }
 
     return summary;

@@ -69,6 +69,13 @@ router.get(
   portalBillingLimiter,
   CustomerPortalController.billing
 );
+router.get(
+  '/reseller',
+  authenticatePortalCustomer,
+  portalAccountLimiter,
+  portalBillingLimiter,
+  CustomerPortalController.reseller
+);
 router.post(
   '/billing/trust-unlock',
   authenticatePortalCustomer,

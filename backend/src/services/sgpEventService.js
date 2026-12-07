@@ -6,6 +6,7 @@ import SgpLink from '../models/SgpLink.js';
 import ProvisioningService from './provisioningService.js';
 import SgpService, { SgpError } from './sgpService.js';
 import WaDunningService from './waDunningService.js';
+import ResellerCommissionService from './resellerCommissionService.js';
 
 const RECONCILE_STATE_KEY = 'sgp_reconcile_state';
 const MAX_PAYLOAD_CHARS = 64_000;
@@ -110,6 +111,9 @@ class SgpEventService {
     // sem lançar: `onPayment` engole os próprios erros.
     if (event.type === 'payment_confirmed' && event.contract) {
       await WaDunningService.onPayment(event.contract);
+      // A comissão da revenda, pela mesma leitura do SGP: só vai ao SGP se o
+      // contrato tem vínculo, e também nunca lança.
+      await ResellerCommissionService.onPayment(event.contract);
     }
 
     const deviceIds = await this.resolveDevices(event);

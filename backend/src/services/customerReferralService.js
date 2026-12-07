@@ -1,3 +1,4 @@
+import { logSafe } from '../utils/logger.js';
 import crypto from 'node:crypto';
 import CustomerReferral, { REFERRAL_STATUSES } from '../models/CustomerReferral.js';
 import SgpContact from '../models/SgpContact.js';
@@ -8,10 +9,13 @@ import WaConversation from '../models/WaConversation.js';
 import WaOptOut from '../models/WaOptOut.js';
 import WhatsAppAccount from '../models/WhatsAppAccount.js';
 import WaSendService from './waSendService.js';
+import Reseller from '../models/Reseller.js';
+import { brasiliaClock, windowEnd } from './resellerRules.js';
 import { WaError } from './whatsappConfigService.js';
 import { whatsappPhoneOf } from './contactProfileService.js';
+import { normalizeTaxId } from '../utils/taxId.js';
 import { currentTenantId } from '../config/tenantContext.js';
-import { getDb } from '../config/database.js';
+import { getDb, isUniqueViolation } from '../config/database.js';
 import { portalBaseDomain } from '../middleware/tenantResolver.js';
 import { DEFAULT_LOCALE, translatorFor } from '../i18n/index.js';
 import { normalizarTelefoneBr, variantesTelefoneBr } from '../utils/wa/waDestino.js';
@@ -78,8 +82,20 @@ const publicRow = (row) => ({
   neighborhood: row.neighborhood || null,
   note: row.note || null,
   status: row.status,
-  createdAt: row.created_at ? new Date(row.created_at).toISOString() : null
+  createdAt: row.created_at ? new Date(row.created_at).toISOString() : null,
+  contract: row.contract ?? null,
+  confirmedAt: row.confirmed_at ? new Date(row.confirmed_at).toISOString() : null,
+  rewardStatus: row.reward_status || 'none',
+  grantedAt: row.granted_at ? new Date(row.granted_at).toISOString() : null,
+  resellerId: row.reseller_id ? Number(row.reseller_id) : null
 });
+
+const isoDay = (value, { brasilia = false } = {}) => {
+  if (value === null || value === undefined || value === '') return null;
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return (brasilia ? brasiliaClock(date) : date).toISOString().slice(0, 10);
+};
 
 /**
  * Indique e ganhe: o link de cada cliente e a lista de quem ele indicou.
@@ -175,7 +191,7 @@ class CustomerReferralService {
     });
     // O aviso a quem indicou nunca derruba o cadastro do indicado.
     this.notifyReferrer(referral, row).catch((error) => {
-      console.warn(`Referral notice not sent: ${error.message}`);
+      console.warn(`Referral notice not sent: ${JSON.stringify(logSafe(error?.message, 300))}`);
     });
     return { referral: publicRow(referral), created: true };
   }
@@ -232,10 +248,119 @@ class CustomerReferralService {
     const patch = {};
     if (status !== undefined) {
       if (!REFERRAL_STATUSES.includes(status)) throw invalid('whatsapp.referral.invalidStatus', 'invalid_status');
+      // Ganha/recompensada nascem de Confirmar e Concedida: por aqui a indicação
+      // viraria "ganha" sem contrato, sem vínculo e sem recompensa devida.
+      if ((status === 'won' || status === 'rewarded') && status !== row.status) {
+        throw invalid('whatsapp.referral.useConfirm', 'use_confirm_flow', 409);
+      }
       patch.status = status;
     }
     if (note !== undefined) patch.note = String(note ?? '').trim().slice(0, 500) || null;
     return publicRow(await CustomerReferral.update(numeric, patch));
+  }
+
+  static async #load(id) {
+    const numeric = Number(id);
+    const row = Number.isInteger(numeric) ? await CustomerReferral.getById(numeric) : null;
+    if (!row) throw invalid('whatsapp.referral.notFound', 'referral_not_found', 404);
+    return row;
+  }
+
+  /** Contratos do SGP pelo número ou nome, para escolher a quem o indicado virou. */
+  static async searchContracts(q) {
+    const rows = await SgpContact.searchContracts(q, 20);
+    return rows.map((row) => ({ contract: String(row.contract), name: row.client_name || '' }));
+  }
+
+  /**
+   * O indicado virou cliente (`contract`). Se quem indicou é uma revenda (ativa ou suspensa),
+   * nasce o vínculo (taxas copiadas da revenda agora) e não há mensalidade
+   * grátis; senão a recompensa fica devida. Indicação e vínculo mudam juntos.
+   */
+  static async confirm(id, { contract, actor = null } = {}) {
+    const referral = await this.#load(id);
+    if (referral.confirmed_at || referral.status === 'won' || referral.status === 'rewarded') {
+      throw invalid('whatsapp.referral.alreadyConfirmed', 'already_confirmed', 409);
+    }
+    const wanted = String(contract ?? '').trim();
+    if (!wanted) throw invalid('whatsapp.referral.contractNotFound', 'contract_not_found', 404);
+    if (wanted === String(referral.referrer_contract)) {
+      throw invalid('whatsapp.referral.contractIsReferrer', 'contract_is_referrer');
+    }
+    const client = await SgpContact.getByContract(wanted);
+    if (!client) throw invalid('whatsapp.referral.contractNotFound', 'contract_not_found', 404);
+
+    // Outro contrato da mesma pessoa (mesmo CPF/CNPJ) não é cliente novo: sem
+    // documento de um dos lados, não há o que comparar.
+    const clientDocument = normalizeTaxId(client.document);
+    if (clientDocument) {
+      const referrerContact = await SgpContact.getByContract(referral.referrer_contract);
+      if (clientDocument === normalizeTaxId(referrerContact?.document)) {
+        throw invalid('whatsapp.referral.contractSamePerson', 'contract_same_person', 409);
+      }
+    }
+
+    // Sem data de criação no SGP o sistema não decide: quem confirma decide.
+    // Comparado por dia: o SGP dá só a data, e contrato do mesmo dia vale.
+    const createdDay = isoDay(client.contract_created_at);
+    // A indicação tem hora; o contrato do SGP só a data (de Brasília).
+    const referredDay = isoDay(referral.created_at, { brasilia: true });
+    if (createdDay && referredDay && createdDay < referredDay) {
+      throw invalid('whatsapp.referral.contractAlreadyClient', 'contract_already_client', 409);
+    }
+
+    const linked = () => invalid('whatsapp.referral.contractAlreadyLinked', 'contract_already_linked', 409);
+    const reseller = await Reseller.getByContract(referral.referrer_contract);
+    // Revenda suspensa também vincula: os lançamentos nascem retidos
+    // (`held`) e voltam com a reativação. Só a encerrada cai na mensalidade grátis.
+    const byReseller = reseller && reseller.status !== 'ended' ? reseller : null;
+    const now = new Date();
+
+    try {
+      await getDb().transaction(async (trx) => {
+        // As buscas que decidem o resultado ficam dentro da transação; quem
+        // fecha a corrida de verdade são os únicos (contrato por indicação e
+        // por vínculo), cuja violação desfaz tudo.
+        if (await Reseller.linkByClient(wanted, trx) || await CustomerReferral.findByContract(wanted, trx)) throw linked();
+        const changed = await CustomerReferral.updateWhere(referral.id, { confirmed_at: null }, {
+          status: 'won',
+          contract: wanted,
+          confirmed_at: now,
+          confirmed_by: actor ? String(actor).slice(0, 120) : null,
+          reward_status: byReseller ? 'none' : 'due',
+          reseller_id: byReseller ? byReseller.id : null
+        }, trx);
+        if (changed === 0) throw invalid('whatsapp.referral.alreadyConfirmed', 'already_confirmed', 409);
+        if (byReseller) {
+          await Reseller.createLink({
+            reseller_id: byReseller.id,
+            client_contract: wanted,
+            referral_id: referral.id,
+            started_at: now,
+            ends_at: windowEnd(now, byReseller.window_months),
+            commission_bp: byReseller.commission_bp,
+            bonus_cents: byReseller.bonus_cents,
+            window_months: byReseller.window_months
+          }, trx);
+        }
+      });
+    } catch (error) {
+      if (isUniqueViolation(error)) throw linked();
+      throw error;
+    }
+    return publicRow(await CustomerReferral.getById(referral.id));
+  }
+
+  /** A mensalidade grátis foi dada. Só vale quando ela estava devida. */
+  static async grant(id) {
+    const referral = await this.#load(id);
+    const changed = await CustomerReferral.updateWhere(referral.id, { reward_status: 'due' }, {
+      status: 'rewarded',
+      reward_status: 'granted',
+      granted_at: new Date()
+    });
+    if (changed === 0) throw invalid('whatsapp.referral.notDue', 'reward_not_due', 409);
+    return publicRow(await CustomerReferral.getById(referral.id));
   }
 }
 

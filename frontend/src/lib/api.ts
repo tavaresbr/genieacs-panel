@@ -163,6 +163,8 @@ export interface ApiResponse<T = any> {
    */
   expectedCents?: number
   paidCents?: number
+  /** Só no 409 `amount_changed` do acerto da revenda: o devido de agora, em centavos. */
+  dueCents?: number | null
   /**
    * Só no 409 `over_limit` da troca de plano: qual recurso não cabe no plano
    * escolhido, quanto o provedor usa e quanto o plano novo permite. `limit`
@@ -557,6 +559,10 @@ class ApiClient {
           // seria a segunda cópia de "quanto foi pedido", que é a que diverge.
           ...(typeof data.expectedCents === 'number'
             ? { expectedCents: data.expectedCents, paidCents: data.paidCents }
+            : {}),
+          // O 409 `amount_changed` do acerto da revenda: o devido de agora.
+          ...(data.code === 'amount_changed' && (typeof data.dueCents === 'number' || data.dueCents === null)
+            ? { dueCents: data.dueCents }
             : {}),
           // O 409 do login, pelo mesmo desenho: a tela precisa da LISTA para
           // perguntar em qual provedor entrar, e ela só existe no servidor.
@@ -6042,6 +6048,40 @@ export interface WhatsAppReferral {
   note: string | null
   status: WhatsAppReferralStatus
   createdAt: string | null
+  /** Contrato do indicado, preenchido ao confirmar a indicação. */
+  contract?: string | null
+  confirmedAt?: string | null
+  rewardStatus?: 'none' | 'due' | 'granted'
+  grantedAt?: string | null
+  /** Preenchido quando quem indicou é uma revenda (sem mensalidade grátis). */
+  resellerId?: number | null
+}
+
+export type WhatsAppResellerStatus = 'active' | 'suspended' | 'ended'
+
+export interface WhatsAppReseller {
+  id: number
+  contract: string
+  name: string | null
+  status: WhatsAppResellerStatus
+  bonusCents: number
+  commissionBp: number
+  windowMonths: number
+  linkCount: number
+  dueCents: number
+  paidCents: number
+}
+
+export interface WhatsAppResellerDefaults {
+  bonusCents: number
+  commissionBp: number
+  windowMonths: number
+}
+
+export interface WhatsAppResellerList {
+  resellers: WhatsAppReseller[]
+  defaults: WhatsAppResellerDefaults
+  totals: { resellers: number; linkCount: number; dueCents: number; paidCents: number }
 }
 
 /** O convite Indique e Ganhe: se dá para mandar e a prévia do texto. */
@@ -7469,6 +7509,31 @@ export const whatsappAPI = {
 
   updateReferral: (id: number, patch: { status?: WhatsAppReferralStatus; note?: string }) =>
     apiClient.patch<WhatsAppReferral>(`/whatsapp/referrals/${id}`, patch),
+
+  searchReferralContracts: (q: string) =>
+    apiClient.get<{ contracts: { contract: string; name: string | null }[] }>(`/whatsapp/referrals/contracts?q=${encodeURIComponent(q)}`),
+
+  confirmReferral: (id: number, contract: string) =>
+    apiClient.post<WhatsAppReferral>(`/whatsapp/referrals/${id}/confirm`, { contract }),
+
+  grantReferral: (id: number) =>
+    apiClient.post<WhatsAppReferral>(`/whatsapp/referrals/${id}/grant`, {}),
+
+  listResellers: () =>
+    apiClient.get<WhatsAppResellerList>('/whatsapp/resellers'),
+
+  saveResellerDefaults: (defaults: WhatsAppResellerDefaults) =>
+    apiClient.put<{ defaults: WhatsAppResellerDefaults }>('/whatsapp/resellers/defaults', defaults),
+
+  makeReseller: (contract: string) =>
+    apiClient.post<WhatsAppReseller>('/whatsapp/resellers', { contract }),
+
+  updateReseller: (id: number, patch: { status?: WhatsAppResellerStatus; bonusCents?: number; commissionBp?: number; windowMonths?: number }) =>
+    apiClient.patch<WhatsAppReseller>(`/whatsapp/resellers/${id}`, patch),
+
+  /** `expectedCents` é o devido que a tela mostrou; o servidor recusa (409) se mudou. */
+  payReseller: (id: number, expectedCents: number) =>
+    apiClient.post<{ paidCents: number; count: number }>(`/whatsapp/resellers/${id}/pay`, { expectedCents }),
 
   setReferralBaseUrl: (baseUrl: string) =>
     apiClient.put<{ baseUrl: string | null }>('/whatsapp/referrals/base-url', { baseUrl }),

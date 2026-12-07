@@ -304,6 +304,48 @@ export const casos = [
     tabela: 'customer_referrals'
   },
   {
+    // Confirmar e conceder: a indicação do vizinho dá 404 antes de olhar o contrato.
+    chave: 'referral',
+    label: 'POST /api/whatsapp/referrals/:id/confirm',
+    method: 'POST',
+    path: (id) => `/api/whatsapp/referrals/${id}/confirm`,
+    body: { contract: '1001' },
+    tabela: 'customer_referrals'
+  },
+  {
+    chave: 'referral',
+    label: 'POST /api/whatsapp/referrals/:id/grant',
+    method: 'POST',
+    path: (id) => `/api/whatsapp/referrals/${id}/grant`,
+    tabela: 'customer_referrals'
+  },
+  // Revendas: a do vizinho dá 404 antes de qualquer validação ou acerto.
+  {
+    chave: 'reseller',
+    label: 'PATCH /api/whatsapp/resellers/:id',
+    method: 'PATCH',
+    path: (id) => `/api/whatsapp/resellers/${id}`,
+    body: { status: 'suspended' },
+    tabela: 'reseller_accounts'
+  },
+  {
+    chave: 'reseller',
+    label: 'POST /api/whatsapp/resellers/:id/pay',
+    method: 'POST',
+    path: (id) => `/api/whatsapp/resellers/${id}/pay`,
+    // O valor certo do próprio beta: o controle paga de verdade (200), e o do
+    // alfa tem que dar 404 sem tocar no livro dele.
+    body: (semeados) => ({ expectedCents: semeados.resellerLedgerCents }),
+    tabela: 'reseller_accounts'
+  },
+  {
+    chave: 'reseller',
+    label: 'DELETE /api/whatsapp/resellers/:id',
+    method: 'DELETE',
+    path: (id) => `/api/whatsapp/resellers/${id}`,
+    tabela: 'reseller_accounts'
+  },
+  {
     chave: 'template',
     label: 'PUT /api/whatsapp/templates/:id',
     method: 'PUT',
@@ -909,7 +951,7 @@ export const casos = [
     label: 'POST /api/whatsapp/conversations/:id/subscriber/bind',
     method: 'POST',
     path: (id) => `/api/whatsapp/conversations/${id}/subscriber/bind`,
-    body: { contract: '1' },
+    body: { contract: '1001' },
     tabela: 'wa_conversations',
     controleSoNaoAchou: true,
     codigoDeNaoAchou: 'conversation_not_found'
@@ -919,7 +961,7 @@ export const casos = [
     label: 'POST /api/whatsapp/conversations/:id/subscriber/unlock',
     method: 'POST',
     path: (id) => `/api/whatsapp/conversations/${id}/subscriber/unlock`,
-    body: { contract: '1' },
+    body: { contract: '1001' },
     tabela: 'wa_conversations',
     controleSoNaoAchou: true,
     codigoDeNaoAchou: 'conversation_not_found'
@@ -929,7 +971,7 @@ export const casos = [
     label: 'POST /api/whatsapp/conversations/:id/subscriber/dunning-resume',
     method: 'POST',
     path: (id) => `/api/whatsapp/conversations/${id}/subscriber/dunning-resume`,
-    body: { contract: '1' },
+    body: { contract: '1001' },
     tabela: 'wa_conversations',
     controleSoNaoAchou: true,
     codigoDeNaoAchou: 'conversation_not_found'
@@ -959,7 +1001,7 @@ export const casos = [
     label: 'POST /api/whatsapp/conversations/:id/subscriber/phone',
     method: 'POST',
     path: (id) => `/api/whatsapp/conversations/${id}/subscriber/phone`,
-    body: { contract: '1' },
+    body: { contract: '1001' },
     tabela: 'wa_conversations',
     controleSoNaoAchou: true,
     codigoDeNaoAchou: 'conversation_not_found'

@@ -592,6 +592,31 @@ class CustomerDataExportService {
       }).orderBy('id')
       : []);
 
+    // As revendas. Do assinante entram: a conta de revenda dele e o livro do
+    // que ele ganhou, e o vínculo em que ELE é o cliente (só o id da revenda,
+    // sem identificá-la mais). Se ele é revendedor, dos clientes dele vai só a
+    // contagem: o contrato de cada um é dado de outra pessoa.
+    const revendas = contratos.length
+      ? await tdb('reseller_accounts').whereIn('contract', contratos).orderBy('id')
+      : [];
+    const clientesDaRevenda = revendas.length
+      ? await tdb('reseller_links').whereIn('reseller_id', revendas.map((r) => r.id))
+        .select('reseller_id').count({ total: '*' }).groupBy('reseller_id')
+      : [];
+    guardar('reseller_accounts', revendas.map((r) => ({
+      ...r,
+      linked_clients: Number(clientesDaRevenda.find((c) => c.reseller_id === r.id)?.total ?? 0)
+    })));
+    guardar('reseller_links', contratos.length
+      ? (await tdb('reseller_links').whereIn('client_contract', contratos).orderBy('id'))
+        .map(({ id, reseller_id: resellerId, client_contract: clientContract, started_at: startedAt, ends_at: endsAt }) => ({
+          id, reseller_id: resellerId, client_contract: clientContract, started_at: startedAt, ends_at: endsAt
+        }))
+      : []);
+    guardar('reseller_ledger', revendas.length
+      ? await tdb('reseller_ledger').whereIn('reseller_id', revendas.map((r) => r.id)).orderBy('id')
+      : []);
+
     guardar('mapping_nodes', nos);
     guardar('mapping_edges', noIds.length
       ? await tdb('mapping_edges').where((q) => {

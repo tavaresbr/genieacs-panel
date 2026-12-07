@@ -82,6 +82,15 @@ class AuditLog {
     WHATSAPP_CAMPAIGN_CREATED: 'whatsapp.campaign_created',
     WHATSAPP_CAMPAIGN_UPDATED: 'whatsapp.campaign_updated',
     WHATSAPP_REFERRAL_UPDATED: 'whatsapp.referral_updated',
+    WHATSAPP_REFERRAL_CONFIRMED: 'whatsapp.referral_confirmed',
+    WHATSAPP_REFERRAL_GRANTED: 'whatsapp.referral_granted',
+    // Revendas: tornar revenda, ajustar taxa/situação, padrões, acerto e
+    // encerramento. O `detail` guarda contrato e valores, nunca telefone.
+    WHATSAPP_RESELLER_CREATED: 'whatsapp.reseller_created',
+    WHATSAPP_RESELLER_UPDATED: 'whatsapp.reseller_updated',
+    WHATSAPP_RESELLER_ENDED: 'whatsapp.reseller_ended',
+    WHATSAPP_RESELLER_PAID: 'whatsapp.reseller_paid',
+    WHATSAPP_RESELLER_DEFAULTS_SAVED: 'whatsapp.reseller_defaults_saved',
     // A equipe pôs um número no "não perturbe" ou mudou os tipos de comunicação
     // que ele bloqueia. O `detail` guarda os tipos, nunca o telefone.
     WHATSAPP_OPT_OUT_CHANGED: 'whatsapp.opt_out_changed',
