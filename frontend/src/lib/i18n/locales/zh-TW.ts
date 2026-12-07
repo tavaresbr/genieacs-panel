@@ -3113,6 +3113,7 @@ const zhTW: Dictionary = {
   'whatsapp.inbox.closeHint': '這是歸檔而非刪除。紀錄會保留，對方再次來訊時會重新開啟。',
   'whatsapp.inbox.filterOpen': '開啟中',
   'whatsapp.inbox.filterUnread': 'Unread',
+  'whatsapp.inbox.filterUnreadHint': "Unread and waiting for an agent reply",
   'whatsapp.inbox.filterGroups': "Groups",
   'whatsapp.inbox.groupBadge': "Group",
   'whatsapp.inbox.groupNotice': "Bot and AI off; only an agent writes.",

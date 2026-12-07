@@ -1222,7 +1222,7 @@ function InboxTab({ initialConversation = null, backToList = 0 }: InboxTabProps)
                         role="tab"
                         aria-selected={status === id}
                         aria-label={t(labelKey)}
-                        title={t(labelKey)}
+                        title={id === 'unread' ? t('whatsapp.inbox.filterUnreadHint') : t(labelKey)}
                       >
                         <span className="relative inline-flex shrink-0 @min-[26rem]:hidden">
                           <InboxFilterIcon name={icon} size={18} />

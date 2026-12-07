@@ -3119,6 +3119,7 @@ const it: Dictionary = {
   'whatsapp.inbox.closeHint': 'Archiviata, non eliminata. Lo storico resta e un nuovo messaggio la riapre.',
   'whatsapp.inbox.filterOpen': 'Aperte',
   'whatsapp.inbox.filterUnread': 'Unread',
+  'whatsapp.inbox.filterUnreadHint': "Unread and waiting for an agent reply",
   'whatsapp.inbox.filterGroups': "Groups",
   'whatsapp.inbox.groupBadge': "Group",
   'whatsapp.inbox.groupNotice': "Bot and AI off; only an agent writes.",

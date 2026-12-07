@@ -157,8 +157,62 @@ class WaConversation {
    */
   /** Quantas conversas abertas têm mensagem não lida (conversas, não mensagens). */
   static async countUnread() {
-    const [row] = await tdb('wa_conversations').where('is_group', false).whereNull('closed_at').where('unread_count', '>', 0).count({ total: '*' });
+    const waiting = await this.awaitingOperatorIds();
+    const [row] = await tdb('wa_conversations')
+      .where('is_group', false)
+      .whereNull('closed_at')
+      .where((q) => this.unreadOrWaiting(q, waiting))
+      .count({ total: '*' });
     return Number(row?.total || 0);
+  }
+
+  /**
+   * "Não lidas": mensagem ainda não aberta OU cliente esperando resposta de
+   * atendente. O mesmo recorte serve ao selo e à lista, para os dois nunca
+   * divergirem.
+   */
+  static unreadOrWaiting(query, waitingIds) {
+    query.where('unread_count', '>', 0);
+    if (waitingIds.length > 0) query.orWhereIn('id', waitingIds);
+    return query;
+  }
+
+  /**
+   * Conversas abertas (de cliente) cuja ÚLTIMA mensagem do cliente é mais nova
+   * que a última resposta de atendente (`source = 'operator'`, painel ou
+   * celular): o cliente falou e ninguém de gente respondeu. Resposta do bot,
+   * cobrança, campanha, alerta e nota interna não contam. Só os últimos 30 dias
+   * e no máximo 1000 conversas, para a consulta ficar barata.
+   */
+  static async awaitingOperatorIds({ days = 30, max = 1000, now = new Date() } = {}) {
+    const desde = new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
+    const candidatas = await tdb('wa_conversations')
+      .where('is_group', false)
+      .whereNull('closed_at')
+      .where('last_inbound_at', '>=', desde)
+      .orderBy('last_inbound_at', 'desc')
+      .limit(max)
+      .pluck('id');
+    const esperando = [];
+    const LOTE = 400;
+    for (let i = 0; i < candidatas.length; i += LOTE) {
+      const ids = candidatas.slice(i, i + LOTE);
+      // eslint-disable-next-line no-await-in-loop -- lotes para não estourar o IN
+      const entradas = await tdb('wa_messages')
+        .whereIn('conversation_id', ids).where({ direction: 'in', is_note: false })
+        .groupBy('conversation_id').select('conversation_id').max({ ultima: 'id' });
+      if (entradas.length === 0) continue;
+      // eslint-disable-next-line no-await-in-loop
+      const respostas = new Map((await tdb('wa_messages')
+        .whereIn('conversation_id', entradas.map((r) => r.conversation_id))
+        .where({ direction: 'out', is_note: false, source: 'operator' })
+        .groupBy('conversation_id').select('conversation_id').max({ ultima: 'id' }))
+        .map((r) => [Number(r.conversation_id), Number(r.ultima)]));
+      for (const r of entradas) {
+        if (Number(r.ultima) > (respostas.get(Number(r.conversation_id)) ?? 0)) esperando.push(Number(r.conversation_id));
+      }
+    }
+    return esperando;
   }
 
   static async listRecent({
@@ -171,8 +225,12 @@ class WaConversation {
     if (status === 'groups') query.where('is_group', true);
     else if (!String(search ?? '').trim()) query.where('is_group', false);
 
-    // "Não lidas": só conversas abertas com mensagem do cliente ainda não vista.
-    if (unread) query.whereNull('closed_at').where('unread_count', '>', 0);
+    // "Não lidas": conversas abertas com mensagem ainda não aberta, ou com o
+    // cliente esperando resposta de atendente.
+    if (unread) {
+      const waiting = await this.awaitingOperatorIds();
+      query.whereNull('closed_at').where((q) => this.unreadOrWaiting(q, waiting));
+    }
 
     // Uma etiqueta: subconsulta no vínculo, também escopada, e não junção.
     if (tagId) {
