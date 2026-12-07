@@ -22,8 +22,15 @@ const CLOSED_WINDOW_GRACE_MS = 45 * 24 * 3600_000;
 
 const STATE_KEY = 'reseller_commission_state';
 
-/** O SGP pagina; 24 é o teto de `listInvoices`, e a janela padrão é de 24 meses. */
-const INVOICE_LIMIT = 24;
+/**
+ * Quantas faturas pedir ao SGP por contrato. O pedido seria de 120 (24
+ * mensalidades da janela e as avulsas), mas `SgpService.listInvoices` limita
+ * `limit` a 24 antes de mandar ao SGP, e só ordena DEPOIS — então 24 é o
+ * máximo que dá para pedir. Resposta com exatamente esse tamanho pode estar
+ * cortada (o SGP que manda as mais antigas primeiro deixaria a fatura recém
+ * paga de fora): fica um aviso no log com o contrato.
+ */
+export const RECONCILE_INVOICE_LIMIT = 24;
 
 /** Revenda suspensa ou encerrada: o lançamento nasce retido, nada se perde. */
 const HOLD_STATUSES = new Set(['suspended', 'ended']);
@@ -35,8 +42,12 @@ function stripAccents(value) {
   return String(value ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '');
 }
 
-/** A chave do lançamento, cabendo o sufixo `:rev` nos 64 da coluna. */
-const keyOf = (invoice) => invoiceKey(invoice).slice(0, 60);
+/** A chave do lançamento, cabendo os sufixos `:re:rev` nos 64 da coluna. */
+const keyOf = (invoice) => invoiceKey(invoice).slice(0, 56);
+
+/** Sufixo da comissão nova de uma fatura paga de novo depois do clawback. */
+const REPAID_SUFFIX = ':re';
+const CLAWBACK_SUFFIX = ':rev';
 
 /**
  * O padrão da descrição que rende comissão. O texto varia por instalação do
@@ -91,9 +102,13 @@ class ResellerCommissionService {
    * Fatura que sumiu da resposta do SGP (paginação, limite) não é estornada:
    * só o "não paga" explícito desfaz.
    *
-   * Lacuna conhecida, fora do escopo: a fatura que volta de não paga para paga
-   * DEPOIS do estorno não é reaccruada — a chave `commission` já existe
-   * (`reversed`) e o índice único recusa a segunda linha.
+   * A fatura que volta a paga depois do estorno é comissionada de novo:
+   * - a linha `reversed` volta a `accrued` (ou `held`), por atualização
+   *   condicional sobre `reversed`;
+   * - a linha que já tinha saído (`paid`, com o clawback `<chave>:rev`) fica
+   *   como está, e nasce uma comissão nova `<chave>:re` — o índice único a
+   *   mantém em uma linha. Uma segunda ida e volta da mesma fatura depois
+   *   dessa não é coberta (`:re` não ganha `:re:re`).
    *
    * @returns {Promise<{ accrued: number, reversed: number }>} linhas novas
    *   (comissão e bônus) e estornos feitos (reversed + clawback).
@@ -105,23 +120,48 @@ class ResellerCommissionService {
     const reseller = await Reseller.getById(link.reseller_id);
     if (!reseller) return result;
 
-    const { invoices } = await SgpService.listInvoices({
-      contract: String(contract), onlyOpen: false, includeClosed: true, limit: INVOICE_LIMIT
+    const { invoices = [] } = await SgpService.listInvoices({
+      contract: String(contract), onlyOpen: false, includeClosed: true, limit: RECONCILE_INVOICE_LIMIT
     });
+    if ((invoices ?? []).length >= RECONCILE_INVOICE_LIMIT) {
+      console.warn(`[revenda] contrato ${contract}: o SGP devolveu ${RECONCILE_INVOICE_LIMIT} faturas, a lista pode estar cortada`);
+    }
     const pattern = await invoicePattern();
     const status = HOLD_STATUSES.has(reseller.status) ? 'held' : 'accrued';
     const base = { reseller_id: reseller.id, link_id: link.id, status };
+
+    const ledger = await Reseller.ledgerOfLink(link.id);
+    const commissions = new Map(ledger.filter((l) => l.kind === 'commission').map((l) => [l.invoice_key, l]));
+    const clawbacks = new Set(ledger.filter((l) => l.kind === 'clawback').map((l) => l.invoice_key));
+
+    // A comissão da fatura paga sob `key`: nova, de volta do estorno, ou — se
+    // a de antes já saiu e foi abatida — uma nova sob `key:re`.
+    const accrue = async (key, amount) => {
+      const existing = commissions.get(key);
+      if (!existing) {
+        const row = await Reseller.insertLedger({ ...base, kind: 'commission', invoice_key: key, amount_cents: amount });
+        if (row) result.accrued += 1;
+        return;
+      }
+      if (existing.status === 'reversed') {
+        if (await Reseller.transitionLedger(existing.id, 'reversed', { status })) result.accrued += 1;
+        return;
+      }
+      if (existing.status === 'paid' && clawbacks.has(`${key}${CLAWBACK_SUFFIX}`) && !key.endsWith(REPAID_SUFFIX)) {
+        await accrue(`${key}${REPAID_SUFFIX}`, amount);
+      }
+    };
 
     let counted = false;
     for (const invoice of invoices ?? []) {
       const key = keyOf(invoice);
       if (!key || !countsForLink(invoice, link, { pattern })) continue;
+      // O bônus não depende do percentual: vínculo a 0% ainda ganha o bônus.
       counted = true;
       const amount = commissionCents(invoice.amount, link.commission_bp);
       if (amount <= 0) continue;
       // eslint-disable-next-line no-await-in-loop -- poucas faturas por contrato
-      const row = await Reseller.insertLedger({ ...base, kind: 'commission', invoice_key: key, amount_cents: amount });
-      if (row) result.accrued += 1;
+      await accrue(key, amount);
     }
 
     // O bônus na primeira mensalidade paga do vínculo; o índice único o
@@ -135,9 +175,12 @@ class ResellerCommissionService {
 
     const unpaid = new Set((invoices ?? []).filter((i) => !i.paid).map(keyOf).filter(Boolean));
     if (unpaid.size === 0) return result;
-    const commissions = await Reseller.ledgerOfLink(link.id, { kind: 'commission' });
-    for (const entry of commissions) {
-      if (!unpaid.has(entry.invoice_key)) continue;
+    const current = await Reseller.ledgerOfLink(link.id, { kind: 'commission' });
+    for (const entry of current) {
+      const invoiceOf = entry.invoice_key.endsWith(REPAID_SUFFIX)
+        ? entry.invoice_key.slice(0, -REPAID_SUFFIX.length)
+        : entry.invoice_key;
+      if (!unpaid.has(invoiceOf)) continue;
       if (entry.status === 'accrued' || entry.status === 'held') {
         // eslint-disable-next-line no-await-in-loop
         if (await Reseller.transitionLedger(entry.id, entry.status, { status: 'reversed' })) result.reversed += 1;
@@ -147,9 +190,11 @@ class ResellerCommissionService {
           reseller_id: entry.reseller_id,
           link_id: entry.link_id,
           kind: 'clawback',
-          invoice_key: `${entry.invoice_key}:rev`,
+          invoice_key: `${entry.invoice_key}${CLAWBACK_SUFFIX}`,
           amount_cents: -Math.abs(Number(entry.amount_cents)),
-          status: 'accrued'
+          // Com a revenda suspensa o abatimento também fica retido, e volta
+          // com as comissões em `releaseHeld`.
+          status
         });
         if (row) result.reversed += 1;
       }
@@ -228,7 +273,8 @@ class ResellerCommissionService {
   }
 
   /**
-   * A revenda reativada: os lançamentos retidos (`held`) dos vínculos cuja
+   * A revenda reativada: os lançamentos retidos (`held`: bônus, comissões e
+   * abatimentos) dos vínculos cuja
    * janela ainda corre voltam a `accrued`. Os de janela já vencida ficam
    * retidos — a suspensão adia, não estica a janela, e perdê-los é decisão
    * do operador, não daqui.

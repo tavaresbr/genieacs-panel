@@ -8,7 +8,7 @@ const { default: SgpService } = await import('../src/services/sgpService.js');
 const { default: SgpEventService } = await import('../src/services/sgpEventService.js');
 const { default: WaDunningService } = await import('../src/services/waDunningService.js');
 const {
-  default: ResellerCommissionService, RECONCILE_BATCH
+  default: ResellerCommissionService, RECONCILE_BATCH, RECONCILE_INVOICE_LIMIT
 } = await import('../src/services/resellerCommissionService.js');
 
 /**
@@ -153,10 +153,113 @@ describe('ResellerCommissionService.onPayment', () => {
     assert.deepEqual(outra, { accrued: 0, reversed: 0 });
     assert.equal((await livro('F1', 'clawback')).length, 1);
 
-    // Voltou a paga depois do estorno: não reaccrue (lacuna conhecida).
-    faturas.set('F1', [mensalidade(601)]);
-    await run(() => ResellerCommissionService.reconcileContract('F1'));
-    assert.equal((await livro('F1', 'commission')).find((l) => l.id === primeira.id).status, 'reversed');
+  });
+
+  it('paga de novo depois do estorno: reversed volta a accrued, sem duplicar', async () => {
+    await vincular(revenda, 'R1');
+    faturas.set('R1', [mensalidade(1101)]);
+    await run(() => ResellerCommissionService.onPayment('R1'));
+    faturas.set('R1', [mensalidade(1101, { paid: false, paidAt: null })]);
+    await run(() => ResellerCommissionService.reconcileContract('R1'));
+    assert.equal((await livro('R1', 'commission'))[0].status, 'reversed');
+
+    faturas.set('R1', [mensalidade(1101)]);
+    for (let i = 0; i < 2; i += 1) {
+      // eslint-disable-next-line no-await-in-loop
+      await run(() => ResellerCommissionService.onPayment('R1'));
+      // eslint-disable-next-line no-await-in-loop
+      await run(() => ResellerCommissionService.schedulerPass({ now: NOW, force: true }));
+    }
+    const comissoes = await livro('R1', 'commission');
+    assert.equal(comissoes.length, 1);
+    assert.equal(comissoes[0].invoice_key, '1101');
+    assert.equal(comissoes[0].status, 'accrued');
+    assert.equal(Number(comissoes[0].amount_cents), 499);
+    assert.equal((await livro('R1', 'clawback')).length, 0);
+    assert.equal((await livro('R1', 'bonus')).length, 1);
+  });
+
+  it('paga de novo depois do clawback: comissão nova :re, as velhas intactas', async () => {
+    await vincular(revenda, 'R2');
+    faturas.set('R2', [mensalidade(1201)]);
+    await run(() => ResellerCommissionService.onPayment('R2'));
+    const [velha] = await livro('R2', 'commission');
+    await run(() => Reseller.updateLedger(velha.id, { status: 'paid', paid_at: NOW, paid_by: 'op' }));
+    faturas.set('R2', [mensalidade(1201, { paid: false, paidAt: null })]);
+    await run(() => ResellerCommissionService.reconcileContract('R2'));
+
+    faturas.set('R2', [mensalidade(1201)]);
+    for (let i = 0; i < 2; i += 1) {
+      // eslint-disable-next-line no-await-in-loop
+      await run(() => ResellerCommissionService.onPayment('R2'));
+      // eslint-disable-next-line no-await-in-loop
+      await run(() => ResellerCommissionService.schedulerPass({ now: NOW, force: true }));
+    }
+    const todas = await livro('R2');
+    const comissoes = todas.filter((l) => l.kind === 'commission');
+    assert.equal(comissoes.length, 2);
+    const antiga = comissoes.find((l) => l.id === velha.id);
+    assert.equal(antiga.status, 'paid');
+    assert.equal(antiga.invoice_key, '1201');
+    const nova = comissoes.find((l) => l.invoice_key === '1201:re');
+    assert.equal(nova.status, 'accrued');
+    assert.equal(Number(nova.amount_cents), 499);
+    const clawbacks = todas.filter((l) => l.kind === 'clawback');
+    assert.equal(clawbacks.length, 1);
+    assert.equal(clawbacks[0].invoice_key, '1201:rev');
+    assert.equal(Number(clawbacks[0].amount_cents), -499);
+
+    // A :re estornada também: accrued → reversed, a velha continua paga.
+    faturas.set('R2', [mensalidade(1201, { paid: false, paidAt: null })]);
+    const r = await run(() => ResellerCommissionService.reconcileContract('R2'));
+    assert.equal(r.reversed, 1);
+    const depois = await livro('R2', 'commission');
+    assert.equal(depois.find((l) => l.invoice_key === '1201:re').status, 'reversed');
+    assert.equal(depois.find((l) => l.id === velha.id).status, 'paid');
+    assert.equal((await livro('R2', 'clawback')).length, 1);
+  });
+
+  it('clawback de revenda suspensa nasce held e volta com releaseHeld', async () => {
+    const r4 = await run(() => Reseller.create({ contract: '904', commission_bp: 500 }));
+    await vincular(r4, 'K1');
+    faturas.set('K1', [mensalidade(1301)]);
+    await run(() => ResellerCommissionService.onPayment('K1'));
+    const [c] = await livro('K1', 'commission');
+    await run(() => Reseller.updateLedger(c.id, { status: 'paid', paid_at: NOW, paid_by: 'op' }));
+    await run(() => Reseller.update(r4.id, { status: 'suspended' }));
+    faturas.set('K1', [mensalidade(1301, { paid: false, paidAt: null })]);
+    await run(() => ResellerCommissionService.reconcileContract('K1'));
+    const [claw] = await livro('K1', 'clawback');
+    assert.equal(claw.status, 'held');
+    assert.equal(Number(claw.amount_cents), -499);
+
+    await run(() => Reseller.update(r4.id, { status: 'active' }));
+    const r = await run(() => ResellerCommissionService.releaseHeld(r4.id, { now: NOW }));
+    assert.equal(r.released, 1);
+    assert.equal((await livro('K1', 'clawback'))[0].status, 'accrued');
+  });
+
+  it('resposta do tamanho do limite: avisa, e a paga mais nova ainda conta', async (t) => {
+    assert.equal(RECONCILE_INVOICE_LIMIT, 24);
+    await vincular(revenda, 'L1');
+    const lista = [];
+    for (let i = 0; i < RECONCILE_INVOICE_LIMIT - 1; i += 1) {
+      lista.push(mensalidade(1400 + i, { paid: false, paidAt: null, dueDate: `2026-0${(i % 9) + 1}-10` }));
+    }
+    lista.push(mensalidade(1499, { dueDate: '2026-12-10', paidAt: '2026-12-06' }));
+    faturas.set('L1', lista);
+    const avisos = [];
+    t.mock.method(console, 'warn', (msg) => { avisos.push(String(msg)); });
+    let pedido;
+    const stub = SgpService.listInvoices;
+    t.mock.method(SgpService, 'listInvoices', async (args) => { pedido = args; return stub(args); });
+    await run(() => ResellerCommissionService.onPayment('L1'));
+    assert.equal(pedido.limit, RECONCILE_INVOICE_LIMIT);
+    assert.ok(avisos.some((a) => a.includes('L1') && a.includes('cortada')), avisos.join('\n'));
+    const comissoes = await livro('L1', 'commission');
+    assert.equal(comissoes.length, 1);
+    assert.equal(comissoes[0].invoice_key, '1499');
+    assert.equal(Number(comissoes[0].amount_cents), 499);
   });
 
   it('a fatura que sumiu da lista do SGP não é estornada', async () => {
