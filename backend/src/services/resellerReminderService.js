@@ -199,9 +199,11 @@ class ResellerReminderService {
       const reseller = await Reseller.getById(resellerId);
       const resellerName = (reseller && (await SgpContact.getByContract(reseller.contract))?.client_name) || '';
       await WaSendService.enqueue({
-        conversationId: message.conversationId ?? message.conversation_id,
+        conversationId: message.conversation_id,
         body: translatorFor(DEFAULT_LOCALE)('whatsapp.reseller.remind.note', { reseller: resellerName || '—' }),
-        isNote: true
+        isNote: true,
+        // 'campaign' como o próprio lembrete: a nota não conta como atendimento humano.
+        source: 'campaign'
       });
     } catch (error) {
       console.warn(`[reseller] lembrete: enfileirado, mas sem a nota interna: ${JSON.stringify(logSafe(error?.code || error?.message, 80))}`);

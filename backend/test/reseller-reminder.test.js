@@ -332,6 +332,9 @@ describe('pausa da régua, nota interna e botão', () => {
     assert.equal(notes.length, 1);
     assert.match(notes[0].body, /revenda/i);
     assert.ok(!notes[0].body.includes(c.phone));
+    // A nota não é atendimento humano: a conversa segue sem `engaged_at`.
+    const conversation = await getDb()('wa_conversations').where({ id: notes[0].conversation_id }).first();
+    assert.equal(conversation.engaged_at, null);
   });
 
   it('se a nota falha, a linha segue queued e não há reenvio', async () => {
