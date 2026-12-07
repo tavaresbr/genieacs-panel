@@ -3090,6 +3090,7 @@ const ar: Dictionary = {
   'whatsapp.inbox.closeHint': 'أرشفة لا حذف. يبقى السجل، وأي رسالة جديدة من الطرف الآخر تعيد فتحها.',
   'whatsapp.inbox.filterOpen': 'مفتوحة',
   'whatsapp.inbox.filterUnread': 'Unread',
+  'whatsapp.inbox.filterUnreadHint': "Unread and waiting for an agent reply",
   'whatsapp.inbox.filterGroups': "Groups",
   'whatsapp.inbox.groupBadge': "Group",
   'whatsapp.inbox.groupNotice': "Bot and AI off; only an agent writes.",

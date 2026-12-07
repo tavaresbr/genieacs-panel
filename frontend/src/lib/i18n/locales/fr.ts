@@ -3850,6 +3850,7 @@ const fr: Dictionary = {
   'whatsapp.inbox.closeHint': 'Classée, pas supprimée. L’historique reste, et un nouveau message la rouvre.',
   'whatsapp.inbox.filterOpen': 'Ouvertes',
   'whatsapp.inbox.filterUnread': 'Unread',
+  'whatsapp.inbox.filterUnreadHint': "Unread and waiting for an agent reply",
   'whatsapp.inbox.filterGroups': "Groups",
   'whatsapp.inbox.groupBadge': "Group",
   'whatsapp.inbox.groupNotice': "Bot and AI off; only an agent writes.",

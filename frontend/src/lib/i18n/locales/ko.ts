@@ -3118,6 +3118,7 @@ const ko: Dictionary = {
   'whatsapp.inbox.closeHint': '삭제가 아니라 보관입니다. 기록은 유지되며 상대가 새 메시지를 보내면 다시 열립니다.',
   'whatsapp.inbox.filterOpen': '열림',
   'whatsapp.inbox.filterUnread': 'Unread',
+  'whatsapp.inbox.filterUnreadHint': "Unread and waiting for an agent reply",
   'whatsapp.inbox.filterGroups': "Groups",
   'whatsapp.inbox.groupBadge': "Group",
   'whatsapp.inbox.groupNotice': "Bot and AI off; only an agent writes.",

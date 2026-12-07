@@ -3113,6 +3113,7 @@ const ptBR: Dictionary = {
   'whatsapp.inbox.closeHint': 'Arquivada, não apagada. O histórico fica, e uma mensagem nova dele reabre.',
   'whatsapp.inbox.filterOpen': 'Abertas',
   'whatsapp.inbox.filterUnread': 'Não lidas',
+  'whatsapp.inbox.filterUnreadHint': "Não lidas e aguardando resposta de atendente",
   'whatsapp.inbox.filterGroups': "Grupos",
   'whatsapp.inbox.groupBadge': "Grupo",
   'whatsapp.inbox.groupNotice': "Bot e IA desligados; só um atendente escreve.",

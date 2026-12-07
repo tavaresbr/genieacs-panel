@@ -3120,6 +3120,7 @@ const ru: Dictionary = {
   'whatsapp.inbox.closeHint': 'Это архивирование, а не удаление. История сохраняется, и новое сообщение от абонента откроет диалог снова.',
   'whatsapp.inbox.filterOpen': 'Открытые',
   'whatsapp.inbox.filterUnread': 'Unread',
+  'whatsapp.inbox.filterUnreadHint': "Unread and waiting for an agent reply",
   'whatsapp.inbox.filterGroups': "Groups",
   'whatsapp.inbox.groupBadge': "Group",
   'whatsapp.inbox.groupNotice': "Bot and AI off; only an agent writes.",

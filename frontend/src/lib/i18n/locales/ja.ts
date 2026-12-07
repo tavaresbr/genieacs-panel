@@ -3112,6 +3112,7 @@ const ja: Dictionary = {
   'whatsapp.inbox.closeHint': '削除ではなく整理です。履歴は残り、新しいメッセージが届けば再び開きます。',
   'whatsapp.inbox.filterOpen': '対応中',
   'whatsapp.inbox.filterUnread': 'Unread',
+  'whatsapp.inbox.filterUnreadHint': "Unread and waiting for an agent reply",
   'whatsapp.inbox.filterGroups': "Groups",
   'whatsapp.inbox.groupBadge': "Group",
   'whatsapp.inbox.groupNotice': "Bot and AI off; only an agent writes.",
