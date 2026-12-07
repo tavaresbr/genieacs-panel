@@ -1,0 +1,283 @@
+import { after, before, beforeEach, describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { asTenant, getDb, startTestServers, stopTestServers } from './helpers/harness.js';
+
+const { default: Reseller } = await import('../src/models/Reseller.js');
+const { default: Setting } = await import('../src/models/Setting.js');
+const { default: SgpService } = await import('../src/services/sgpService.js');
+const { default: SgpEventService } = await import('../src/services/sgpEventService.js');
+const { default: WaDunningService } = await import('../src/services/waDunningService.js');
+const {
+  default: ResellerCommissionService, RECONCILE_BATCH
+} = await import('../src/services/resellerCommissionService.js');
+
+/**
+ * O motor de comissão da revenda: o evento de pagamento e a conferência diária
+ * gravam a comissão por fatura paga (e o bônus na primeira), uma vez só.
+ */
+
+const NOW = new Date('2026-12-07T12:00:00Z');
+const STARTED = new Date('2026-11-01T00:00:00Z');
+const ENDS = new Date('2028-11-01T00:00:00Z');
+
+/** As faturas que o SGP "tem", por contrato; o stub conta as chamadas. */
+const faturas = new Map();
+const falhar = new Set();
+const chamadas = [];
+const listInvoicesReal = SgpService.listInvoices;
+
+function mensalidade(sgpId, extra = {}) {
+  return {
+    id: `D${sgpId}`, sgpId: String(sgpId), description: 'Mensalidade dezembro', amount: 99.9,
+    dueDate: '2026-12-10', paidAt: '2026-12-05', paid: true, ...extra
+  };
+}
+
+let revenda;
+let revendaSuspensa;
+
+async function vincular(reseller, contract, extra = {}) {
+  return asTenant(() => Reseller.createLink({
+    reseller_id: reseller.id, client_contract: contract, started_at: STARTED, ends_at: ENDS,
+    commission_bp: 500, bonus_cents: 5000, window_months: 24, ...extra
+  }));
+}
+
+const livro = (contract, kind = null) => asTenant(async () => {
+  const link = await Reseller.linkByClient(contract);
+  const q = getDb()('reseller_ledger').where({ link_id: link.id }).orderBy('id', 'asc');
+  if (kind) q.where({ kind });
+  return q;
+});
+
+const run = (fn) => asTenant(fn);
+
+before(async () => {
+  await startTestServers();
+  SgpService.listInvoices = async ({ contract, onlyOpen, includeClosed }) => {
+    chamadas.push({ contract, onlyOpen, includeClosed });
+    if (falhar.has(contract)) throw new Error('sgp fora do ar');
+    return { invoices: faturas.get(contract) ?? [], message: null };
+  };
+  revenda = await run(() => Reseller.create({ contract: '900', bonus_cents: 9999, commission_bp: 1000, window_months: 24 }));
+  revendaSuspensa = await run(() => Reseller.create({
+    contract: '901', bonus_cents: 5000, commission_bp: 500, window_months: 24, status: 'suspended'
+  }));
+});
+
+after(async () => {
+  SgpService.listInvoices = listInvoicesReal;
+  await stopTestServers();
+});
+
+beforeEach(() => {
+  chamadas.length = 0;
+});
+
+describe('ResellerCommissionService.onPayment', () => {
+  it('(a) duas vezes a mesma fatura: uma comissão e um bônus', async () => {
+    await vincular(revenda, 'A1');
+    faturas.set('A1', [mensalidade(101)]);
+    await run(() => ResellerCommissionService.onPayment('A1'));
+    await run(() => ResellerCommissionService.onPayment('A1'));
+    const comissoes = await livro('A1', 'commission');
+    const bonus = await livro('A1', 'bonus');
+    assert.equal(comissoes.length, 1);
+    assert.equal(comissoes[0].invoice_key, '101');
+    assert.equal(comissoes[0].status, 'accrued');
+    assert.equal(bonus.length, 1);
+    assert.equal(bonus[0].invoice_key, 'bonus');
+    // O valor do vínculo, não o atual da revenda (9999).
+    assert.equal(Number(bonus[0].amount_cents), 5000);
+    assert.equal(bonus[0].status, 'accrued');
+    assert.deepEqual(chamadas[0], { contract: 'A1', onlyOpen: false, includeClosed: true });
+  });
+
+  it('(b) evento e depois a conferência: continua um só', async () => {
+    await vincular(revenda, 'B1');
+    faturas.set('B1', [mensalidade(201)]);
+    await run(() => ResellerCommissionService.onPayment('B1'));
+    await run(() => ResellerCommissionService.schedulerPass({ now: NOW, force: true }));
+    assert.ok(chamadas.some((c) => c.contract === 'B1' && chamadas.indexOf(c) > 0), 'a conferência leu B1');
+    assert.equal((await livro('B1', 'commission')).length, 1);
+    assert.equal((await livro('B1', 'bonus')).length, 1);
+  });
+
+  it('(c) "Taxa de instalação" paga: nenhum lançamento', async () => {
+    await vincular(revenda, 'C1');
+    faturas.set('C1', [mensalidade(301, { description: 'Taxa de instalação' })]);
+    await run(() => ResellerCommissionService.onPayment('C1'));
+    assert.equal((await livro('C1')).length, 0);
+  });
+
+  it('(d) paga antes de started_at: nenhum', async () => {
+    await vincular(revenda, 'D1');
+    faturas.set('D1', [mensalidade(401, { paidAt: '2026-10-20' })]);
+    await run(() => ResellerCommissionService.onPayment('D1'));
+    assert.equal((await livro('D1')).length, 0);
+  });
+
+  it('(e) R$ 99,90 a 5%: amount_cents 499', async () => {
+    await vincular(revenda, 'E1');
+    faturas.set('E1', [mensalidade(501)]);
+    const r = await run(() => ResellerCommissionService.reconcileContract('E1'));
+    const [c] = await livro('E1', 'commission');
+    assert.equal(Number(c.amount_cents), 499);
+    assert.equal(r.reversed, 0);
+    assert.ok(r.accrued >= 1);
+  });
+
+  it('(f) a fatura que volta a não paga: accrued → reversed; paid → clawback −499', async () => {
+    await vincular(revenda, 'F1');
+    faturas.set('F1', [mensalidade(601), mensalidade(602, { dueDate: '2027-01-10', paidAt: '2026-12-06' })]);
+    await run(() => ResellerCommissionService.onPayment('F1'));
+    const [primeira, segunda] = await livro('F1', 'commission');
+    await run(() => Reseller.updateLedger(segunda.id, { status: 'paid', paid_at: NOW, paid_by: 'op' }));
+
+    faturas.set('F1', [
+      mensalidade(601, { paid: false, paidAt: null }),
+      mensalidade(602, { dueDate: '2027-01-10', paid: false, paidAt: null })
+    ]);
+    const r = await run(() => ResellerCommissionService.reconcileContract('F1'));
+    assert.equal(r.reversed, 2);
+    const todas = await livro('F1');
+    assert.equal(todas.find((l) => l.id === primeira.id).status, 'reversed');
+    assert.equal(todas.find((l) => l.id === segunda.id).status, 'paid');
+    const clawbacks = todas.filter((l) => l.kind === 'clawback');
+    assert.equal(clawbacks.length, 1);
+    assert.equal(Number(clawbacks[0].amount_cents), -499);
+    assert.equal(clawbacks[0].invoice_key, '602:rev');
+
+    // De novo: nada muda.
+    const outra = await run(() => ResellerCommissionService.reconcileContract('F1'));
+    assert.deepEqual(outra, { accrued: 0, reversed: 0 });
+    assert.equal((await livro('F1', 'clawback')).length, 1);
+
+    // Voltou a paga depois do estorno: não reaccrue (lacuna conhecida).
+    faturas.set('F1', [mensalidade(601)]);
+    await run(() => ResellerCommissionService.reconcileContract('F1'));
+    assert.equal((await livro('F1', 'commission')).find((l) => l.id === primeira.id).status, 'reversed');
+  });
+
+  it('a fatura que sumiu da lista do SGP não é estornada', async () => {
+    await vincular(revenda, 'F2');
+    faturas.set('F2', [mensalidade(651)]);
+    await run(() => ResellerCommissionService.onPayment('F2'));
+    faturas.set('F2', []);
+    const r = await run(() => ResellerCommissionService.reconcileContract('F2'));
+    assert.equal(r.reversed, 0);
+    assert.equal((await livro('F2', 'commission'))[0].status, 'accrued');
+  });
+
+  it('(g) revenda suspensa: held; releaseHeld → accrued', async () => {
+    await vincular(revendaSuspensa, 'G1');
+    faturas.set('G1', [mensalidade(701)]);
+    await run(() => ResellerCommissionService.onPayment('G1'));
+    const antes = await livro('G1');
+    assert.equal(antes.length, 2);
+    assert.ok(antes.every((l) => l.status === 'held'));
+
+    await run(() => Reseller.update(revendaSuspensa.id, { status: 'active' }));
+    const r = await run(() => ResellerCommissionService.releaseHeld(revendaSuspensa.id, { now: NOW }));
+    assert.equal(r.released, 2);
+    assert.ok((await livro('G1')).every((l) => l.status === 'accrued'));
+  });
+
+  it('releaseHeld: vínculo de janela já vencida não volta a accrued', async () => {
+    const r3 = await run(() => Reseller.create({ contract: '903', status: 'suspended', commission_bp: 500 }));
+    await vincular(r3, 'G2', { ends_at: new Date('2026-12-20T00:00:00Z') });
+    faturas.set('G2', [mensalidade(751)]);
+    await run(() => ResellerCommissionService.onPayment('G2'));
+    const depois = new Date('2027-01-05T00:00:00Z');
+    const r = await run(() => ResellerCommissionService.releaseHeld(r3.id, { now: depois }));
+    assert.equal(r.released, 0);
+    assert.ok((await livro('G2')).every((l) => l.status !== 'accrued'));
+  });
+
+  it('(h) contrato sem vínculo: listInvoices nem é chamado', async () => {
+    faturas.set('H1', [mensalidade(801)]);
+    await run(() => ResellerCommissionService.onPayment('H1'));
+    assert.equal(chamadas.length, 0);
+  });
+
+  it('(i) listInvoices lança: onPayment não lança', async () => {
+    await vincular(revenda, 'I1');
+    falhar.add('I1');
+    await assert.doesNotReject(() => run(() => ResellerCommissionService.onPayment('I1')));
+    assert.equal(chamadas.length, 1);
+    falhar.delete('I1');
+  });
+
+  it('o padrão da fatura vem de resellerInvoicePattern', async () => {
+    await vincular(revenda, 'P1');
+    faturas.set('P1', [mensalidade(901, { description: 'Plano Fibra 500' })]);
+    await run(() => ResellerCommissionService.onPayment('P1'));
+    assert.equal((await livro('P1')).length, 0);
+    await run(() => Setting.upsert('resellerInvoicePattern', 'plano fibra'));
+    await run(() => ResellerCommissionService.onPayment('P1'));
+    assert.equal((await livro('P1', 'commission')).length, 1);
+    await run(() => Setting.delete('resellerInvoicePattern'));
+  });
+});
+
+describe('ResellerCommissionService.schedulerPass', () => {
+  it('um contrato que falha não derruba os outros; uma vez por dia', async () => {
+    await vincular(revenda, 'S1');
+    await vincular(revenda, 'S2');
+    falhar.add('S1');
+    faturas.set('S2', [mensalidade(1001)]);
+    await run(() => ResellerCommissionService.schedulerPass({ now: NOW, force: true }));
+    falhar.delete('S1');
+    assert.equal((await livro('S2', 'commission')).length, 1);
+
+    // Mesmo dia, sem force: não roda de novo.
+    chamadas.length = 0;
+    await run(() => ResellerCommissionService.schedulerPass({ now: new Date(NOW.getTime() + 3600_000) }));
+    assert.equal(chamadas.length, 0);
+    // No dia seguinte, roda.
+    await run(() => ResellerCommissionService.schedulerPass({ now: new Date(NOW.getTime() + 25 * 3600_000) }));
+    assert.ok(chamadas.length > 0);
+  });
+
+  it('pagina: no máximo um lote por passada, retomando do cursor', async () => {
+    assert.equal(RECONCILE_BATCH, 50);
+    const amanha = new Date(NOW.getTime() + 3 * 24 * 3600_000);
+    const vistos = new Set();
+    let passadas = 0;
+    // Começa uma varredura nova (force) e segue até o cursor voltar a zero.
+    do {
+      chamadas.length = 0;
+      // eslint-disable-next-line no-await-in-loop
+      await run(() => ResellerCommissionService.schedulerPass({ now: amanha, force: passadas === 0, batch: 3 }));
+      assert.ok(chamadas.length <= 3);
+      for (const c of chamadas) {
+        assert.equal(vistos.has(c.contract), false, `${c.contract} lido duas vezes na mesma varredura`);
+        vistos.add(c.contract);
+      }
+      passadas += 1;
+      // eslint-disable-next-line no-await-in-loop
+    } while (chamadas.length === 3 && passadas < 20);
+    const todos = await run(() => getDb()('reseller_links').pluck('client_contract'));
+    assert.deepEqual([...vistos].sort(), [...todos].map(String).sort());
+    assert.ok(passadas > 1);
+    // Varredura completa: sem force, no mesmo dia, não lê mais nada.
+    chamadas.length = 0;
+    await run(() => ResellerCommissionService.schedulerPass({ now: amanha, batch: 3 }));
+    assert.equal(chamadas.length, 0);
+  });
+});
+
+describe('o gancho no evento do SGP', () => {
+  it('payment_confirmed chama onPayment com o contrato', async (t) => {
+    const recebidos = [];
+    t.mock.method(WaDunningService, 'onPayment', async () => ({ paid: 0, thanked: 0 }));
+    t.mock.method(ResellerCommissionService, 'onPayment', async (contract) => { recebidos.push(contract); });
+    await run(async () => {
+      const { event } = await SgpEventService.store({
+        source: 'webhook', dedupeKey: 'reseller-hook-1', type: 'payment_confirmed', contract: 'A1', payload: {}
+      });
+      await SgpEventService.processEvent(event);
+    });
+    assert.deepEqual(recebidos, ['A1']);
+  });
+});

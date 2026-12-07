@@ -48,6 +48,30 @@ class Reseller {
     return (await tdb('reseller_links', trx).where({ id }).first()) || null;
   }
 
+  /**
+   * Os vínculos com `id > afterId` cuja janela ainda corre em `since` (ou que
+   * não têm fim), em ordem de id — a página da conferência diária.
+   */
+  static async linksForReconcile({ afterId = 0, since, limit }) {
+    return tdb('reseller_links')
+      .where('id', '>', Number(afterId) || 0)
+      .where((q) => q.whereNull('ends_at').orWhere('ends_at', '>', since))
+      .orderBy('id', 'asc')
+      .limit(limit);
+  }
+
+  static async ledgerOfLink(linkId, { kind = null } = {}) {
+    const query = tdb('reseller_ledger').where({ link_id: linkId }).orderBy('id', 'asc');
+    if (kind) query.where({ kind });
+    return query;
+  }
+
+  /** Muda o status só se ainda é `from`; devolve se mudou (a corrida decide uma vez). */
+  static async transitionLedger(id, from, patch) {
+    const changed = await tdb('reseller_ledger').where({ id, status: from }).update(patch);
+    return Number(changed) > 0;
+  }
+
   static async ledgerOf(resellerId, { status = null } = {}) {
     const query = tdb('reseller_ledger').where({ reseller_id: resellerId }).orderBy('id', 'asc');
     if (status) query.where({ status });
