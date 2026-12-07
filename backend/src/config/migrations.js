@@ -8924,12 +8924,19 @@ export const migrations = [
       for (const [name] of RESELLER_TABLES) {
         if (!(await db.schema.hasTable(name))) return false;
       }
-      return (await missingColumns(db, 'customer_referrals', CUSTOMER_REFERRAL_CONFIRM_COLUMNS)).length === 0;
+      if ((await missingColumns(db, 'customer_referrals', CUSTOMER_REFERRAL_CONFIRM_COLUMNS)).length > 0) return false;
+      return hasIndex(db, 'customer_referrals', 'customer_referrals_contract_uq');
     },
     async up(db) {
       if (!(await db.schema.hasTable('tenants')) || !(await db.schema.hasTable('customer_referrals'))) return;
       const falta = await missingColumns(db, 'customer_referrals', CUSTOMER_REFERRAL_CONFIRM_COLUMNS);
       if (falta.length) await db.schema.alterTable('customer_referrals', (t) => { for (const add of falta) add(t); });
+      // Um contrato confirmado vale uma indicação só (NULL não colide: as não confirmadas passam).
+      if (!(await hasIndex(db, 'customer_referrals', 'customer_referrals_contract_uq'))) {
+        await db.schema.alterTable('customer_referrals', (t) => {
+          t.unique(['tenant_id', 'contract'], { indexName: 'customer_referrals_contract_uq' });
+        });
+      }
       for (const [name, builder] of RESELLER_TABLES) {
         // eslint-disable-next-line no-await-in-loop
         await createTableIfMissing(db, name, builder(db));

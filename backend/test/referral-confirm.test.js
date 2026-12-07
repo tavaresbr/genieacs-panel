@@ -43,6 +43,9 @@ before(async () => {
     contato('201', 'NOVO CLIENTE DOIS', '2999-01-01'),
     contato('202', 'NOVO CLIENTE TRES'),
     contato('203', 'NOVO CLIENTE QUATRO', '2999-01-01'),
+    contato('204', 'NOVO CLIENTE CINCO'),
+    contato('205', 'NOVO CLIENTE SEIS'),
+    contato('206', 'NOVO CLIENTE SETE'),
     contato('300', 'CLIENTE ANTIGO', '2001-02-03'),
     contato('900', 'REVENDA SA')
   ]);
@@ -56,7 +59,7 @@ describe('buscar contrato', () => {
   it('acha por nome ou contrato, no máximo 20', async () => {
     const r = await api('/referrals/contracts?q=NOVO');
     assert.equal(r.status, 200, JSON.stringify(r.body));
-    assert.deepEqual(r.body.data.contracts.map((c) => c.contract).sort(), ['200', '201', '202', '203']);
+    assert.deepEqual(r.body.data.contracts.map((c) => c.contract).sort(), ['200', '201', '202', '203', '204', '205', '206']);
     assert.equal(r.body.data.contracts[0].name.startsWith('NOVO'), true);
     const porContrato = await api('/referrals/contracts?q=900');
     assert.deepEqual(porContrato.body.data.contracts, [{ contract: '900', name: 'REVENDA SA' }]);
@@ -165,5 +168,39 @@ describe('indicador revenda', () => {
     const row = await getDb()('customer_referrals').where({ id }).first();
     assert.equal(row.status, 'new');
     assert.equal(row.confirmed_at, null);
+  });
+});
+
+describe('a corrida pelo mesmo contrato', () => {
+  it('duas indicações diferentes: a segunda é 409 e fica sem confirmar, sem recompensa', async () => {
+    const a = await indicar('100');
+    const b = await indicar('100');
+    assert.equal((await api(`/referrals/${a}/confirm`, { method: 'POST', body: { contract: '204' } })).status, 200);
+    const r = await api(`/referrals/${b}/confirm`, { method: 'POST', body: { contract: '204' } });
+    assert.equal(r.status, 409);
+    assert.equal(r.body.code, 'contract_already_linked');
+    const row = await getDb()('customer_referrals').where({ id: b }).first();
+    assert.equal(row.status, 'new');
+    assert.equal(row.confirmed_at, null);
+    assert.equal(row.reward_status, 'none');
+  });
+
+  it('as duas ao mesmo tempo: exatamente uma passa', async () => {
+    const a = await indicar('100');
+    const b = await indicar('100');
+    const [x, y] = await Promise.all([a, b].map((id) => api(`/referrals/${id}/confirm`, { method: 'POST', body: { contract: '205' } })));
+    assert.deepEqual([x.status, y.status].sort(), [200, 409], JSON.stringify([x.body, y.body]));
+    const due = await getDb()('customer_referrals').where({ contract: '205', reward_status: 'due' });
+    assert.equal(due.length, 1);
+  });
+
+  it('revenda suspensa não vincula: a recompensa fica devida', async () => {
+    await getDb()('reseller_accounts').insert({ tenant_id: 1, contract: '901', status: 'suspended', commission_bp: 1000, bonus_cents: 100, window_months: 12 });
+    const id = await indicar('901');
+    const r = await api(`/referrals/${id}/confirm`, { method: 'POST', body: { contract: '206' } });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.equal(r.body.data.rewardStatus, 'due');
+    assert.equal(r.body.data.resellerId, null);
+    assert.equal((await getDb()('reseller_links').where({ client_contract: '206' })).length, 0);
   });
 });

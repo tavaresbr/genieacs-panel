@@ -274,14 +274,16 @@ class CustomerReferralService {
     }
 
     const linked = () => invalid('whatsapp.referral.contractAlreadyLinked', 'contract_already_linked', 409);
-    if (await Reseller.linkByClient(wanted) || await CustomerReferral.findByContract(wanted)) throw linked();
-
     const reseller = await Reseller.getByContract(referral.referrer_contract);
     const byReseller = reseller && reseller.status === 'active' ? reseller : null;
     const now = new Date();
 
     try {
       await getDb().transaction(async (trx) => {
+        // As buscas que decidem o resultado ficam dentro da transação; quem
+        // fecha a corrida de verdade são os únicos (contrato por indicação e
+        // por vínculo), cuja violação desfaz tudo.
+        if (await Reseller.linkByClient(wanted, trx) || await CustomerReferral.findByContract(wanted, trx)) throw linked();
         const changed = await CustomerReferral.updateWhere(referral.id, { confirmed_at: null }, {
           status: 'won',
           contract: wanted,
