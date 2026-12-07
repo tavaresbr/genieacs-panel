@@ -5,6 +5,7 @@ import CustomerService from '../services/customerService.js';
 import CustomerPortalPasswordService from '../services/customerPortalPasswordService.js';
 import CustomerWifiCredentialService from '../services/customerWifiCredentialService.js';
 import DeviceService from '../services/deviceService.js';
+import SgpLink from '../models/SgpLink.js';
 import SgpService, { SgpError } from '../services/sgpService.js';
 import {
   PORTAL_COOKIE_NAME,
@@ -23,6 +24,7 @@ import AuditLog from '../models/AuditLog.js';
 import { notifyWifiChanged } from '../services/portalWifiNoticeService.js';
 import PortalTwoFactorService from '../services/portalTwoFactorService.js';
 import { newPasswordProblem } from '../utils/passwordPolicy.js';
+import ResellerPortalService from '../services/resellerPortalService.js';
 
 /**
  * Uma linha na trilha do provedor sobre o que o ASSINANTE fez no portal. O
@@ -448,6 +450,21 @@ class CustomerPortalController {
       return res.status(502).json(createErrorResponse(
         req.t('portal.billingFailed')
       ));
+    }
+  }
+
+  /**
+   * O painel da revenda. O contrato sai da ONT da sessão (nunca do navegador) e
+   * a resposta só leva dados já reduzidos pelo serviço.
+   */
+  static async reseller(req, res) {
+    try {
+      const link = req.customer?.device_id ? await SgpLink.getByDeviceId(req.customer.device_id) : null;
+      const data = await ResellerPortalService.panelFor(link?.contract);
+      return res.json(createResponse('ok', data));
+    } catch (error) {
+      console.error('Customer portal reseller error:', error);
+      return res.status(500).json(createErrorResponse(req.t('portal.billingFailed')));
     }
   }
 
