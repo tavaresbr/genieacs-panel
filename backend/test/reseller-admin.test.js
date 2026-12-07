@@ -45,7 +45,7 @@ before(async () => {
   await getDb()('sgp_contacts').insert([
     contato('800', 'REVENDA UM'), contato('801', 'REVENDA DOIS'), contato('802', 'REVENDA TRES'),
     contato('803', 'REVENDA QUATRO'), contato('804', 'REVENDA CINCO'), contato('805', 'REVENDA SEIS'),
-    contato('806', 'REVENDA SETE'), contato('810', 'CLIENTE X')
+    contato('806', 'REVENDA SETE'), contato('820', 'REVENDA A'), contato('821', 'REVENDA B'), contato('822', 'REVENDA C'), contato('810', 'CLIENTE X')
   ]);
 });
 
@@ -155,7 +155,7 @@ describe('ajustes, suspensão e encerramento', () => {
     assert.equal(back.body.data.status, 'active');
     assert.equal((await api('/resellers/999999', { method: 'DELETE' })).status, 404);
     assert.equal((await api('/resellers/999999', { method: 'PATCH', body: { status: 'active' } })).status, 404);
-    assert.equal((await post('/resellers/999999/pay')).status, 404);
+    assert.equal((await post('/resellers/999999/pay', { expectedCents: 0 })).status, 404);
     const logs = await getDb()('audit_log').where({ action: AuditLog.ACTIONS.WHATSAPP_RESELLER_ENDED });
     assert.ok(logs.length >= 1);
   });
@@ -177,7 +177,7 @@ describe('acerto', () => {
     assert.equal(antes.paidCents, 0);
     assert.equal(antes.linkCount, 1);
 
-    const p = await post(`/resellers/${r.id}/pay`);
+    const p = await post(`/resellers/${r.id}/pay`, { expectedCents: 5600 });
     assert.equal(p.status, 200, JSON.stringify(p.body));
     assert.equal(p.body.data.paidCents, 5600);
     const rows = await getDb()('reseller_ledger').where({ reseller_id: r.id }).orderBy('id');
@@ -188,7 +188,7 @@ describe('acerto', () => {
     const depois = (await api('/resellers')).body.data.resellers.find((x) => x.id === r.id);
     assert.equal(depois.dueCents, 0);
     assert.equal(depois.paidCents, 5600);
-    const again = await post(`/resellers/${r.id}/pay`);
+    const again = await post(`/resellers/${r.id}/pay`, { expectedCents: 0 });
     assert.equal(again.body.data.paidCents, 0);
   });
 
@@ -199,11 +199,75 @@ describe('acerto', () => {
       commission_bp: 100, bonus_cents: 0, window_months: 6
     }));
     await lancar(r.id, link.id, [['commission', 'accrued', 200], ['clawback', 'accrued', -900]]);
-    const p = await post(`/resellers/${r.id}/pay`);
+    const p = await post(`/resellers/${r.id}/pay`, { expectedCents: -700 });
     assert.equal(p.status, 409);
     assert.equal(p.body.code, 'negative_balance');
     const rows = await getDb()('reseller_ledger').where({ reseller_id: r.id });
     assert.ok(rows.every((x) => x.status === 'accrued'));
+  });
+});
+
+describe('acerto com valor conferido', () => {
+  it('sem expectedCents inteiro: 400 e nada é pago', async () => {
+    const r = (await post('/resellers', { contract: '820' })).body.data;
+    const link = await asTenant(() => Reseller.createLink({
+      reseller_id: r.id, client_contract: '813', started_at: new Date(), ends_at: new Date('2999-01-01'),
+      commission_bp: 100, bonus_cents: 0, window_months: 6
+    }));
+    await lancar(r.id, link.id, [['commission', 'accrued', 1000]]);
+    for (const body of [undefined, {}, { expectedCents: '1000' }, { expectedCents: 10.5 }]) {
+      // eslint-disable-next-line no-await-in-loop
+      const p = await post(`/resellers/${r.id}/pay`, body);
+      assert.equal(p.status, 400, JSON.stringify(body));
+      assert.equal(p.body.code, 'expected_required');
+    }
+    const rows = await getDb()('reseller_ledger').where({ reseller_id: r.id });
+    assert.ok(rows.every((x) => x.status === 'accrued'));
+  });
+
+  it('o devido mudou depois que o operador viu o valor: 409 amount_changed com o valor atual e nada muda', async () => {
+    const r = (await post('/resellers', { contract: '821' })).body.data;
+    const link = await asTenant(() => Reseller.createLink({
+      reseller_id: r.id, client_contract: '814', started_at: new Date(), ends_at: new Date('2999-01-01'),
+      commission_bp: 100, bonus_cents: 0, window_months: 6
+    }));
+    await lancar(r.id, link.id, [['commission', 'accrued', 1000]]);
+    const visto = (await api('/resellers')).body.data.resellers.find((x) => x.id === r.id).dueCents;
+    assert.equal(visto, 1000);
+    // Uma comissão nova entra (ou um estorno sai) entre a leitura e o clique.
+    await getDb()('reseller_ledger').insert({
+      tenant_id: 1, reseller_id: r.id, link_id: link.id, kind: 'commission', invoice_key: 'nova',
+      amount_cents: 250, status: 'accrued', created_at: new Date()
+    });
+    const p = await post(`/resellers/${r.id}/pay`, { expectedCents: visto });
+    assert.equal(p.status, 409, JSON.stringify(p.body));
+    assert.equal(p.body.code, 'amount_changed');
+    assert.equal(p.body.dueCents, 1250);
+    const rows = await getDb()('reseller_ledger').where({ reseller_id: r.id });
+    assert.ok(rows.every((x) => x.status === 'accrued' && !x.paid_at));
+    // Com o valor novo, paga.
+    const ok = await post(`/resellers/${r.id}/pay`, { expectedCents: 1250 });
+    assert.equal(ok.status, 200);
+    assert.equal(ok.body.data.paidCents, 1250);
+  });
+
+  it('dois acertos simultâneos com o mesmo valor: um paga, o outro não paga nada', async () => {
+    const r = (await post('/resellers', { contract: '822' })).body.data;
+    const link = await asTenant(() => Reseller.createLink({
+      reseller_id: r.id, client_contract: '815', started_at: new Date(), ends_at: new Date('2999-01-01'),
+      commission_bp: 100, bonus_cents: 0, window_months: 6
+    }));
+    await lancar(r.id, link.id, [['commission', 'accrued', 700], ['bonus', 'accrued', 300]]);
+    const [a, b] = await Promise.all([
+      post(`/resellers/${r.id}/pay`, { expectedCents: 1000 }),
+      post(`/resellers/${r.id}/pay`, { expectedCents: 1000 })
+    ]);
+    const statuses = [a.status, b.status].sort();
+    assert.deepEqual(statuses, [200, 409].sort());
+    const paid = [a, b].find((x) => x.status === 200);
+    assert.equal(paid.body.data.paidCents, 1000);
+    const rows = await getDb()('reseller_ledger').where({ reseller_id: r.id });
+    assert.ok(rows.every((x) => x.status === 'paid'));
   });
 });
 

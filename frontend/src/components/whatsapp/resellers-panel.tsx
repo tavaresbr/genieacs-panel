@@ -9,7 +9,7 @@ import { useTranslation } from '@/contexts/language-context'
 import { useAuth } from '@/contexts/auth-context'
 import { whatsappErrorMessage } from '@/components/whatsapp-connection'
 import { formatMoney } from '@/lib/money'
-import { bpFromPercent, centsFromReais, percentFromBp, reaisFromCents, windowMonthsFromInput } from '@/lib/referrals'
+import { percentFromBp, reaisFromCents, resellerPayOutcome, resellerRatesFromInput } from '@/lib/referrals'
 import { ContactLink } from './contact-link'
 import type { TranslationKey } from '@/lib/i18n'
 
@@ -40,6 +40,7 @@ export function ResellersPanel() {
   const [windowMonths, setWindowMonths] = useState('')
   const [saving, setSaving] = useState(false)
   const [busyId, setBusyId] = useState<number | null>(null)
+  const [editing, setEditing] = useState<WhatsAppReseller | null>(null)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -62,16 +63,14 @@ export function ResellersPanel() {
   useEffect(() => { void load() }, [load])
 
   const saveDefaults = async () => {
-    const bonusCents = centsFromReais(bonus)
-    const commissionBp = bpFromPercent(commission)
-    const months = windowMonthsFromInput(windowMonths)
-    if (bonusCents === null || commissionBp === null || months === null) {
+    const rates = resellerRatesFromInput({ bonus, commission, windowMonths })
+    if (!rates) {
       toast.error(t('whatsapp.reseller.invalidValues'))
       return
     }
     setSaving(true)
     try {
-      const res = await whatsappAPI.saveResellerDefaults({ bonusCents, commissionBp, windowMonths: months })
+      const res = await whatsappAPI.saveResellerDefaults(rates)
       if (!res.success) {
         toast.error(res.message || whatsappErrorMessage(t, res.code))
         return
@@ -92,12 +91,22 @@ export function ResellersPanel() {
     if (!ok) return
     setBusyId(reseller.id)
     try {
-      const res = await whatsappAPI.payReseller(reseller.id)
-      if (!res.success) {
+      const res = await whatsappAPI.payReseller(reseller.id, reseller.dueCents)
+      const outcome = resellerPayOutcome(res)
+      if (outcome.kind === 'changed') {
+        // O devido mudou desde que a lista foi lida: nada foi pago. Atualiza a
+        // tela e o operador confere o valor novo antes de confirmar de novo.
+        toast.error(outcome.dueCents === null
+          ? t('whatsapp.reseller.amountChangedNow')
+          : t('whatsapp.reseller.amountChanged', { amount: formatMoney(outcome.dueCents, 'BRL') }))
+        await load()
+        return
+      }
+      if (outcome.kind === 'error') {
         toast.error(res.message || whatsappErrorMessage(t, res.code))
         return
       }
-      toast.success(res.message || t('whatsapp.reseller.paid'))
+      toast.success(t('whatsapp.reseller.paidAmount', { amount: formatMoney(outcome.paidCents, 'BRL') }))
       await load()
     } finally {
       setBusyId(null)
@@ -196,6 +205,11 @@ export function ResellersPanel() {
                         {t('whatsapp.reseller.pay')}
                       </button>
                     )}
+                    {canManage && (
+                      <button type="button" className="modern-button-secondary" disabled={busyId === reseller.id} onClick={() => setEditing(reseller)}>
+                        {t('whatsapp.reseller.edit')}
+                      </button>
+                    )}
                     {canManage && reseller.status === 'active' && (
                       <button type="button" className="modern-button-secondary" disabled={busyId === reseller.id} onClick={() => void setStatus(reseller, 'suspended')}>
                         {t('whatsapp.reseller.suspend')}
@@ -213,6 +227,84 @@ export function ResellersPanel() {
           </table>
         </div>
       )}
+      {editing && (
+        <ResellerEditDialog
+          reseller={editing}
+          onClose={() => setEditing(null)}
+          onDone={() => { setEditing(null); void load() }}
+        />
+      )}
     </section>
+  )
+}
+
+/** Ajusta bônus, percentual e prazo de UMA revenda; o percentual só vale para vínculos novos. */
+function ResellerEditDialog({ reseller, onClose, onDone }: {
+  reseller: WhatsAppReseller
+  onClose: () => void
+  onDone: () => void
+}) {
+  const { t } = useTranslation()
+  const toast = useToast()
+  const [bonus, setBonus] = useState(reaisFromCents(reseller.bonusCents))
+  const [commission, setCommission] = useState(percentFromBp(reseller.commissionBp))
+  const [windowMonths, setWindowMonths] = useState(String(reseller.windowMonths))
+  const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose() }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+
+  const submit = async () => {
+    const rates = resellerRatesFromInput({ bonus, commission, windowMonths })
+    if (!rates) {
+      toast.error(t('whatsapp.reseller.invalidValues'))
+      return
+    }
+    setSaving(true)
+    try {
+      const res = await whatsappAPI.updateReseller(reseller.id, rates)
+      if (!res.success) {
+        toast.error(res.message || whatsappErrorMessage(t, res.code))
+        return
+      }
+      toast.success(res.message || t('whatsapp.reseller.updated'))
+      onDone()
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="reseller-edit-title">
+      <form
+        className="modal-panel modern-card w-full max-w-md space-y-3 p-5 sm:p-6"
+        data-testid="reseller-edit"
+        onSubmit={(event) => { event.preventDefault(); void submit() }}
+      >
+        <h2 id="reseller-edit-title" className="section-heading">
+          {t('whatsapp.reseller.editTitle', { name: reseller.name ?? reseller.contract })}
+        </h2>
+        <p className="section-description">{t('whatsapp.reseller.editHint')}</p>
+        <div>
+          <label className="field-label" htmlFor="reseller-edit-bonus">{t('whatsapp.reseller.bonus')}</label>
+          <input id="reseller-edit-bonus" className="modern-input w-full" inputMode="decimal" value={bonus} autoFocus onChange={(e) => setBonus(e.target.value)} />
+        </div>
+        <div>
+          <label className="field-label" htmlFor="reseller-edit-commission">{t('whatsapp.reseller.commission')}</label>
+          <input id="reseller-edit-commission" className="modern-input w-full" inputMode="decimal" value={commission} onChange={(e) => setCommission(e.target.value)} />
+        </div>
+        <div>
+          <label className="field-label" htmlFor="reseller-edit-window">{t('whatsapp.reseller.window')}</label>
+          <input id="reseller-edit-window" className="modern-input w-full" inputMode="numeric" value={windowMonths} onChange={(e) => setWindowMonths(e.target.value)} />
+        </div>
+        <div className="flex justify-end gap-2">
+          <button type="button" className="modern-button-secondary" disabled={saving} onClick={onClose}>{t('common.cancel')}</button>
+          <button type="submit" className="modern-button" disabled={saving}>{t('common.save')}</button>
+        </div>
+      </form>
+    </div>
   )
 }

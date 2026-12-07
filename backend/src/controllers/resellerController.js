@@ -8,7 +8,8 @@ function handleError(req, res, error, fallbackKey) {
   if (error instanceof WaError) {
     return res.status(error.status).json({
       ...createErrorResponse(translateError(req.t, error), error.details || error.code),
-      code: error.code
+      code: error.code,
+      ...(error.code === 'amount_changed' ? { dueCents: error.details?.dueCents ?? null } : {})
     });
   }
   console.error(`${fallbackKey}:`, error);
@@ -86,7 +87,7 @@ class ResellerController {
 
   static async pay(req, res) {
     try {
-      const result = await ResellerService.pay(req.params.id, req.user?.username ?? null);
+      const result = await ResellerService.pay(req.params.id, req.user?.username ?? null, req.body?.expectedCents);
       await AuditLog.fromRequest(req, {
         action: AuditLog.ACTIONS.WHATSAPP_RESELLER_PAID,
         subjectType: 'reseller',

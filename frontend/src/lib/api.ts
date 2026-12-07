@@ -163,6 +163,8 @@ export interface ApiResponse<T = any> {
    */
   expectedCents?: number
   paidCents?: number
+  /** Só no 409 `amount_changed` do acerto da revenda: o devido de agora, em centavos. */
+  dueCents?: number | null
   /**
    * Só no 409 `over_limit` da troca de plano: qual recurso não cabe no plano
    * escolhido, quanto o provedor usa e quanto o plano novo permite. `limit`
@@ -557,6 +559,10 @@ class ApiClient {
           // seria a segunda cópia de "quanto foi pedido", que é a que diverge.
           ...(typeof data.expectedCents === 'number'
             ? { expectedCents: data.expectedCents, paidCents: data.paidCents }
+            : {}),
+          // O 409 `amount_changed` do acerto da revenda: o devido de agora.
+          ...(data.code === 'amount_changed' && (typeof data.dueCents === 'number' || data.dueCents === null)
+            ? { dueCents: data.dueCents }
             : {}),
           // O 409 do login, pelo mesmo desenho: a tela precisa da LISTA para
           // perguntar em qual provedor entrar, e ela só existe no servidor.
@@ -7512,11 +7518,12 @@ export const whatsappAPI = {
   makeReseller: (contract: string) =>
     apiClient.post<WhatsAppReseller>('/whatsapp/resellers', { contract }),
 
-  updateReseller: (id: number, patch: { status?: WhatsAppResellerStatus; bonusCents?: number; commissionBp?: number }) =>
+  updateReseller: (id: number, patch: { status?: WhatsAppResellerStatus; bonusCents?: number; commissionBp?: number; windowMonths?: number }) =>
     apiClient.patch<WhatsAppReseller>(`/whatsapp/resellers/${id}`, patch),
 
-  payReseller: (id: number) =>
-    apiClient.post<{ paidCents: number; count: number }>(`/whatsapp/resellers/${id}/pay`, {}),
+  /** `expectedCents` é o devido que a tela mostrou; o servidor recusa (409) se mudou. */
+  payReseller: (id: number, expectedCents: number) =>
+    apiClient.post<{ paidCents: number; count: number }>(`/whatsapp/resellers/${id}/pay`, { expectedCents }),
 
   setReferralBaseUrl: (baseUrl: string) =>
     apiClient.put<{ baseUrl: string | null }>('/whatsapp/referrals/base-url', { baseUrl }),

@@ -67,13 +67,13 @@ class Reseller {
   }
 
   /** Muda o status só se ainda é `from`; devolve se mudou (a corrida decide uma vez). */
-  static async transitionLedger(id, from, patch) {
-    const changed = await tdb('reseller_ledger').where({ id, status: from }).update(patch);
+  static async transitionLedger(id, from, patch, trx = null) {
+    const changed = await tdb('reseller_ledger', trx).where({ id, status: from }).update(patch);
     return Number(changed) > 0;
   }
 
-  static async ledgerOf(resellerId, { status = null } = {}) {
-    const query = tdb('reseller_ledger').where({ reseller_id: resellerId }).orderBy('id', 'asc');
+  static async ledgerOf(resellerId, { status = null } = {}, trx = null) {
+    const query = tdb('reseller_ledger', trx).where({ reseller_id: resellerId }).orderBy('id', 'asc');
     if (status) query.where({ status });
     return query;
   }

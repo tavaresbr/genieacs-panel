@@ -122,6 +122,38 @@ export function windowMonthsFromInput(digitado: string): number | null {
   return meses >= 1 && meses <= 60 ? meses : null
 }
 
+/** O que a tela faz com a resposta do acerto da revenda. */
+export type ResellerPayOutcome =
+  | { kind: 'paid'; paidCents: number }
+  | { kind: 'changed'; dueCents: number | null }
+  | { kind: 'error' }
+
+/**
+ * O servidor só paga se o devido ainda for o que a tela mostrou; senão recusa
+ * com 409 `amount_changed` e o valor de agora, e nada foi pago.
+ */
+export function resellerPayOutcome(res: {
+  success: boolean
+  code?: string
+  dueCents?: number | null
+  data?: { paidCents: number } | null
+}): ResellerPayOutcome {
+  if (res.success) return { kind: 'paid', paidCents: Number(res.data?.paidCents ?? 0) }
+  if (res.code === 'amount_changed') {
+    return { kind: 'changed', dueCents: typeof res.dueCents === 'number' ? res.dueCents : null }
+  }
+  return { kind: 'error' }
+}
+
+/** Os campos do ajuste de uma revenda, lidos como no padrão do provedor; nulo se algum é inválido. */
+export function resellerRatesFromInput(input: { bonus: string; commission: string; windowMonths: string }) {
+  const bonusCents = centsFromReais(input.bonus)
+  const commissionBp = bpFromPercent(input.commission)
+  const windowMonths = windowMonthsFromInput(input.windowMonths)
+  if (bonusCents === null || commissionBp === null || windowMonths === null) return null
+  return { bonusCents, commissionBp, windowMonths }
+}
+
 /** A situação de um cliente da revenda, como o portal mostra (`GET /api/customer/reseller`). */
 export type ResellerLinkState = 'ok' | 'late' | 'none' | 'ended'
 

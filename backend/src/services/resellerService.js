@@ -3,7 +3,7 @@ import SgpContact from '../models/SgpContact.js';
 import Setting from '../models/Setting.js';
 import ResellerCommissionService from './resellerCommissionService.js';
 import { WaError } from './whatsappConfigService.js';
-import { isUniqueViolation } from '../config/database.js';
+import { getDb, isUniqueViolation } from '../config/database.js';
 
 const invalid = (key, code, status = 400) => new WaError(key, { code, status });
 
@@ -147,34 +147,43 @@ class ResellerService {
 
   /**
    * O acerto: paga só o que está `accrued` (comissões, bônus e clawbacks que
-   * já abatem). Retido nunca entra. Cada linha vira `paid` por atualização
-   * condicional, então um estorno concorrente não é pago. Líquido negativo não
-   * paga nada: os clawbacks ficam para o próximo período.
+   * já abatem). Retido nunca entra. O operador confirma o valor que viu
+   * (`expectedCents`); tudo corre numa transação e, se a soma devida mudou
+   * desde então (estorno, comissão nova), nada é pago e volta 409
+   * `amount_changed` com o valor atual. Líquido negativo não paga nada: os
+   * clawbacks ficam para o próximo período.
    */
-  static async pay(id, actor) {
+  static async pay(id, actor, expectedCents) {
+    if (typeof expectedCents !== 'number' || !Number.isInteger(expectedCents)) {
+      throw invalid('whatsapp.reseller.expectedRequired', 'expected_required');
+    }
     const reseller = await this.#load(id);
-    const rows = await Reseller.ledgerOf(reseller.id, { status: 'accrued' });
-    const net = rows.reduce((sum, r) => sum + Number(r.amount_cents), 0);
-    if (net < 0) throw invalid('whatsapp.reseller.negativeBalance', 'negative_balance', 409);
-    const paidAt = new Date();
-    const done = [];
-    for (const row of rows) {
-      // eslint-disable-next-line no-await-in-loop
-      const changed = await Reseller.transitionLedger(row.id, 'accrued', {
-        status: 'paid', paid_at: paidAt, paid_by: actor ? String(actor).slice(0, 120) : null
-      });
-      if (changed) done.push(row);
-    }
-    const total = done.reduce((sum, r) => sum + Number(r.amount_cents), 0);
-    if (total < 0) {
-      // Um estorno entrou no meio: desfaz o que pagou, para não pagar líquido negativo.
-      for (const row of done) {
-        // eslint-disable-next-line no-await-in-loop
-        await Reseller.transitionLedger(row.id, 'paid', { status: 'accrued', paid_at: null, paid_by: null });
+    return getDb().transaction(async (trx) => {
+      const rows = await Reseller.ledgerOf(reseller.id, { status: 'accrued' }, trx);
+      const net = rows.reduce((sum, r) => sum + Number(r.amount_cents), 0);
+      if (net !== expectedCents) {
+        throw new WaError('whatsapp.reseller.amountChanged', {
+          code: 'amount_changed', status: 409, details: { dueCents: net }
+        });
       }
-      throw invalid('whatsapp.reseller.negativeBalance', 'negative_balance', 409);
-    }
-    return { paidCents: total, count: done.length };
+      if (net < 0) throw invalid('whatsapp.reseller.negativeBalance', 'negative_balance', 409);
+      const paidAt = new Date();
+      let count = 0;
+      for (const row of rows) {
+        // eslint-disable-next-line no-await-in-loop
+        const changed = await Reseller.transitionLedger(row.id, 'accrued', {
+          status: 'paid', paid_at: paidAt, paid_by: actor ? String(actor).slice(0, 120) : null
+        }, trx);
+        if (changed) count += 1;
+      }
+      if (count !== rows.length) {
+        // Uma linha mudou no meio do caminho: desfaz tudo (rollback) e avisa.
+        throw new WaError('whatsapp.reseller.amountChanged', {
+          code: 'amount_changed', status: 409, details: { dueCents: null }
+        });
+      }
+      return { paidCents: net, count };
+    });
   }
 }
 
