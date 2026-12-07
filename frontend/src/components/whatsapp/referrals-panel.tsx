@@ -249,9 +249,13 @@ function CustomersReferrals() {
 
       <div className="grid gap-3 sm:grid-cols-4">
         <StatTile label={t('whatsapp.referral.statTotal')} value={total} />
-        <StatTile label={t('whatsapp.referral.statConfirmed')} value={confirmedCount} />
-        <StatTile label={t('whatsapp.referral.statToGrant')} value={toGrantCount} />
-        <StatTile label={t('whatsapp.referral.statGranted')} value={grantedCount} />
+        {filter === '' && (
+          <>
+            <StatTile label={t('whatsapp.referral.statConfirmed')} value={confirmedCount} />
+            <StatTile label={t('whatsapp.referral.statToGrant')} value={toGrantCount} />
+            <StatTile label={t('whatsapp.referral.statGranted')} value={grantedCount} />
+          </>
+        )}
       </div>
 
       <div className="flex flex-wrap gap-2" role="tablist" aria-label={t('whatsapp.referral.title')}>

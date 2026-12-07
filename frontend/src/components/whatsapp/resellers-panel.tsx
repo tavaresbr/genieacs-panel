@@ -9,7 +9,7 @@ import { useTranslation } from '@/contexts/language-context'
 import { useAuth } from '@/contexts/auth-context'
 import { whatsappErrorMessage } from '@/components/whatsapp-connection'
 import { formatMoney } from '@/lib/money'
-import { bpFromPercent, centsFromReais, percentFromBp, reaisFromCents } from '@/lib/referrals'
+import { bpFromPercent, centsFromReais, percentFromBp, reaisFromCents, windowMonthsFromInput } from '@/lib/referrals'
 import { ContactLink } from './contact-link'
 import type { TranslationKey } from '@/lib/i18n'
 
@@ -64,8 +64,8 @@ export function ResellersPanel() {
   const saveDefaults = async () => {
     const bonusCents = centsFromReais(bonus)
     const commissionBp = bpFromPercent(commission)
-    const months = Number(windowMonths)
-    if (bonusCents === null || commissionBp === null || !Number.isInteger(months) || months < 0) {
+    const months = windowMonthsFromInput(windowMonths)
+    if (bonusCents === null || commissionBp === null || months === null) {
       toast.error(t('whatsapp.reseller.invalidValues'))
       return
     }

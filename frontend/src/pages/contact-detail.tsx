@@ -32,6 +32,7 @@ import { SendInvoiceModal } from '@/components/contacts/send-invoice-modal'
 import { TeiahCard } from '@/components/contacts/teiah-card'
 import { LinkDeviceModal } from '@/components/contacts/link-device-modal'
 import { parseAmountToCents } from '@/lib/utils'
+import { resellerForContracts } from '@/lib/referrals'
 import {
   ADDRESS_FORM_PARTS as ADDRESS_PARTS,
   addressFormFrom,
@@ -110,7 +111,10 @@ export default function ContactDetailPage() {
   const canReseller = can('campaigns.manage')
   const [reseller, setReseller] = useState<WhatsAppReseller | null>(null)
   const [makingReseller, setMakingReseller] = useState(false)
-  const resellerContract = profile?.contracts?.[0]?.contract ?? null
+  const contractNumbers = (profile?.contracts ?? []).map((c) => c.contract)
+  const contractsKey = contractNumbers.join('|')
+  const [pickedContract, setPickedContract] = useState('')
+  const resellerContract = pickedContract && contractNumbers.includes(pickedContract) ? pickedContract : contractNumbers[0] ?? null
   const canLink = can('sgp.act')
 
   useEffect(() => {
@@ -118,13 +122,15 @@ export default function ContactDetailPage() {
     let alive = true
     void whatsappAPI.listResellers().then((res) => {
       if (!alive) return
-      setReseller(res.success && res.data ? res.data.resellers.find((r) => r.contract === resellerContract) ?? null : null)
+      setReseller(res.success && res.data ? resellerForContracts(contractsKey ? contractsKey.split('|') : [], res.data.resellers) : null)
     })
     return () => { alive = false }
-  }, [canReseller, resellerContract])
+  }, [canReseller, resellerContract, contractsKey])
 
   const makeReseller = async () => {
     if (!resellerContract) return
+    if (!reseller && contractNumbers.length > 1 &&
+      !await confirmDialog(t('contacts.profile.makeResellerConfirm', { contract: resellerContract }))) return
     setMakingReseller(true)
     try {
       const res = reseller
@@ -384,6 +390,16 @@ export default function ContactDetailPage() {
               </span>
             ) : (
               <span className="inline-flex flex-col items-start">
+                {!reseller && contractNumbers.length > 1 && (
+                  <select
+                    className="modern-input mb-1"
+                    aria-label={t('contacts.profile.contract')}
+                    value={resellerContract ?? ''}
+                    onChange={(event) => setPickedContract(event.target.value)}
+                  >
+                    {contractNumbers.map((number) => <option key={number} value={number}>{number}</option>)}
+                  </select>
+                )}
                 <button type="button" className="modern-button" disabled={makingReseller} onClick={() => void makeReseller()}>
                   {t('contacts.profile.makeReseller')}
                 </button>

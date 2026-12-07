@@ -7104,6 +7104,7 @@ const ptBR: Dictionary = {
   "audit.action.whatsappResellerEnded": "Revenda encerrada",
   "audit.action.whatsappResellerPaid": "Pagamento de revenda registrado",
   "audit.action.whatsappResellerDefaultsSaved": "Padrões de revenda salvos",
+  "contacts.profile.makeResellerConfirm": "Tornar o contrato {contract} uma revenda?",
 }
 
 export default ptBR

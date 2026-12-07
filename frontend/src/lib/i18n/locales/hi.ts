@@ -7112,6 +7112,7 @@ const hi: Dictionary = {
   "audit.action.whatsappResellerEnded": "Reseller ended",
   "audit.action.whatsappResellerPaid": "Reseller payment recorded",
   "audit.action.whatsappResellerDefaultsSaved": "Reseller defaults saved",
+  "contacts.profile.makeResellerConfirm": "Make contract {contract} a reseller?",
 }
 
 export default hi

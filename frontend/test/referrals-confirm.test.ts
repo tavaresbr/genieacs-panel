@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bpFromPercent, centsFromReais, percentFromBp, reaisFromCents, referralActions } from '@/lib/referrals'
+import { bpFromPercent, centsFromReais, percentFromBp, reaisFromCents, referralActions, resellerForContracts, windowMonthsFromInput } from '@/lib/referrals'
 
 const base = { status: 'new', confirmedAt: null, rewardStatus: 'none', resellerId: null } as const
 
@@ -38,5 +38,38 @@ describe('money and percent conversions', () => {
     expect(reaisFromCents(5000)).toBe('50,00')
     expect(percentFromBp(500)).toBe('5')
     expect(percentFromBp(550)).toBe('5,5')
+  })
+})
+
+describe('more conversion cases', () => {
+  it('reads reais', () => {
+    expect(centsFromReais('49,99')).toBe(4999)
+    expect(centsFromReais('0,07')).toBe(7)
+    expect(centsFromReais('1.234,50')).toBe(123450)
+    expect(centsFromReais('-1,00')).toBeNull()
+    expect(centsFromReais('')).toBeNull()
+  })
+  it('reads percent', () => {
+    expect(bpFromPercent('5')).toBe(500)
+    expect(bpFromPercent('5,5')).toBe(550)
+    expect(bpFromPercent('100')).toBe(10000)
+    expect(bpFromPercent('100,01')).toBeNull()
+    expect(bpFromPercent('')).toBeNull()
+  })
+  it('rejects an empty or out-of-range window', () => {
+    expect(windowMonthsFromInput('')).toBeNull()
+    expect(windowMonthsFromInput('0')).toBeNull()
+    expect(windowMonthsFromInput('61')).toBeNull()
+    expect(windowMonthsFromInput('12')).toBe(12)
+    expect(windowMonthsFromInput('60')).toBe(60)
+  })
+})
+
+describe('resellerForContracts', () => {
+  const list = [{ contract: '20', id: 1 }, { contract: '30', id: 2 }]
+  it('finds a reseller on any contract', () => {
+    expect(resellerForContracts(['10', '30'], list)?.id).toBe(2)
+    expect(resellerForContracts(['10'], list)).toBeNull()
+    expect(resellerForContracts([], list)).toBeNull()
   })
 })

@@ -104,3 +104,20 @@ export function bpFromPercent(digitado: string): number | null {
 export function percentFromBp(bp: number | null | undefined): string {
   return String(Math.round(bp ?? 0) / 100).replace('.', ',')
 }
+
+/** A revenda de um contato: a primeira que bate com QUALQUER contrato dele (ou nada). */
+export function resellerForContracts<R extends { contract: string }>(
+  contracts: readonly string[],
+  resellers: readonly R[]
+): R | null {
+  const wanted = new Set(contracts.map(String))
+  return resellers.find((r) => wanted.has(String(r.contract))) ?? null
+}
+
+/** O prazo digitado, em meses inteiros de 1 a 60; vazio ou fora disso, nulo. */
+export function windowMonthsFromInput(digitado: string): number | null {
+  const texto = String(digitado ?? '').trim()
+  if (!/^\d+$/.test(texto)) return null
+  const meses = Number(texto)
+  return meses >= 1 && meses <= 60 ? meses : null
+}
