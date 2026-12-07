@@ -147,6 +147,13 @@ export const AUDIT_ACTION_LABEL_KEYS: Record<string, TranslationKey> = {
   'whatsapp.campaign_created': 'audit.action.whatsappCampaignCreated',
   'whatsapp.campaign_updated': 'audit.action.whatsappCampaignUpdated',
   'whatsapp.referral_updated': 'audit.action.whatsappReferralUpdated',
+  'whatsapp.referral_confirmed': 'audit.action.whatsappReferralConfirmed',
+  'whatsapp.referral_granted': 'audit.action.whatsappReferralGranted',
+  'whatsapp.reseller_created': 'audit.action.whatsappResellerCreated',
+  'whatsapp.reseller_updated': 'audit.action.whatsappResellerUpdated',
+  'whatsapp.reseller_ended': 'audit.action.whatsappResellerEnded',
+  'whatsapp.reseller_paid': 'audit.action.whatsappResellerPaid',
+  'whatsapp.reseller_defaults_saved': 'audit.action.whatsappResellerDefaultsSaved',
   'whatsapp.opt_out_changed': 'audit.action.whatsappOptOutChanged',
   'whatsapp.marketing_opt_out_changed': 'audit.action.whatsappMarketingOptOutChanged',
   'whatsapp.template_ai_draft': 'audit.action.whatsappTemplateAiDraft'

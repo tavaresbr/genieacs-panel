@@ -6042,6 +6042,40 @@ export interface WhatsAppReferral {
   note: string | null
   status: WhatsAppReferralStatus
   createdAt: string | null
+  /** Contrato do indicado, preenchido ao confirmar a indicação. */
+  contract?: string | null
+  confirmedAt?: string | null
+  rewardStatus?: 'none' | 'due' | 'granted'
+  grantedAt?: string | null
+  /** Preenchido quando quem indicou é uma revenda (sem mensalidade grátis). */
+  resellerId?: number | null
+}
+
+export type WhatsAppResellerStatus = 'active' | 'suspended' | 'ended'
+
+export interface WhatsAppReseller {
+  id: number
+  contract: string
+  name: string | null
+  status: WhatsAppResellerStatus
+  bonusCents: number
+  commissionBp: number
+  windowMonths: number
+  linkCount: number
+  dueCents: number
+  paidCents: number
+}
+
+export interface WhatsAppResellerDefaults {
+  bonusCents: number
+  commissionBp: number
+  windowMonths: number
+}
+
+export interface WhatsAppResellerList {
+  resellers: WhatsAppReseller[]
+  defaults: WhatsAppResellerDefaults
+  totals: { resellers: number; linkCount: number; dueCents: number; paidCents: number }
 }
 
 export interface WhatsAppReferralList {
@@ -7459,6 +7493,30 @@ export const whatsappAPI = {
 
   updateReferral: (id: number, patch: { status?: WhatsAppReferralStatus; note?: string }) =>
     apiClient.patch<WhatsAppReferral>(`/whatsapp/referrals/${id}`, patch),
+
+  searchReferralContracts: (q: string) =>
+    apiClient.get<{ contracts: { contract: string; name: string | null }[] }>(`/whatsapp/referrals/contracts?q=${encodeURIComponent(q)}`),
+
+  confirmReferral: (id: number, contract: string) =>
+    apiClient.post<WhatsAppReferral>(`/whatsapp/referrals/${id}/confirm`, { contract }),
+
+  grantReferral: (id: number) =>
+    apiClient.post<WhatsAppReferral>(`/whatsapp/referrals/${id}/grant`, {}),
+
+  listResellers: () =>
+    apiClient.get<WhatsAppResellerList>('/whatsapp/resellers'),
+
+  saveResellerDefaults: (defaults: WhatsAppResellerDefaults) =>
+    apiClient.put<{ defaults: WhatsAppResellerDefaults }>('/whatsapp/resellers/defaults', defaults),
+
+  makeReseller: (contract: string) =>
+    apiClient.post<WhatsAppReseller>('/whatsapp/resellers', { contract }),
+
+  updateReseller: (id: number, patch: { status?: WhatsAppResellerStatus; bonusCents?: number; commissionBp?: number }) =>
+    apiClient.patch<WhatsAppReseller>(`/whatsapp/resellers/${id}`, patch),
+
+  payReseller: (id: number) =>
+    apiClient.post<{ paidCents: number; count: number }>(`/whatsapp/resellers/${id}/pay`, {}),
 
   setReferralBaseUrl: (baseUrl: string) =>
     apiClient.put<{ baseUrl: string | null }>('/whatsapp/referrals/base-url', { baseUrl }),

@@ -15,7 +15,8 @@ import {
   type ContactProfilePatch,
   type ContactInvoiceMessage,
   type ContactInvoiceSettled,
-  type SgpInvoice
+  type SgpInvoice,
+  type WhatsAppReseller
 } from '@/lib/api'
 import { Icon } from '@/components/ui/icon'
 import { useToast } from '@/components/ui/toast'
@@ -106,7 +107,39 @@ export default function ContactDetailPage() {
   const [opening, setOpening] = useState(false)
   const [syncing, setSyncing] = useState(false)
   const canEdit = can('contacts.edit')
+  const canReseller = can('campaigns.manage')
+  const [reseller, setReseller] = useState<WhatsAppReseller | null>(null)
+  const [makingReseller, setMakingReseller] = useState(false)
+  const resellerContract = profile?.contracts?.[0]?.contract ?? null
   const canLink = can('sgp.act')
+
+  useEffect(() => {
+    if (!canReseller || !resellerContract) return
+    let alive = true
+    void whatsappAPI.listResellers().then((res) => {
+      if (!alive) return
+      setReseller(res.success && res.data ? res.data.resellers.find((r) => r.contract === resellerContract) ?? null : null)
+    })
+    return () => { alive = false }
+  }, [canReseller, resellerContract])
+
+  const makeReseller = async () => {
+    if (!resellerContract) return
+    setMakingReseller(true)
+    try {
+      const res = reseller
+        ? await whatsappAPI.updateReseller(reseller.id, { status: 'active' })
+        : await whatsappAPI.makeReseller(resellerContract)
+      if (!res.success || !res.data) {
+        toast.error(res.message || t('whatsapp.reseller.updated'))
+        return
+      }
+      toast.success(res.message || t('contacts.profile.makeResellerDone'))
+      setReseller(res.data)
+    } finally {
+      setMakingReseller(false)
+    }
+  }
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -343,6 +376,20 @@ export default function ContactDetailPage() {
                 )}
               </ChatNumberMenu>
             )}
+            {canReseller && resellerContract && (reseller && reseller.status !== 'ended' ? (
+              <span className="modern-badge-info">
+                {t('contacts.profile.resellerStatus', {
+                  status: t(reseller.status === 'active' ? 'whatsapp.reseller.sActive' : 'whatsapp.reseller.sSuspended')
+                })}
+              </span>
+            ) : (
+              <span className="inline-flex flex-col items-start">
+                <button type="button" className="modern-button" disabled={makingReseller} onClick={() => void makeReseller()}>
+                  {t('contacts.profile.makeReseller')}
+                </button>
+                <span className="text-xs text-muted-foreground">{t('contacts.profile.makeResellerHint')}</span>
+              </span>
+            ))}
             {canEdit && (
               <button type="button" className="modern-button" onClick={() => setEditing(true)}>
                 <Icon name="edit" size={16} /> {t('contacts.profile.edit')}

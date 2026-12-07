@@ -65,3 +65,42 @@ export function parseRewardToCents(digitado: string): number | null {
   if (centavos === null || centavos > MAX_CREDIT_CENTS) return null
   return centavos
 }
+
+/** O que a equipe pode fazer numa indicação do programa: confirmar o contrato ou conceder a mensalidade. */
+export function referralActions(row: {
+  status: string
+  confirmedAt?: string | null
+  rewardStatus?: string | null
+  resellerId?: number | null
+}): ('confirm' | 'grant')[] {
+  if (!row.confirmedAt) {
+    return row.status === 'new' || row.status === 'contacted' ? ['confirm'] : []
+  }
+  if (!row.resellerId && row.rewardStatus === 'due') return ['grant']
+  return []
+}
+
+/** Reais digitados (`50,00`) em centavos; nulo se não der para ler. */
+export function centsFromReais(digitado: string): number | null {
+  return parseAmountToCents(digitado)
+}
+
+/** Centavos em reais para o campo (`5000` -> `50,00`). */
+export function reaisFromCents(cents: number | null | undefined): string {
+  return ((cents ?? 0) / 100).toFixed(2).replace('.', ',')
+}
+
+/** Porcentagem digitada (`5` ou `5,5`) em pontos-base (500, 550); nulo fora de 0 a 100. */
+export function bpFromPercent(digitado: string): number | null {
+  const texto = String(digitado ?? '').trim()
+  if (!/^\d+([.,]\d+)?$/.test(texto)) return null
+  // Porcentagem, não dinheiro: vírgula ou ponto valem como decimal.
+  const percent = Number(texto.replace(/,/, '.'))
+  if (!Number.isFinite(percent) || percent > 100) return null
+  return Math.round(percent * 100)
+}
+
+/** Pontos-base em porcentagem para o campo (`550` -> `5,5`). */
+export function percentFromBp(bp: number | null | undefined): string {
+  return String(Math.round(bp ?? 0) / 100).replace('.', ',')
+}
