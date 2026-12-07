@@ -1,3 +1,4 @@
+import { logSafe } from '../utils/logger.js';
 import crypto from 'node:crypto';
 import CustomerReferral, { REFERRAL_STATUSES } from '../models/CustomerReferral.js';
 import SgpContact from '../models/SgpContact.js';
@@ -190,7 +191,7 @@ class CustomerReferralService {
     });
     // O aviso a quem indicou nunca derruba o cadastro do indicado.
     this.notifyReferrer(referral, row).catch((error) => {
-      console.warn(`Referral notice not sent: ${error.message}`);
+      console.warn(`Referral notice not sent: ${JSON.stringify(logSafe(error?.message, 300))}`);
     });
     return { referral: publicRow(referral), created: true };
   }

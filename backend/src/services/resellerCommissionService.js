@@ -125,7 +125,7 @@ class ResellerCommissionService {
       contract: String(contract), onlyOpen: false, includeClosed: true, limit: RECONCILE_INVOICE_LIMIT
     });
     if ((invoices ?? []).length >= RECONCILE_INVOICE_LIMIT) {
-      console.warn(`[revenda] contrato ${contract}: o SGP devolveu ${RECONCILE_INVOICE_LIMIT} faturas, a lista pode estar cortada`);
+      console.warn(`[revenda] contrato ${JSON.stringify(logSafe(contract, 64))}: o SGP devolveu ${RECONCILE_INVOICE_LIMIT} faturas, a lista pode estar cortada`);
     }
     const pattern = await invoicePattern();
     const status = HOLD_STATUSES.has(reseller.status) ? 'held' : 'accrued';
@@ -214,7 +214,7 @@ class ResellerCommissionService {
       if (!(await Reseller.linkByClient(contract))) return;
       await this.reconcileContract(contract);
     } catch (error) {
-      console.warn(`[revenda] comissão do contrato ${contract}: ${error.code || error.message}`);
+      console.warn(`[revenda] comissão do contrato ${JSON.stringify(logSafe(contract, 64))}: ${JSON.stringify(logSafe(error.code || error.message, 300))}`);
     }
   }
 
