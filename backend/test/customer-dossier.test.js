@@ -11,6 +11,7 @@ const { default: CustomerService } = await import('../src/services/customerServi
 const { default: CustomerPortalPasswordService } = await import(
   '../src/services/customerPortalPasswordService.js'
 );
+const { default: Reseller } = await import('../src/models/Reseller.js');
 const { default: AuditLog } = await import('../src/models/AuditLog.js');
 const { tinsertReturningId } = await import('../src/config/database.js');
 
@@ -99,6 +100,15 @@ before(async () => {
     });
   });
 
+  // O assinante também é revendedor (CONTRATO-1) e tem um cliente alheio.
+  await runInTenant(meu, async () => {
+    const rev = await Reseller.create({ contract: 'CONTRATO-1', bonus_cents: 100, commission_bp: 500, window_months: 12 });
+    const outra = await Reseller.create({ contract: 'OUTRA-REV', bonus_cents: 100, commission_bp: 500, window_months: 12 });
+    const elo = await Reseller.createLink({ reseller_id: rev.id, client_contract: 'CLIENTE-ALHEIO', commission_bp: 500, bonus_cents: 100, window_months: 12 });
+    await Reseller.createLink({ reseller_id: outra.id, client_contract: 'CONTRATO-1', commission_bp: 500, bonus_cents: 100, window_months: 12 });
+    await Reseller.insertLedger({ reseller_id: rev.id, link_id: elo.id, kind: 'bonus', invoice_key: 'bonus', amount_cents: 100, status: 'accrued' });
+  });
+
   // O vizinho, com o MESMO device id — a colisão que acontece de verdade.
   await runInTenant(vizinho, () => CustomerService.ensureAccount({
     _id: 'ONT-ATUAL', softwareId: 'V1', pppoe: 'assinante-do-vizinho'
@@ -176,6 +186,22 @@ describe('o dossiê reúne o que está espalhado', () => {
     const orfas = [...SCOPED_TABLES].filter((t) => !nosDados.has(t) && !declaradas.has(t));
     assert.deepEqual(orfas, [],
       `tabelas escopadas que o manifesto não menciona: ${orfas.join(', ')}`);
+  });
+});
+
+describe('revendas no dossiê', () => {
+  it('o revendedor leva a conta, o livro e só a contagem dos clientes', async () => {
+    const arquivo = await dossie();
+    assert.equal(arquivo.data.reseller_accounts.length, 1);
+    assert.equal(arquivo.data.reseller_accounts[0].linked_clients, 1);
+    assert.equal(arquivo.data.reseller_ledger.length, 1);
+    assert.equal(JSON.stringify(arquivo).includes('CLIENTE-ALHEIO'), false);
+  });
+
+  it('e como cliente leva o próprio vínculo, sem identificar a revenda além do id', async () => {
+    const arquivo = await dossie();
+    assert.deepEqual(arquivo.data.reseller_links.map((l) => l.client_contract), ['CONTRATO-1']);
+    assert.equal(JSON.stringify(arquivo).includes('OUTRA-REV'), false);
   });
 });
 
