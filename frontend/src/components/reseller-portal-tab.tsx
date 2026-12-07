@@ -98,9 +98,7 @@ export function ResellerPortalTab({ data, onRemind, className = '' }: {
                   <p className="truncate text-sm font-semibold">{link.displayName}</p>
                   {sub && <p className="text-xs text-muted-foreground">{sub}</p>}
                   {waiting && <p className="text-xs text-muted-foreground">{t(waiting.key, waiting.vars)}</p>}
-                  {note && (
-                    <p role="status" className={`text-xs ${note.ok ? 'text-emerald-600 dark:text-emerald-400' : 'text-destructive'}`}>{note.text}</p>
-                  )}
+                  <p role="status" aria-live="polite" className={`text-xs ${note?.ok ? 'text-emerald-600 dark:text-emerald-400' : 'text-destructive'}`}>{note?.text ?? ''}</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
                   {onRemind && link.state === 'late' && link.canRemind && (

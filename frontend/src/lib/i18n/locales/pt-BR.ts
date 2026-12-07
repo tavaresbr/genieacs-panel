@@ -7101,6 +7101,8 @@ const ptBR: Dictionary = {
   "whatsapp.reseller.reminderTemplate": "Modelo do lembrete ao cliente atrasado",
   "whatsapp.reseller.reminderTemplateNone": "Sem modelo",
   "whatsapp.reseller.reminderTemplateHint": "Sem modelo, o botão Lembrar cliente não aparece para as revendas",
+  "whatsapp.reseller.reminderTemplateInactive": "Modelo #{id} (inativo)",
+  "whatsapp.reseller.reminderTemplatesFailed": "Não foi possível carregar os modelos; o modelo do lembrete não será alterado ao salvar.",
   "whatsapp.reseller.invalidValues": "Confira os valores: bônus em reais, comissão de 0 a 100% e prazo em meses.",
   "whatsapp.reseller.statActive": "Revendas ativas",
   "whatsapp.reseller.statLinks": "Clientes vinculados",

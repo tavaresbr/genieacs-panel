@@ -5,6 +5,7 @@ import {
   nextRemindLabel,
   remindErrorKey,
   reminderTemplateFromSelect,
+  reminderTemplatePayload,
   reminderTemplateSelectValue,
   type PortalReseller,
 } from '@/lib/referrals'
@@ -67,5 +68,18 @@ describe('reminder template select', () => {
     expect(reminderTemplateFromSelect('12')).toBe(12)
     expect(reminderTemplateFromSelect('')).toBeNull()
     expect(reminderTemplateFromSelect('abc')).toBeNull()
+  })
+})
+
+describe('reminderTemplatePayload', () => {
+  it('omits the id when untouched (even a stale one)', () => {
+    expect(reminderTemplatePayload({ selected: '9', initial: '9', templatesLoaded: true })).toEqual({})
+  })
+  it('sends the new id or null when changed', () => {
+    expect(reminderTemplatePayload({ selected: '4', initial: '9', templatesLoaded: true })).toEqual({ reminderTemplateId: 4 })
+    expect(reminderTemplatePayload({ selected: '', initial: '9', templatesLoaded: true })).toEqual({ reminderTemplateId: null })
+  })
+  it('omits it when the template list failed to load', () => {
+    expect(reminderTemplatePayload({ selected: '', initial: '9', templatesLoaded: false })).toEqual({})
   })
 })

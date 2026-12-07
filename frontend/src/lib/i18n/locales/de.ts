@@ -7105,6 +7105,8 @@ const de: Dictionary = {
   "whatsapp.reseller.reminderTemplate": "Vorlage für die Erinnerung an säumige Kunden",
   "whatsapp.reseller.reminderTemplateNone": "Keine Vorlage",
   "whatsapp.reseller.reminderTemplateHint": "Ohne Vorlage erscheint die Schaltfläche Kunden erinnern für Wiederverkäufer nicht",
+  "whatsapp.reseller.reminderTemplateInactive": "Template #{id} (inactive)",
+  "whatsapp.reseller.reminderTemplatesFailed": "Could not load the templates; the reminder template will be left unchanged on save.",
   "whatsapp.reseller.invalidValues": "Check the values: bonus in reais, commission from 0 to 100% and window in months.",
   "whatsapp.reseller.statActive": "Active resellers",
   "whatsapp.reseller.statLinks": "Linked customers",

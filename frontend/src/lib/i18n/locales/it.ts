@@ -7107,6 +7107,8 @@ const it: Dictionary = {
   "whatsapp.reseller.reminderTemplate": "Modello di sollecito per i clienti in ritardo",
   "whatsapp.reseller.reminderTemplateNone": "Nessun modello",
   "whatsapp.reseller.reminderTemplateHint": "Senza modello, il pulsante Sollecita cliente non compare per i rivenditori",
+  "whatsapp.reseller.reminderTemplateInactive": "Template #{id} (inactive)",
+  "whatsapp.reseller.reminderTemplatesFailed": "Could not load the templates; the reminder template will be left unchanged on save.",
   "whatsapp.reseller.invalidValues": "Check the values: bonus in reais, commission from 0 to 100% and window in months.",
   "whatsapp.reseller.statActive": "Active resellers",
   "whatsapp.reseller.statLinks": "Linked customers",

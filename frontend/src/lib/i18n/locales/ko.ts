@@ -7108,6 +7108,8 @@ const ko: Dictionary = {
   "whatsapp.reseller.reminderTemplate": "Reminder template for late clients",
   "whatsapp.reseller.reminderTemplateNone": "No template",
   "whatsapp.reseller.reminderTemplateHint": "Without a template, the Remind client button does not appear for resellers",
+  "whatsapp.reseller.reminderTemplateInactive": "Template #{id} (inactive)",
+  "whatsapp.reseller.reminderTemplatesFailed": "Could not load the templates; the reminder template will be left unchanged on save.",
   "whatsapp.reseller.invalidValues": "Check the values: bonus in reais, commission from 0 to 100% and window in months.",
   "whatsapp.reseller.statActive": "Active resellers",
   "whatsapp.reseller.statLinks": "Linked customers",

@@ -248,3 +248,17 @@ export function reminderTemplateFromSelect(value: string | null | undefined): nu
   const n = Number(value)
   return Number.isInteger(n) && n > 0 ? n : null
 }
+
+/**
+ * O que o salvar manda de `reminderTemplateId`: nada quando a lista de modelos
+ * não carregou ou o operador não mexeu no seletor (um id antigo, hoje inativo,
+ * não pode travar o resto do salvar); o id novo, ou `null` para limpar, quando mexeu.
+ */
+export function reminderTemplatePayload(input: {
+  selected: string
+  initial: string
+  templatesLoaded: boolean
+}): { reminderTemplateId?: number | null } {
+  if (!input.templatesLoaded || input.selected === input.initial) return {}
+  return { reminderTemplateId: reminderTemplateFromSelect(input.selected) }
+}
