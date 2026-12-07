@@ -592,6 +592,23 @@ class CustomerDataExportService {
       }).orderBy('id')
       : []);
 
+    // As revendas: o contrato como revendedor, como cliente vinculado a uma
+    // revenda, e o livro do que a revenda ganhou.
+    const revendas = contratos.length
+      ? await tdb('reseller_accounts').whereIn('contract', contratos).orderBy('id')
+      : [];
+    guardar('reseller_accounts', revendas);
+    const elosRevenda = contratos.length
+      ? await tdb('reseller_links').where((q) => {
+        q.whereIn('client_contract', contratos);
+        if (revendas.length) q.orWhereIn('reseller_id', revendas.map((r) => r.id));
+      }).orderBy('id')
+      : [];
+    guardar('reseller_links', elosRevenda);
+    guardar('reseller_ledger', elosRevenda.length
+      ? await tdb('reseller_ledger').whereIn('link_id', elosRevenda.map((v) => v.id)).orderBy('id')
+      : []);
+
     guardar('mapping_nodes', nos);
     guardar('mapping_edges', noIds.length
       ? await tdb('mapping_edges').where((q) => {

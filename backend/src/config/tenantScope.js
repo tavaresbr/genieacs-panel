@@ -80,6 +80,10 @@ export const SCOPED_TABLES = new Set([
   // As indicações dos clientes: nome e telefone de quem foi indicado, e o
   // contrato de quem indicou. Dado de pessoa, de um provedor só.
   'customer_referrals',
+  // As revendas: o contrato revendedor, quem ele trouxe e o livro do que ganhou.
+  'reseller_accounts',
+  'reseller_links',
+  'reseller_ledger',
   'sgp_billing_status',
   // The ERP event log, and the heaviest concentration of personal data here:
   // contract, document, PPPoE login, device id and a redacted payload, per

@@ -1,0 +1,74 @@
+import { tdb, tinsertReturningId, isUniqueViolation } from '../config/database.js';
+
+export const RESELLER_STATUSES = Object.freeze(['active', 'suspended', 'ended']);
+export const LEDGER_KINDS = Object.freeze(['bonus', 'commission', 'clawback']);
+export const LEDGER_STATUSES = Object.freeze(['accrued', 'held', 'reversed', 'paid']);
+
+/**
+ * As revendas: o contrato que indica, os clientes vinculados a ele e o livro de
+ * bônus e comissões. Tudo passa por `tdb`, então cada provedor só vê as suas.
+ */
+class Reseller {
+  static async getById(id) {
+    return (await tdb('reseller_accounts').where({ id }).first()) || null;
+  }
+
+  static async getByContract(contract) {
+    return (await tdb('reseller_accounts').where({ contract: String(contract) }).first()) || null;
+  }
+
+  static async create(row) {
+    const now = new Date();
+    const id = await tinsertReturningId('reseller_accounts', {
+      ...row, contract: String(row.contract), created_at: now, updated_at: now
+    });
+    return this.getById(id);
+  }
+
+  static async update(id, patch) {
+    await tdb('reseller_accounts').where({ id }).update({ ...patch, updated_at: new Date() });
+    return this.getById(id);
+  }
+
+  static async list() {
+    return tdb('reseller_accounts').orderBy('id', 'asc');
+  }
+
+  static async linkByClient(contract) {
+    return (await tdb('reseller_links').where({ client_contract: String(contract) }).first()) || null;
+  }
+
+  static async linksOf(resellerId) {
+    return tdb('reseller_links').where({ reseller_id: resellerId }).orderBy('id', 'asc');
+  }
+
+  /** Lança a violação do único se o cliente já tem vínculo. */
+  static async createLink(row) {
+    const id = await tinsertReturningId('reseller_links', { ...row, client_contract: String(row.client_contract) });
+    return (await tdb('reseller_links').where({ id }).first()) || null;
+  }
+
+  static async ledgerOf(resellerId, { status = null } = {}) {
+    const query = tdb('reseller_ledger').where({ reseller_id: resellerId }).orderBy('id', 'asc');
+    if (status) query.where({ status });
+    return query;
+  }
+
+  /** `null` quando a chave `(link, kind, invoice_key)` já está no livro. */
+  static async insertLedger(row) {
+    try {
+      const id = await tinsertReturningId('reseller_ledger', { created_at: new Date(), ...row });
+      return (await tdb('reseller_ledger').where({ id }).first()) || null;
+    } catch (error) {
+      if (isUniqueViolation(error)) return null;
+      throw error;
+    }
+  }
+
+  static async updateLedger(id, patch) {
+    await tdb('reseller_ledger').where({ id }).update(patch);
+    return (await tdb('reseller_ledger').where({ id }).first()) || null;
+  }
+}
+
+export default Reseller;

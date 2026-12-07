@@ -2346,6 +2346,87 @@ const CUSTOMER_REFERRAL_TABLES = [
   ['customer_referrals', customerReferralsTable]
 ];
 
+/**
+ * A confirmação da indicação (0161): quando o indicado vira cliente (`contract`),
+ * quem confirmou e quando, e a recompensa (`reward_status`: none|due|granted).
+ * `reseller_id` marca a indicação feita por uma revenda.
+ */
+const CUSTOMER_REFERRAL_CONFIRM_COLUMNS = [
+  ['contract', (t) => t.string('contract', 64).nullable()],
+  ['confirmed_at', (t) => t.timestamp('confirmed_at').nullable()],
+  ['confirmed_by', (t) => t.string('confirmed_by', 120).nullable()],
+  ['reward_status', (t) => t.string('reward_status', 16).notNullable().defaultTo('none')],
+  ['granted_at', (t) => t.timestamp('granted_at').nullable()],
+  ['reseller_id', (t) => t.integer('reseller_id').unsigned().nullable()]
+];
+
+/**
+ * As revendas (0161): um contrato que indica clientes e ganha bônus e comissão.
+ * `commission_bp` em pontos-base; `window_months` é por quanto tempo a comissão
+ * corre depois do vínculo.
+ */
+const resellerAccountsTable = (db) => (t) => {
+  t.increments('id').primary();
+  t.integer('tenant_id').unsigned().notNullable()
+    .references('id').inTable('tenants').onDelete('CASCADE');
+  t.string('contract', 64).notNullable();
+  t.string('status', 16).notNullable().defaultTo('active');
+  t.integer('bonus_cents').notNullable().defaultTo(0);
+  t.integer('commission_bp').notNullable().defaultTo(0);
+  t.integer('window_months').notNullable().defaultTo(12);
+  t.timestamp('created_at').notNullable().defaultTo(db.fn.now());
+  t.timestamp('updated_at').notNullable().defaultTo(db.fn.now());
+  t.unique(['tenant_id', 'contract'], { indexName: 'reseller_accounts_contract_uq' });
+};
+
+/** O vínculo de um cliente a uma revenda; um cliente tem no máximo uma. */
+const resellerLinksTable = (db) => (t) => {
+  t.increments('id').primary();
+  t.integer('tenant_id').unsigned().notNullable()
+    .references('id').inTable('tenants').onDelete('CASCADE');
+  t.integer('reseller_id').unsigned().notNullable()
+    .references('id').inTable('reseller_accounts').onDelete('CASCADE');
+  t.string('client_contract', 64).notNullable();
+  t.integer('referral_id').unsigned().nullable();
+  t.timestamp('started_at').notNullable().defaultTo(db.fn.now());
+  t.timestamp('ends_at').nullable();
+  t.integer('commission_bp').notNullable().defaultTo(0);
+  t.integer('bonus_cents').notNullable().defaultTo(0);
+  t.integer('window_months').notNullable().defaultTo(12);
+  t.unique(['tenant_id', 'client_contract'], { indexName: 'reseller_links_client_uq' });
+  t.index(['tenant_id', 'reseller_id'], 'reseller_links_reseller_idx');
+};
+
+/**
+ * O livro da revenda: bônus, comissão por fatura paga e estorno. O bônus usa
+ * `invoice_key = 'bonus'` (NULL é distinto em índice único e deixaria pagar
+ * duas vezes). `amount_cents` é negativo em `clawback`.
+ */
+const resellerLedgerTable = (db) => (t) => {
+  t.increments('id').primary();
+  t.integer('tenant_id').unsigned().notNullable()
+    .references('id').inTable('tenants').onDelete('CASCADE');
+  t.integer('reseller_id').unsigned().notNullable()
+    .references('id').inTable('reseller_accounts').onDelete('CASCADE');
+  t.integer('link_id').unsigned().notNullable()
+    .references('id').inTable('reseller_links').onDelete('CASCADE');
+  t.string('kind', 16).notNullable();
+  t.string('invoice_key', 64).notNullable();
+  t.integer('amount_cents').notNullable();
+  t.string('status', 16).notNullable().defaultTo('accrued');
+  t.timestamp('paid_at').nullable();
+  t.string('paid_by', 120).nullable();
+  t.timestamp('created_at').notNullable().defaultTo(db.fn.now());
+  t.unique(['tenant_id', 'link_id', 'kind', 'invoice_key'], { indexName: 'reseller_ledger_key_uq' });
+  t.index(['tenant_id', 'reseller_id', 'status'], 'reseller_ledger_reseller_idx');
+};
+
+const RESELLER_TABLES = [
+  ['reseller_accounts', resellerAccountsTable],
+  ['reseller_links', resellerLinksTable],
+  ['reseller_ledger', resellerLedgerTable]
+];
+
 const DUNNING_PAUSE_TABLES = [
   ['wa_dunning_pauses', waDunningPausesTable]
 ];
@@ -4470,7 +4551,8 @@ export const SCHEMA_TABLES = [
   ...MESSENGER_LINK_TOKEN_TABLES,
   ...TELEGRAM_CHAT_TABLES,
   ...TELEGRAM_NOTICE_TABLES,
-  ...WA_META_EVENT_TABLES
+  ...WA_META_EVENT_TABLES,
+  ...RESELLER_TABLES
 ].map(([name]) => name);
 
 /**
@@ -8832,6 +8914,26 @@ export const migrations = [
       if (faltaConversa.length) await db.schema.alterTable('wa_conversations', (t) => { for (const add of faltaConversa) add(t); });
       const faltaMensagem = await missingColumns(db, 'wa_messages', WA_MESSAGE_SENDER_COLUMNS);
       if (faltaMensagem.length) await db.schema.alterTable('wa_messages', (t) => { for (const add of faltaMensagem) add(t); });
+    }
+  },
+  {
+    /** Confirmação das indicações e revendas — ver `RESELLER_TABLES`. */
+    id: '0161_resellers',
+    async isApplied(db) {
+      if (!(await db.schema.hasTable('tenants')) || !(await db.schema.hasTable('customer_referrals'))) return true;
+      for (const [name] of RESELLER_TABLES) {
+        if (!(await db.schema.hasTable(name))) return false;
+      }
+      return (await missingColumns(db, 'customer_referrals', CUSTOMER_REFERRAL_CONFIRM_COLUMNS)).length === 0;
+    },
+    async up(db) {
+      if (!(await db.schema.hasTable('tenants')) || !(await db.schema.hasTable('customer_referrals'))) return;
+      const falta = await missingColumns(db, 'customer_referrals', CUSTOMER_REFERRAL_CONFIRM_COLUMNS);
+      if (falta.length) await db.schema.alterTable('customer_referrals', (t) => { for (const add of falta) add(t); });
+      for (const [name, builder] of RESELLER_TABLES) {
+        // eslint-disable-next-line no-await-in-loop
+        await createTableIfMissing(db, name, builder(db));
+      }
     }
   }
 ];

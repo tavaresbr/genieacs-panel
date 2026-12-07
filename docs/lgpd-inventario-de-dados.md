@@ -160,7 +160,7 @@ diz isso; escolher um número para elas é decisão de negócio que ainda não f
 
 Onde a coluna "Quem muda" diz que o teto do plano pode encurtar, a janela que **vale** é o menor dos dois, e "para sempre" vira o próprio teto (`SubscriptionService.effectiveRetention`). É a única janela que o provedor não escolheu: a tela mostra o número dele, não o que vale.
 
-### 4.2 O que nenhuma rotina apaga por idade — 31 tabelas com dado de assinante
+### 4.2 O que nenhuma rotina apaga por idade — 34 tabelas com dado de assinante
 
 "Sem prazo" não é "nunca sai": várias têm saída pelo ciclo de vida, e todas as do assinante saem pela exclusão do art. 18. O que não existe é uma rotina que as apague porque ficaram velhas.
 
@@ -190,6 +190,9 @@ Onde a coluna "Quem muda" diz que o teto do plano pode encurtar, a janela que **
 | `wa_dunning_sends` | as cobranças já enviadas ao assinante, que também evitam reenvio; saem só pela exclusão do art. 18 |
 | `wa_dunning_pauses` | as pausas de cobrança pedidas para um contrato; saem quando a pausa é desfeita ou pela exclusão do art. 18 |
 | `customer_referrals` | nome e telefone de quem foi indicado (que ainda não é cliente) e o nome de quem indicou; sai só pela exclusão do art. 18 |
+| `reseller_accounts` | o contrato de quem revende e as condições dele; sai só pela exclusão do art. 18 |
+| `reseller_links` | o contrato de cada cliente trazido por uma revenda; sai só pela exclusão do art. 18 |
+| `reseller_ledger` | o livro de bônus e comissões da revenda, que é registro financeiro; sai só pela exclusão do art. 18 |
 | `sgp_billing_status` | a data da fatura em aberto mais antiga de cada contrato, sobrescrita a cada consulta ao SGP; sai só pela exclusão do art. 18 |
 | `outage_incident_devices` | que aparelhos foram atingidos por uma queda; nenhuma rotina o apaga |
 | `maintenance_window_devices` | que aparelhos foram avisados de uma manutenção; nenhuma rotina o apaga |
