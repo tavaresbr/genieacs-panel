@@ -7,6 +7,42 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.84.0] - 2026-12-07
+
+### New
+
+- Esquema das indicações com confirmação e das revendas (`883efbbd`)
+- Regras puras de comissão e janela (`d21135d8`)
+- Confirmar indicado e conceder mensalidade grátis (`bc9f6ebe`)
+- Comissão por fatura paga (evento e conferência diária) (`d89b772f`)
+- Gestão de revendas e acerto de comissões (`571a8c7e`)
+- API do painel da revenda no portal (`9ff7dbfa`)
+- Telas do operador (confirmar, conceder, revendas) (`166bec7b`)
+- Aba Minha revenda no portal e documentação (`fc77b5d9`)
+
+### Fixed
+
+- Dossiê sem contratos dos clientes da revenda e retenção das tabelas de revenda (`9c758c60`)
+- Um contrato confirma uma indicação só (índice único) (`0608f7af`)
+- Comissão paga de novo após estorno, clawback retido e aviso de lista cortada (`aaeded52`)
+- Leitura do valor no SGP com concorrência, prazo e prioridade aos atrasados (`6b2ef660`)
+- Revenda por qualquer contrato, tiles sem filtro, validacoes (`76219d43`)
+- Rótulo de prazo sem número fixo e ordem da aba de revenda (`c0e3d333`)
+- Acerto da revenda confere o valor mostrado e edicao das taxas de uma revenda (`3fb73e8c`)
+- Mesma pessoa, revenda suspensa e status won/rewarded fora do PATCH (`62dbff81`)
+- Dia de Brasilia nas regras da revenda e padrao de fatura sem multa/juros (`70ef6edb`)
+- Exclusao do cliente tambem apaga a indicacao pelo contrato confirmado (`e552096f`)
+- Livro da revenda nao some em cascata e varredura de tenant cobre vinculo e livro (`6fd668d3`)
+- Higieniza valores nos logs (CodeQL log injection) (`1d2b44f2`)
+- Mais logs higienizados (CodeQL) (`41f2eda7`)
+
+### Maintenance
+
+- Id do insert portável entre bancos (`632015e2`)
+- Data de fim dentro do limite do TIMESTAMP do MySQL (`e6210618`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/f41778526a93...f2efdf0de812)
+
 ## [1.83.0] - 2026-12-07
 
 ### New
