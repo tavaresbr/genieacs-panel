@@ -32,6 +32,7 @@ const reseller = (cookie) => call(`${portalUrl}/api/customer/reseller`, { header
 
 let invoiceCalls = [];
 const listReal = SgpService.listInvoices;
+let stub = async () => ({ invoices: [] });
 
 before(async () => {
   ({ portalUrl } = await startTestServers());
@@ -90,7 +91,8 @@ before(async () => {
     { tenant_id: tenantId, contract: 'C-OK', oldest_due_date: ymd(10), checked_at: new Date() },
     { tenant_id: tenantId, contract: 'C-OTHER', oldest_due_date: ymd(-9), checked_at: new Date() }
   ]);
-  SgpService.listInvoices = async (args) => {
+  SgpService.listInvoices = (args) => stub(args);
+  stub = async (args) => {
     invoiceCalls.push(args);
     if (args.contract === 'C-OK') throw new Error('SGP fora do ar');
     return { invoices: [{ amount: 89.9, dueDate: ymd(-5), paid: false }] };
@@ -139,7 +141,7 @@ describe('GET /api/customer/reseller', () => {
     assert.ok(late.monthsLeft >= 6 && late.monthsLeft <= 7, String(late.monthsLeft));
     // O SGP só é lido para quem tem fatura em aberto, e pelo contrato do vínculo.
     assert.deepEqual(invoiceCalls.map((c) => c.contract).sort(), ['C-LATE', 'C-OK']);
-    assert.ok(invoiceCalls.every((c) => c.onlyOpen === true && c.limit === 1));
+    assert.ok(invoiceCalls.every((c) => c.onlyOpen === true && c.limit === 6));
 
     const raw = JSON.stringify(res.body);
     for (const secret of ['5511999887766', '12345678909', 'ana-secreta', 'Rua Secreta', 'C-LATE', 'C-OK', 'C-OTHER', 'R-1', 'R-OTHER',
@@ -147,5 +149,73 @@ describe('GET /api/customer/reseller', () => {
       assert.ok(!raw.includes(secret), `vazou ${secret}`);
     }
     assert.deepEqual(Object.keys(late).sort(), ['daysLate', 'displayName', 'dueDate', 'monthsLeft', 'openAmount', 'state']);
+  });
+});
+
+async function novaRevenda(label, n, links) {
+  const db = getDb();
+  const cookie = await entrar(db, `CSG-RS${label}AAA1-${String(n).repeat(6)}`, `dev-${label}`, `RV-${label}`, 10 + n);
+  const r = await db('reseller_accounts').insert({
+    tenant_id: tenantId, contract: `RV-${label}`, status: 'active', created_at: new Date(), updated_at: new Date()
+  }).returning('id');
+  const rid = typeof r[0] === 'object' ? r[0].id : r[0];
+  for (const l of links) {
+    await db('sgp_contacts').insert({ tenant_id: tenantId, contract: l.c, client_name: `Cli ${l.c}`, state: 'active' });
+    await db('reseller_links').insert({
+      tenant_id: tenantId, reseller_id: rid, client_contract: l.c, started_at: new Date(Date.now() - l.age * DAY),
+      ends_at: new Date(Date.now() + 200 * DAY), commission_bp: 0, bonus_cents: 0, window_months: 12
+    });
+    await db('sgp_billing_status').insert({ tenant_id: tenantId, contract: l.c, oldest_due_date: ymd(l.due), checked_at: new Date() });
+  }
+  return cookie;
+}
+
+describe('leitura do valor no SGP', () => {
+  it('só vale a fatura em aberto do vencimento mostrado; sem par, null', async () => {
+    const cookie = await novaRevenda('M', 5, [{ c: 'M-1', age: 5, due: -3 }, { c: 'M-2', age: 4, due: -4 }]);
+    stub = async ({ contract }) => (contract === 'M-1'
+      ? { invoices: [
+        { amount: 1, dueDate: ymd(-30), paid: true },
+        { amount: 10, dueDate: ymd(-3), paid: false },
+        { amount: 99, dueDate: ymd(20), paid: false }] }
+      : { invoices: [{ amount: 7, dueDate: ymd(20), paid: false }] });
+    const d = (await reseller(cookie)).body.data;
+    // started_at desc: M-2 (mais novo) vem antes de M-1.
+    assert.equal(d.links[1].openAmount, 10);
+    assert.equal(d.links[0].openAmount, null);
+  });
+
+  it('o teto de 20 leituras vai primeiro aos atrasados', async () => {
+    const links = [];
+    for (let i = 0; i < 5; i += 1) links.push({ c: `L-${i}`, age: 100 + i, due: -2 - i });
+    for (let i = 0; i < 17; i += 1) links.push({ c: `K-${i}`, age: 10 + i, due: 10 + i });
+    const cookie = await novaRevenda('N', 6, links);
+    const calls = [];
+    stub = async ({ contract }) => {
+      calls.push(contract);
+      const due = links.find((l) => l.c === contract).due;
+      return { invoices: [{ amount: 50, dueDate: ymd(due), paid: false }] };
+    };
+    const d = (await reseller(cookie)).body.data;
+    assert.ok(calls.length <= 20, String(calls.length));
+    const late = d.links.filter((l) => l.state === 'late');
+    assert.equal(late.length, 5);
+    assert.ok(late.every((l) => l.openAmount === 50));
+    assert.equal(d.links.length, 22);
+  });
+
+  it('SGP que não responde: a resposta sai no prazo com openAmount null', async () => {
+    process.env.RESELLER_SGP_BUDGET_MS = '300';
+    try {
+      const cookie = await novaRevenda('P', 7, [{ c: 'P-1', age: 3, due: -3 }, { c: 'P-2', age: 2, due: -2 }]);
+      stub = () => new Promise(() => {});
+      const t0 = Date.now();
+      const res = await reseller(cookie);
+      assert.ok(Date.now() - t0 < 3000);
+      assert.equal(res.status, 200);
+      assert.ok(res.body.data.links.every((l) => l.openAmount === null && l.state === 'late'));
+    } finally {
+      delete process.env.RESELLER_SGP_BUDGET_MS;
+    }
   });
 });
