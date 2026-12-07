@@ -7123,7 +7123,7 @@ const zhTW: Dictionary = {
   "portal.reseller.dueOn": "due {date}",
   "portal.reseller.monthsLeftOne": "1 month left",
   "portal.reseller.monthsLeftMany": "{count} months left",
-  "portal.reseller.monthsDone": "24 months completed",
+  "portal.reseller.monthsDone": "Completed",
   "portal.reseller.empty": "No customers linked to you yet.",
   "portal.reseller.privacy": "You only see name, payment status and term. Address and phone stay with the provider.",
 }

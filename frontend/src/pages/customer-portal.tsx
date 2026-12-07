@@ -1062,8 +1062,6 @@ export default function CustomerPortal() {
           </>
         ) : null}
 
-          {reseller?.isReseller && <ResellerPortalTab data={reseller} className={show('reseller')} />}
-
           {billing && (
             <section className={`modern-card mt-5 p-5 sm:p-6 ${show('billing')}`} aria-label={t('portal.billing.title', { plan: billing.contract.plan || t('portal.billing.yourPlan') })}>
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -1217,6 +1215,8 @@ export default function CustomerPortal() {
               </p>
             </section>
           )}
+
+          {reseller?.isReseller && <ResellerPortalTab data={reseller} className={show('reseller')} />}
 
           {!billing && billingError && (
             <section className={`modern-card mt-5 border-destructive/40 p-4 ${show('home')}`} role="alert">

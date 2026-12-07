@@ -7122,7 +7122,7 @@ const ptBR: Dictionary = {
   "portal.reseller.dueOn": "vence {date}",
   "portal.reseller.monthsLeftOne": "resta 1 mês",
   "portal.reseller.monthsLeftMany": "restam {count} meses",
-  "portal.reseller.monthsDone": "24 meses cumpridos",
+  "portal.reseller.monthsDone": "Vínculo concluído",
   "portal.reseller.empty": "Nenhum cliente vinculado a você ainda.",
   "portal.reseller.privacy": "Você vê só nome, situação do pagamento e prazo. Endereço e telefone ficam com o provedor.",
 }
