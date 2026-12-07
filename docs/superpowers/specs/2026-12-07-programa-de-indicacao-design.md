@@ -1,6 +1,6 @@
 # Programa de indicação: cliente que indica e revenda
 
-Data: 2026-12-07. Status: rascunho para aprovação.
+Data: 2026-12-07. Status: aguardando aprovação.
 
 ## Intenção
 
@@ -104,22 +104,50 @@ próprio como o dos afiliados. Aproveita o login existente.
     vira um abatimento negativo no próximo acerto (mesmo critério dos afiliados:
     nunca se mexe num valor que já saiu).
 - **Painel da revenda** (no portal do cliente, aba visível só para revenda):
-  lista de indicados vinculados com nome, situação (em dia / atrasado / sem
+  lista de indicados vinculados com nome (primeiro nome e inicial), situação (em dia / atrasado / sem
   fatura), dias de atraso, valor e vencimento da fatura em aberto, meses restantes
-  do vínculo; totais de comissão a receber e paga; **botão de contato** abrindo
-  conversa no WhatsApp do cliente atrasado (ver pendência abaixo).
+  do vínculo; totais de comissão a receber e paga. O botão de contato fica para a fase 2.
 - **Operador**: aba "Revendas" com lista, ajuste de bônus/percentual, suspender,
   e fila de bônus/comissões a pagar com **Marcar como pago**.
 
-### Regras de borda (minhas escolhas, a confirmar na leitura)
+### Decisões do dono do projeto
+
+- **Faturas que geram os 5%:** só a mensalidade, sobre o valor dela **sem multa e
+  juros**. Instalação, multa e juros não contam.
+- **Início dos 24 meses:** na data em que o operador **confirma** o indicado.
+  Pagamento anterior a essa data não conta.
+- A comissão só nasce de fatura **paga**; estorno desfaz.
+
+### Minhas escolhas (marcadas para conferência)
+
+- **Pagamento e estorno:** o evento `payment_confirmed` só dispara a leitura; o
+  painel busca a fatura no SGP (valor, data de pagamento, id). O estorno só é
+  percebido pela conferência diária, quando a fatura volta de paga para não paga.
+- **Vínculo com o contrato:** ao confirmar, o operador escolhe o contrato numa
+  lista dos clientes já sincronizados do SGP. "Já era cliente antes" = o contrato
+  existia no painel antes da data da indicação.
+- **As duas modalidades:** cliente trazido por revenda **não** gera mensalidade
+  grátis. Um cliente tem um só vínculo (vale o primeiro). Revenda que também é
+  cliente mantém o próprio link de cliente, separado.
+- **Percentual:** fixado no vínculo na data em que ele nasce; mudar o percentual da
+  revenda vale só para vínculos novos. "Tornar revenda" é reversível; o histórico
+  fica só para leitura. Vínculo com 24 meses cumpridos aparece como encerrado.
+- **Contato com o cliente atrasado: segunda fase.** A fase 1 só mostra a situação
+  de pagamento. O contato (mensagem modelo do provedor no WhatsApp, sem expor o
+  telefone) fica para depois.
+- **Privacidade:** a revenda vê primeiro nome e inicial do sobrenome, nunca
+  telefone nem endereço.
+- **Conferência diária:** por provedor, com limite de consultas ao SGP; detalhes
+  para quem construir.
+
+### Regras de borda
 
 - Revenda **suspensa**: comissões ficam retidas (`held`) e voltam quando reativada,
   dentro da janela (mesmo critério dos afiliados).
-- O vínculo **não vale** para o próprio revendedor (autoindicação), nem para um
-  contrato que já era cliente antes da indicação.
+- O vínculo não vale para o próprio revendedor (autoindicação), nem para contrato
+  que já era cliente antes da indicação.
 - Cliente que cancela: vínculo continua até 24 meses, mas sem fatura paga não há
   comissão.
-- Alterar o percentual da revenda vale só para pagamentos futuros.
 - Valores em centavos, arredondando para baixo.
 
 ## O que fica para quem for construir
@@ -128,11 +156,8 @@ Nomes de tabelas e arquivos, migrações, telas, textos (i18n) e testes seguindo
 padrão do repositório (`tdb`, migrations em `config/migrations.js`, controladores
 e rotas existentes).
 
-## Pontos abertos
+## Fases
 
-1. O botão de contato da revenda: abrir `wa.me` do telefone do cliente (revenda
-   vê o telefone) ou o provedor envia a mensagem pela conta de WhatsApp dele em
-   nome da revenda (revenda não vê o telefone)? Meu padrão: **o provedor envia
-   uma mensagem modelo pelo painel**, para não expor telefone.
-2. Autorização da revenda no portal: padrão proposto é reaproveitar a sessão do
-   portal do cliente e checar a marca de revenda a cada requisição.
+1. Modalidade 1 (Confirmar, mensalidade a conceder) e modalidade 2 sem o botão de
+   contato: revenda, vínculo, comissão, bônus, painel, acerto manual.
+2. Contato com o cliente atrasado pelo WhatsApp do provedor.
