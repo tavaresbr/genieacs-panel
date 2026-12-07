@@ -121,3 +121,36 @@ export function windowMonthsFromInput(digitado: string): number | null {
   const meses = Number(texto)
   return meses >= 1 && meses <= 60 ? meses : null
 }
+
+/** A situação de um cliente da revenda, como o portal mostra (`GET /api/customer/reseller`). */
+export type ResellerLinkState = 'ok' | 'late' | 'none' | 'ended'
+
+export type PortalResellerLink = {
+  displayName: string
+  state: ResellerLinkState
+  daysLate: number | null
+  /** Em REAIS (decimal) ou nulo — ao contrário dos totais, que vêm em centavos. */
+  openAmount: number | null
+  dueDate: string | null
+  monthsLeft: number | null
+}
+
+export type PortalReseller = {
+  isReseller: boolean
+  summary: { linkCount: number; lateCount: number; dueCents: number; paidCents: number }
+  links: PortalResellerLink[]
+}
+
+/** A chave do selo de situação. "Sem informação" (`none`) não é "em dia". */
+export function resellerStateLabelKey(state: string): TranslationKey {
+  if (state === 'late') return 'portal.reseller.state.late'
+  if (state === 'ended') return 'portal.reseller.state.ended'
+  if (state === 'ok') return 'portal.reseller.state.ok'
+  return 'portal.reseller.state.none'
+}
+
+/** A chave de "restam N meses": singular, plural, ou "cumpridos" quando acabou. */
+export function monthsLeftLabel(n: number): TranslationKey {
+  if (!Number.isFinite(n) || n <= 0) return 'portal.reseller.monthsDone'
+  return n === 1 ? 'portal.reseller.monthsLeftOne' : 'portal.reseller.monthsLeftMany'
+}

@@ -147,6 +147,22 @@ Proteções do login e das ações sensíveis:
 - **2FA opcional** (Configurações › Portal): código de 6 dígitos por WhatsApp nas ações sensíveis; quem não pode receber segue sem ele e a dispensa fica na Auditoria.
 - **Sair** encerra a sessão no servidor (cookie copiado deixa de valer). O assinante **troca a própria senha** no portal; o aviso por WhatsApp na troca de Wi-Fi é opcional (Configurações › Portal).
 
+### Programa de indicação e revendas
+
+**Operador (WhatsApp › Indicações, `/whatsapp`, rotas `/api/whatsapp/referrals*` e `/api/whatsapp/resellers*`)** — duas abas:
+
+- **Clientes que indicam**: cada indicação nasce pendente; o operador a **confirma** (liga o indicado a um contrato do SGP, `POST /referrals/:id/confirm`) e, quando a regra é cumprida, a recompensa fica **Concedida** (`POST /referrals/:id/grant`). Autoindicação e quem já era cliente não valem.
+- **Revendas**: a lista de revendas, os padrões (`PUT /resellers/defaults`), suspender/reativar (`PATCH /resellers/:id`), encerrar (`DELETE /resellers/:id`, reversível) e **Marcar como pago** (`POST /resellers/:id/pay`).
+- Em **Contatos**, o perfil tem **Tornar revenda** (`POST /resellers`), que libera a aba no portal daquele cliente.
+
+Regras: a revenda ganha um **bônus** na primeira fatura paga de cada cliente ligado (padrão R$ 50) e **5% de comissão** só sobre **mensalidade paga**, por **24 meses a partir da confirmação** do vínculo; multa e juros não entram, e fatura estornada desfaz o valor. **O pagamento à revenda é feito pelo operador, fora do painel**, e registrado em "Marcar como pago". Uma conferência diária das faturas no SGP apura o que foi pago.
+
+O que identifica uma mensalidade é a descrição da fatura, que varia por instalação do SGP: o ajuste **`resellerInvoicePattern`** (Setting, padrão `mensalidade`) guarda a expressão usada para reconhecê-la.
+
+**Portal (aba "Minha revenda")** — só existe para quem é revenda (`isReseller`). Lê `GET /api/customer/reseller`: quatro totais (clientes vinculados, em atraso, comissão a receber, já recebido) e uma lista com nome, situação do pagamento (em dia, atrasada N dias, sem informação, vínculo encerrado) e prazo. A revenda **não vê endereço nem telefone** dos clientes. Totais em centavos; `openAmount` de cada cliente em reais.
+
+**Limites conhecidos.** O SGP devolve no máximo 24 faturas por contrato; se ele as listar da mais antiga para a mais nova, uma fatura atrasada pode passar despercebida (a conferência diária registra um aviso no log quando a resposta vem cheia). A comissão retida de uma revenda suspensa, cuja janela de 24 meses já fechou, continua retida até o operador decidir.
+
 ---
 
 ## 5. Quem enxerga o quê, por papel

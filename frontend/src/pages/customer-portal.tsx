@@ -6,6 +6,8 @@ import { QrCode } from '@/components/qr-code'
 import { useWifiStatusFilter, WifiStatusFilterControl } from '@/components/wifi-status-filter'
 import { filterWifiByStatus } from '@/lib/wifi-filter'
 import { looksLikeBrCode } from '@/lib/qr/encode'
+import { ResellerPortalTab } from '@/components/reseller-portal-tab'
+import type { PortalReseller } from '@/lib/referrals'
 import { PortalTabBar } from '@/components/portal-tab-bar'
 import { portalTabs, resolvePortalTab, type PortalTab } from '@/lib/portal-tabs'
 import { PortalVerdictCard } from '@/components/portal-verdict'
@@ -173,6 +175,7 @@ export default function CustomerPortal() {
   const [pwSaving, setPwSaving] = useState(false)
   const [pwFeedback, setPwFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null)
   const [billing, setBilling] = useState<PortalBilling | null>(null)
+  const [reseller, setReseller] = useState<PortalReseller | null>(null)
   const [providerContact, setProviderContact] = useState<ProviderContact | null>(null)
   const [messengerBusy, setMessengerBusy] = useState(false)
   const [messengerFailed, setMessengerFailed] = useState(false)
@@ -257,6 +260,16 @@ export default function CustomerPortal() {
     }
   }, [])
 
+  // Só quem é revenda tem a aba; qualquer falha aqui deixa o portal como era.
+  const loadReseller = useCallback(async () => {
+    try {
+      const result = await portalRequest<PortalReseller>('/reseller')
+      setReseller(result.success && result.data?.isReseller ? result.data : null)
+    } catch {
+      setReseller(null)
+    }
+  }, [])
+
   const loadBilling = useCallback(async () => {
     setBillingLoading(true)
     try {
@@ -324,6 +337,7 @@ export default function CustomerPortal() {
           setActiveDateFormat(result.data?.dateFormat)
           void loadOverview()
           void loadBilling()
+          void loadReseller()
           void loadProvider()
         }
       })
@@ -331,7 +345,7 @@ export default function CustomerPortal() {
         if (!cancelled) setCheckingSession(false)
       })
     return () => { cancelled = true }
-  }, [loadOverview, loadBilling, loadProvider])
+  }, [loadOverview, loadBilling, loadReseller, loadProvider])
 
   // A visão geral consulta o ACS do equipamento do cliente: o portal esquecido
   // numa aba de fundo não deve repetir isso a cada minuto. Ao voltar à aba,
@@ -374,6 +388,7 @@ export default function CustomerPortal() {
         .then((session) => { if (session.success) setActiveDateFormat(session.data?.dateFormat) })
       await loadOverview()
       void loadBilling()
+      void loadReseller()
       void loadProvider()
     } catch {
       setError(t('portal.error.retry'))
@@ -458,6 +473,7 @@ export default function CustomerPortal() {
     await portalRequest('/logout', { method: 'POST' })
     setAuthenticated(false)
     setOverview(null)
+    setReseller(null)
     setCustomerId('')
     setPassword('')
     setShowLoginPassword(false)
@@ -588,7 +604,7 @@ export default function CustomerPortal() {
     (network) => network.enabled
   )
 
-  const tabs = portalTabs({ billing: Boolean(billing), contact: hasContact(providerContact), devices: Boolean(overview?.clients) })
+  const tabs = portalTabs({ billing: Boolean(billing), contact: hasContact(providerContact), devices: Boolean(overview?.clients), isReseller: Boolean(reseller?.isReseller) })
   const tab = resolvePortalTab(wantedTab, tabs)
   // No celular cada aba é uma tela; de `sm` para cima a página mostra tudo.
   const show = (name: PortalTab) => (tab === name ? '' : 'hidden sm:block')
@@ -1045,6 +1061,8 @@ export default function CustomerPortal() {
             </p>
           </>
         ) : null}
+
+          {reseller?.isReseller && <ResellerPortalTab data={reseller} className={show('reseller')} />}
 
           {billing && (
             <section className={`modern-card mt-5 p-5 sm:p-6 ${show('billing')}`} aria-label={t('portal.billing.title', { plan: billing.contract.plan || t('portal.billing.yourPlan') })}>
