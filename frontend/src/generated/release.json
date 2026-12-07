@@ -1,21 +1,33 @@
 {
-  "version": "1.81.2",
-  "build": 2078,
-  "sourceCommit": "5d7d43fd0bd2",
+  "version": "1.82.0",
+  "build": 2085,
+  "sourceCommit": "45bb0c212c94",
   "releasedAt": "2026-12-07",
-  "basedOnTag": "v1.81.1",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/c0b331ac9e15...5d7d43fd0bd2",
+  "basedOnTag": "v1.81.2",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/c60b4e115201...45bb0c212c94",
   "changes": [
     {
-      "shortHash": "57ff6945",
+      "shortHash": "2fc31ab9",
       "date": "2026-12-07",
-      "title": "Usa a logo enviada no topo e no rodapé da página inicial",
-      "category": "Fixed"
+      "title": "Símbolo padrão e ícones do app passam a ser a logo C1",
+      "category": "New"
     },
     {
-      "shortHash": "87f18550",
+      "shortHash": "4882df07",
       "date": "2026-12-07",
-      "title": "Pacote da logo escolhida (C1)",
+      "title": "Programa de indicação (cliente e revenda), rascunho",
+      "category": "Maintenance"
+    },
+    {
+      "shortHash": "5548fe39",
+      "date": "2026-12-07",
+      "title": "Decisões de comissão, janela de 24 meses e fases",
+      "category": "Maintenance"
+    },
+    {
+      "shortHash": "70dff657",
+      "date": "2026-12-07",
+      "title": "Plano de implementação do programa de indicação",
       "category": "Maintenance"
     }
   ]
