@@ -7,6 +7,18 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.81.2] - 2026-12-07
+
+### Fixed
+
+- Usa a logo enviada no topo e no rodapé da página inicial (`57ff6945`)
+
+### Maintenance
+
+- Pacote da logo escolhida (C1) (`87f18550`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/c0b331ac9e15...5d7d43fd0bd2)
+
 ## [1.81.1] - 2026-12-07
 
 ### Maintenance
