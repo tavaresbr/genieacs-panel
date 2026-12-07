@@ -1,3 +1,4 @@
+import { logSafe } from '../utils/logger.js';
 import AppState from '../models/AppState.js';
 import Reseller from '../models/Reseller.js';
 import Setting from '../models/Setting.js';
@@ -256,7 +257,7 @@ class ResellerCommissionService {
           summary.reversed += r.reversed;
         } catch (error) {
           summary.failed += 1;
-          console.warn(`[revenda] conferência do contrato ${link.client_contract}: ${error.code || error.message}`);
+          console.warn(`[revenda] conferência do contrato ${JSON.stringify(logSafe(link.client_contract, 64))}: ${JSON.stringify(logSafe(error.code || error.message, 300))}`);
         }
       }
       // Página cheia: há mais, a próxima passada segue daqui. Menos que isso,

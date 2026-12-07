@@ -1,3 +1,4 @@
+import { logSafe } from '../utils/logger.js';
 import MessengerLinkTokenService from '../services/messengerLinkTokenService.js';
 import { MessengerError } from '../services/messengerPageService.js';
 import CustomerAccount from '../models/CustomerAccount.js';
@@ -463,7 +464,7 @@ class CustomerPortalController {
       const data = await ResellerPortalService.panelFor(link?.contract);
       return res.json(createResponse('ok', data));
     } catch (error) {
-      console.error('Customer portal reseller error:', error);
+      console.error(`Customer portal reseller error: ${JSON.stringify(logSafe(error?.message, 300))}`);
       return res.status(500).json(createErrorResponse(req.t('portal.billingFailed')));
     }
   }
