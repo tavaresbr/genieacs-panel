@@ -100,6 +100,12 @@ class ResellerReminderService {
     if (!status || status.status !== 'overdue' || !status.oldestDueDate) {
       throw refuse('whatsapp.reseller.remind.notLate', 'not_late');
     }
+    // O limite de 7 dias vem antes da leitura ao vivo do SGP: toque repetido não custa chamada.
+    const waiting = (await this.waitingUntil([link.id], now)).get(Number(link.id));
+    if (waiting) {
+      throw refuse('whatsapp.reseller.remind.tooSoon', 'too_soon', 409, { nextRemindAt: waiting.toISOString() });
+    }
+
     let invoice;
     try {
       invoice = await readOpenInvoice(contract, String(status.oldestDueDate).slice(0, 10));
@@ -110,11 +116,6 @@ class ResellerReminderService {
     // A fatura mudou desde a foto (paga, ou outra): fresca do SGP, vale a de agora.
     if (!invoice || !((diasEntre(invoice.dueDate, now) ?? 0) > 0)) {
       throw refuse('whatsapp.reseller.remind.notLate', 'not_late');
-    }
-
-    const waiting = (await this.waitingUntil([link.id], now)).get(Number(link.id));
-    if (waiting) {
-      throw refuse('whatsapp.reseller.remind.tooSoon', 'too_soon', 409, { nextRemindAt: waiting.toISOString() });
     }
 
     const recentDunning = await tdb('wa_dunning_sends')
@@ -170,16 +171,22 @@ class ResellerReminderService {
       throw refuse('whatsapp.reseller.remind.tooSoon', 'too_soon', 409, { nextRemindAt });
     }
 
+    let message;
     try {
-      const message = await WaDunningService.enqueue({
+      message = await WaDunningService.enqueue({
         account, subscriber: { contract, clientName, phone }, body, metaTemplate
       });
-      await tdb('reseller_reminders').where({ id: claimId }).update({ message_id: message.id });
     } catch (error) {
       console.warn(`[reseller] lembrete: não entrou na fila: ${JSON.stringify(logSafe(error?.code || error?.message, 80))}`);
       await tdb('reseller_reminders').where({ id: claimId })
         .update({ status: 'skipped', reason: String(error?.code || 'send_failed').slice(0, 32) });
       throw cannot();
+    }
+    // A mensagem já está na fila: falhar só em anotar o id NÃO pode liberar novo toque.
+    try {
+      await tdb('reseller_reminders').where({ id: claimId }).update({ message_id: message.id });
+    } catch (error) {
+      console.warn(`[reseller] lembrete: enfileirado, mas sem anotar message_id: ${JSON.stringify(logSafe(error?.code || error?.message, 80))}`);
     }
     return { nextRemindAt: new Date(now.getTime() + REMIND_INTERVAL_MS).toISOString() };
   }

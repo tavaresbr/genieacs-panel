@@ -216,6 +216,22 @@ describe('recusas', () => {
     }
   });
 
+  it('too_soon vem antes do SGP: toque repetido dentro de 7 dias não chama o SGP', async () => {
+    const c = await cliente(resellerId);
+    await remind(c.linkId);
+    const previous = stub;
+    let calls = 0;
+    stub = async (args) => { calls += 1; return previous(args); };
+    try {
+      const e = await refused(remind(c.linkId));
+      assert.equal(e.code, 'too_soon');
+      assert.ok(e.details.nextRemindAt);
+    } finally {
+      stub = previous;
+    }
+    assert.equal(calls, 0);
+  });
+
   it('SGP fora do ar: 502 sgp_unavailable e nada gravado', async () => {
     const c = await cliente(resellerId);
     const previous = stub;
@@ -344,6 +360,25 @@ describe('o lembrete sai', () => {
     const rows = await reminders(c.linkId);
     assert.deepEqual(rows.map((r) => r.seq), [0, 1]);
     assert.equal((await messagesTo(c.phone)).length, 2);
+  });
+
+  it('se só a anotação do message_id falha, a linha segue queued e o segundo toque não manda de novo', async () => {
+    const c = await cliente(resellerId);
+    const real = WaDunningService.enqueue;
+    WaDunningService.enqueue = async (...args) => {
+      const message = await real(...args);
+      return { ...message, id: { torto: true } };
+    };
+    try {
+      await remind(c.linkId);
+    } finally {
+      WaDunningService.enqueue = real;
+    }
+    const rows = await reminders(c.linkId);
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].status, 'queued');
+    assert.equal((await refused(remind(c.linkId))).code, 'too_soon');
+    assert.equal((await messagesTo(c.phone)).length, 1);
   });
 
   it('dois toques ao mesmo tempo: uma mensagem só', async () => {
