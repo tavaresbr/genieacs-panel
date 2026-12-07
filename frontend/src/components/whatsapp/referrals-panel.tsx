@@ -143,7 +143,7 @@ export function ReferralsPanel() {
             className="modern-input min-w-0 flex-1"
             value={generalLink}
             disabled={!canManage}
-            placeholder="https://seuprovedor.com.br/indique"
+            placeholder="https://painel.exemplo.com/indique"
             onChange={(event) => setGeneralLink(event.target.value)}
           />
           {canManage && (
