@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { publicAPI, type PublicInfo, type PublicPlan } from '@/lib/api'
 import { Icon } from '@/components/ui/icon'
+import { BrandMark } from '@/components/brand-mark'
+import { useBrand } from '@/lib/brand'
 import { LanguageSwitcher } from '@/components/language-switcher'
 import { useTranslation } from '@/contexts/language-context'
 import { useAuth } from '@/contexts/auth-context'
@@ -256,6 +258,26 @@ function DemoDialog({
   )
 }
 
+/**
+ * A marca no topo e no rodapé: a logo enviada em Configurações → Dados do SaaS
+ * quando existe; senão o símbolo com o nome do produto. Antes só o nome em
+ * texto aparecia, e a logo enviada nunca chegava à página inicial.
+ */
+function LandingBrand({ produto, marcaA, marcaB }: { produto: string; marcaA: string; marcaB: string }) {
+  const { logoUrl } = useBrand()
+  if (logoUrl) {
+    return <img src={logoUrl} alt={produto} className="h-10 max-w-[12rem] object-contain object-left" decoding="async" />
+  }
+  return (
+    <span className="flex items-center gap-2.5">
+      <BrandMark className="h-9 w-9" />
+      <span className="text-xl font-extrabold tracking-tight text-[#0B1D2C]">
+        {marcaA}<span className="text-[#2447E8]">{marcaB}</span>
+      </span>
+    </span>
+  )
+}
+
 export default function Landing() {
   const { locale } = useTranslation()
   const { user } = useAuth()
@@ -307,8 +329,8 @@ export default function Landing() {
     <div className="min-h-screen bg-white text-slate-700 antialiased">
       <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/90 backdrop-blur-sm">
         <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-4 sm:px-6">
-          <a href="#topo" className="text-xl font-extrabold tracking-tight text-[#0B1D2C]">
-            {marcaA}<span className="text-[#2447E8]">{marcaB}</span>
+          <a href="#topo" className="flex items-center" aria-label={produto}>
+            <LandingBrand produto={produto} marcaA={marcaA} marcaB={marcaB} />
           </a>
           <nav className="ml-6 hidden gap-6 text-sm text-slate-600 md:flex">
             <a href="#recursos" className="hover:text-[#2447E8]">{copy.nav.features}</a>
@@ -546,9 +568,7 @@ export default function Landing() {
       <footer className="border-t border-slate-200 bg-white">
         <div className="mx-auto grid max-w-6xl gap-10 px-4 py-14 sm:grid-cols-2 sm:px-6 lg:grid-cols-4">
           <div className="lg:col-span-1">
-            <span className="text-xl font-extrabold tracking-tight text-[#0B1D2C]">
-              {marcaA}<span className="text-[#2447E8]">{marcaB}</span>
-            </span>
+            <LandingBrand produto={produto} marcaA={marcaA} marcaB={marcaB} />
             <p className="mt-3 text-sm leading-6 text-slate-600">{copy.footer.tagline}</p>
             {redes.length > 0 && (
               <ul className="mt-5 flex gap-3">
