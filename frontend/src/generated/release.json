@@ -1,33 +1,21 @@
 {
-  "version": "1.82.0",
-  "build": 2085,
-  "sourceCommit": "45bb0c212c94",
+  "version": "1.83.0",
+  "build": 2089,
+  "sourceCommit": "2ebf83f8fa36",
   "releasedAt": "2026-12-07",
-  "basedOnTag": "v1.81.2",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/c60b4e115201...45bb0c212c94",
+  "basedOnTag": "v1.82.0",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/41877d82d4d5...2ebf83f8fa36",
   "changes": [
     {
-      "shortHash": "2fc31ab9",
+      "shortHash": "88229b7f",
       "date": "2026-12-07",
-      "title": "Símbolo padrão e ícones do app passam a ser a logo C1",
+      "title": "Encerrar exige motivo (nota interna) e permite enviar convite Indique e Ganhe",
       "category": "New"
     },
     {
-      "shortHash": "4882df07",
+      "shortHash": "357d299d",
       "date": "2026-12-07",
-      "title": "Programa de indicação (cliente e revenda), rascunho",
-      "category": "Maintenance"
-    },
-    {
-      "shortHash": "5548fe39",
-      "date": "2026-12-07",
-      "title": "Decisões de comissão, janela de 24 meses e fases",
-      "category": "Maintenance"
-    },
-    {
-      "shortHash": "70dff657",
-      "date": "2026-12-07",
-      "title": "Plano de implementação do programa de indicação",
+      "title": "Ajusta testes do inbox ao motivo de encerramento e placeholder de exemplo",
       "category": "Maintenance"
     }
   ]

@@ -7,6 +7,18 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.83.0] - 2026-12-07
+
+### New
+
+- Encerrar exige motivo (nota interna) e permite enviar convite Indique e Ganhe (`88229b7f`)
+
+### Maintenance
+
+- Ajusta testes do inbox ao motivo de encerramento e placeholder de exemplo (`357d299d`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/41877d82d4d5...2ebf83f8fa36)
+
 ## [1.82.0] - 2026-12-07
 
 ### New
