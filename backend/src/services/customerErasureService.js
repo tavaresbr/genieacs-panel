@@ -372,11 +372,16 @@ class CustomerErasureService {
         }).del();
       }
 
-      // As indicações: as que ele fez e a dele como indicado.
+      // As indicações: as que ele fez, a dele como indicado (telefone) e a que
+      // virou o contrato dele (`contract`, o da confirmação). O livro da revenda
+      // (`reseller_ledger`, `reseller_links`) fica: é registro financeiro, de
+      // guarda por obrigação legal (LGPD art. 16, I).
       if (telefones.length || contratos.length) {
         await tdb('customer_referrals', trx).where((q) => {
           if (telefones.length) q.whereIn('phone_e164', telefones);
-          if (contratos.length) q.orWhereIn('referrer_contract', contratos);
+          if (contratos.length) {
+            q.orWhereIn('referrer_contract', contratos).orWhereIn('contract', contratos);
+          }
         }).del();
       }
 

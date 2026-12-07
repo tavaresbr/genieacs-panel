@@ -83,7 +83,7 @@ async function semear() {
     'wa_broadcasts', 'whatsapp_accounts', 'sgp_events', 'sgp_links',
     'device_samples', 'device_sample_hours', 'device_swaps',
     'customer_wifi_credentials', 'mapping_edges', 'mapping_nodes',
-    'asaas_charges', 'asaas_customers', 'wa_dunning_sends',
+    'asaas_charges', 'asaas_customers', 'wa_dunning_sends', 'customer_referrals',
     'audit_log', 'customer_accounts'
   ]) {
     await db(tabela).del();
@@ -127,6 +127,12 @@ async function semear() {
     await tinsertReturningId('wa_dunning_sends', {
       kind: 'step', step_offset: 1, contract: `asaas:cus_${slug}`, invoice_key: `pay_${slug}`,
       due_date: '2026-10-01', amount: 99.9, client_name: `Fulana do ${slug}`, phone_e164: '5599900000000', status: 'queued'
+    });
+    // A indicação em que este contrato é o indicado confirmado (`contract`):
+    // quem indicou e o telefone do indicado são de outras pessoas.
+    await tinsertReturningId('customer_referrals', {
+      referrer_contract: `INDICADOR-${slug}`, name: 'Indicado Qualquer', phone_e164: '5599911110000',
+      status: 'won', contract: `CONTRATO-${slug}`, reward_status: 'due'
     });
     await tinsertReturningId('sgp_events', {
       dedupe_key: `evento-${slug}`,
@@ -300,6 +306,15 @@ describe('o que a exclusão destrói', () => {
     assert.equal(res.status, 200);
     assert.equal(res.body.data.attachments, 1);
     await assert.rejects(() => fs.access(anexo), 'a foto do assinante continua no disco');
+  });
+});
+
+describe('as indicações', () => {
+  it('a indicação cujo contrato confirmado é o do assinante sai; a do vizinho fica', async () => {
+    assert.ok(await cru('customer_referrals', { tenant_id: meu, contract: 'CONTRATO-meu' }), 'o fixture precisa ter a indicação');
+    assert.equal((await apagar()).status, 200);
+    assert.equal(await cru('customer_referrals', { tenant_id: meu, contract: 'CONTRATO-meu' }), undefined);
+    assert.ok(await cru('customer_referrals', { tenant_id: vizinho, contract: 'CONTRATO-vizinho' }));
   });
 });
 
