@@ -304,6 +304,22 @@ export const casos = [
     tabela: 'customer_referrals'
   },
   {
+    // Confirmar e conceder: a indicação do vizinho dá 404 antes de olhar o contrato.
+    chave: 'referral',
+    label: 'POST /api/whatsapp/referrals/:id/confirm',
+    method: 'POST',
+    path: (id) => `/api/whatsapp/referrals/${id}/confirm`,
+    body: { contract: '1001' },
+    tabela: 'customer_referrals'
+  },
+  {
+    chave: 'referral',
+    label: 'POST /api/whatsapp/referrals/:id/grant',
+    method: 'POST',
+    path: (id) => `/api/whatsapp/referrals/${id}/grant`,
+    tabela: 'customer_referrals'
+  },
+  {
     chave: 'template',
     label: 'PUT /api/whatsapp/templates/:id',
     method: 'PUT',
@@ -899,7 +915,7 @@ export const casos = [
     label: 'POST /api/whatsapp/conversations/:id/subscriber/bind',
     method: 'POST',
     path: (id) => `/api/whatsapp/conversations/${id}/subscriber/bind`,
-    body: { contract: '1' },
+    body: { contract: '1001' },
     tabela: 'wa_conversations',
     controleSoNaoAchou: true,
     codigoDeNaoAchou: 'conversation_not_found'
@@ -909,7 +925,7 @@ export const casos = [
     label: 'POST /api/whatsapp/conversations/:id/subscriber/unlock',
     method: 'POST',
     path: (id) => `/api/whatsapp/conversations/${id}/subscriber/unlock`,
-    body: { contract: '1' },
+    body: { contract: '1001' },
     tabela: 'wa_conversations',
     controleSoNaoAchou: true,
     codigoDeNaoAchou: 'conversation_not_found'
@@ -919,7 +935,7 @@ export const casos = [
     label: 'POST /api/whatsapp/conversations/:id/subscriber/dunning-resume',
     method: 'POST',
     path: (id) => `/api/whatsapp/conversations/${id}/subscriber/dunning-resume`,
-    body: { contract: '1' },
+    body: { contract: '1001' },
     tabela: 'wa_conversations',
     controleSoNaoAchou: true,
     codigoDeNaoAchou: 'conversation_not_found'
@@ -949,7 +965,7 @@ export const casos = [
     label: 'POST /api/whatsapp/conversations/:id/subscriber/phone',
     method: 'POST',
     path: (id) => `/api/whatsapp/conversations/${id}/subscriber/phone`,
-    body: { contract: '1' },
+    body: { contract: '1001' },
     tabela: 'wa_conversations',
     controleSoNaoAchou: true,
     codigoDeNaoAchou: 'conversation_not_found'

@@ -8,10 +8,12 @@ import WaConversation from '../models/WaConversation.js';
 import WaOptOut from '../models/WaOptOut.js';
 import WhatsAppAccount from '../models/WhatsAppAccount.js';
 import WaSendService from './waSendService.js';
+import Reseller from '../models/Reseller.js';
+import { windowEnd } from './resellerRules.js';
 import { WaError } from './whatsappConfigService.js';
 import { whatsappPhoneOf } from './contactProfileService.js';
 import { currentTenantId } from '../config/tenantContext.js';
-import { getDb } from '../config/database.js';
+import { getDb, isUniqueViolation } from '../config/database.js';
 import { portalBaseDomain } from '../middleware/tenantResolver.js';
 import { DEFAULT_LOCALE, translatorFor } from '../i18n/index.js';
 import { normalizarTelefoneBr, variantesTelefoneBr } from '../utils/wa/waDestino.js';
@@ -77,8 +79,19 @@ const publicRow = (row) => ({
   neighborhood: row.neighborhood || null,
   note: row.note || null,
   status: row.status,
-  createdAt: row.created_at ? new Date(row.created_at).toISOString() : null
+  createdAt: row.created_at ? new Date(row.created_at).toISOString() : null,
+  contract: row.contract ?? null,
+  confirmedAt: row.confirmed_at ? new Date(row.confirmed_at).toISOString() : null,
+  rewardStatus: row.reward_status || 'none',
+  grantedAt: row.granted_at ? new Date(row.granted_at).toISOString() : null,
+  resellerId: row.reseller_id ? Number(row.reseller_id) : null
 });
+
+const isoDay = (value) => {
+  if (value === null || value === undefined || value === '') return null;
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString().slice(0, 10);
+};
 
 /**
  * Indique e ganhe: o link de cada cliente e a lista de quem ele indicou.
@@ -219,6 +232,95 @@ class CustomerReferralService {
     }
     if (note !== undefined) patch.note = String(note ?? '').trim().slice(0, 500) || null;
     return publicRow(await CustomerReferral.update(numeric, patch));
+  }
+
+  static async #load(id) {
+    const numeric = Number(id);
+    const row = Number.isInteger(numeric) ? await CustomerReferral.getById(numeric) : null;
+    if (!row) throw invalid('whatsapp.referral.notFound', 'referral_not_found', 404);
+    return row;
+  }
+
+  /** Contratos do SGP pelo número ou nome, para escolher a quem o indicado virou. */
+  static async searchContracts(q) {
+    const rows = await SgpContact.searchContracts(q, 20);
+    return rows.map((row) => ({ contract: String(row.contract), name: row.client_name || '' }));
+  }
+
+  /**
+   * O indicado virou cliente (`contract`). Se quem indicou é uma revenda ativa,
+   * nasce o vínculo (taxas copiadas da revenda agora) e não há mensalidade
+   * grátis; senão a recompensa fica devida. Indicação e vínculo mudam juntos.
+   */
+  static async confirm(id, { contract, actor = null } = {}) {
+    const referral = await this.#load(id);
+    if (referral.confirmed_at || referral.status === 'won' || referral.status === 'rewarded') {
+      throw invalid('whatsapp.referral.alreadyConfirmed', 'already_confirmed', 409);
+    }
+    const wanted = String(contract ?? '').trim();
+    if (!wanted) throw invalid('whatsapp.referral.contractNotFound', 'contract_not_found', 404);
+    if (wanted === String(referral.referrer_contract)) {
+      throw invalid('whatsapp.referral.contractIsReferrer', 'contract_is_referrer');
+    }
+    const client = await SgpContact.getByContract(wanted);
+    if (!client) throw invalid('whatsapp.referral.contractNotFound', 'contract_not_found', 404);
+
+    // Sem data de criação no SGP o sistema não decide: quem confirma decide.
+    // Comparado por dia: o SGP dá só a data, e contrato do mesmo dia vale.
+    const createdDay = isoDay(client.contract_created_at);
+    const referredDay = isoDay(referral.created_at);
+    if (createdDay && referredDay && createdDay < referredDay) {
+      throw invalid('whatsapp.referral.contractAlreadyClient', 'contract_already_client', 409);
+    }
+
+    const linked = () => invalid('whatsapp.referral.contractAlreadyLinked', 'contract_already_linked', 409);
+    if (await Reseller.linkByClient(wanted) || await CustomerReferral.findByContract(wanted)) throw linked();
+
+    const reseller = await Reseller.getByContract(referral.referrer_contract);
+    const byReseller = reseller && reseller.status === 'active' ? reseller : null;
+    const now = new Date();
+
+    try {
+      await getDb().transaction(async (trx) => {
+        const changed = await CustomerReferral.updateWhere(referral.id, { confirmed_at: null }, {
+          status: 'won',
+          contract: wanted,
+          confirmed_at: now,
+          confirmed_by: actor ? String(actor).slice(0, 120) : null,
+          reward_status: byReseller ? 'none' : 'due',
+          reseller_id: byReseller ? byReseller.id : null
+        }, trx);
+        if (changed === 0) throw invalid('whatsapp.referral.alreadyConfirmed', 'already_confirmed', 409);
+        if (byReseller) {
+          await Reseller.createLink({
+            reseller_id: byReseller.id,
+            client_contract: wanted,
+            referral_id: referral.id,
+            started_at: now,
+            ends_at: windowEnd(now, byReseller.window_months),
+            commission_bp: byReseller.commission_bp,
+            bonus_cents: byReseller.bonus_cents,
+            window_months: byReseller.window_months
+          }, trx);
+        }
+      });
+    } catch (error) {
+      if (isUniqueViolation(error)) throw linked();
+      throw error;
+    }
+    return publicRow(await CustomerReferral.getById(referral.id));
+  }
+
+  /** A mensalidade grátis foi dada. Só vale quando ela estava devida. */
+  static async grant(id) {
+    const referral = await this.#load(id);
+    const changed = await CustomerReferral.updateWhere(referral.id, { reward_status: 'due' }, {
+      status: 'rewarded',
+      reward_status: 'granted',
+      granted_at: new Date()
+    });
+    if (changed === 0) throw invalid('whatsapp.referral.notDue', 'reward_not_due', 409);
+    return publicRow(await CustomerReferral.getById(referral.id));
   }
 }
 

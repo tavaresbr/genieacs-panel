@@ -46,6 +46,21 @@ class CustomerReferral {
     await tdb('customer_referrals').where({ id }).update({ ...patch, updated_at: new Date() });
     return this.getById(id);
   }
+
+  /** Outra indicação deste provedor que já confirmou o mesmo contrato. */
+  static async findByContract(contract, trx = null) {
+    return (await tdb('customer_referrals', trx).where({ contract: String(contract) }).first()) || null;
+  }
+
+  /**
+   * Muda a indicação só se ela ainda está no estado esperado (`where`): é o que
+   * deixa dois cliques simultâneos darem uma confirmação só. Devolve as linhas
+   * mudadas (0 ou 1).
+   */
+  static async updateWhere(id, where, patch, trx = null) {
+    return tdb('customer_referrals', trx).where({ id }).where(where)
+      .update({ ...patch, updated_at: new Date() });
+  }
 }
 
 export default CustomerReferral;

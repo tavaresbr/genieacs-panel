@@ -34,8 +34,8 @@ class Reseller {
     return tdb('reseller_accounts').orderBy('id', 'asc');
   }
 
-  static async linkByClient(contract) {
-    return (await tdb('reseller_links').where({ client_contract: String(contract) }).first()) || null;
+  static async linkByClient(contract, trx = null) {
+    return (await tdb('reseller_links', trx).where({ client_contract: String(contract) }).first()) || null;
   }
 
   static async linksOf(resellerId) {
@@ -43,9 +43,9 @@ class Reseller {
   }
 
   /** Lança a violação do único se o cliente já tem vínculo. */
-  static async createLink(row) {
-    const id = await tinsertReturningId('reseller_links', { ...row, client_contract: String(row.client_contract) });
-    return (await tdb('reseller_links').where({ id }).first()) || null;
+  static async createLink(row, trx = null) {
+    const id = await tinsertReturningId('reseller_links', { ...row, client_contract: String(row.client_contract) }, trx);
+    return (await tdb('reseller_links', trx).where({ id }).first()) || null;
   }
 
   static async ledgerOf(resellerId, { status = null } = {}) {
