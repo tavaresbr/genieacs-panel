@@ -77,6 +77,13 @@ router.get(
   CustomerPortalController.reseller
 );
 router.post(
+  '/reseller/remind',
+  authenticatePortalCustomer,
+  portalAccountLimiter,
+  portalMutationLimiter,
+  CustomerPortalController.remindReseller
+);
+router.post(
   '/billing/trust-unlock',
   authenticatePortalCustomer,
   portalAccountLimiter,

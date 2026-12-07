@@ -84,6 +84,7 @@ export const SCOPED_TABLES = new Set([
   'reseller_accounts',
   'reseller_links',
   'reseller_ledger',
+  'reseller_reminders',
   'sgp_billing_status',
   // The ERP event log, and the heaviest concentration of personal data here:
   // contract, document, PPPoE login, device id and a redacted payload, per

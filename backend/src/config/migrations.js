@@ -2430,6 +2430,37 @@ const RESELLER_TABLES = [
   ['reseller_ledger', resellerLedgerTable]
 ];
 
+/**
+ * Os lembretes que a revenda pediu ao cliente atrasado (0162). A linha é gravada
+ * ANTES de a mensagem entrar na fila: o único `(tenant, link, invoice_key, seq)`
+ * com `seq` = quantos lembretes a fatura já teve decide a corrida de dois toques.
+ * `status`: queued | skipped. Fica depois do vínculo no schema, então a exclusão
+ * do provedor (ordem inversa) apaga os lembretes antes dele.
+ */
+const resellerRemindersTable = (db) => (t) => {
+  t.increments('id').primary();
+  t.integer('tenant_id').unsigned().notNullable()
+    .references('id').inTable('tenants').onDelete('CASCADE');
+  t.integer('reseller_id').unsigned().notNullable()
+    .references('id').inTable('reseller_accounts').onDelete('RESTRICT');
+  t.integer('link_id').unsigned().notNullable()
+    .references('id').inTable('reseller_links').onDelete('RESTRICT');
+  t.string('contract', 64).notNullable();
+  t.string('invoice_key', 128).notNullable();
+  t.integer('seq').notNullable().defaultTo(0);
+  t.integer('template_id').unsigned().nullable();
+  t.integer('message_id').unsigned().nullable();
+  t.string('status', 16).notNullable().defaultTo('queued');
+  t.string('reason', 32).nullable();
+  t.timestamp('created_at').notNullable().defaultTo(db.fn.now());
+  t.unique(['tenant_id', 'link_id', 'invoice_key', 'seq'], { indexName: 'reseller_reminders_key_uq' });
+  t.index(['tenant_id', 'link_id', 'created_at'], 'reseller_reminders_link_idx');
+};
+
+const RESELLER_REMINDER_TABLES = [
+  ['reseller_reminders', resellerRemindersTable]
+];
+
 const DUNNING_PAUSE_TABLES = [
   ['wa_dunning_pauses', waDunningPausesTable]
 ];
@@ -4555,7 +4586,8 @@ export const SCHEMA_TABLES = [
   ...TELEGRAM_CHAT_TABLES,
   ...TELEGRAM_NOTICE_TABLES,
   ...WA_META_EVENT_TABLES,
-  ...RESELLER_TABLES
+  ...RESELLER_TABLES,
+  ...RESELLER_REMINDER_TABLES
 ].map(([name]) => name);
 
 /**
@@ -8941,6 +8973,21 @@ export const migrations = [
         });
       }
       for (const [name, builder] of RESELLER_TABLES) {
+        // eslint-disable-next-line no-await-in-loop
+        await createTableIfMissing(db, name, builder(db));
+      }
+    }
+  },
+  {
+    /** Os lembretes da revenda ao cliente atrasado — ver `RESELLER_REMINDER_TABLES`. */
+    id: '0162_reseller_reminders',
+    async isApplied(db) {
+      if (!(await db.schema.hasTable('reseller_links'))) return true;
+      return db.schema.hasTable('reseller_reminders');
+    },
+    async up(db) {
+      if (!(await db.schema.hasTable('reseller_links'))) return;
+      for (const [name, builder] of RESELLER_REMINDER_TABLES) {
         // eslint-disable-next-line no-await-in-loop
         await createTableIfMissing(db, name, builder(db));
       }

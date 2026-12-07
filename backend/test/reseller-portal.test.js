@@ -148,7 +148,11 @@ describe('GET /api/customer/reseller', () => {
       'ANA LIMA SOUZA', 'Eduardo', 'client_contract', 'reseller_id', '99999']) {
       assert.ok(!raw.includes(secret), `vazou ${secret}`);
     }
-    assert.deepEqual(Object.keys(late).sort(), ['daysLate', 'displayName', 'dueDate', 'monthsLeft', 'openAmount', 'state']);
+    assert.deepEqual(Object.keys(late).sort(),
+      ['canRemind', 'daysLate', 'displayName', 'dueDate', 'id', 'monthsLeft', 'nextRemindAt', 'openAmount', 'state']);
+    assert.equal(late.canRemind, false, 'sem modelo de lembrete escolhido, o botão não aparece');
+    assert.equal(late.nextRemindAt, null);
+    assert.ok(Number.isInteger(late.id));
   });
 });
 

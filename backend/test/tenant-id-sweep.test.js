@@ -107,7 +107,8 @@ const PAINEL_BETA = 'beta.painel.exemplo.com';
 let livroDoAlfa = null;
 const fotoDoLivro = async (tenantId) => ({
   links: await getDb()('reseller_links').where({ tenant_id: tenantId }).orderBy('id'),
-  ledger: await getDb()('reseller_ledger').where({ tenant_id: tenantId }).orderBy('id')
+  ledger: await getDb()('reseller_ledger').where({ tenant_id: tenantId }).orderBy('id'),
+  reminders: await getDb()('reseller_reminders').where({ tenant_id: tenantId }).orderBy('id')
 });
 
 /**
@@ -198,6 +199,9 @@ async function semear(tenantId, slug) {
     alvo.resellerLedger = await semearLinha('reseller_ledger', {
       reseller_id: alvo.reseller, link_id: alvo.resellerLink, kind: 'commission', invoice_key: 'fatura-1',
       amount_cents: alvo.resellerLedgerCents, status: 'accrued'
+    });
+    alvo.resellerReminder = await semearLinha('reseller_reminders', {
+      reseller_id: alvo.reseller, link_id: alvo.resellerLink, contract: `cli-${slug}`, invoice_key: 'fatura-1', seq: 0, status: 'queued'
     });
 
     alvo.account = await semearLinha('whatsapp_accounts', {
@@ -495,7 +499,7 @@ describe('o operador do beta pedindo, no host do beta, o id do alfa', () => {
 
 describe('o vínculo e o livro da revenda do alfa, depois de tudo o que o beta tentou', () => {
   it('ficam exatamente como estavam', async () => {
-    assert.ok(livroDoAlfa.links.length > 0 && livroDoAlfa.ledger.length > 0, 'o seed do alfa precisa ter o vínculo e o livro');
+    assert.ok(livroDoAlfa.links.length > 0 && livroDoAlfa.ledger.length > 0 && livroDoAlfa.reminders.length > 0, 'o seed do alfa precisa ter o vínculo, o livro e o lembrete');
     assert.deepEqual(await fotoDoLivro(alfa), livroDoAlfa);
   });
 });

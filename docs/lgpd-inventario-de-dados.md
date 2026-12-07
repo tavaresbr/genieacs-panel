@@ -160,7 +160,7 @@ diz isso; escolher um número para elas é decisão de negócio que ainda não f
 
 Onde a coluna "Quem muda" diz que o teto do plano pode encurtar, a janela que **vale** é o menor dos dois, e "para sempre" vira o próprio teto (`SubscriptionService.effectiveRetention`). É a única janela que o provedor não escolheu: a tela mostra o número dele, não o que vale.
 
-### 4.2 O que nenhuma rotina apaga por idade — 34 tabelas com dado de assinante
+### 4.2 O que nenhuma rotina apaga por idade — 35 tabelas com dado de assinante
 
 "Sem prazo" não é "nunca sai": várias têm saída pelo ciclo de vida, e todas as do assinante saem pela exclusão do art. 18. O que não existe é uma rotina que as apague porque ficaram velhas.
 
@@ -193,6 +193,7 @@ Onde a coluna "Quem muda" diz que o teto do plano pode encurtar, a janela que **
 | `reseller_accounts` | o contrato de quem revende e as condições dele; mantido como registro de comissão (obrigação legal, LGPD art. 16, I): a exclusão do cliente não o apaga |
 | `reseller_links` | o vínculo de cada cliente a uma revenda; mantido como registro de comissão (obrigação legal, LGPD art. 16, I): a exclusão do cliente não o apaga |
 | `reseller_ledger` | o livro de bônus e comissões da revenda, registro financeiro mantido por obrigação legal (LGPD art. 16, I); a exclusão do cliente não o apaga |
+| `reseller_reminders` | o registro de cada lembrete que a revenda pediu ao cliente atrasado (contrato, fatura e quando); trilha operacional que também impede reenvio, mantida junto do vínculo da revenda (LGPD art. 16, I): a exclusão do cliente não o apaga |
 | `sgp_billing_status` | a data da fatura em aberto mais antiga de cada contrato, sobrescrita a cada consulta ao SGP; sai só pela exclusão do art. 18 |
 | `outage_incident_devices` | que aparelhos foram atingidos por uma queda; nenhuma rotina o apaga |
 | `maintenance_window_devices` | que aparelhos foram avisados de uma manutenção; nenhuma rotina o apaga |

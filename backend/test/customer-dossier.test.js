@@ -105,7 +105,10 @@ before(async () => {
     const rev = await Reseller.create({ contract: 'CONTRATO-1', bonus_cents: 100, commission_bp: 500, window_months: 12 });
     const outra = await Reseller.create({ contract: 'OUTRA-REV', bonus_cents: 100, commission_bp: 500, window_months: 12 });
     const elo = await Reseller.createLink({ reseller_id: rev.id, client_contract: 'CLIENTE-ALHEIO', commission_bp: 500, bonus_cents: 100, window_months: 12 });
-    await Reseller.createLink({ reseller_id: outra.id, client_contract: 'CONTRATO-1', commission_bp: 500, bonus_cents: 100, window_months: 12 });
+    const meuElo = await Reseller.createLink({ reseller_id: outra.id, client_contract: 'CONTRATO-1', commission_bp: 500, bonus_cents: 100, window_months: 12 });
+    // Um lembrete que OUTRA-REV pediu a ele, e um que ELE pediu ao cliente alheio.
+    await tinsertReturningId('reseller_reminders', { reseller_id: outra.id, link_id: meuElo.id, contract: 'CONTRATO-1', invoice_key: 'FATURA-SECRETA', seq: 0, status: 'queued', created_at: new Date() });
+    await tinsertReturningId('reseller_reminders', { reseller_id: rev.id, link_id: elo.id, contract: 'CLIENTE-ALHEIO', invoice_key: 'F2', seq: 0, status: 'queued', created_at: new Date() });
     await Reseller.insertLedger({ reseller_id: rev.id, link_id: elo.id, kind: 'bonus', invoice_key: 'bonus', amount_cents: 100, status: 'accrued' });
   });
 
@@ -202,6 +205,12 @@ describe('revendas no dossiê', () => {
     const arquivo = await dossie();
     assert.deepEqual(arquivo.data.reseller_links.map((l) => l.client_contract), ['CONTRATO-1']);
     assert.equal(JSON.stringify(arquivo).includes('OUTRA-REV'), false);
+  });
+
+  it('e os lembretes pedidos a ele, sem a fatura nem o cliente alheio', async () => {
+    const arquivo = await dossie();
+    assert.deepEqual(arquivo.data.reseller_reminders.map((r) => r.contract), ['CONTRATO-1']);
+    assert.equal(JSON.stringify(arquivo).includes('FATURA-SECRETA'), false);
   });
 });
 

@@ -26,6 +26,9 @@ import { notifyWifiChanged } from '../services/portalWifiNoticeService.js';
 import PortalTwoFactorService from '../services/portalTwoFactorService.js';
 import { newPasswordProblem } from '../utils/passwordPolicy.js';
 import ResellerPortalService from '../services/resellerPortalService.js';
+import ResellerReminderService from '../services/resellerReminderService.js';
+import Reseller from '../models/Reseller.js';
+import { WaError } from '../services/whatsappConfigService.js';
 
 /**
  * Uma linha na trilha do provedor sobre o que o ASSINANTE fez no portal. O
@@ -465,6 +468,34 @@ class CustomerPortalController {
       return res.json(createResponse('ok', data));
     } catch (error) {
       console.error(`Customer portal reseller error: ${JSON.stringify(logSafe(error?.message, 300))}`);
+      return res.status(500).json(createErrorResponse(req.t('portal.billingFailed')));
+    }
+  }
+
+  /**
+   * "Lembrar cliente": a revenda da sessão pede o lembrete de um vínculo DELA.
+   * O contrato da revenda vem da ONT da sessão; o corpo só leva o `linkId`, que o
+   * serviço confere contra os vínculos dessa revenda. A resposta nunca leva
+   * telefone nem contrato; recusa de regra é 409 com `code` (e `nextRemindAt`).
+   */
+  static async remindReseller(req, res) {
+    try {
+      const link = req.customer?.device_id ? await SgpLink.getByDeviceId(req.customer.device_id) : null;
+      const account = link?.contract ? await Reseller.getByContract(link.contract) : null;
+      if (!account || account.status !== 'active') {
+        return res.status(403).json({ ...createErrorResponse(req.t('portal.reseller.notReseller')), code: 'not_reseller' });
+      }
+      const result = await ResellerReminderService.remind({ resellerId: account.id, linkId: req.body?.linkId });
+      return res.json(createResponse(req.t('portal.reseller.reminderSent'), result));
+    } catch (error) {
+      if (error instanceof WaError) {
+        return res.status(error.status).json({
+          ...createErrorResponse(translateError(req.t, error)),
+          code: error.code,
+          ...(error.code === 'too_soon' ? { nextRemindAt: error.details?.nextRemindAt ?? null } : {})
+        });
+      }
+      console.error(`Customer portal reseller remind error: ${JSON.stringify(logSafe(error?.message, 300))}`);
       return res.status(500).json(createErrorResponse(req.t('portal.billingFailed')));
     }
   }

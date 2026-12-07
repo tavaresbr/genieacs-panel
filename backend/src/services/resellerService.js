@@ -2,6 +2,7 @@ import Reseller, { RESELLER_STATUSES } from '../models/Reseller.js';
 import SgpContact from '../models/SgpContact.js';
 import Setting from '../models/Setting.js';
 import ResellerCommissionService from './resellerCommissionService.js';
+import WaTemplate from '../models/WaTemplate.js';
 import { WaError } from './whatsappConfigService.js';
 import { getDb, isUniqueViolation } from '../config/database.js';
 
@@ -12,6 +13,7 @@ const DEFAULT_KEYS = Object.freeze({
   commissionBp: 'resellerDefaultCommissionBp',
   windowMonths: 'resellerDefaultWindowMonths'
 });
+const REMINDER_KEY = 'resellerReminderTemplateId';
 const FACTORY = Object.freeze({ bonusCents: 5000, commissionBp: 500, windowMonths: 24 });
 const RANGES = Object.freeze({
   bonusCents: [0, Number.MAX_SAFE_INTEGER],
@@ -51,17 +53,36 @@ class ResellerService {
       const n = raw === null || raw === undefined || raw === '' ? NaN : Number(raw);
       out[field] = validInt(field, n) ? n : FACTORY[field];
     }
+    out.reminderTemplateId = await this.reminderTemplateId();
     return out;
+  }
+
+  /** O modelo de lembrete ao cliente atrasado (id de `wa_templates`) ou `null`. */
+  static async reminderTemplateId() {
+    const raw = await Setting.getByKey(REMINDER_KEY);
+    const n = raw === null || raw === undefined || raw === '' ? 0 : Number(raw);
+    return Number.isInteger(n) && n > 0 ? n : null;
   }
 
   static async saveDefaults(body = {}) {
     const values = {};
     for (const field of Object.keys(DEFAULT_KEYS)) values[field] = checkField(field, body[field]);
+    // Opcional: ausente mantém o modelo atual; null ou '' tira; o resto precisa ser um modelo ativo.
+    let reminder;
+    if (body.reminderTemplateId === undefined) reminder = await this.reminderTemplateId();
+    else if (body.reminderTemplateId === null || body.reminderTemplateId === '') reminder = null;
+    else {
+      const id = body.reminderTemplateId;
+      const template = typeof id === 'number' && Number.isInteger(id) && id > 0 ? await WaTemplate.getById(id) : null;
+      if (!template || !template.active) throw invalid('whatsapp.reseller.invalidReminderTemplate', 'invalid_reminder_template');
+      reminder = template.id;
+    }
     for (const [field, key] of Object.entries(DEFAULT_KEYS)) {
       // eslint-disable-next-line no-await-in-loop
       await Setting.upsert(key, String(values[field]));
     }
-    return values;
+    await Setting.upsert(REMINDER_KEY, reminder === null ? '' : String(reminder));
+    return { ...values, reminderTemplateId: reminder };
   }
 
   static async #load(id) {
