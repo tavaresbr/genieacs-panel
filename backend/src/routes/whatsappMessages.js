@@ -117,6 +117,15 @@ router.post(
   WhatsAppMessageController.setStatus
 );
 
+// O convite "Indique e Ganhe" que a janela de encerrar oferece: a prévia do
+// texto (com o link do cliente) e se dá para mandar. Só lê.
+router.get(
+  '/conversations/:id/referral-invite',
+  authenticateToken,
+  requirePermission('whatsapp.read'),
+  WhatsAppMessageController.referralInvite
+);
+
 // "Liberar mensagens": desfaz o "encerrar sem enviar nada" desta conversa.
 router.post(
   '/conversations/:id/allow-contact',

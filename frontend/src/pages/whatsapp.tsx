@@ -689,18 +689,20 @@ function InboxTab({ initialConversation = null, backToList = 0 }: InboxTabProps)
    * the list is asked again rather than patched, since only the server knows
    * whether the row still belongs under the filter on screen.
    */
-  const file = useCallback(async (next: 'open' | 'closed', survey?: boolean, lead?: SaleResult, noContact?: boolean) => {
+  const file = useCallback(async (next: 'open' | 'closed', survey?: boolean, lead?: SaleResult, noContact?: boolean, reason?: string, referral?: boolean) => {
     const id = selectedIdRef.current
     if (id === null) return
     setFiling(true)
     try {
-      const res = await whatsappAPI.setConversationStatus(id, next, { survey, lead, noContact })
+      const res = await whatsappAPI.setConversationStatus(id, next, { survey, lead, noContact, reason, referral })
       if (!alive.current) return
       if (!res.success || !res.data) {
         toast.error(res.message || whatsappErrorMessage(t, res.code))
         return
       }
       if (selectedIdRef.current === id) setConversation(res.data)
+      // O convite Indique e Ganhe não entrou na fila: a conversa já foi encerrada.
+      if (res.data.inviteError) toast.error(t('whatsapp.closeInvite.sendFailed'))
       void loadListRef.current?.(false)
     } catch {
       if (alive.current) toast.error(t('api.requestFailed'))
@@ -1378,10 +1380,11 @@ function InboxTab({ initialConversation = null, backToList = 0 }: InboxTabProps)
       {askClose && (
         <CloseSurveyDialog
           busy={filing}
+          conversationId={selectedId as number}
           survey={askClose.survey}
           sale={askClose.sale}
           onCancel={() => setAskClose(null)}
-          onChoose={(survey, lead, noContact) => { setAskClose(null); void file('closed', askClose.survey ? survey : undefined, lead, noContact) }}
+          onChoose={(survey, lead, noContact, reason, referral) => { setAskClose(null); void file('closed', askClose.survey ? survey : undefined, lead, noContact, reason, referral) }}
         />
       )}
       {forwarding && (

@@ -38,6 +38,8 @@ export function ReferralsPanel() {
   const [loading, setLoading] = useState(true)
   const [baseUrl, setBaseUrl] = useState('')
   const [savingUrl, setSavingUrl] = useState(false)
+  const [generalLink, setGeneralLink] = useState('')
+  const [savingGeneral, setSavingGeneral] = useState(false)
   const [busyId, setBusyId] = useState<number | null>(null)
 
   const load = useCallback(async () => {
@@ -47,6 +49,7 @@ export function ReferralsPanel() {
       if (res.success && res.data) {
         setData(res.data)
         setBaseUrl((current) => current || res.data?.baseUrl || '')
+        setGeneralLink((current) => current || res.data?.generalLink || '')
       } else {
         toast.error(whatsappErrorMessage(t, res.code))
       }
@@ -69,6 +72,21 @@ export function ReferralsPanel() {
       await load()
     } finally {
       setSavingUrl(false)
+    }
+  }
+
+  const saveGeneral = async () => {
+    setSavingGeneral(true)
+    try {
+      const res = await whatsappAPI.setReferralGeneralLink(generalLink.trim())
+      if (!res.success) {
+        toast.error(whatsappErrorMessage(t, res.code))
+        return
+      }
+      toast.success(res.message || t('common.save'))
+      await load()
+    } finally {
+      setSavingGeneral(false)
     }
   }
 
@@ -115,6 +133,26 @@ export function ReferralsPanel() {
         <p className="field-hint">{t('whatsapp.referral.baseUrlHint')}</p>
         {data && !data.baseUrl && <p className="text-sm text-destructive">{t('whatsapp.referral.baseUrlMissing')}</p>}
         {data && !data.linksReady && <p className="text-sm text-destructive">{t('whatsapp.referral.noSecret')}</p>}
+      </div>
+
+      <div className="modern-card space-y-2 p-4 sm:p-5">
+        <label className="field-label" htmlFor="referral-general-link">{t('whatsapp.referral.generalLink')}</label>
+        <div className="flex flex-wrap gap-2">
+          <input
+            id="referral-general-link"
+            className="modern-input min-w-0 flex-1"
+            value={generalLink}
+            disabled={!canManage}
+            placeholder="https://seuprovedor.com.br/indique"
+            onChange={(event) => setGeneralLink(event.target.value)}
+          />
+          {canManage && (
+            <button type="button" className="modern-button" disabled={savingGeneral} onClick={() => void saveGeneral()}>
+              {t('whatsapp.referral.generalLinkSave')}
+            </button>
+          )}
+        </div>
+        <p className="field-hint">{t('whatsapp.referral.generalLinkHint')}</p>
       </div>
 
       <div className="flex flex-wrap gap-2" role="tablist" aria-label={t('whatsapp.referral.title')}>

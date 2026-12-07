@@ -85,7 +85,7 @@ describe('"não perturbe" vale na hora de sair', () => {
 describe('o SAIR do cliente não é desfeito por "Liberar mensagens"', () => {
   it('encerrar sem enviar nada, o cliente manda SAIR, o atendente libera: o bloqueio fica', async () => {
     const c = await conversa();
-    await api(`/whatsapp/conversations/${c.id}/status`, { method: 'POST', body: { status: 'closed', noContact: true } });
+    await api(`/whatsapp/conversations/${c.id}/status`, { method: 'POST', body: { status: 'closed', noContact: true, reason: 'Motivo de teste do encerramento' } });
     await sair(c);
     const r = await api(`/whatsapp/conversations/${c.id}/allow-contact`, { method: 'POST' });
     assert.equal(r.status, 200);

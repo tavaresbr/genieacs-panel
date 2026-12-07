@@ -121,6 +121,7 @@ export const AUDIT_ACTION_LABEL_KEYS: Record<string, TranslationKey> = {
   'whatsapp.lead_outcome': 'audit.action.whatsappLeadOutcome',
   'whatsapp.messages_requeued': 'audit.action.whatsappMessagesRequeued',
   'whatsapp.conversation_no_contact': 'audit.action.whatsappConversationNoContact',
+  'whatsapp.conversation_referral_invite': 'audit.action.whatsappConversationReferralInvite',
   'whatsapp.conversation_allow_contact': 'audit.action.whatsappConversationAllowContact',
   'whatsapp.meta_settings_saved': 'audit.action.whatsappMetaSettingsSaved',
   'whatsapp.config_saved': 'audit.action.whatsappConfigSaved',
