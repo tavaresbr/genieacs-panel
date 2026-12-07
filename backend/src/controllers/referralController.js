@@ -135,6 +135,15 @@ class ReferralController {
       return handleError(req, res, error, 'whatsapp.referral.baseUrlFailed');
     }
   }
+
+  static async setGeneralLink(req, res) {
+    try {
+      const generalLink = await CustomerReferralService.setGeneralLink(req.body?.generalLink);
+      return res.json(createResponse(req.t('whatsapp.referral.generalLinkSaved'), { generalLink }));
+    } catch (error) {
+      return handleError(req, res, error, 'whatsapp.referral.generalLinkFailed');
+    }
+  }
 }
 
 export default ReferralController;

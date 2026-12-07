@@ -6084,11 +6084,21 @@ export interface WhatsAppResellerList {
   totals: { resellers: number; linkCount: number; dueCents: number; paidCents: number }
 }
 
+/** O convite Indique e Ganhe: se dá para mandar e a prévia do texto. */
+export interface ReferralInvitePreview {
+  available: boolean
+  reason: string | null
+  variant: 'linked' | 'general' | null
+  text: string | null
+}
+
 export interface WhatsAppReferralList {
   referrals: WhatsAppReferral[]
   counts: Record<WhatsAppReferralStatus, number>
   /** De onde o link abre; nulo enquanto ninguém informou e não há como derivar. */
   baseUrl: string | null
+  /** O link geral da empresa (para quem ainda não é cliente); nulo enquanto ninguém informou. */
+  generalLink?: string | null
   /** Falso quando o servidor não tem segredo para assinar links. */
   linksReady: boolean
 }
@@ -7528,6 +7538,13 @@ export const whatsappAPI = {
   setReferralBaseUrl: (baseUrl: string) =>
     apiClient.put<{ baseUrl: string | null }>('/whatsapp/referrals/base-url', { baseUrl }),
 
+  setReferralGeneralLink: (generalLink: string) =>
+    apiClient.put<{ generalLink: string | null }>('/whatsapp/referrals/general-link', { generalLink }),
+
+  /** A prévia do convite Indique e Ganhe da janela de encerrar. */
+  getReferralInvite: (conversationId: number) =>
+    apiClient.get<ReferralInvitePreview>(`/whatsapp/conversations/${conversationId}/referral-invite`),
+
   updateCampaign: (id: number, input: WhatsAppCampaignInput) =>
     apiClient.put<{ broadcast: WhatsAppBroadcast; recipients: number }>(`/whatsapp/broadcasts/${id}`, input),
 
@@ -7617,9 +7634,12 @@ export const whatsappAPI = {
   // Closing is a filing decision, not a deletion: the thread and its history
   // stay, and an inbound message reopens it — a customer who writes again is
   // not answered by an archive.
-  setConversationStatus: (conversationId: number, status: 'open' | 'closed', options: { survey?: boolean; lead?: SaleResult; noContact?: boolean } = {}) =>
-    apiClient.post<WhatsAppConversation>(`/whatsapp/conversations/${conversationId}/status`, {
+  setConversationStatus: (conversationId: number, status: 'open' | 'closed', options: { survey?: boolean; lead?: SaleResult; noContact?: boolean; reason?: string; referral?: boolean } = {}) =>
+    apiClient.post<WhatsAppConversation & { inviteError?: string }>(`/whatsapp/conversations/${conversationId}/status`, {
       status,
+      // O motivo do encerramento (vira nota interna) e o convite Indique e Ganhe.
+      ...(options.reason ? { reason: options.reason } : {}),
+      ...(options.referral ? { referral: true } : {}),
       // Só `false` dispensa a pesquisa de satisfação ao encerrar.
       ...(options.survey === false ? { survey: false } : {}),
       ...(options.lead ? { lead: options.lead } : {}),

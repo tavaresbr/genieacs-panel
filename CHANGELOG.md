@@ -7,6 +7,32 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.83.0] - 2026-12-07
+
+### New
+
+- Encerrar exige motivo (nota interna) e permite enviar convite Indique e Ganhe (`88229b7f`)
+
+### Maintenance
+
+- Ajusta testes do inbox ao motivo de encerramento e placeholder de exemplo (`357d299d`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/41877d82d4d5...2ebf83f8fa36)
+
+## [1.82.0] - 2026-12-07
+
+### New
+
+- Símbolo padrão e ícones do app passam a ser a logo C1 (`2fc31ab9`)
+
+### Maintenance
+
+- Programa de indicação (cliente e revenda), rascunho (`4882df07`)
+- Decisões de comissão, janela de 24 meses e fases (`5548fe39`)
+- Plano de implementação do programa de indicação (`70dff657`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/c60b4e115201...45bb0c212c94)
+
 ## [1.81.2] - 2026-12-07
 
 ### Fixed

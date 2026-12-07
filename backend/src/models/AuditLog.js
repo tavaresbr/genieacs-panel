@@ -127,6 +127,7 @@ class AuditLog {
     WHATSAPP_LEAD_OUTCOME: 'whatsapp.lead_outcome',
     WHATSAPP_MESSAGES_REQUEUED: 'whatsapp.messages_requeued',
     WHATSAPP_CONVERSATION_NO_CONTACT: 'whatsapp.conversation_no_contact',
+    WHATSAPP_CONVERSATION_REFERRAL_INVITE: 'whatsapp.conversation_referral_invite',
     WHATSAPP_CONVERSATION_ALLOW_CONTACT: 'whatsapp.conversation_allow_contact',
     WHATSAPP_META_SETTINGS_SAVED: 'whatsapp.meta_settings_saved',
     WHATSAPP_CONFIG_SAVED: 'whatsapp.config_saved',

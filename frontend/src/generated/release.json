@@ -1,21 +1,21 @@
 {
-  "version": "1.81.2",
-  "build": 2078,
-  "sourceCommit": "5d7d43fd0bd2",
+  "version": "1.83.0",
+  "build": 2089,
+  "sourceCommit": "2ebf83f8fa36",
   "releasedAt": "2026-12-07",
-  "basedOnTag": "v1.81.1",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/c0b331ac9e15...5d7d43fd0bd2",
+  "basedOnTag": "v1.82.0",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/41877d82d4d5...2ebf83f8fa36",
   "changes": [
     {
-      "shortHash": "57ff6945",
+      "shortHash": "88229b7f",
       "date": "2026-12-07",
-      "title": "Usa a logo enviada no topo e no rodapé da página inicial",
-      "category": "Fixed"
+      "title": "Encerrar exige motivo (nota interna) e permite enviar convite Indique e Ganhe",
+      "category": "New"
     },
     {
-      "shortHash": "87f18550",
+      "shortHash": "357d299d",
       "date": "2026-12-07",
-      "title": "Pacote da logo escolhida (C1)",
+      "title": "Ajusta testes do inbox ao motivo de encerramento e placeholder de exemplo",
       "category": "Maintenance"
     }
   ]

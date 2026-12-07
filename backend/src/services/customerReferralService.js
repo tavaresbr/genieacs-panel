@@ -20,6 +20,7 @@ import { DEFAULT_LOCALE, translatorFor } from '../i18n/index.js';
 import { normalizarTelefoneBr, variantesTelefoneBr } from '../utils/wa/waDestino.js';
 
 const BASE_URL_KEY = 'referralBaseUrl';
+const GENERAL_LINK_KEY = 'referralGeneralLink';
 const TOKEN_VERSION = 'v1';
 
 const invalid = (key, code, status = 400) => new WaError(key, { code, status });
@@ -122,6 +123,21 @@ class CustomerReferralService {
     return text || null;
   }
 
+  /** O link geral da empresa (para quem ainda não é cliente), ou null. */
+  static async generalLink() {
+    return String((await Setting.getByKey(GENERAL_LINK_KEY)) ?? '').trim() || null;
+  }
+
+  static async setGeneralLink(value) {
+    const text = String(value ?? '').trim();
+    if (text && !/^https?:\/\/[^\s/]+(\/\S*)?$/i.test(text)) {
+      throw invalid('whatsapp.referral.invalidGeneralLink', 'invalid_general_link');
+    }
+    if (text.length > 500) throw invalid('whatsapp.referral.invalidGeneralLink', 'invalid_general_link');
+    await Setting.upsert(GENERAL_LINK_KEY, text);
+    return text || null;
+  }
+
   /** O link de um contrato sobre um endereço já lido, ou null quando falta endereço ou segredo. */
   static buildLink(base, contract) {
     if (!base || !contract) return null;
@@ -219,6 +235,7 @@ class CustomerReferralService {
       referrals: rows.map(publicRow),
       counts: await CustomerReferral.counts(),
       baseUrl: await this.baseUrl(),
+      generalLink: await this.generalLink(),
       linksReady: Boolean(secret())
     };
   }

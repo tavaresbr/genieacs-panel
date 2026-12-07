@@ -871,7 +871,7 @@ export const casos = [
     label: 'POST /api/whatsapp/conversations/:id/status',
     method: 'POST',
     path: (id) => `/api/whatsapp/conversations/${id}/status`,
-    body: { status: 'closed' },
+    body: { status: 'closed', reason: 'Motivo de teste do encerramento' },
     tabela: 'wa_conversations'
   },
   {
@@ -879,6 +879,16 @@ export const casos = [
     label: 'POST /api/whatsapp/conversations/:id/allow-contact',
     method: 'POST',
     path: (id) => `/api/whatsapp/conversations/${id}/allow-contact`,
+    tabela: 'wa_conversations',
+    controleSoNaoAchou: true,
+    codigoDeNaoAchou: 'conversation_not_found'
+  },
+  // A prévia do convite Indique e Ganhe: lê a conversa escopada antes de qualquer outra coisa.
+  {
+    chave: 'conversation',
+    label: 'GET /api/whatsapp/conversations/:id/referral-invite',
+    method: 'GET',
+    path: (id) => `/api/whatsapp/conversations/${id}/referral-invite`,
     tabela: 'wa_conversations',
     controleSoNaoAchou: true,
     codigoDeNaoAchou: 'conversation_not_found'

@@ -184,7 +184,7 @@ describe('a distribuição de conversas', () => {
     await cliente('5593981130060');
     const conversa = await conversaDe('5593981130060');
     assert.ok(conversa.waiting_since);
-    await post(`/api/whatsapp/conversations/${conversa.id}/status`, { status: 'closed' }, tokens.dona);
+    await post(`/api/whatsapp/conversations/${conversa.id}/status`, { status: 'closed', reason: 'Motivo de teste do encerramento' }, tokens.dona);
     assert.equal((await conversaDe('5593981130060')).waiting_since, null);
     const entregues = await asTenant(() => WaAssignmentService.drainQueue());
     assert.equal(entregues, 0);

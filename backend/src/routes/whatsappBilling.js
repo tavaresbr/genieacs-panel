@@ -88,6 +88,7 @@ router.put('/referrals/base-url', ...gestao, ReferralController.setBaseUrl);
 router.get('/referrals/contracts', ...leitura, ReferralController.contracts);
 router.post('/referrals/:id/confirm', ...gestao, ReferralController.confirm);
 router.post('/referrals/:id/grant', ...gestao, ReferralController.grant);
+router.put('/referrals/general-link', ...gestao, ReferralController.setGeneralLink);
 router.patch('/referrals/:id', ...gestao, ReferralController.update);
 
 // ── Revendas ───────────────────────────────────────────────────────────
