@@ -1,27 +1,39 @@
 {
-  "version": "1.81.0",
-  "build": 2064,
-  "sourceCommit": "8561d8a56da5",
-  "releasedAt": "2026-12-06",
-  "basedOnTag": "v1.80.0",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/078b95bfa811...8561d8a56da5",
+  "version": "1.81.1",
+  "build": 2072,
+  "sourceCommit": "96c7bd88dc4a",
+  "releasedAt": "2026-12-07",
+  "basedOnTag": "v1.81.0",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/caab6eb2fbde...96c7bd88dc4a",
   "changes": [
     {
-      "shortHash": "8aa4a422",
+      "shortHash": "664ca629",
       "date": "2026-12-06",
-      "title": "Telas Meu Wi-Fi (força da senha) e Aparelhos conectados",
-      "category": "New"
+      "title": "Opções de logo para o novo padrão",
+      "category": "Maintenance"
     },
     {
-      "shortHash": "2fd4cdf3",
+      "shortHash": "2a195c7b",
       "date": "2026-12-06",
-      "title": "Erro de faturas aparece só na aba Início no celular",
-      "category": "Fixed"
+      "title": "Logo sem .com.br nas opções",
+      "category": "Maintenance"
     },
     {
-      "shortHash": "eaf911f1",
+      "shortHash": "ad477b65",
       "date": "2026-12-06",
-      "title": "Instalador não trava mais em ambientes com rm-guard no PATH",
+      "title": "Opção C com as cores da D (duas versões)",
+      "category": "Maintenance"
+    },
+    {
+      "shortHash": "1933b5e9",
+      "date": "2026-12-06",
+      "title": "Artes da logo TR69 (C1 e C2): ícones, logos, favicons, PWA, OG e avatar",
+      "category": "Maintenance"
+    },
+    {
+      "shortHash": "e28e651b",
+      "date": "2026-12-06",
+      "title": "Aba Não lidas também lista o cliente esperando resposta de atendente",
       "category": "Maintenance"
     }
   ]

@@ -7,6 +7,18 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.81.1] - 2026-12-07
+
+### Maintenance
+
+- Opções de logo para o novo padrão (`664ca629`)
+- Logo sem .com.br nas opções (`2a195c7b`)
+- Opção C com as cores da D (duas versões) (`ad477b65`)
+- Artes da logo TR69 (C1 e C2): ícones, logos, favicons, PWA, OG e avatar (`1933b5e9`)
+- Aba Não lidas também lista o cliente esperando resposta de atendente (`e28e651b`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/caab6eb2fbde...96c7bd88dc4a)
+
 ## [1.81.0] - 2026-12-06
 
 ### New
