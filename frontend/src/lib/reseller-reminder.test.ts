@@ -73,13 +73,14 @@ describe('reminder template select', () => {
 
 describe('reminderTemplatePayload', () => {
   it('omits the id when untouched (even a stale one)', () => {
-    expect(reminderTemplatePayload({ selected: '9', initial: '9', templatesLoaded: true })).toEqual({})
+    expect(reminderTemplatePayload({ selected: '9', initial: '9', templates: 'loaded' })).toEqual({})
   })
   it('sends the new id or null when changed', () => {
-    expect(reminderTemplatePayload({ selected: '4', initial: '9', templatesLoaded: true })).toEqual({ reminderTemplateId: 4 })
-    expect(reminderTemplatePayload({ selected: '', initial: '9', templatesLoaded: true })).toEqual({ reminderTemplateId: null })
+    expect(reminderTemplatePayload({ selected: '4', initial: '9', templates: 'loaded' })).toEqual({ reminderTemplateId: 4 })
+    expect(reminderTemplatePayload({ selected: '', initial: '9', templates: 'loaded' })).toEqual({ reminderTemplateId: null })
   })
-  it('omits it when the template list failed to load', () => {
-    expect(reminderTemplatePayload({ selected: '', initial: '9', templatesLoaded: false })).toEqual({})
+  it('omits it while loading or when the template list failed to load', () => {
+    expect(reminderTemplatePayload({ selected: '', initial: '9', templates: 'failed' })).toEqual({})
+    expect(reminderTemplatePayload({ selected: '', initial: '9', templates: 'loading' })).toEqual({})
   })
 })

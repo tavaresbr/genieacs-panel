@@ -251,14 +251,14 @@ export function reminderTemplateFromSelect(value: string | null | undefined): nu
 
 /**
  * O que o salvar manda de `reminderTemplateId`: nada quando a lista de modelos
- * não carregou ou o operador não mexeu no seletor (um id antigo, hoje inativo,
+ * ainda não carregou (ou falhou) ou o operador não mexeu no seletor (um id antigo, hoje inativo,
  * não pode travar o resto do salvar); o id novo, ou `null` para limpar, quando mexeu.
  */
 export function reminderTemplatePayload(input: {
   selected: string
   initial: string
-  templatesLoaded: boolean
+  templates: 'loading' | 'loaded' | 'failed'
 }): { reminderTemplateId?: number | null } {
-  if (!input.templatesLoaded || input.selected === input.initial) return {}
+  if (input.templates !== 'loaded' || input.selected === input.initial) return {}
   return { reminderTemplateId: reminderTemplateFromSelect(input.selected) }
 }
