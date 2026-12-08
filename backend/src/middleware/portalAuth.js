@@ -19,20 +19,23 @@ const portalSecret = process.env.PORTAL_JWT_SECRET || crypto
   .update('skygenpanel-customer-portal-v1')
   .digest('hex');
 
-function parseCookies(header) {
-  const cookies = {};
+/**
+ * O valor de UM cookie, pelo nome. Não monta objeto com todos os cookies: o nome
+ * vem do navegador, e não há por que deixá-lo virar propriedade de nada.
+ */
+function readCookie(header, wanted) {
   for (const item of String(header || '').split(';')) {
     const separator = item.indexOf('=');
     if (separator < 1) continue;
-    const key = item.slice(0, separator).trim();
+    if (item.slice(0, separator).trim() !== wanted) continue;
     const value = item.slice(separator + 1).trim();
     try {
-      cookies[key] = decodeURIComponent(value);
+      return decodeURIComponent(value);
     } catch {
-      cookies[key] = value;
+      return value;
     }
   }
-  return cookies;
+  return undefined;
 }
 
 /**
@@ -157,7 +160,7 @@ export function portalClearCookieOptions(req) {
 
 export async function authenticatePortalCustomer(req, res, next) {
   try {
-    const token = parseCookies(req.headers.cookie)[PORTAL_COOKIE_NAME];
+    const token = readCookie(req.headers.cookie, PORTAL_COOKIE_NAME);
     if (!token) {
       return res.status(401).json({
         success: false,
@@ -259,7 +262,7 @@ async function verifiedResellerSession(req, token) {
  */
 export async function authenticatePortalCustomerOrReseller(req, res, next) {
   try {
-    const token = parseCookies(req.headers.cookie)[PORTAL_COOKIE_NAME];
+    const token = readCookie(req.headers.cookie, PORTAL_COOKIE_NAME);
     const reseller = token ? await verifiedResellerSession(req, token) : null;
     if (!reseller) return authenticatePortalCustomer(req, res, next);
     req.reseller = reseller;
