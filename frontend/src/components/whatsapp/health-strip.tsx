@@ -8,6 +8,8 @@ import { useTranslation } from '@/contexts/language-context'
 import { formatRelativeTime } from '@/lib/utils'
 import { healthActions, type HealthActions } from '@/lib/wa-health-actions'
 import { healthBadge, type HealthTone } from '@/lib/wa-health-badge'
+import type { Permission } from '@/lib/permissions'
+import { healthTargetPermission, type HealthTarget } from '@/lib/wa-health-targets'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Polling
@@ -62,7 +64,12 @@ interface Note {
   tone: Tone
   icon: string
   text: string
+  /** Onde isto se resolve; sem destino, a linha é só informação. */
+  target?: HealthTarget
 }
+
+const CONNECTION: HealthTarget = { kind: 'settings', tab: 'whatsapp' }
+const REPORTS: HealthTarget = { kind: 'tab', tab: 'botReport' }
 
 const TONE_CLASS: Record<Tone, string> = {
   // A number that cannot send, or a queue that stopped: this is why the
@@ -134,6 +141,7 @@ function notesFor(
       key: 'accounts',
       tone: 'calm',
       icon: 'phone',
+      target: CONNECTION,
       text: t('whatsapp.health.connected', {
         connected: health.accounts.connected,
         total: health.accounts.total
@@ -143,6 +151,7 @@ function notesFor(
       key: 'accounts',
       tone: 'alarm',
       icon: 'phone',
+      target: CONNECTION,
       text: t('whatsapp.health.noNumbers')
     })
 
@@ -172,6 +181,7 @@ function notesFor(
       key: 'queue',
       tone: stuck ? 'alarm' : 'calm',
       icon: 'refresh',
+      target: REPORTS,
       text: parts.join(' — ')
     })
   }
@@ -184,6 +194,7 @@ function notesFor(
       key: 'failed',
       tone: 'warn',
       icon: 'x',
+      target: REPORTS,
       text: t('whatsapp.health.failed24h', { count: formatNumber(health.outbox.failed24h) })
     })
   }
@@ -202,6 +213,7 @@ function notesFor(
       key: 'inbound',
       tone: anyConnected ? 'alarm' : 'calm',
       icon: 'chat',
+      target: CONNECTION,
       text: t('whatsapp.health.neverAny')
     })
   } else if (silentFor !== null && silentFor > SILENCE_MS) {
@@ -209,6 +221,7 @@ function notesFor(
       key: 'inbound',
       tone: anyConnected ? 'alarm' : 'calm',
       icon: 'chat',
+      target: CONNECTION,
       text: t('whatsapp.health.silent', {
         when: formatRelativeTime(health.lastInboundAt)
       })
@@ -234,6 +247,7 @@ function notesFor(
       key: 'webhook-unreachable',
       tone: 'alarm',
       icon: 'x',
+      target: CONNECTION,
       text: t('whatsapp.health.webhookUnreachable', {
         count: formatNumber(health.webhook.unreachable)
       })
@@ -243,6 +257,7 @@ function notesFor(
       key: 'webhook-refused',
       tone: 'alarm',
       icon: 'x',
+      target: CONNECTION,
       text: t('whatsapp.health.webhookRefused', {
         when: formatRelativeTime(health.webhook.refusedAt)
       })
@@ -252,6 +267,7 @@ function notesFor(
       key: 'webhook-broken',
       tone: 'alarm',
       icon: 'x',
+      target: CONNECTION,
       text: t('whatsapp.health.webhookBroken', { count: formatNumber(health.webhook.broken) })
     })
   } else if (health.webhook.unverifiable > 0) {
@@ -264,6 +280,7 @@ function notesFor(
       key: 'webhook-unverifiable',
       tone: 'warn',
       icon: 'alert',
+      target: CONNECTION,
       text: t('whatsapp.health.webhookUnverifiable', {
         count: formatNumber(health.webhook.unverifiable)
       })
@@ -273,8 +290,99 @@ function notesFor(
       key: 'webhook-unchecked',
       tone: 'warn',
       icon: 'alert',
+      target: CONNECTION,
       text: t('whatsapp.health.webhookUnchecked', { count: formatNumber(health.webhook.unchecked) })
     })
+  }
+
+  // 4c. O que pede uma pessoa agora. Tudo é contagem com destino: o aviso diz
+  //     quanto e o clique leva para a tela onde se resolve. Um servidor antigo
+  //     sem o bloco simplesmente não tem estas linhas.
+  const a = health.attention
+  if (a) {
+    if (a.waiting.count > 0) {
+      notes.push({
+        key: 'waiting',
+        tone: a.waiting.oldestMinutes >= 15 ? 'alarm' : 'warn',
+        icon: 'chat',
+        target: { kind: 'tab', tab: 'inbox', inboxFilter: 'open' },
+        text: t('whatsapp.health.waiting', { count: formatNumber(a.waiting.count), minutes: formatNumber(Math.round(a.waiting.oldestMinutes)) })
+      })
+    }
+    if (health.inbox.unread > 0) {
+      notes.push({
+        key: 'unread',
+        tone: 'calm',
+        icon: 'mail',
+        target: { kind: 'tab', tab: 'inbox', inboxFilter: 'unread' },
+        text: t('whatsapp.health.unread', { count: formatNumber(health.inbox.unread) })
+      })
+    }
+    if (a.ai.errorCode) {
+      notes.push({
+        key: 'ai',
+        tone: a.ai.errorCode === 'ai_no_balance' || a.ai.errorCode === 'ai_unauthorized' ? 'alarm' : 'warn',
+        icon: 'warning',
+        target: { kind: 'settings', tab: 'chatbot' },
+        text: t(a.ai.errorCode === 'ai_no_balance'
+          ? 'whatsapp.health.aiNoBalance'
+          : a.ai.errorCode === 'ai_unauthorized' ? 'whatsapp.health.aiUnauthorized' : 'whatsapp.health.aiUnstable')
+      })
+    }
+    if (a.campaigns.heldByDailyLimit) {
+      notes.push({
+        key: 'campaign-held',
+        tone: 'warn',
+        icon: 'refresh',
+        target: { kind: 'tab', tab: 'campaigns' },
+        text: t('whatsapp.health.campaignHeld', { count: formatNumber(a.campaigns.queued) })
+      })
+    }
+    if (a.campaigns.failed24h > 0) {
+      notes.push({
+        key: 'campaign-failed',
+        tone: 'warn',
+        icon: 'x',
+        target: { kind: 'tab', tab: 'campaigns' },
+        text: t('whatsapp.health.campaignFailed', { count: formatNumber(a.campaigns.failed24h) })
+      })
+    }
+    if (a.receipts > 0) {
+      notes.push({
+        key: 'receipts',
+        tone: 'warn',
+        icon: 'info',
+        target: { kind: 'tab', tab: 'billing' },
+        text: t('whatsapp.health.receipts', { count: formatNumber(a.receipts) })
+      })
+    }
+    if (a.referralsNew > 0) {
+      notes.push({
+        key: 'referrals',
+        tone: 'warn',
+        icon: 'info',
+        target: { kind: 'tab', tab: 'referrals' },
+        text: t('whatsapp.health.referralsNew', { count: formatNumber(a.referralsNew) })
+      })
+    }
+    if (a.optOut24h > 0) {
+      notes.push({
+        key: 'optout',
+        tone: 'warn',
+        icon: 'info',
+        target: { kind: 'tab', tab: 'optOut' },
+        text: t('whatsapp.health.optOut', { count: formatNumber(a.optOut24h) })
+      })
+    }
+    if (a.lowScores7d > 0) {
+      notes.push({
+        key: 'low-scores',
+        tone: 'warn',
+        icon: 'info',
+        target: REPORTS,
+        text: t('whatsapp.health.lowScores', { count: formatNumber(a.lowScores7d) })
+      })
+    }
   }
 
   // 5. What is on disk. Always the quietest thing here — it is a fact about
@@ -289,6 +397,7 @@ function notesFor(
     key: 'media',
     tone: 'calm',
     icon: 'database',
+    target: CONNECTION,
     text: health.retention.mediaDays > 0
       ? t('whatsapp.health.media', {
         files: formatNumber(health.media.files),
@@ -327,7 +436,13 @@ function notesFor(
  * (`healthActions`) — porque é ele que tem os números. Os botões continuam
  * sendo da página, com as permissões deles.
  */
-export function HealthBell({ actions }: { actions?: (available: HealthActions) => ReactNode } = {}) {
+export function HealthBell({ actions, onNavigate, canOpen }: {
+  actions?: (available: HealthActions) => ReactNode
+  /** Leva ao destino de um aviso (a página sabe trocar de aba e de rota). */
+  onNavigate?: (target: HealthTarget) => void
+  /** A pessoa pode abrir este destino? Sem permissão o aviso fica só como texto. */
+  canOpen?: (permission: Permission) => boolean
+} = {}) {
   const { t, formatNumber } = useTranslation()
 
   const [health, setHealth] = useState<WhatsAppHealth | null>(null)
@@ -500,15 +615,36 @@ export function HealthBell({ actions }: { actions?: (available: HealthActions) =
             <p className="px-1 py-2 text-xs text-muted-foreground">{t('common.loading')}</p>
           ) : (
             <ul className="flex flex-col gap-1.5" role="list">
-              {notes.map((note) => (
-                <li
-                  key={note.key}
-                  className={`flex items-start gap-2 rounded-md border px-2.5 py-1.5 text-xs leading-5 ${TONE_CLASS[note.tone]}`}
-                >
-                  <Icon name={TONE_ICON[note.tone]} className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                  <span className="min-w-0 wrap-break-word tabular-nums">{note.text}</span>
-                </li>
-              ))}
+              {notes.map((note) => {
+                const clickable = !!(onNavigate && note.target && (!canOpen || canOpen(healthTargetPermission(note.target))))
+                const body = (
+                  <>
+                    <Icon name={TONE_ICON[note.tone]} className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                    <span className="min-w-0 flex-1 wrap-break-word tabular-nums">{note.text}</span>
+                    {clickable && <span aria-hidden="true" className="shrink-0 opacity-70">›</span>}
+                  </>
+                )
+                const cls = `flex w-full items-start gap-2 rounded-md border px-2.5 py-1.5 text-start text-xs leading-5 ${TONE_CLASS[note.tone]}`
+                return (
+                  <li key={note.key}>
+                    {clickable ? (
+                      <button
+                        type="button"
+                        className={`${cls} cursor-pointer hover:brightness-110 focus-visible:outline-2`}
+                        data-testid={`health-note-${note.key}`}
+                        onClick={() => {
+                          setOpen(false)
+                          onNavigate?.(note.target as HealthTarget)
+                        }}
+                      >
+                        {body}
+                      </button>
+                    ) : (
+                      <div className={cls} data-testid={`health-note-${note.key}`}>{body}</div>
+                    )}
+                  </li>
+                )
+              })}
             </ul>
           )}
 

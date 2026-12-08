@@ -44,6 +44,7 @@ import { ContactsPanel } from '@/components/whatsapp/contacts-panel'
 import { HealthBell } from '@/components/whatsapp/health-strip'
 import { AvailabilityToggle } from '@/components/whatsapp/assignment'
 import { NotifyToggle } from '@/components/whatsapp/message-notifier'
+import { healthSettingsPath } from '@/lib/wa-health-targets'
 import { focusedConversation } from '@/lib/wa-notify'
 import { useWaiting } from '@/components/whatsapp/waiting-banner'
 import { CloseSurveyDialog } from '@/components/whatsapp/close-survey-dialog'
@@ -174,6 +175,8 @@ function readPanelPreference(): boolean {
 }
 
 interface InboxTabProps {
+  /** A pilha com que a caixa de entrada abre (o clique num aviso do sino). */
+  initialStatus?: ConversationStatus
   /**
    * Muda a cada pedido de "voltar para a lista" (a aba Conversas clicada de
    * novo, ou WhatsApp no menu lateral): a conversa aberta fecha. Num notebook
@@ -187,7 +190,7 @@ interface InboxTabProps {
   initialConversation?: WhatsAppConversation | null
 }
 
-function InboxTab({ initialConversation = null, backToList = 0 }: InboxTabProps) {
+function InboxTab({ initialConversation = null, backToList = 0, initialStatus }: InboxTabProps) {
   const { t } = useTranslation()
   const toast = useToast()
   const { can, user } = useAuth()
@@ -258,7 +261,7 @@ function InboxTab({ initialConversation = null, backToList = 0 }: InboxTabProps)
 
   const [search, setSearch] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
-  const [status, setStatus] = useState<ConversationStatus>('open')
+  const [status, setStatus] = useState<ConversationStatus>(initialStatus ?? 'open')
   const [assignee, setAssignee] = useState<AssigneeFilter>('all')
   const [tagFilter, setTagFilter] = useState<number | null>(null)
   // "Ver" na faixa de quem espera: só as conversas que passaram do limite, as mais antigas primeiro.
@@ -1638,6 +1641,9 @@ export default function WhatsAppPage() {
   const navigate = useNavigate()
   const mounted = useRef(true)
   const [backToList, setBackToList] = useState(0)
+  // O aviso do sino que pediu uma pilha da caixa de entrada: a pilha e um contador
+  // que remonta a caixa de entrada a cada pedido, mesmo já estando nela.
+  const [inboxPile, setInboxPile] = useState<{ status: ConversationStatus; seq: number } | null>(null)
   // "WhatsApp" no menu lateral com a página já aberta: o mesmo endereço de
   // novo, só um `location.key` novo. Volta para a lista de conversas. O
   // primeiro endereço (a chegada) e os que trazem conversa (notificação,
@@ -1715,6 +1721,18 @@ export default function WhatsAppPage() {
           {tab === 'inbox' && <NotifyToggle />}
           {tab === 'inbox' && <AvailabilityToggle />}
           <HealthBell
+            canOpen={(permission) => can(permission)}
+            onNavigate={(target) => {
+              if (target.kind === 'settings') {
+                navigate(healthSettingsPath(target))
+                return
+              }
+              if (target.tab === 'inbox') {
+                setInboxPile((current) => ({ status: target.inboxFilter ?? 'open', seq: (current?.seq ?? 0) + 1 }))
+                setHandOver(null)
+              }
+              setTab(target.tab)
+            }}
             actions={(disponivel) => (
               <>
                 {/* Na ordem em que os avisos se leem: as falhas primeiro, o
@@ -1727,7 +1745,7 @@ export default function WhatsAppPage() {
         </div>
 
         {tab === 'inbox' && (
-          <InboxTab key={handOver?.seq ?? 0} initialConversation={handOver?.conversation ?? null} backToList={backToList} />
+          <InboxTab key={`${handOver?.seq ?? 0}-${inboxPile?.seq ?? 0}`} initialConversation={handOver?.conversation ?? null} backToList={backToList} initialStatus={inboxPile?.status} />
         )}
         {tab === 'contacts' && (
           <ContactsPanel
