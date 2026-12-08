@@ -7,6 +7,9 @@ import { DATA_DIR } from '../config/paths.js';
 import { MEDIA_DIR, tenantIdFromDir, tenantMediaDir } from './waMediaService.js';
 import { WEBHOOK_VERDICTS } from '../utils/wa/evolutionApi.js';
 import WhatsAppConfigService from './whatsappConfigService.js';
+import WaBotConfigService from './waBotConfigService.js';
+import WaResponseTimeService from './waResponseTimeService.js';
+import WaMessage from '../models/WaMessage.js';
 
 /**
  * One read that answers "is this working?".
@@ -163,7 +166,82 @@ class WaHealthService {
     const webhook = await this.webhook();
     const retention = await this.retention();
     const metaBridge = await this.metaBridge();
-    return { accounts, outbox, inbox, lastInboundAt, lastOutboundAt, media, retention, webhook, metaBridge };
+    const attention = await this.attention();
+    return { accounts, outbox, inbox, lastInboundAt, lastOutboundAt, media, retention, webhook, metaBridge, attention };
+  }
+
+  /**
+   * O que pede uma pessoa agora, além da saúde técnica: o sino aponta para a
+   * tela onde cada coisa se resolve. Só contagens e instantes (nada de texto de
+   * conversa) e cada leitura falha sozinha: um bloco que não carrega vira zero,
+   * nunca derruba o sino. Janelas curtas de propósito — é um ponteiro, não um
+   * relatório.
+   */
+  static async attention() {
+    const safe = async (fn, fallback) => {
+      try { return await fn(); } catch { return fallback; }
+    };
+    const now = Date.now();
+    const since = (ms) => new Date(now - ms);
+
+    // Esperando resposta de atendente: a mesma conta do chip da lista, com o
+    // limite do alerta de espera (mínimo 5 min para o sino não acender à toa).
+    const waiting = await safe(async () => {
+      const items = await WaResponseTimeService.waitingNowCached({ minMinutes: 5, urgentMinMinutes: 5 });
+      const list = Array.isArray(items) ? items : [];
+      const oldest = list.reduce((max, item) => Math.max(max, Number(item.minutes ?? item.waitingMinutes ?? 0)), 0);
+      return { count: list.length, oldestMinutes: oldest };
+    }, { count: 0, oldestMinutes: 0 });
+
+    // A IA parou de responder por um motivo que pede gente (crédito, chave).
+    const ai = await safe(async () => {
+      const last = await WaBotConfigService.aiLastError();
+      const at = last?.at ? Date.parse(last.at) : NaN;
+      const recent = Number.isFinite(at) && now - at < 60 * 60 * 1000;
+      const code = recent && ['ai_no_balance', 'ai_unauthorized', 'ai_timeout', 'ai_unreachable'].includes(last.code) ? last.code : null;
+      return { errorCode: code, errorAt: code ? new Date(at).toISOString() : null };
+    }, { errorCode: null, errorAt: null });
+
+    // Campanhas: segurada pelo limite diário (há fila e o teto do dia foi usado)
+    // e falhas das últimas 24 h de envio automático.
+    const campaigns = await safe(async () => {
+      const config = await WhatsAppConfigService.getConfig();
+      const limit = Number(config.bulkDailyLimit) || 0;
+      const [queuedRow] = await tdb('wa_messages').where({ source: 'campaign', delivery_status: 'queued' }).count({ total: '*' });
+      const queued = asCount(queuedRow);
+      const sent24h = limit > 0 ? await WaMessage.countBulkSentSince(since(FAILURE_WINDOW_MS)) : 0;
+      const [failedRow] = await tdb('wa_messages')
+        .where({ source: 'campaign', delivery_status: 'failed' })
+        .where('updated_at', '>=', since(FAILURE_WINDOW_MS))
+        .count({ total: '*' });
+      return { heldByDailyLimit: limit > 0 && queued > 0 && sent24h >= limit, queued, failed24h: asCount(failedRow) };
+    }, { heldByDailyLimit: false, queued: 0, failed24h: 0 });
+
+    // Régua pausada à espera de alguém conferir o comprovante no SGP.
+    const receipts = await safe(async () => {
+      const [row] = await tdb('wa_dunning_pauses').where({ reason: 'receipt' }).where('until', '>', new Date()).count({ total: '*' });
+      return asCount(row);
+    }, 0);
+
+    const referralsNew = await safe(async () => {
+      const [row] = await tdb('customer_referrals').where({ status: 'new' }).count({ total: '*' });
+      return asCount(row);
+    }, 0);
+
+    const optOut24h = await safe(async () => {
+      const [row] = await tdb('wa_opt_outs').where({ origin: 'customer' }).whereNull('revoked_at').where('created_at', '>=', since(FAILURE_WINDOW_MS)).count({ total: '*' });
+      return asCount(row);
+    }, 0);
+
+    const lowScores7d = await safe(async () => {
+      const [row] = await tdb('wa_satisfaction')
+        .where('score', '<=', 2)
+        .where('answered_at', '>=', since(7 * FAILURE_WINDOW_MS))
+        .count({ total: '*' });
+      return asCount(row);
+    }, 0);
+
+    return { waiting, ai, campaigns, receipts, referralsNew, optOut24h, lowScores7d };
   }
 
   /**

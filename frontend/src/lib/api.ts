@@ -6185,6 +6185,16 @@ export interface WhatsAppHealth {
     oldestQueuedAt: string | null
   }
   inbox: { unread: number; openConversations: number }
+  /** O que pede uma pessoa agora (ausente em servidor antigo). */
+  attention?: {
+    waiting: { count: number; oldestMinutes: number }
+    ai: { errorCode: string | null; errorAt: string | null }
+    campaigns: { heldByDailyLimit: boolean; queued: number; failed24h: number }
+    receipts: number
+    referralsNew: number
+    optOut24h: number
+    lowScores7d: number
+  }
   /** Nothing has come in or gone out since these, whatever the queue says. */
   lastInboundAt: string | null
   lastOutboundAt: string | null

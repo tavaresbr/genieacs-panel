@@ -718,8 +718,12 @@ describe('the route', () => {
 
     const data = body.data;
     assert.deepEqual(Object.keys(data).sort(), [
-      'accounts', 'inbox', 'lastInboundAt', 'lastOutboundAt', 'media', 'metaBridge', 'outbox', 'retention', 'webhook'
+      'accounts', 'attention', 'inbox', 'lastInboundAt', 'lastOutboundAt', 'media', 'metaBridge', 'outbox', 'retention', 'webhook'
     ]);
+    assert.deepEqual(
+      Object.keys(data.attention).sort(),
+      ['ai', 'campaigns', 'lowScores7d', 'optOut24h', 'receipts', 'referralsNew', 'waiting']
+    );
     assert.deepEqual(Object.keys(data.metaBridge).sort(), ['accounts', 'enabled', 'failed24h', 'lastEventAt', 'ok24h']);
     assert.deepEqual(Object.keys(data.accounts).sort(), ['connected', 'disconnected', 'total']);
     assert.deepEqual(Object.keys(data.outbox).sort(), ['failed24h', 'oldestQueuedAt', 'queued', 'retrying', 'sending']);
@@ -737,3 +741,44 @@ describe('the route', () => {
     assert.equal(status, 401);
   });
 });
+
+describe('attention: o que pede uma pessoa', () => {
+  beforeEach(async () => { await wipeMessages(); });
+
+  it('sem nada pendente, tudo zerado', async () => {
+    const { attention } = await health();
+    assert.equal(attention.waiting.count, 0);
+    assert.equal(attention.ai.errorCode, null);
+    assert.equal(attention.campaigns.heldByDailyLimit, false);
+    assert.equal(attention.receipts, 0);
+    assert.equal(attention.referralsNew, 0);
+    assert.equal(attention.optOut24h, 0);
+    assert.equal(attention.lowScores7d, 0);
+  });
+
+  it('conta indicação nova, SAIR do cliente nas 24 h e nota baixa na semana', async () => {
+    const db = getDb();
+    const conv = await newConversation();
+    await db('wa_opt_outs').insert({
+      tenant_id: alfa, wa_phone_e164: '5593999990001', origin: 'customer', created_at: new Date()
+    });
+    await db('wa_satisfaction').insert({
+      tenant_id: alfa, conversation_id: conv.id, status: 'answered', score: 1, asked_at: new Date(), answered_at: new Date()
+    });
+    const { attention } = await health();
+    assert.equal(attention.optOut24h, 1);
+    assert.equal(attention.lowScores7d, 1);
+    await db('wa_opt_outs').where({ wa_phone_e164: '5593999990001' }).del();
+    await db('wa_satisfaction').where({ conversation_id: conv.id }).del();
+  });
+
+  it('a falha da IA só vale na última hora e só nos códigos que pedem gente', async () => {
+    const { default: AppState } = await import('../src/models/AppState.js');
+    await asTenant(() => AppState.upsert('wa_ai_last_error', JSON.stringify({ at: new Date().toISOString(), code: 'ai_no_balance' })));
+    assert.equal((await health()).attention.ai.errorCode, 'ai_no_balance');
+    await asTenant(() => AppState.upsert('wa_ai_last_error', JSON.stringify({ at: new Date(Date.now() - 3 * HOUR).toISOString(), code: 'ai_no_balance' })));
+    assert.equal((await health()).attention.ai.errorCode, null);
+    await asTenant(() => AppState.upsert('wa_ai_last_error', JSON.stringify(null)));
+  });
+});
+

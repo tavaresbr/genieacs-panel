@@ -1794,8 +1794,18 @@ reclamando.
   retention: { mediaDays, messageDays }
   webhook: { broken, unchecked, unverifiable, unreachable, refusedAt }
   metaBridge: { enabled, ok24h, failed24h, lastEventAt, accounts: [{ id, lastEventAt, ok, failed }] }
+  attention: {
+    waiting: { count, oldestMinutes }            // esperando resposta de atendente há mais de 5 min
+    ai: { errorCode, errorAt }                   // falha da IA na última hora (crédito, chave, instável)
+    campaigns: { heldByDailyLimit, queued, failed24h }
+    receipts                                     // régua pausada à espera de conferir comprovante
+    referralsNew, optOut24h, lowScores7d         // indicações novas, SAIR em 24 h, notas ≤ 2 em 7 dias
+  }
 }
 ```
+
+`attention` só traz contagens e instantes, nunca texto de conversa; cada bloco que não carrega vira zero.
+O sino leva cada aviso à tela onde ele se resolve (a página decide a aba pelo destino de cada linha).
 
 `metaBridge` mede a ponte de eventos da Meta (ver acima): quantas entregas o Evolution aceitou ou recusou nas últimas
 24 horas, por número que a liga.
