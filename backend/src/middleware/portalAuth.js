@@ -19,23 +19,20 @@ const portalSecret = process.env.PORTAL_JWT_SECRET || crypto
   .update('skygenpanel-customer-portal-v1')
   .digest('hex');
 
-/**
- * O valor de UM cookie, pelo nome. Não monta objeto com todos os cookies: o nome
- * vem do navegador, e não há por que deixá-lo virar propriedade de nada.
- */
-function readCookie(header, wanted) {
+function parseCookies(header) {
+  const cookies = {};
   for (const item of String(header || '').split(';')) {
     const separator = item.indexOf('=');
     if (separator < 1) continue;
-    if (item.slice(0, separator).trim() !== wanted) continue;
+    const key = item.slice(0, separator).trim();
     const value = item.slice(separator + 1).trim();
     try {
-      return decodeURIComponent(value);
+      cookies[key] = decodeURIComponent(value);
     } catch {
-      return value;
+      cookies[key] = value;
     }
   }
-  return undefined;
+  return cookies;
 }
 
 /**
@@ -158,9 +155,18 @@ export function portalClearCookieOptions(req) {
   };
 }
 
-export async function authenticatePortalCustomer(req, res, next) {
+export const authenticatePortalCustomer = (req, res, next) => authenticatePortalSession(req, res, next, false);
+
+/**
+ * Guarda das rotas da revenda: além da sessão de assinante (a revenda que também
+ * tem ONT, como sempre foi), aceita a da revenda sem ONT. Numa ou noutra o `req`
+ * recebe `customer` ou `reseller`, e a rota decide o contrato a partir disso.
+ */
+export const authenticatePortalCustomerOrReseller = (req, res, next) => authenticatePortalSession(req, res, next, true);
+
+async function authenticatePortalSession(req, res, next, allowReseller) {
   try {
-    const token = readCookie(req.headers.cookie, PORTAL_COOKIE_NAME);
+    const token = parseCookies(req.headers.cookie)[PORTAL_COOKIE_NAME];
     if (!token) {
       return res.status(401).json({
         success: false,
@@ -173,6 +179,16 @@ export async function authenticatePortalCustomer(req, res, next) {
       issuer: 'skygenpanel',
       audience: 'skygenpanel-customer-portal'
     });
+    // Só a rota da revenda pergunta, e o que decide é o que o banco confirma,
+    // não o tipo que o cookie diz ter: sessão de revenda sem ONT conferida, ou
+    // nada — e então vale a guarda do assinante, com as recusas de sempre.
+    const reseller = allowReseller ? await verifiedResellerSession(req, decoded) : null;
+    if (reseller) {
+      req.reseller = reseller;
+      const recusaRevenda = await subscriptionRefusal(req, { portal: true });
+      if (recusaRevenda) return res.status(402).json(recusaRevenda);
+      return next();
+    }
     if (decoded.tokenType !== 'customer' || !decoded.accountId) {
       return res.status(401).json({
         success: false,
@@ -224,22 +240,10 @@ export async function authenticatePortalCustomer(req, res, next) {
 }
 
 /**
- * A sessão de revenda, já conferida: assinatura, provedor do host, revenda
- * ativa, senha e versão de sessão. `null` para qualquer outra coisa — inclusive
- * o cookie de assinante —, e quem chama não decide nada pelo que o cookie diz de
- * si mesmo: só pelo que o banco confirmou.
+ * A sessão de revenda sem ONT, já conferida: tipo, provedor do host, revenda
+ * ativa, senha e versão de sessão. `null` para qualquer outra coisa.
  */
-async function verifiedResellerSession(req, token) {
-  let decoded;
-  try {
-    decoded = jwt.verify(token, portalSecret, {
-      algorithms: ['HS256'],
-      issuer: 'skygenpanel',
-      audience: 'skygenpanel-customer-portal'
-    });
-  } catch {
-    return null;
-  }
+async function verifiedResellerSession(req, decoded) {
   if (decoded.tokenType !== 'reseller' || !decoded.resellerId) return null;
   if (Number(decoded.tenantId) !== Number(req.tenantId)) return null;
   const reseller = await Reseller.getById(decoded.resellerId);
@@ -252,28 +256,4 @@ async function verifiedResellerSession(req, token) {
     return null;
   }
   return reseller;
-}
-
-/**
- * Guarda das rotas da revenda: aceita a sessão de revenda sem ONT ou, não sendo
- * ela, a de assinante (a revenda que também tem ONT, como sempre foi — com as
- * recusas de sempre). Numa ou noutra o `req` recebe `reseller` ou `customer`, e a
- * rota decide o contrato a partir disso.
- */
-export async function authenticatePortalCustomerOrReseller(req, res, next) {
-  try {
-    const token = readCookie(req.headers.cookie, PORTAL_COOKIE_NAME);
-    const reseller = token ? await verifiedResellerSession(req, token) : null;
-    if (!reseller) return authenticatePortalCustomer(req, res, next);
-    req.reseller = reseller;
-    const recusa = await subscriptionRefusal(req, { portal: true });
-    if (recusa) return res.status(402).json(recusa);
-    return next();
-  } catch {
-    return res.status(401).json({
-      success: false,
-      message: req.t('portal.sessionExpired'),
-      code: 'customer_session_expired'
-    });
-  }
 }
