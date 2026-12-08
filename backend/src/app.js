@@ -89,6 +89,7 @@ import telegramWebhookRoutes from './routes/telegramWebhook.js';
 import whatsappMediaRoutes from './routes/whatsappMedia.js';
 import { ATTACHMENT_PATH, attachmentRawBody } from './services/waAttachmentService.js';
 import { BRANDING_UPLOAD_PATHS, brandingRawBody } from './services/platformBrandingService.js';
+import { PORTAL_BRAND_LOGO_PATH, portalBrandRawBody } from './services/portalBrandService.js';
 import { FIRMWARE_REASSIGN_PATH, FIRMWARE_UPLOAD_PATH, firmwareRawBody } from './services/firmwareStore.js';
 import provisioningRoutes from './routes/provisioning.js';
 import genieacsAgentFileRoutes from './routes/genieacsAgentFiles.js';
@@ -302,6 +303,13 @@ app.put(
   authenticateToken,
   requirePlatformAdmin,
   brandingRawBody
+);
+// A logo do portal de cada provedor: o corpo é a imagem (até 256 KB), do operador logado.
+app.put(
+  PORTAL_BRAND_LOGO_PATH,
+  firmwareUploadLimiter,
+  authenticateToken,
+  portalBrandRawBody
 );
 // O webhook do Evolution pode trazer mídia em base64 maior que 1 MB: o limite
 // grande só vale com um `?t=` que confere com o token de alguma conta, e vem

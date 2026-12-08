@@ -1,3 +1,4 @@
+import PortalBrandController from '../controllers/portalBrandController.js';
 import express from 'express';
 import SettingsController from '../controllers/settingsController.js';
 import { authenticateToken, requirePermission } from '../middleware/auth.js';
@@ -58,6 +59,12 @@ router.get('/customer-id-sync', authenticateToken, requirePermission('settings.r
 // O formato da data e o que mais mudar como o painel se desenha para TODA a
 // equipe: só sessão, sem `settings.read`. Antes de `/:key`, pela mesma razão
 // das rotas acima.
+// A marca do provedor no portal do assinante: nome, cor e logo. A logo chega crua
+// (o corpo é a imagem), montada em `app.js` antes do parser JSON.
+router.get('/portal-brand', authenticateToken, requirePermission('settings.read'), PortalBrandController.get);
+router.put('/portal-brand', authenticateToken, requirePermission('settings.write'), PortalBrandController.save);
+router.put('/portal-brand/logo', authenticateToken, requirePermission('settings.write'), PortalBrandController.saveLogo);
+router.delete('/portal-brand/logo', authenticateToken, requirePermission('settings.write'), PortalBrandController.removeLogo);
 router.get('/display', authenticateToken, SettingsController.getDisplayPreferences);
 
 router.get('/:key', authenticateToken, requirePermission('settings.read'), SettingsController.getSettingByKey);
