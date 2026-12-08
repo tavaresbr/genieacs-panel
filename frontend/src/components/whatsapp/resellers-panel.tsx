@@ -13,7 +13,7 @@ import { percentFromBp, reaisFromCents, reminderTemplatePayload, reminderTemplat
 import { ContactLink } from './contact-link'
 import type { TranslationKey } from '@/lib/i18n'
 
-/** A aba "Revendas": os padrões do programa, quem revende e o que falta pagar a cada um. */
+/** A aba "Revendas": quem revende e o que falta pagar a cada um. Os padrões ficam em "Configurações". */
 
 const STATUS_LABEL: Record<WhatsAppResellerStatus, TranslationKey> = {
   active: 'whatsapp.reseller.sActive',
@@ -27,14 +27,15 @@ function statusBadge(status: WhatsAppResellerStatus) {
   return 'modern-badge'
 }
 
-export function ResellersPanel() {
+/** A aba "Configurações": os padrões do programa. Só leitura até o operador clicar em Editar. */
+export function ResellerSettings() {
   const { t } = useTranslation()
   const toast = useToast()
   const { can } = useAuth()
   const canManage = can('campaigns.manage')
 
-  const [data, setData] = useState<WhatsAppResellerList | null>(null)
   const [loading, setLoading] = useState(true)
+  const [editing, setEditing] = useState(false)
   const [bonus, setBonus] = useState('')
   const [commission, setCommission] = useState('')
   const [windowMonths, setWindowMonths] = useState('')
@@ -43,20 +44,17 @@ export function ResellersPanel() {
   const [templates, setTemplates] = useState<WhatsAppTemplate[]>([])
   const [templatesState, setTemplatesState] = useState<'loading' | 'loaded' | 'failed'>('loading')
   const [saving, setSaving] = useState(false)
-  const [busyId, setBusyId] = useState<number | null>(null)
-  const [editing, setEditing] = useState<WhatsAppReseller | null>(null)
 
   const load = useCallback(async () => {
     setLoading(true)
     try {
       const res = await whatsappAPI.listResellers()
       if (res.success && res.data) {
-        const list = res.data
-        setData(list)
-        setBonus(reaisFromCents(list.defaults.bonusCents))
-        setCommission(percentFromBp(list.defaults.commissionBp))
-        setWindowMonths(String(list.defaults.windowMonths))
-        const saved = reminderTemplateSelectValue(list.defaults.reminderTemplateId)
+        const { defaults } = res.data
+        setBonus(reaisFromCents(defaults.bonusCents))
+        setCommission(percentFromBp(defaults.commissionBp))
+        setWindowMonths(String(defaults.windowMonths))
+        const saved = reminderTemplateSelectValue(defaults.reminderTemplateId)
         setReminderTemplate(saved)
         setReminderInitial(saved)
       } else {
@@ -82,6 +80,11 @@ export function ResellersPanel() {
     return () => { alive = false }
   }, [])
 
+  const cancelEdit = async () => {
+    setEditing(false)
+    await load()
+  }
+
   const saveDefaults = async () => {
     const rates = resellerRatesFromInput({ bonus, commission, windowMonths })
     if (!rates) {
@@ -96,11 +99,124 @@ export function ResellersPanel() {
         return
       }
       toast.success(res.message || t('whatsapp.reseller.defaultsSaved'))
+      setEditing(false)
       await load()
     } finally {
       setSaving(false)
     }
   }
+
+  const templateName = reminderTemplate
+    ? templates.find((tpl) => String(tpl.id) === reminderTemplate)?.name ?? t('whatsapp.reseller.reminderTemplateInactive', { id: reminderTemplate })
+    : t('whatsapp.reseller.reminderTemplateNone')
+  const readOnly = !canManage || !editing
+
+  return (
+    <section className="space-y-5" data-testid="wa-reseller-settings">
+      <header>
+        <h2 className="section-heading">{t('whatsapp.referral.tabSettings')}</h2>
+        <p className="section-description">{t('whatsapp.reseller.settingsHint')}</p>
+      </header>
+
+      <div className="modern-card space-y-3 p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-semibold">{t('whatsapp.reseller.defaultsTitle')}</h3>
+          {canManage && !editing && (
+            <button type="button" className="modern-button-secondary" disabled={loading} onClick={() => setEditing(true)}>
+              {t('common.edit')}
+            </button>
+          )}
+        </div>
+
+        {readOnly ? (
+          <dl className="grid gap-3 sm:grid-cols-3">
+            <div>
+              <dt className="field-label">{t('whatsapp.reseller.bonus')}</dt>
+              <dd className="text-sm font-medium">{bonus || '—'}</dd>
+            </div>
+            <div>
+              <dt className="field-label">{t('whatsapp.reseller.commission')}</dt>
+              <dd className="text-sm font-medium">{commission || '—'}</dd>
+            </div>
+            <div>
+              <dt className="field-label">{t('whatsapp.reseller.window')}</dt>
+              <dd className="text-sm font-medium">{windowMonths || '—'}</dd>
+            </div>
+            <div className="sm:col-span-3">
+              <dt className="field-label">{t('whatsapp.reseller.reminderTemplate')}</dt>
+              <dd className="text-sm font-medium">{templatesState === 'loading' && reminderTemplate ? t('common.loading') : templateName}</dd>
+              <p className="mt-1 text-xs text-muted-foreground">{t('whatsapp.reseller.reminderTemplateHint')}</p>
+            </div>
+          </dl>
+        ) : (
+          <>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div>
+                <label className="field-label" htmlFor="reseller-bonus">{t('whatsapp.reseller.bonus')}</label>
+                <input id="reseller-bonus" className="modern-input w-full" inputMode="decimal" value={bonus} onChange={(e) => setBonus(e.target.value)} />
+              </div>
+              <div>
+                <label className="field-label" htmlFor="reseller-commission">{t('whatsapp.reseller.commission')}</label>
+                <input id="reseller-commission" className="modern-input w-full" inputMode="decimal" value={commission} onChange={(e) => setCommission(e.target.value)} />
+              </div>
+              <div>
+                <label className="field-label" htmlFor="reseller-window">{t('whatsapp.reseller.window')}</label>
+                <input id="reseller-window" className="modern-input w-full" inputMode="numeric" value={windowMonths} onChange={(e) => setWindowMonths(e.target.value)} />
+              </div>
+            </div>
+            <div>
+              <label className="field-label" htmlFor="reseller-reminder-template">{t('whatsapp.reseller.reminderTemplate')}</label>
+              <select id="reseller-reminder-template" className="modern-input w-full sm:max-w-md" value={reminderTemplate} onChange={(e) => setReminderTemplate(e.target.value)}>
+                <option value="">{t('whatsapp.reseller.reminderTemplateNone')}</option>
+                {templatesState === 'loaded' && reminderTemplate && !templates.some((tpl) => String(tpl.id) === reminderTemplate) && (
+                  <option value={reminderTemplate} disabled>{t('whatsapp.reseller.reminderTemplateInactive', { id: reminderTemplate })}</option>
+                )}
+                {templates.map((tpl) => <option key={tpl.id} value={String(tpl.id)}>{tpl.name}</option>)}
+              </select>
+              <p className="mt-1 text-xs text-muted-foreground">{t('whatsapp.reseller.reminderTemplateHint')}</p>
+              {templatesState === 'failed' && <p className="mt-1 text-xs text-destructive">{t('whatsapp.reseller.reminderTemplatesFailed')}</p>}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className="modern-button" disabled={saving} onClick={() => void saveDefaults()}>
+                {t('whatsapp.reseller.defaultsSave')}
+              </button>
+              <button type="button" className="modern-button-secondary" disabled={saving} onClick={() => void cancelEdit()}>
+                {t('common.cancel')}
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+    </section>
+  )
+}
+
+export function ResellersPanel() {
+  const { t } = useTranslation()
+  const toast = useToast()
+  const { can } = useAuth()
+  const canManage = can('campaigns.manage')
+
+  const [data, setData] = useState<WhatsAppResellerList | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [busyId, setBusyId] = useState<number | null>(null)
+  const [editing, setEditing] = useState<WhatsAppReseller | null>(null)
+
+  const load = useCallback(async () => {
+    setLoading(true)
+    try {
+      const res = await whatsappAPI.listResellers()
+      if (res.success && res.data) {
+        setData(res.data)
+      } else {
+        toast.error(res.message || whatsappErrorMessage(t, res.code))
+      }
+    } finally {
+      setLoading(false)
+    }
+  }, [t, toast])
+
+  useEffect(() => { void load() }, [load])
 
   const pay = async (reseller: WhatsAppReseller) => {
     const ok = await confirmDialog(t('whatsapp.reseller.payConfirm', {
@@ -157,41 +273,6 @@ export function ResellersPanel() {
         <h2 className="section-heading">{t('whatsapp.reseller.title')}</h2>
         <p className="section-description">{t('whatsapp.reseller.description')}</p>
       </header>
-
-      <div className="modern-card space-y-3 p-4 sm:p-5">
-        <h3 className="text-sm font-semibold">{t('whatsapp.reseller.defaultsTitle')}</h3>
-        <div className="grid gap-3 sm:grid-cols-4 sm:items-end">
-          <div>
-            <label className="field-label" htmlFor="reseller-bonus">{t('whatsapp.reseller.bonus')}</label>
-            <input id="reseller-bonus" className="modern-input w-full" inputMode="decimal" value={bonus} disabled={!canManage} onChange={(e) => setBonus(e.target.value)} />
-          </div>
-          <div>
-            <label className="field-label" htmlFor="reseller-commission">{t('whatsapp.reseller.commission')}</label>
-            <input id="reseller-commission" className="modern-input w-full" inputMode="decimal" value={commission} disabled={!canManage} onChange={(e) => setCommission(e.target.value)} />
-          </div>
-          <div>
-            <label className="field-label" htmlFor="reseller-window">{t('whatsapp.reseller.window')}</label>
-            <input id="reseller-window" className="modern-input w-full" inputMode="numeric" value={windowMonths} disabled={!canManage} onChange={(e) => setWindowMonths(e.target.value)} />
-          </div>
-          {canManage && (
-            <button type="button" className="modern-button" disabled={saving} onClick={() => void saveDefaults()}>
-              {t('whatsapp.reseller.defaultsSave')}
-            </button>
-          )}
-        </div>
-        <div>
-          <label className="field-label" htmlFor="reseller-reminder-template">{t('whatsapp.reseller.reminderTemplate')}</label>
-          <select id="reseller-reminder-template" className="modern-input w-full sm:max-w-md" value={reminderTemplate} disabled={!canManage} onChange={(e) => setReminderTemplate(e.target.value)}>
-            <option value="">{t('whatsapp.reseller.reminderTemplateNone')}</option>
-            {templatesState === 'loaded' && reminderTemplate && !templates.some((tpl) => String(tpl.id) === reminderTemplate) && (
-              <option value={reminderTemplate} disabled>{t('whatsapp.reseller.reminderTemplateInactive', { id: reminderTemplate })}</option>
-            )}
-            {templates.map((tpl) => <option key={tpl.id} value={String(tpl.id)}>{tpl.name}</option>)}
-          </select>
-          <p className="mt-1 text-xs text-muted-foreground">{t('whatsapp.reseller.reminderTemplateHint')}</p>
-          {templatesState === 'failed' && <p className="mt-1 text-xs text-destructive">{t('whatsapp.reseller.reminderTemplatesFailed')}</p>}
-        </div>
-      </div>
 
       <div className="grid gap-3 sm:grid-cols-3">
         <StatTile label={t('whatsapp.reseller.statActive')} value={activeCount} />
