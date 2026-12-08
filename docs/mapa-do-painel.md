@@ -134,6 +134,8 @@ Aplicação à parte, com porta e sessão próprias (`portalApp`). O cliente fin
 de cliente e a senha do portal, e alcança o que é dele: dados da conexão, troca de senha do
 WiFi e faturas quando o SGP está ligado.
 
+**Marca do provedor.** Em Configurações › Portal, o provedor define o **nome**, a **cor principal** (`#RRGGBB`) e o **logo** (PNG, JPEG ou WebP até 256 KB; SVG não, porque sai da mesma origem e pode carregar script). Fica em `app_state['portal_brand']`, por provedor, e o portal lê sem sessão em `GET /api/customer/brand` (e `/brand/logo`), para a tela de login já sair com a marca do host. Sem nada salvo, o portal mostra a marca do sistema como sempre. Edição pelo painel: `GET/PUT /api/settings/portal-brand` e `PUT/DELETE /api/settings/portal-brand/logo`.
+
 Não compartilha sessão com o painel, e a origem é verificada (`portalOriginGuard`).
 
 Proteções do login e das ações sensíveis:
