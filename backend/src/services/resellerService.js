@@ -4,6 +4,7 @@ import Setting from '../models/Setting.js';
 import ResellerCommissionService from './resellerCommissionService.js';
 import WaTemplate from '../models/WaTemplate.js';
 import { WaError } from './whatsappConfigService.js';
+import ResellerLoginService from './resellerLoginService.js';
 import { getDb, isUniqueViolation } from '../config/database.js';
 
 const invalid = (key, code, status = 400) => new WaError(key, { code, status });
@@ -40,6 +41,8 @@ const publicRow = (row, name = null, extra = {}) => ({
   bonusCents: Number(row.bonus_cents),
   commissionBp: Number(row.commission_bp),
   windowMonths: Number(row.window_months),
+  // Se já tem senha do portal; a senha em si nunca sai daqui depois de criada.
+  hasLogin: Boolean(row.password_hash),
   ...extra
 });
 
@@ -121,6 +124,9 @@ class ResellerService {
     if (!contract) throw invalid('whatsapp.reseller.contractRequired', 'contract_required');
     const contact = await SgpContact.getByContract(contract);
     if (!contact) throw invalid('whatsapp.reseller.contractNotFound', 'contract_not_found', 404);
+    // O login é o CPF/CNPJ do cadastro: sem ele a revenda não teria como entrar.
+    const document = await ResellerLoginService.documentOf({ contract });
+    if (!document) throw invalid('whatsapp.reseller.documentRequired', 'document_required');
     if (await Reseller.getByContract(contract)) {
       throw invalid('whatsapp.reseller.alreadyReseller', 'already_reseller', 409);
     }
@@ -133,11 +139,32 @@ class ResellerService {
         commission_bp: defaults.commissionBp,
         window_months: defaults.windowMonths
       });
-      return publicRow(row, contact.client_name ?? null);
+      const password = await ResellerLoginService.issuePassword(row.id);
+      return {
+        ...publicRow(await Reseller.getById(row.id), contact.client_name ?? null),
+        // A senha só existe nesta resposta: o banco guarda apenas o hash.
+        login: { document, password }
+      };
     } catch (error) {
       if (isUniqueViolation(error)) throw invalid('whatsapp.reseller.alreadyReseller', 'already_reseller', 409);
       throw error;
     }
+  }
+
+  /**
+   * Gera uma senha nova (ou a primeira, para revenda anterior ao login). A
+   * antiga deixa de valer e as sessões abertas caem. A senha volta uma vez só.
+   */
+  static async resetPassword(id) {
+    const reseller = await this.#load(id);
+    if (reseller.status === 'ended') throw invalid('whatsapp.reseller.alreadyEnded', 'reseller_ended', 409);
+    const document = await ResellerLoginService.documentOf(reseller);
+    if (!document) throw invalid('whatsapp.reseller.documentRequired', 'document_required');
+    const password = await ResellerLoginService.issuePassword(reseller.id);
+    return {
+      ...publicRow(await Reseller.getById(reseller.id), await this.#nameOf(reseller.contract)),
+      login: { document, password }
+    };
   }
 
   /** Taxas novas valem só para vínculos futuros: os vínculos guardam as suas. */

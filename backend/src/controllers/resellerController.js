@@ -59,6 +59,17 @@ class ResellerController {
     }
   }
 
+  static async resetPassword(req, res) {
+    try {
+      const reseller = await ResellerService.resetPassword(req.params.id);
+      // A senha não vai para a trilha: só o fato de ter sido gerada.
+      await audit(req, AuditLog.ACTIONS.WHATSAPP_RESELLER_PASSWORD_RESET, reseller);
+      return res.json(createResponse(req.t('whatsapp.reseller.passwordReset'), reseller));
+    } catch (error) {
+      return handleError(req, res, error, 'whatsapp.reseller.passwordFailed');
+    }
+  }
+
   static async update(req, res) {
     try {
       const reseller = await ResellerService.update(req.params.id, req.body ?? {});

@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { whatsappAPI, type WhatsAppReseller, type WhatsAppTemplate, type WhatsAppResellerList, type WhatsAppResellerStatus } from '@/lib/api'
+import { whatsappAPI, type WhatsAppReseller, type WhatsAppResellerLogin, type WhatsAppTemplate, type WhatsAppResellerList, type WhatsAppResellerStatus } from '@/lib/api'
 import { useToast } from '@/components/ui/toast'
 import { confirmDialog } from '@/components/ui/confirm-dialog'
 import { StatTile } from '@/components/ui/stat-tile'
@@ -11,6 +11,7 @@ import { whatsappErrorMessage } from '@/components/whatsapp-connection'
 import { formatMoney } from '@/lib/money'
 import { percentFromBp, reaisFromCents, reminderTemplatePayload, reminderTemplateSelectValue, resellerPayOutcome, resellerRatesFromInput } from '@/lib/referrals'
 import { ContactLink } from './contact-link'
+import { ResellerCredentialsDialog } from './reseller-credentials-dialog'
 import type { TranslationKey } from '@/lib/i18n'
 
 /** A aba "Revendas": quem revende e o que falta pagar a cada um. Os padrões ficam em "Configurações". */
@@ -201,6 +202,7 @@ export function ResellersPanel() {
   const [loading, setLoading] = useState(true)
   const [busyId, setBusyId] = useState<number | null>(null)
   const [editing, setEditing] = useState<WhatsAppReseller | null>(null)
+  const [credentials, setCredentials] = useState<{ name: string; login: WhatsAppResellerLogin } | null>(null)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -243,6 +245,24 @@ export function ResellersPanel() {
         return
       }
       toast.success(t('whatsapp.reseller.paidAmount', { amount: formatMoney(outcome.paidCents, 'BRL') }))
+      await load()
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  // A senha nova só volta nesta resposta: vai direto para a janela de cópia.
+  const resetPassword = async (reseller: WhatsAppReseller) => {
+    const name = reseller.name ?? reseller.contract
+    if (reseller.hasLogin && !await confirmDialog(t('whatsapp.reseller.resetPasswordConfirm', { name }), { danger: true })) return
+    setBusyId(reseller.id)
+    try {
+      const res = await whatsappAPI.resetResellerPassword(reseller.id)
+      if (!res.success || !res.data) {
+        toast.error(res.message || whatsappErrorMessage(t, res.code))
+        return
+      }
+      setCredentials({ name, login: res.data.login })
       await load()
     } finally {
       setBusyId(null)
@@ -323,6 +343,11 @@ export function ResellersPanel() {
                         {t('whatsapp.reseller.edit')}
                       </button>
                     )}
+                    {canManage && reseller.status !== 'ended' && (
+                      <button type="button" className="modern-button-secondary" disabled={busyId === reseller.id} onClick={() => void resetPassword(reseller)}>
+                        {t(reseller.hasLogin ? 'whatsapp.reseller.resetPassword' : 'whatsapp.reseller.createPassword')}
+                      </button>
+                    )}
                     {canManage && reseller.status === 'active' && (
                       <button type="button" className="modern-button-secondary" disabled={busyId === reseller.id} onClick={() => void setStatus(reseller, 'suspended')}>
                         {t('whatsapp.reseller.suspend')}
@@ -339,6 +364,9 @@ export function ResellersPanel() {
             </tbody>
           </table>
         </div>
+      )}
+      {credentials && (
+        <ResellerCredentialsDialog name={credentials.name} login={credentials.login} onClose={() => setCredentials(null)} />
       )}
       {editing && (
         <ResellerEditDialog

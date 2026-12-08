@@ -149,6 +149,10 @@ export default function CustomerPortal() {
   const [wantedTab, setWantedTab] = useState<PortalTab>('home')
   const [authenticated, setAuthenticated] = useState(false)
   const [customerId, setCustomerId] = useState('')
+  // A revenda sem ONT entra pelo CPF/CNPJ e só vê "Minha revenda".
+  const [loginAs, setLoginAs] = useState<'customer' | 'reseller'>('customer')
+  const [docNumber, setDocNumber] = useState('')
+  const [resellerOnly, setResellerOnly] = useState(false)
   const [password, setPassword] = useState('')
   const [showLoginPassword, setShowLoginPassword] = useState(false)
   const [overview, setOverview] = useState<PortalOverview | null>(null)
@@ -347,13 +351,19 @@ export default function CustomerPortal() {
 
   useEffect(() => {
     let cancelled = false
-    void portalRequest<{ customerId: string; dateFormat?: string }>('/session')
+    void portalRequest<{ customerId: string | null; kind?: 'customer' | 'reseller'; dateFormat?: string }>('/session')
       .then((result) => {
         if (cancelled) return
         setAuthenticated(result.success)
         if (result.success) {
           // As datas do portal saem no formato que o provedor escolheu.
           setActiveDateFormat(result.data?.dateFormat)
+          if (result.data?.kind === 'reseller') {
+            // Sessão de revenda sem ONT: só o painel da revenda existe para ela.
+            setResellerOnly(true)
+            void loadReseller()
+            return
+          }
           void loadOverview()
           void loadBilling()
           void loadReseller()
@@ -373,6 +383,7 @@ export default function CustomerPortal() {
 
   useEffect(() => {
     if (authenticated) return
+    setResellerOnly(false)
     setOverview(null)
     setWifiEditor(null)
     setShowWifiPassword(false)
@@ -392,6 +403,24 @@ export default function CustomerPortal() {
     setLoading(true)
     setError('')
     try {
+      if (loginAs === 'reseller') {
+        const entrou = await portalRequest<{ kind: 'reseller' }>('/reseller/login', {
+          method: 'POST',
+          body: JSON.stringify({ document: docNumber, password }),
+        })
+        if (!entrou.success) {
+          setError(entrou.message || t('portal.login.invalidCredentials'))
+          return
+        }
+        setResellerOnly(true)
+        setAuthenticated(true)
+        setPassword('')
+        setShowLoginPassword(false)
+        void portalRequest<{ dateFormat?: string }>('/session')
+          .then((session) => { if (session.success) setActiveDateFormat(session.data?.dateFormat) })
+        await loadReseller()
+        return
+      }
       const result = await portalRequest<{ customerId: string }>('/login', {
         method: 'POST',
         body: JSON.stringify({ customerId, password }),
@@ -494,6 +523,9 @@ export default function CustomerPortal() {
     setOverview(null)
     setReseller(null)
     setCustomerId('')
+    setDocNumber('')
+    setLoginAs('customer')
+    setResellerOnly(false)
     setPassword('')
     setShowLoginPassword(false)
   }
@@ -659,19 +691,36 @@ export default function CustomerPortal() {
               {t('portal.login.subtitle')}
             </p>
             <form className="space-y-4" onSubmit={login}>
-              <div>
-                <label className="field-label" htmlFor="customer-id">{t('portal.login.customerId')}</label>
-                <input
-                  id="customer-id"
-                  className="modern-input font-mono uppercase"
-                  value={customerId}
-                  onChange={(event) => setCustomerId(event.target.value.toUpperCase())}
-                  autoComplete="username"
-                  maxLength={19}
-                  placeholder="CSG-XXXXXXX-XXXXXX"
-                  required
-                />
-              </div>
+              {loginAs === 'reseller' ? (
+                <div>
+                  <label className="field-label" htmlFor="reseller-document">{t('portal.login.document')}</label>
+                  <input
+                    id="reseller-document"
+                    className="modern-input font-mono"
+                    value={docNumber}
+                    onChange={(event) => setDocNumber(event.target.value.replace(/[^\d.\-/]/g, '').slice(0, 18))}
+                    inputMode="numeric"
+                    autoComplete="username"
+                    maxLength={18}
+                    placeholder={t('portal.login.documentPlaceholder')}
+                    required
+                  />
+                </div>
+              ) : (
+                <div>
+                  <label className="field-label" htmlFor="customer-id">{t('portal.login.customerId')}</label>
+                  <input
+                    id="customer-id"
+                    className="modern-input font-mono uppercase"
+                    value={customerId}
+                    onChange={(event) => setCustomerId(event.target.value.toUpperCase())}
+                    autoComplete="username"
+                    maxLength={19}
+                    placeholder="CSG-XXXXXXX-XXXXXX"
+                    required
+                  />
+                </div>
+              )}
               <div>
                 <label className="field-label" htmlFor="customer-password">{t('portal.login.password')}</label>
                 <div className="relative">
@@ -709,6 +758,13 @@ export default function CustomerPortal() {
                 {loading ? t('portal.login.submitting') : t('portal.login.submit')}
               </button>
             </form>
+            <button
+              type="button"
+              className="mt-4 inline-flex min-h-10 w-full items-center justify-center text-sm text-primary underline-offset-2 hover:underline"
+              onClick={() => { setLoginAs((mode) => (mode === 'customer' ? 'reseller' : 'customer')); setError(''); setPassword('') }}
+            >
+              {loginAs === 'customer' ? t('portal.login.asReseller') : t('portal.login.asCustomer')}
+            </button>
           </section>
           <p className="mt-5 text-center text-xs leading-5 text-muted-foreground">
             {t('portal.login.footer')}
@@ -716,6 +772,33 @@ export default function CustomerPortal() {
           <p className="mt-2 text-center text-xs leading-5 text-muted-foreground">
             <a href="/termos-de-servico.html" target="_blank" rel="noopener" className="inline-flex min-h-10 items-center underline lg:min-h-0">{t('login.termsLink')}</a>
           </p>
+        </div>
+      </main>
+    )
+  }
+
+  if (resellerOnly) {
+    return (
+      <main className="min-h-screen bg-background">
+        <header className="border-b border-border bg-card">
+          <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-4 sm:px-6">
+            <div className="flex min-w-0 items-center gap-3">
+              <BrandMark className="h-10 w-10 shrink-0" title="TR69 Controle" />
+              <p className="line-clamp-2 wrap-break-word font-bold leading-tight">{t('portal.name')}</p>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <LanguageSwitcher compact className="w-11 sm:hidden" />
+              <LanguageSwitcher className="hidden sm:flex" />
+              <button type="button" className="modern-button-secondary shrink-0 px-3" onClick={logout}>
+                <Icon name="logout" size={17} /> <span className="hidden sm:inline">{t('portal.signOut')}</span>
+              </button>
+            </div>
+          </div>
+        </header>
+        <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
+          {reseller
+            ? <ResellerPortalTab data={reseller} onRemind={remindClient} />
+            : <p className="text-sm text-muted-foreground" aria-live="polite">{t('portal.checkingSession')}</p>}
         </div>
       </main>
     )

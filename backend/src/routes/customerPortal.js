@@ -1,6 +1,6 @@
 import express from 'express';
 import CustomerPortalController from '../controllers/customerPortalController.js';
-import { authenticatePortalCustomer } from '../middleware/portalAuth.js';
+import { authenticatePortalCustomer, authenticatePortalCustomerOrReseller } from '../middleware/portalAuth.js';
 import {
   portalAccountLimiter,
   portalBillingLimiter,
@@ -19,6 +19,7 @@ const router = express.Router();
 // by customer account instead of by source address, which is shared by the
 // whole customer base behind a reverse proxy or Cloudflare Tunnel.
 router.post('/login', CustomerPortalController.login);
+router.post('/reseller/login', CustomerPortalController.resellerLogin);
 // A página de indicação: sem sessão, porque quem a abre é um amigo do cliente.
 // O token vai na query (leitura) e no corpo (cadastro) e não no caminho, que o
 // log do servidor grava inteiro; é ele que nomeia o provedor e o contrato.
@@ -26,7 +27,7 @@ router.get('/referral', ReferralController.publicInfo);
 router.post('/referral', referralSubmitLimiter, ReferralController.publicSubmit);
 router.get(
   '/session',
-  authenticatePortalCustomer,
+  authenticatePortalCustomerOrReseller,
   portalAccountLimiter,
   CustomerPortalController.session
 );
@@ -72,14 +73,14 @@ router.get(
 );
 router.get(
   '/reseller',
-  authenticatePortalCustomer,
+  authenticatePortalCustomerOrReseller,
   portalAccountLimiter,
   portalBillingLimiter,
   CustomerPortalController.reseller
 );
 router.post(
   '/reseller/remind',
-  authenticatePortalCustomer,
+  authenticatePortalCustomerOrReseller,
   portalAccountLimiter,
   portalRemindLimiter,
   CustomerPortalController.remindReseller
@@ -107,7 +108,7 @@ router.post(
 );
 router.post(
   '/logout',
-  authenticatePortalCustomer,
+  authenticatePortalCustomerOrReseller,
   portalAccountLimiter,
   CustomerPortalController.logout
 );

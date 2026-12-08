@@ -79,6 +79,7 @@ export function tenantIpKey(req) {
  * where a shared bucket lets a single visitor exhaust the quota for everyone.
  */
 function accountKey(req) {
+  if (req.reseller?.id) return `reseller:${req.reseller.id}`;
   return req.customer?.id
     ? `account:${req.customer.id}`
     : `ip:${tenantIpKey(req)}`;
@@ -179,7 +180,9 @@ export const portalLoginLimiter = limiter({
   max: 10,
   skipSuccessfulRequests: true,
   keyGenerator: (req) => {
-    const customerId = String(req.body?.customerId ?? '').trim().toUpperCase().slice(0, 32);
+    // A revenda entra pelo CPF/CNPJ (`document`), o assinante pelo ID de cliente.
+    const subject = req.body?.customerId ?? String(req.body?.document ?? '').replace(/\D/g, '');
+    const customerId = String(subject ?? '').trim().toUpperCase().slice(0, 32);
     return `${tenantIpKey(req)}|${customerId || 'unknown'}`;
   },
   message: limitMessage('rateLimit.portalLogin', 'rate_limited_login')

@@ -12,7 +12,8 @@ import {
   PORTAL_COOKIE_NAME,
   portalClearCookieOptions,
   portalCookieOptions,
-  signPortalSession
+  signPortalSession,
+  signResellerSession
 } from '../middleware/portalAuth.js';
 import { createResponse, createErrorResponse } from '../utils/helpers.js';
 import { translateError } from '../i18n/index.js';
@@ -28,7 +29,18 @@ import { newPasswordProblem } from '../utils/passwordPolicy.js';
 import ResellerPortalService from '../services/resellerPortalService.js';
 import ResellerReminderService from '../services/resellerReminderService.js';
 import Reseller from '../models/Reseller.js';
+import ResellerLoginService, { normalizeDocument } from '../services/resellerLoginService.js';
 import { WaError } from '../services/whatsappConfigService.js';
+
+/**
+ * O contrato da revenda desta sessão. Sessão de revenda sem ONT: o da própria
+ * revenda. Sessão de assinante: o da ONT, como sempre. Nunca vem do navegador.
+ */
+async function sessionResellerContract(req) {
+  if (req.reseller) return req.reseller.contract;
+  const link = req.customer?.device_id ? await SgpLink.getByDeviceId(req.customer.device_id) : null;
+  return link?.contract ?? null;
+}
 
 /**
  * Uma linha na trilha do provedor sobre o que o ASSINANTE fez no portal. O
@@ -180,6 +192,53 @@ class CustomerPortalController {
   }
 
   /**
+   * O login da revenda: CPF/CNPJ do cadastro no SGP + a senha gerada, sem ONT.
+   * Mesma trava por conta do login do assinante, mesma resposta para documento
+   * que existe e que não existe, e o mesmo custo de conferência nos dois casos.
+   * A sessão que sai daqui só alcança as rotas da revenda.
+   */
+  static async resellerLogin(req, res) {
+    const refuse = () => res.status(401).json(createErrorResponse(req.t('portal.invalidCredentials'), null, 'invalid_credentials'));
+    try {
+      const document = normalizeDocument(req.body?.document);
+      const password = String(req.body?.password ?? '').trim().toUpperCase();
+      if (!document || !/^[A-Z0-9]{6,32}$/.test(password)) return refuse();
+
+      const tentativa = await AccountLockout.attempt(
+        AccountLockout.forIdentifier(`portal-reseller:${currentTenantId()}:${document}`)
+      );
+      if (!tentativa.allowed) {
+        if (tentativa.justLocked) {
+          await AuditLog.record({
+            action: AuditLog.ACTIONS.PORTAL_CUSTOMER_LOCKED,
+            actorKind: 'system',
+            actorUsername: `reseller:${document.slice(-4)}`,
+            subjectType: 'reseller',
+            detail: { via: 'portal_reseller_login', lockedUntil: new Date(tentativa.lockedUntil).toISOString() },
+            ip: req.ip ?? null
+          });
+        }
+        await ResellerLoginService.rejectUnknown(password);
+        return AccountLockout.lockedResponse(req, res, tentativa);
+      }
+
+      const reseller = await ResellerLoginService.findByDocument(document);
+      if (!reseller || !(await ResellerLoginService.verify(reseller, password))) {
+        if (!reseller) await ResellerLoginService.rejectUnknown(password);
+        await AccountLockout.failure(tentativa);
+        return refuse();
+      }
+
+      await AccountLockout.clear(tentativa.subject);
+      res.cookie(PORTAL_COOKIE_NAME, signResellerSession(reseller), portalCookieOptions(req));
+      return res.json(createResponse(req.t('portal.loginSuccess'), { kind: 'reseller' }, 'login_ok'));
+    } catch (error) {
+      console.error(`Customer portal reseller login error: ${JSON.stringify(logSafe(error?.message, 300))}`);
+      return res.status(500).json(createErrorResponse(req.t('portal.loginFailed'), null, 'login_failed'));
+    }
+  }
+
+  /**
    * "Fale com seu provedor": o contato que o provedor escolheu mostrar.
    *
    * Desligado (o padrão), só `{ enabled: false }` — nem o nome sai. Ligado,
@@ -242,7 +301,9 @@ class CustomerPortalController {
 
   static async session(req, res) {
     return res.json(createResponse(req.t('portal.sessionActive'), {
-      customerId: req.customer.customer_id,
+      // `reseller`: revenda sem ONT, que só vê a aba "Minha revenda".
+      kind: req.reseller ? 'reseller' : 'customer',
+      customerId: req.customer?.customer_id ?? null,
       // O portal escreve as datas como o painel do provedor.
       dateFormat: await readDateFormat().catch(() => 'auto')
     }, 'session_active'));
@@ -463,8 +524,7 @@ class CustomerPortalController {
    */
   static async reseller(req, res) {
     try {
-      const link = req.customer?.device_id ? await SgpLink.getByDeviceId(req.customer.device_id) : null;
-      const data = await ResellerPortalService.panelFor(link?.contract);
+      const data = await ResellerPortalService.panelFor(await sessionResellerContract(req));
       return res.json(createResponse('ok', data));
     } catch (error) {
       console.error(`Customer portal reseller error: ${JSON.stringify(logSafe(error?.message, 300))}`);
@@ -480,8 +540,8 @@ class CustomerPortalController {
    */
   static async remindReseller(req, res) {
     try {
-      const link = req.customer?.device_id ? await SgpLink.getByDeviceId(req.customer.device_id) : null;
-      const account = link?.contract ? await Reseller.getByContract(link.contract) : null;
+      const contract = await sessionResellerContract(req);
+      const account = contract ? await Reseller.getByContract(contract) : null;
       if (!account || account.status !== 'active') {
         return res.status(403).json({ ...createErrorResponse(req.t('portal.reseller.notReseller')), code: 'not_reseller' });
       }
@@ -604,7 +664,8 @@ class CustomerPortalController {
 
   static async logout(req, res) {
     // Encerra também o cookie que alguém tenha copiado: sobe a versão da sessão.
-    await CustomerAccount.bumpSession(req.customer.id).catch((error) => {
+    const bump = req.reseller ? Reseller.bumpSession(req.reseller.id) : CustomerAccount.bumpSession(req.customer.id);
+    await bump.catch((error) => {
       console.error('Customer portal logout bump failed:', error.message);
     });
     res.clearCookie(PORTAL_COOKIE_NAME, portalClearCookieOptions(req));

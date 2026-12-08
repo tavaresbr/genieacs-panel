@@ -30,6 +30,22 @@ class Reseller {
     return this.getById(id);
   }
 
+  /** Troca a senha do portal e encerra as sessões abertas (a versão sobe). */
+  static async setPassword(id, passwordHash) {
+    await tdb('reseller_accounts').where({ id }).update({
+      password_hash: passwordHash,
+      password_updated_at: new Date(),
+      updated_at: new Date()
+    });
+    await this.bumpSession(id);
+    return this.getById(id);
+  }
+
+  /** Encerra toda sessão aberta do portal desta revenda (o "sair"). */
+  static async bumpSession(id) {
+    await tdb('reseller_accounts').where({ id }).increment('session_version', 1);
+  }
+
   static async list() {
     return tdb('reseller_accounts').orderBy('id', 'asc');
   }

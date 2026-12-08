@@ -16,7 +16,8 @@ import {
   type ContactInvoiceMessage,
   type ContactInvoiceSettled,
   type SgpInvoice,
-  type WhatsAppReseller
+  type WhatsAppReseller,
+  type WhatsAppResellerLogin
 } from '@/lib/api'
 import { Icon } from '@/components/ui/icon'
 import { useToast } from '@/components/ui/toast'
@@ -47,6 +48,7 @@ import {
 import { MessengerLinkButton } from '@/components/contacts/messenger-link'
 import { TelegramLinkButton } from '@/components/contacts/telegram-link'
 import { confirmDialog } from '@/components/ui/confirm-dialog'
+import { ResellerCredentialsDialog } from '@/components/whatsapp/reseller-credentials-dialog'
 
 
 /** An address on one line, from its parts or as the SGP sent it. */
@@ -111,6 +113,7 @@ export default function ContactDetailPage() {
   const canReseller = can('campaigns.manage')
   const [reseller, setReseller] = useState<WhatsAppReseller | null>(null)
   const [makingReseller, setMakingReseller] = useState(false)
+  const [credentials, setCredentials] = useState<{ name: string; login: WhatsAppResellerLogin } | null>(null)
   const contractNumbers = (profile?.contracts ?? []).map((c) => c.contract)
   const contractsKey = contractNumbers.join('|')
   const [pickedContract, setPickedContract] = useState('')
@@ -141,7 +144,10 @@ export default function ContactDetailPage() {
         return
       }
       toast.success(res.message || t('contacts.profile.makeResellerDone'))
-      setReseller(res.data)
+      const { login, ...created } = res.data as WhatsAppReseller & { login?: WhatsAppResellerLogin }
+      setReseller(created)
+      // A senha só existe nesta resposta: mostrada uma vez, com botão de copiar.
+      if (login) setCredentials({ name: created.name || resellerContract, login })
     } finally {
       setMakingReseller(false)
     }
@@ -329,6 +335,9 @@ export default function ContactDetailPage() {
 
   return (
     <div className="page-shell">
+      {credentials && (
+        <ResellerCredentialsDialog name={credentials.name} login={credentials.login} onClose={() => setCredentials(null)} />
+      )}
       <div className="page-frame" data-testid="contact-detail">
         <header className="page-header">
           <div className="min-w-0">

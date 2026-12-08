@@ -6070,6 +6070,14 @@ export interface WhatsAppReseller {
   linkCount: number
   dueCents: number
   paidCents: number
+  /** Já tem senha do portal; a senha em si nunca volta numa listagem. */
+  hasLogin?: boolean
+}
+
+/** O acesso da revenda ao portal: o usuário é o CPF/CNPJ e a senha só existe nesta resposta. */
+export interface WhatsAppResellerLogin {
+  document: string
+  password: string
 }
 
 export interface WhatsAppResellerDefaults {
@@ -7538,7 +7546,11 @@ export const whatsappAPI = {
     apiClient.put<{ defaults: WhatsAppResellerDefaults }>('/whatsapp/resellers/defaults', defaults),
 
   makeReseller: (contract: string) =>
-    apiClient.post<WhatsAppReseller>('/whatsapp/resellers', { contract }),
+    apiClient.post<WhatsAppReseller & { login?: WhatsAppResellerLogin }>('/whatsapp/resellers', { contract }),
+
+  /** Gera uma senha nova do portal (a antiga deixa de valer); a senha volta uma única vez. */
+  resetResellerPassword: (id: number) =>
+    apiClient.post<WhatsAppReseller & { login: WhatsAppResellerLogin }>(`/whatsapp/resellers/${id}/password`, {}),
 
   updateReseller: (id: number, patch: { status?: WhatsAppResellerStatus; bonusCents?: number; commissionBp?: number; windowMonths?: number }) =>
     apiClient.patch<WhatsAppReseller>(`/whatsapp/resellers/${id}`, patch),

@@ -2,6 +2,7 @@ import 'dotenv/config';
 import crypto from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import CustomerAccount from '../models/CustomerAccount.js';
+import Reseller from '../models/Reseller.js';
 import { isRequestSecure } from '../config/proxy.js';
 import { DEVELOPMENT_FALLBACK, assertNotPlaceholderSecret, developmentFallbackAllowed } from '../config/runtimeEnv.js';
 import { subscriptionRefusal } from './subscriptionGate.js';
@@ -109,6 +110,30 @@ export function signPortalSession(account) {
   );
 }
 
+/**
+ * A sessão de uma revenda SEM conta de ONT: entra pelo CPF/CNPJ e só alcança as
+ * rotas da revenda. O `tokenType` é outro de propósito — `authenticatePortalCustomer`
+ * recusa tudo que não seja `customer`, então este cookie não abre conexão, Wi-Fi
+ * nem fatura de ninguém.
+ */
+export function signResellerSession(reseller) {
+  return jwt.sign(
+    {
+      resellerId: reseller.id,
+      tenantId: Number(reseller.tenant_id),
+      pwd: passwordFingerprint(reseller),
+      sv: Number(reseller.session_version ?? 0),
+      tokenType: 'reseller'
+    },
+    portalSecret,
+    {
+      expiresIn: PORTAL_SESSION_TTL_SECONDS,
+      issuer: 'skygenpanel',
+      audience: 'skygenpanel-customer-portal'
+    }
+  );
+}
+
 export function portalCookieOptions(req) {
   return {
     httpOnly: true,
@@ -181,6 +206,71 @@ export async function authenticatePortalCustomer(req, res, next) {
     // Depois da sessão do assinante, pelo mesmo motivo do painel: quem não tem
     // sessão recebe 401 e nunca aprende nada sobre a fatura do provedor. E
     // `past_due` passa por aqui inteiro — o assinante não é quem deve.
+    const recusa = await subscriptionRefusal(req, { portal: true });
+    if (recusa) return res.status(402).json(recusa);
+    return next();
+  } catch {
+    return res.status(401).json({
+      success: false,
+      message: req.t('portal.sessionExpired'),
+      code: 'customer_session_expired'
+    });
+  }
+}
+
+const sessionInvalid = (req, res, code = 'customer_session_invalid') => res.status(401).json({
+  success: false,
+  message: req.t('portal.sessionInvalid'),
+  code
+});
+
+/**
+ * Guarda das rotas da revenda: aceita a sessão de assinante (a revenda que também
+ * tem ONT, como sempre foi) ou a de revenda sem ONT. Numa ou noutra o `req`
+ * recebe `customer` ou `reseller`, e a rota decide o contrato a partir disso.
+ */
+export async function authenticatePortalCustomerOrReseller(req, res, next) {
+  let decoded;
+  try {
+    const token = parseCookies(req.headers.cookie)[PORTAL_COOKIE_NAME];
+    if (!token) {
+      return res.status(401).json({
+        success: false,
+        message: req.t('portal.sessionRequired'),
+        code: 'customer_session_required'
+      });
+    }
+    decoded = jwt.verify(token, portalSecret, {
+      algorithms: ['HS256'],
+      issuer: 'skygenpanel',
+      audience: 'skygenpanel-customer-portal'
+    });
+  } catch {
+    return res.status(401).json({
+      success: false,
+      message: req.t('portal.sessionExpired'),
+      code: 'customer_session_expired'
+    });
+  }
+  if (decoded.tokenType !== 'reseller') return authenticatePortalCustomer(req, res, next);
+  try {
+    if (!decoded.resellerId || Number(decoded.tenantId) !== Number(req.tenantId)) {
+      return sessionInvalid(req, res);
+    }
+    const reseller = await Reseller.getById(decoded.resellerId);
+    if (
+      !reseller
+      || reseller.status !== 'active'
+      || !sessionMatchesPassword(decoded, reseller)
+      || Number(decoded.sv) !== Number(reseller.session_version ?? 0)
+    ) {
+      return res.status(401).json({
+        success: false,
+        message: req.t('portal.sessionStale'),
+        code: 'customer_session_invalid'
+      });
+    }
+    req.reseller = reseller;
     const recusa = await subscriptionRefusal(req, { portal: true });
     if (recusa) return res.status(402).json(recusa);
     return next();

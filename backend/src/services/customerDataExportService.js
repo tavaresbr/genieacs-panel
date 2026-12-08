@@ -603,7 +603,8 @@ class CustomerDataExportService {
       ? await tdb('reseller_links').whereIn('reseller_id', revendas.map((r) => r.id))
         .select('reseller_id').count({ total: '*' }).groupBy('reseller_id')
       : [];
-    guardar('reseller_accounts', revendas.map((r) => ({
+    // Sem o hash da senha do portal nem a versão da sessão: segredo de acesso não é dado do titular.
+    guardar('reseller_accounts', revendas.map(({ password_hash: _hash, session_version: _sv, ...r }) => ({
       ...r,
       linked_clients: Number(clientesDaRevenda.find((c) => c.reseller_id === r.id)?.total ?? 0)
     })));
