@@ -7,6 +7,14 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.85.1] - 2026-12-08
+
+### Fixed
+
+- Unzipper corrigido (GHSA-2756-j7rr-9464) via override (`24cd4d98`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/787ce4fd5dd1...f343abfe6705)
+
 ## [1.85.0] - 2026-12-07
 
 ### New

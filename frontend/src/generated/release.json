@@ -1,64 +1,16 @@
 {
-  "version": "1.85.0",
-  "build": 2127,
-  "sourceCommit": "719813e9f545",
-  "releasedAt": "2026-12-07",
-  "basedOnTag": "v1.84.0",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/a7381e4da4b2...719813e9f545",
+  "version": "1.85.1",
+  "build": 2130,
+  "sourceCommit": "f343abfe6705",
+  "releasedAt": "2026-12-08",
+  "basedOnTag": "v1.85.0",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/787ce4fd5dd1...f343abfe6705",
   "changes": [
     {
-      "shortHash": "5bd21510",
-      "date": "2026-12-07",
-      "title": "Desenho e plano da fase 2 (lembrete ao cliente atrasado)",
-      "category": "Maintenance"
-    },
-    {
-      "shortHash": "aa6e56ee",
-      "date": "2026-12-07",
-      "title": "Lembrete ao cliente atrasado (backend)",
-      "category": "New"
-    },
-    {
-      "shortHash": "109242cd",
-      "date": "2026-12-07",
-      "title": "Lembrete só marca skipped se a fila falhou; too_soon antes do SGP",
+      "shortHash": "24cd4d98",
+      "date": "2026-12-08",
+      "title": "Unzipper corrigido (GHSA-2756-j7rr-9464) via override",
       "category": "Fixed"
-    },
-    {
-      "shortHash": "aacc2996",
-      "date": "2026-12-07",
-      "title": "Botão Lembrar cliente no portal e modelo do lembrete nos padrões",
-      "category": "New"
-    },
-    {
-      "shortHash": "ebc31498",
-      "date": "2026-12-07",
-      "title": "Modelo de lembrete inativo não trava o salvar; aviso acessível",
-      "category": "Fixed"
-    },
-    {
-      "shortHash": "69521f8f",
-      "date": "2026-12-07",
-      "title": "Lembrete respeita a pausa da régua, deixa nota interna, limiter próprio e botão só com envio possível",
-      "category": "Fixed"
-    },
-    {
-      "shortHash": "cd723c09",
-      "date": "2026-12-07",
-      "title": "Estado de carga dos modelos no cartão de padrões e docs do lembrete",
-      "category": "Fixed"
-    },
-    {
-      "shortHash": "251d1269",
-      "date": "2026-12-07",
-      "title": "Nota interna do lembrete não conta como atendimento humano",
-      "category": "Fixed"
-    },
-    {
-      "shortHash": "8cc90bdb",
-      "date": "2026-12-07",
-      "title": "Corrida do aviso de indicação e data sem frações no MySQL",
-      "category": "Maintenance"
     }
   ]
 }
