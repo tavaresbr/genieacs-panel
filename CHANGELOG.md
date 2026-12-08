@@ -7,6 +7,31 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.87.0] - 2026-12-08
+
+### New
+
+- Sino de avisos com atendimento, IA, campanhas, cobrança e descadastro, tudo clicável (`15baf92d`)
+- Login da revenda no portal por CPF/CNPJ, sem depender de ONT (`5bfad83b`)
+
+### Fixed
+
+- Guarda da revenda decide pelo que o banco confirma, e cookies em Map (`0d4b1fa1`)
+- Devolve o parser de cookies ao original e preserva as linhas do guarda (`1cc32277`)
+- Lê só o cookie da sessão, sem montar objeto com os nomes do navegador (`df20ff3f`)
+
+### Changed
+
+- Uma só guarda de sessão, com a revenda como opção (`eced3e61`)
+
+### Maintenance
+
+- Sobe unzipper para 0.12.5 (GHSA-2756-j7rr-9464, via exceljs) (`01d203e9`)
+- Mantém o log de falha da trilha na mesma linha (`e9566990`)
+- Renomeia a chave da ação de redefinir credencial da revenda (`d82914ca`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/19a7f8d5c32c...ab83987e30bc)
+
 ## [1.86.0] - 2026-12-08
 
 ### New

@@ -1,16 +1,64 @@
 {
-  "version": "1.86.0",
-  "build": 2134,
-  "sourceCommit": "a570b01e643c",
+  "version": "1.87.0",
+  "build": 2147,
+  "sourceCommit": "ab83987e30bc",
   "releasedAt": "2026-12-08",
-  "basedOnTag": "v1.85.1",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/e41e523db19b...a570b01e643c",
+  "basedOnTag": "v1.86.0",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/19a7f8d5c32c...ab83987e30bc",
   "changes": [
     {
-      "shortHash": "bb7d2584",
+      "shortHash": "15baf92d",
       "date": "2026-12-08",
-      "title": "Aba Configurações em Indicações, com botão Editar",
+      "title": "Sino de avisos com atendimento, IA, campanhas, cobrança e descadastro, tudo clicável",
       "category": "New"
+    },
+    {
+      "shortHash": "01d203e9",
+      "date": "2026-12-08",
+      "title": "Sobe unzipper para 0.12.5 (GHSA-2756-j7rr-9464, via exceljs)",
+      "category": "Maintenance"
+    },
+    {
+      "shortHash": "5bfad83b",
+      "date": "2026-12-08",
+      "title": "Login da revenda no portal por CPF/CNPJ, sem depender de ONT",
+      "category": "New"
+    },
+    {
+      "shortHash": "0d4b1fa1",
+      "date": "2026-12-08",
+      "title": "Guarda da revenda decide pelo que o banco confirma, e cookies em Map",
+      "category": "Fixed"
+    },
+    {
+      "shortHash": "1cc32277",
+      "date": "2026-12-08",
+      "title": "Devolve o parser de cookies ao original e preserva as linhas do guarda",
+      "category": "Fixed"
+    },
+    {
+      "shortHash": "df20ff3f",
+      "date": "2026-12-08",
+      "title": "Lê só o cookie da sessão, sem montar objeto com os nomes do navegador",
+      "category": "Fixed"
+    },
+    {
+      "shortHash": "eced3e61",
+      "date": "2026-12-08",
+      "title": "Uma só guarda de sessão, com a revenda como opção",
+      "category": "Changed"
+    },
+    {
+      "shortHash": "e9566990",
+      "date": "2026-12-08",
+      "title": "Mantém o log de falha da trilha na mesma linha",
+      "category": "Maintenance"
+    },
+    {
+      "shortHash": "d82914ca",
+      "date": "2026-12-08",
+      "title": "Renomeia a chave da ação de redefinir credencial da revenda",
+      "category": "Maintenance"
     }
   ]
 }
