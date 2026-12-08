@@ -21,16 +21,17 @@ const portalSecret = process.env.PORTAL_JWT_SECRET || crypto
   .digest('hex');
 
 function parseCookies(header) {
-  const cookies = {};
+  // Map, não objeto: o nome do cookie vem do navegador e não pode virar propriedade.
+  const cookies = new Map();
   for (const item of String(header || '').split(';')) {
     const separator = item.indexOf('=');
     if (separator < 1) continue;
     const key = item.slice(0, separator).trim();
     const value = item.slice(separator + 1).trim();
     try {
-      cookies[key] = decodeURIComponent(value);
+      cookies.set(key, decodeURIComponent(value));
     } catch {
-      cookies[key] = value;
+      cookies.set(key, value);
     }
   }
   return cookies;
@@ -155,7 +156,7 @@ export function portalClearCookieOptions(req) {
 
 export async function authenticatePortalCustomer(req, res, next) {
   try {
-    const token = parseCookies(req.headers.cookie)[PORTAL_COOKIE_NAME];
+    const token = parseCookies(req.headers.cookie).get(PORTAL_COOKIE_NAME);
     if (!token) {
       return res.status(401).json({
         success: false,
@@ -218,58 +219,48 @@ export async function authenticatePortalCustomer(req, res, next) {
   }
 }
 
-const sessionInvalid = (req, res, code = 'customer_session_invalid') => res.status(401).json({
-  success: false,
-  message: req.t('portal.sessionInvalid'),
-  code
-});
-
 /**
- * Guarda das rotas da revenda: aceita a sessão de assinante (a revenda que também
- * tem ONT, como sempre foi) ou a de revenda sem ONT. Numa ou noutra o `req`
- * recebe `customer` ou `reseller`, e a rota decide o contrato a partir disso.
+ * A sessão de revenda, já conferida: assinatura, provedor do host, revenda
+ * ativa, senha e versão de sessão. `null` para qualquer outra coisa — inclusive
+ * o cookie de assinante —, e quem chama não decide nada pelo que o cookie diz de
+ * si mesmo: só pelo que o banco confirmou.
  */
-export async function authenticatePortalCustomerOrReseller(req, res, next) {
+async function verifiedResellerSession(req, token) {
   let decoded;
   try {
-    const token = parseCookies(req.headers.cookie)[PORTAL_COOKIE_NAME];
-    if (!token) {
-      return res.status(401).json({
-        success: false,
-        message: req.t('portal.sessionRequired'),
-        code: 'customer_session_required'
-      });
-    }
     decoded = jwt.verify(token, portalSecret, {
       algorithms: ['HS256'],
       issuer: 'skygenpanel',
       audience: 'skygenpanel-customer-portal'
     });
   } catch {
-    return res.status(401).json({
-      success: false,
-      message: req.t('portal.sessionExpired'),
-      code: 'customer_session_expired'
-    });
+    return null;
   }
-  if (decoded.tokenType !== 'reseller') return authenticatePortalCustomer(req, res, next);
+  if (decoded.tokenType !== 'reseller' || !decoded.resellerId) return null;
+  if (Number(decoded.tenantId) !== Number(req.tenantId)) return null;
+  const reseller = await Reseller.getById(decoded.resellerId);
+  if (
+    !reseller
+    || reseller.status !== 'active'
+    || !sessionMatchesPassword(decoded, reseller)
+    || Number(decoded.sv) !== Number(reseller.session_version ?? 0)
+  ) {
+    return null;
+  }
+  return reseller;
+}
+
+/**
+ * Guarda das rotas da revenda: aceita a sessão de revenda sem ONT ou, não sendo
+ * ela, a de assinante (a revenda que também tem ONT, como sempre foi — com as
+ * recusas de sempre). Numa ou noutra o `req` recebe `reseller` ou `customer`, e a
+ * rota decide o contrato a partir disso.
+ */
+export async function authenticatePortalCustomerOrReseller(req, res, next) {
   try {
-    if (!decoded.resellerId || Number(decoded.tenantId) !== Number(req.tenantId)) {
-      return sessionInvalid(req, res);
-    }
-    const reseller = await Reseller.getById(decoded.resellerId);
-    if (
-      !reseller
-      || reseller.status !== 'active'
-      || !sessionMatchesPassword(decoded, reseller)
-      || Number(decoded.sv) !== Number(reseller.session_version ?? 0)
-    ) {
-      return res.status(401).json({
-        success: false,
-        message: req.t('portal.sessionStale'),
-        code: 'customer_session_invalid'
-      });
-    }
+    const token = parseCookies(req.headers.cookie).get(PORTAL_COOKIE_NAME);
+    const reseller = token ? await verifiedResellerSession(req, token) : null;
+    if (!reseller) return authenticatePortalCustomer(req, res, next);
     req.reseller = reseller;
     const recusa = await subscriptionRefusal(req, { portal: true });
     if (recusa) return res.status(402).json(recusa);
