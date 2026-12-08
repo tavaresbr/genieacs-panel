@@ -150,7 +150,7 @@ export default function CustomerPortal() {
   const [authenticated, setAuthenticated] = useState(false)
   const [customerId, setCustomerId] = useState('')
   // A revenda sem ONT entra pelo CPF/CNPJ e só vê "Minha revenda".
-  const [loginAs, setLoginAs] = useState<'customer' | 'reseller'>('customer')
+  const [loginAs, setLoginAs] = useState<'customer' | 'reseller'>(() => (new URLSearchParams(window.location.search).has('revenda') ? 'reseller' : 'customer'))
   const [docNumber, setDocNumber] = useState('')
   const [resellerOnly, setResellerOnly] = useState(false)
   const [password, setPassword] = useState('')

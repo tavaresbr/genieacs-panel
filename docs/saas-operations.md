@@ -366,6 +366,35 @@ não enxerga o domínio-base (variável não aplicada, ou processo não reinicia
 apex volta a servir o painel do primeiro provedor, como antes. Nenhum dado muda de
 lugar em nenhuma das duas direções — o que muda é só por qual nome cada um atende.
 
+### O link curto da revenda (`exemplo.com/revenda`)
+
+O portal descobre o provedor pelo **nome do endereço** (`<slug>.portal.exemplo.com`), então
+um caminho no domínio raiz (`exemplo.com/revenda`) não diz de qual provedor é a revenda.
+O link curto é um **redirecionamento**: quem digita `exemplo.com/revenda` cai no portal do
+provedor, já na tela "Sou revenda" (o `?revenda=1` escolhe o modo; o resto da tela é a
+mesma). Vale para **um** provedor por domínio raiz; cada provedor com marca própria faz o
+mesmo no seu domínio.
+
+```nginx
+# no server { server_name exemplo.com www.exemplo.com; ... } do domínio raiz
+location = /revenda {
+    return 302 https://alfa.portal.exemplo.com/?revenda=1;   # troque alfa pelo slug do provedor
+}
+```
+
+Antes disso o portal precisa estar de pé: o passo 1 a 4 acima (DNS, certificado e
+bloco do proxy do portal, `PORTAL_BASE_DOMAIN`, `TRUST_PROXY=1`). Conferir:
+
+```bash
+curl -sI https://alfa.portal.exemplo.com/ | head -1                 # 200: o portal de pé
+curl -sI https://exemplo.com/revenda | grep -i '^location'          # aponta para o portal
+```
+
+O painel mostra o endereço do portal **junto das credenciais** da revenda (Tornar revenda
+e Gerar/Redefinir senha). Ele vem de `<slug>.PORTAL_BASE_DOMAIN`, ou do endereço salvo em
+WhatsApp › Indicações › Configurações; sem nenhum dos dois o diálogo avisa que falta
+configurar, em vez de inventar um link.
+
 ## 2. Ver: logs
 
 Uma linha por evento, e **o provedor em toda linha**. Uma linha sem provedor num

@@ -6078,6 +6078,8 @@ export interface WhatsAppReseller {
 export interface WhatsAppResellerLogin {
   document: string
   password: string
+  /** Onde a revenda entra; null se o endereço do portal ainda não foi configurado. */
+  portalUrl?: string | null
 }
 
 export interface WhatsAppResellerDefaults {

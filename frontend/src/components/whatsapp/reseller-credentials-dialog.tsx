@@ -32,7 +32,7 @@ export function ResellerCredentialsDialog({ name, login, onClose }: {
 
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(`${formatDocument(login.document)}\n${login.password}`)
+      await navigator.clipboard.writeText([login.portalUrl, formatDocument(login.document), login.password].filter(Boolean).join('\n'))
       setCopied(true)
     } catch {
       toast.error(t('portal.billing.copyFailed'))
@@ -47,6 +47,12 @@ export function ResellerCredentialsDialog({ name, login, onClose }: {
         </h2>
         <p className="section-description">{t('whatsapp.reseller.credentialsHint')}</p>
         <dl className="space-y-2 rounded-md border border-border bg-muted/40 p-3">
+          <div>
+            <dt className="field-label">{t('whatsapp.reseller.credentialsPortal')}</dt>
+            <dd className="break-all text-sm" data-testid="reseller-credentials-portal">
+              {login.portalUrl ?? t('whatsapp.reseller.credentialsNoPortal')}
+            </dd>
+          </div>
           <div>
             <dt className="field-label">{t('whatsapp.reseller.credentialsUser')}</dt>
             <dd className="font-mono text-base" data-testid="reseller-credentials-user">{formatDocument(login.document)}</dd>

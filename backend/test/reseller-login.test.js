@@ -43,6 +43,8 @@ describe('tornar revenda gera o login', () => {
     assert.match(r.body.data.login.password, /^[A-Z0-9]{10}$/);
     assert.notEqual(r.body.data.login.password, r.body.data.login.document);
     assert.equal(r.body.data.hasLogin, true);
+    // Sem endereço de portal configurado, o painel é avisado em vez de receber um link inventado.
+    assert.equal(r.body.data.login.portalUrl, null);
     const row = await getDb()('reseller_accounts').where({ contract: '900' }).first();
     assert.ok(row.password_hash);
     assert.ok(!row.password_hash.includes(r.body.data.login.password));
