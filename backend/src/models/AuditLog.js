@@ -88,7 +88,7 @@ class AuditLog {
     WHATSAPP_RESELLER_CREATED: 'whatsapp.reseller_created',
     WHATSAPP_RESELLER_UPDATED: 'whatsapp.reseller_updated',
     WHATSAPP_RESELLER_ENDED: 'whatsapp.reseller_ended',
-    WHATSAPP_RESELLER_PASSWORD_RESET: 'whatsapp.reseller_password_reset',
+    WHATSAPP_RESELLER_CREDENTIAL_RESET: 'whatsapp.reseller_password_reset',
     WHATSAPP_RESELLER_PAID: 'whatsapp.reseller_paid',
     WHATSAPP_RESELLER_DEFAULTS_SAVED: 'whatsapp.reseller_defaults_saved',
     // A equipe pôs um número no "não perturbe" ou mudou os tipos de comunicação
