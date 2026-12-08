@@ -2,7 +2,6 @@ import 'dotenv/config';
 import crypto from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import CustomerAccount from '../models/CustomerAccount.js';
-import Reseller from '../models/Reseller.js';
 import { isRequestSecure } from '../config/proxy.js';
 import { DEVELOPMENT_FALLBACK, assertNotPlaceholderSecret, developmentFallbackAllowed } from '../config/runtimeEnv.js';
 import { subscriptionRefusal } from './subscriptionGate.js';
@@ -21,17 +20,16 @@ const portalSecret = process.env.PORTAL_JWT_SECRET || crypto
   .digest('hex');
 
 function parseCookies(header) {
-  // Map, não objeto: o nome do cookie vem do navegador e não pode virar propriedade.
-  const cookies = new Map();
+  const cookies = {};
   for (const item of String(header || '').split(';')) {
     const separator = item.indexOf('=');
     if (separator < 1) continue;
     const key = item.slice(0, separator).trim();
     const value = item.slice(separator + 1).trim();
     try {
-      cookies.set(key, decodeURIComponent(value));
+      cookies[key] = decodeURIComponent(value);
     } catch {
-      cookies.set(key, value);
+      cookies[key] = value;
     }
   }
   return cookies;
@@ -111,6 +109,9 @@ export function signPortalSession(account) {
   );
 }
 
+// Importado aqui, perto de quem o usa, para as linhas do guarda do assinante não mudarem de lugar.
+import Reseller from '../models/Reseller.js';
+
 /**
  * A sessão de uma revenda SEM conta de ONT: entra pelo CPF/CNPJ e só alcança as
  * rotas da revenda. O `tokenType` é outro de propósito — `authenticatePortalCustomer`
@@ -156,7 +157,7 @@ export function portalClearCookieOptions(req) {
 
 export async function authenticatePortalCustomer(req, res, next) {
   try {
-    const token = parseCookies(req.headers.cookie).get(PORTAL_COOKIE_NAME);
+    const token = parseCookies(req.headers.cookie)[PORTAL_COOKIE_NAME];
     if (!token) {
       return res.status(401).json({
         success: false,
@@ -258,7 +259,7 @@ async function verifiedResellerSession(req, token) {
  */
 export async function authenticatePortalCustomerOrReseller(req, res, next) {
   try {
-    const token = parseCookies(req.headers.cookie).get(PORTAL_COOKIE_NAME);
+    const token = parseCookies(req.headers.cookie)[PORTAL_COOKIE_NAME];
     const reseller = token ? await verifiedResellerSession(req, token) : null;
     if (!reseller) return authenticatePortalCustomer(req, res, next);
     req.reseller = reseller;
