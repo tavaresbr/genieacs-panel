@@ -7,6 +7,14 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.86.0] - 2026-12-08
+
+### New
+
+- Aba Configurações em Indicações, com botão Editar (`bb7d2584`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/e41e523db19b...a570b01e643c)
+
 ## [1.85.1] - 2026-12-08
 
 ### Fixed

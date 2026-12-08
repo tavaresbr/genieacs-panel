@@ -1,16 +1,16 @@
 {
-  "version": "1.85.1",
-  "build": 2130,
-  "sourceCommit": "f343abfe6705",
+  "version": "1.86.0",
+  "build": 2134,
+  "sourceCommit": "a570b01e643c",
   "releasedAt": "2026-12-08",
-  "basedOnTag": "v1.85.0",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/787ce4fd5dd1...f343abfe6705",
+  "basedOnTag": "v1.85.1",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/e41e523db19b...a570b01e643c",
   "changes": [
     {
-      "shortHash": "24cd4d98",
+      "shortHash": "bb7d2584",
       "date": "2026-12-08",
-      "title": "Unzipper corrigido (GHSA-2756-j7rr-9464) via override",
-      "category": "Fixed"
+      "title": "Aba Configurações em Indicações, com botão Editar",
+      "category": "New"
     }
   ]
 }
