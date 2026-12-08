@@ -1048,6 +1048,8 @@ const ptBR: Dictionary = {
   'whatsapp.reseller.credentialsTitle': "Acesso de {name} ao portal",
   'whatsapp.reseller.credentialsHint': "Passe este CPF/CNPJ e esta senha à revenda. A senha só aparece agora; se perder, gere outra.",
   'whatsapp.reseller.credentialsUser': "Usuário (CPF/CNPJ)",
+  'whatsapp.reseller.credentialsPortal': "Endereço do portal",
+  'whatsapp.reseller.credentialsNoPortal': "Ainda não há endereço do portal configurado. Defina-o em Configurações antes de passar o acesso.",
   'whatsapp.reseller.credentialsPassword': "Senha",
   'whatsapp.reseller.credentialsCopy': "Copiar",
   'whatsapp.reseller.credentialsCopied': "Copiado",

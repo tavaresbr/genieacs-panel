@@ -1048,6 +1048,8 @@ const fr: Dictionary = {
   'whatsapp.reseller.credentialsTitle': "Accès de {name} au portail",
   'whatsapp.reseller.credentialsHint': "Donnez ce CPF/CNPJ et ce mot de passe au revendeur. Le mot de passe n'apparaît qu'ici ; s'il est perdu, générez-en un nouveau.",
   'whatsapp.reseller.credentialsUser': "Utilisateur (CPF/CNPJ)",
+  'whatsapp.reseller.credentialsPortal': "Adresse du portail",
+  'whatsapp.reseller.credentialsNoPortal': "Aucune adresse de portail n'est encore configurée. Définissez-la dans Paramètres avant de transmettre l'accès.",
   'whatsapp.reseller.credentialsPassword': "Mot de passe",
   'whatsapp.reseller.credentialsCopy': "Copier",
   'whatsapp.reseller.credentialsCopied': "Copié",

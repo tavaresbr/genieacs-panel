@@ -1050,6 +1050,8 @@ const de: Dictionary = {
   'whatsapp.reseller.credentialsTitle': "Portalzugang für {name}",
   'whatsapp.reseller.credentialsHint': "Geben Sie dem Reseller diese CPF/CNPJ und dieses Passwort. Das Passwort wird nur jetzt angezeigt; bei Verlust erzeugen Sie ein neues.",
   'whatsapp.reseller.credentialsUser': "Benutzer (CPF/CNPJ)",
+  'whatsapp.reseller.credentialsPortal': "Portal-Adresse",
+  'whatsapp.reseller.credentialsNoPortal': "Es ist noch keine Portal-Adresse eingerichtet. Legen Sie sie in den Einstellungen fest, bevor Sie den Zugang weitergeben.",
   'whatsapp.reseller.credentialsPassword': "Passwort",
   'whatsapp.reseller.credentialsCopy': "Kopieren",
   'whatsapp.reseller.credentialsCopied': "Kopiert",

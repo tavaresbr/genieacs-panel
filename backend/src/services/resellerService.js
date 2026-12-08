@@ -5,6 +5,7 @@ import ResellerCommissionService from './resellerCommissionService.js';
 import WaTemplate from '../models/WaTemplate.js';
 import { WaError } from './whatsappConfigService.js';
 import ResellerLoginService from './resellerLoginService.js';
+import CustomerReferralService from './customerReferralService.js';
 import { getDb, isUniqueViolation } from '../config/database.js';
 
 const invalid = (key, code, status = 400) => new WaError(key, { code, status });
@@ -31,6 +32,12 @@ function validInt(field, value) {
 function checkField(field, value) {
   if (!validInt(field, value)) throw invalid('whatsapp.reseller.invalidValue', 'invalid_value');
   return value;
+}
+
+/** Onde a revenda entra: o endereço do portal já no modo revenda, ou null se nenhum está configurado. */
+async function resellerPortalUrl() {
+  const base = await CustomerReferralService.baseUrl();
+  return base ? `${base}/?revenda=1` : null;
 }
 
 const publicRow = (row, name = null, extra = {}) => ({
@@ -143,7 +150,7 @@ class ResellerService {
       return {
         ...publicRow(await Reseller.getById(row.id), contact.client_name ?? null),
         // A senha só existe nesta resposta: o banco guarda apenas o hash.
-        login: { document, password }
+        login: { document, password, portalUrl: await resellerPortalUrl() }
       };
     } catch (error) {
       if (isUniqueViolation(error)) throw invalid('whatsapp.reseller.alreadyReseller', 'already_reseller', 409);
@@ -163,7 +170,7 @@ class ResellerService {
     const password = await ResellerLoginService.issuePassword(reseller.id);
     return {
       ...publicRow(await Reseller.getById(reseller.id), await this.#nameOf(reseller.contract)),
-      login: { document, password }
+      login: { document, password, portalUrl: await resellerPortalUrl() }
     };
   }
 
