@@ -385,6 +385,15 @@ class CustomerErasureService {
         }).del();
       }
 
+      // A revenda que pediu para sair perde o ACESSO ao portal: sem hash a senha
+      // não confere e a versão sobe, o que derruba a sessão aberta. A linha em si
+      // fica, pelo mesmo motivo do livro acima.
+      if (contratos.length) {
+        await tdb('reseller_accounts', trx).whereIn('contract', contratos)
+          .update({ password_hash: null, password_updated_at: null })
+          .then(() => tdb('reseller_accounts', trx).whereIn('contract', contratos).increment('session_version', 1));
+      }
+
       if (contratos.length) {
         await tdb('wa_dunning_pauses', trx).whereIn('contract', contratos).del();
         await tdb('sgp_billing_status', trx).whereIn('contract', contratos).del();

@@ -41,7 +41,8 @@ before(async () => {
     method: 'POST', body: { username: 'visitante', password: 'visitante-password-1' }
   });
   viewerToken = entrou.body.data.token;
-  const contato = (contract, name) => ({ tenant_id: 1, contract, client_name: name, state: 'active' });
+  // CPF de 11 dígitos por contrato: tornar revenda exige o documento, que é o login do portal.
+  const contato = (contract, name) => ({ tenant_id: 1, contract, client_name: name, state: 'active', document: contract.padStart(11, '0') });
   await getDb()('sgp_contacts').insert([
     contato('800', 'REVENDA UM'), contato('801', 'REVENDA DOIS'), contato('802', 'REVENDA TRES'),
     contato('803', 'REVENDA QUATRO'), contato('804', 'REVENDA CINCO'), contato('805', 'REVENDA SEIS'),

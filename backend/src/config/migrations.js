@@ -2374,6 +2374,10 @@ const resellerAccountsTable = (db) => (t) => {
   t.integer('bonus_cents').notNullable().defaultTo(0);
   t.integer('commission_bp').notNullable().defaultTo(0);
   t.integer('window_months').notNullable().defaultTo(12);
+  // Login da revenda no portal (0163): só o hash da senha; ver RESELLER_LOGIN_COLUMNS.
+  t.string('password_hash', 255).nullable();
+  t.timestamp('password_updated_at').nullable();
+  t.integer('session_version').notNullable().defaultTo(0);
   t.timestamp('created_at').notNullable().defaultTo(db.fn.now());
   t.timestamp('updated_at').notNullable().defaultTo(db.fn.now());
   t.unique(['tenant_id', 'contract'], { indexName: 'reseller_accounts_contract_uq' });
@@ -2459,6 +2463,18 @@ const resellerRemindersTable = (db) => (t) => {
 
 const RESELLER_REMINDER_TABLES = [
   ['reseller_reminders', resellerRemindersTable]
+];
+
+/**
+ * O login da revenda no portal (0163): a revenda entra pelo CPF/CNPJ do cadastro
+ * no SGP e uma senha gerada, sem precisar de ONT. Só o hash é guardado — o
+ * operador vê a senha uma vez, ao criar ou redefinir. `session_version` encerra
+ * as sessões abertas ao sair ou ao redefinir.
+ */
+const RESELLER_LOGIN_COLUMNS = [
+  ['password_hash', (t) => t.string('password_hash', 255).nullable()],
+  ['password_updated_at', (t) => t.timestamp('password_updated_at').nullable()],
+  ['session_version', (t) => t.integer('session_version').notNullable().defaultTo(0)]
 ];
 
 const DUNNING_PAUSE_TABLES = [
@@ -8991,6 +9007,19 @@ export const migrations = [
         // eslint-disable-next-line no-await-in-loop
         await createTableIfMissing(db, name, builder(db));
       }
+    }
+  },
+  {
+    /** A senha da revenda no portal — ver `RESELLER_LOGIN_COLUMNS`. */
+    id: '0163_reseller_login',
+    async isApplied(db) {
+      if (!(await db.schema.hasTable('reseller_accounts'))) return true;
+      return (await missingColumns(db, 'reseller_accounts', RESELLER_LOGIN_COLUMNS)).length === 0;
+    },
+    async up(db) {
+      if (!(await db.schema.hasTable('reseller_accounts'))) return;
+      const falta = await missingColumns(db, 'reseller_accounts', RESELLER_LOGIN_COLUMNS);
+      if (falta.length) await db.schema.alterTable('reseller_accounts', (t) => { for (const add of falta) add(t); });
     }
   }
 ];

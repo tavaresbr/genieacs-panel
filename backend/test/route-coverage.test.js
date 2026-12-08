@@ -31,6 +31,8 @@ const RAIZ = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const GUARDAS_DE_SESSAO = new Set([
   'authenticateToken',
   'authenticatePortalCustomer',
+  // A mesma sessão do portal, aceitando também a da revenda sem ONT (só /reseller*, /session, /logout).
+  'authenticatePortalCustomerOrReseller',
   // O coletor de métricas: sem sessão, mas com segredo próprio conferido em
   // tempo constante, e ele mesmo cai no guarda do console quando não há token.
   'allowMetricsScraper',
@@ -77,6 +79,7 @@ const PUBLICAS = new Map([
   ['GET /api/whatsapp-media/:id', 'anexo servido por um token assinado que já nomeia o provedor; prova em whatsapp-media-tenancy.test.js'],
   ['POST /api/auth/impersonate/redeem', 'o bilhete do console É a credencial: uso único, um minuto de vida, conferido por hash e contra o provedor do host'],
   ['POST /api/customer/login', 'a porta de entrada do assinante, no listener do portal'],
+  ['POST /api/customer/reseller/login', 'a porta de entrada da revenda sem ONT (CPF/CNPJ + senha gerada), com a mesma trava por conta e limite do login do assinante; prova em reseller-login.test.js'],
   ['GET /api/customer/referral', 'a página de indicação: o token assinado na query É a credencial e nomeia provedor e contrato; prova em customer-referrals.test.js'],
   ['POST /api/customer/referral', 'o cadastro do indicado: idem, token no corpo; só escreve em `customer_referrals` do provedor do token, e só se o host pode agir por ele'],
   ['POST /api/auth/password-reset', 'quem perdeu a senha não tem sessão; responde a MESMA coisa exista a conta ou não, e a prova está em password-reset.test.js'],
@@ -370,6 +373,9 @@ describe('toda rota sem sessão', () => {
       // `customer_referrals` do provedor que o token assinado nomeia — o
       // token é conferido por HMAC e pelo host antes de abrir o escopo.
       'POST /api/customer/referral',
+      // O login da revenda sem ONT: só LÊ `reseller_accounts` do provedor do host e
+      // emite o cookie; a única escrita é a trava por conta (`AccountLockout`).
+      'POST /api/customer/reseller/login',
       'POST /api/invites/token/accept',
       'POST /api/invites/token/join',
       // A prévia do convite NÃO escreve nada: ela é POST só porque o token

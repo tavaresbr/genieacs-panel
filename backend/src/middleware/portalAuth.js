@@ -109,6 +109,33 @@ export function signPortalSession(account) {
   );
 }
 
+// Importado aqui, perto de quem o usa, para as linhas do guarda do assinante não mudarem de lugar.
+import Reseller from '../models/Reseller.js';
+
+/**
+ * A sessão de uma revenda SEM conta de ONT: entra pelo CPF/CNPJ e só alcança as
+ * rotas da revenda. O `tokenType` é outro de propósito — `authenticatePortalCustomer`
+ * recusa tudo que não seja `customer`, então este cookie não abre conexão, Wi-Fi
+ * nem fatura de ninguém.
+ */
+export function signResellerSession(reseller) {
+  return jwt.sign(
+    {
+      resellerId: reseller.id,
+      tenantId: Number(reseller.tenant_id),
+      pwd: passwordFingerprint(reseller),
+      sv: Number(reseller.session_version ?? 0),
+      tokenType: 'reseller'
+    },
+    portalSecret,
+    {
+      expiresIn: PORTAL_SESSION_TTL_SECONDS,
+      issuer: 'skygenpanel',
+      audience: 'skygenpanel-customer-portal'
+    }
+  );
+}
+
 export function portalCookieOptions(req) {
   return {
     httpOnly: true,
@@ -128,7 +155,16 @@ export function portalClearCookieOptions(req) {
   };
 }
 
-export async function authenticatePortalCustomer(req, res, next) {
+export const authenticatePortalCustomer = (req, res, next) => authenticatePortalSession(req, res, next, false);
+
+/**
+ * Guarda das rotas da revenda: além da sessão de assinante (a revenda que também
+ * tem ONT, como sempre foi), aceita a da revenda sem ONT. Numa ou noutra o `req`
+ * recebe `customer` ou `reseller`, e a rota decide o contrato a partir disso.
+ */
+export const authenticatePortalCustomerOrReseller = (req, res, next) => authenticatePortalSession(req, res, next, true);
+
+async function authenticatePortalSession(req, res, next, allowReseller) {
   try {
     const token = parseCookies(req.headers.cookie)[PORTAL_COOKIE_NAME];
     if (!token) {
@@ -143,6 +179,16 @@ export async function authenticatePortalCustomer(req, res, next) {
       issuer: 'skygenpanel',
       audience: 'skygenpanel-customer-portal'
     });
+    // Só a rota da revenda pergunta, e o que decide é o que o banco confirma,
+    // não o tipo que o cookie diz ter: sessão de revenda sem ONT conferida, ou
+    // nada — e então vale a guarda do assinante, com as recusas de sempre.
+    const reseller = allowReseller ? await verifiedResellerSession(req, decoded) : null;
+    if (reseller) {
+      req.reseller = reseller;
+      const recusaRevenda = await subscriptionRefusal(req, { portal: true });
+      if (recusaRevenda) return res.status(402).json(recusaRevenda);
+      return next();
+    }
     if (decoded.tokenType !== 'customer' || !decoded.accountId) {
       return res.status(401).json({
         success: false,
@@ -191,4 +237,23 @@ export async function authenticatePortalCustomer(req, res, next) {
       code: 'customer_session_expired'
     });
   }
+}
+
+/**
+ * A sessão de revenda sem ONT, já conferida: tipo, provedor do host, revenda
+ * ativa, senha e versão de sessão. `null` para qualquer outra coisa.
+ */
+async function verifiedResellerSession(req, decoded) {
+  if (decoded.tokenType !== 'reseller' || !decoded.resellerId) return null;
+  if (Number(decoded.tenantId) !== Number(req.tenantId)) return null;
+  const reseller = await Reseller.getById(decoded.resellerId);
+  if (
+    !reseller
+    || reseller.status !== 'active'
+    || !sessionMatchesPassword(decoded, reseller)
+    || Number(decoded.sv) !== Number(reseller.session_version ?? 0)
+  ) {
+    return null;
+  }
+  return reseller;
 }

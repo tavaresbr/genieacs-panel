@@ -154,6 +154,7 @@ export const AUDIT_ACTION_LABEL_KEYS: Record<string, TranslationKey> = {
   'whatsapp.reseller_updated': 'audit.action.whatsappResellerUpdated',
   'whatsapp.reseller_ended': 'audit.action.whatsappResellerEnded',
   'whatsapp.reseller_paid': 'audit.action.whatsappResellerPaid',
+  'whatsapp.reseller_password_reset': 'audit.action.whatsappResellerPasswordReset',
   'whatsapp.reseller_defaults_saved': 'audit.action.whatsappResellerDefaultsSaved',
   'whatsapp.opt_out_changed': 'audit.action.whatsappOptOutChanged',
   'whatsapp.marketing_opt_out_changed': 'audit.action.whatsappMarketingOptOutChanged',

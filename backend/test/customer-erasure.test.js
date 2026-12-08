@@ -83,7 +83,7 @@ async function semear() {
     'wa_broadcasts', 'whatsapp_accounts', 'sgp_events', 'sgp_links',
     'device_samples', 'device_sample_hours', 'device_swaps',
     'customer_wifi_credentials', 'mapping_edges', 'mapping_nodes',
-    'asaas_charges', 'asaas_customers', 'wa_dunning_sends', 'customer_referrals',
+    'asaas_charges', 'asaas_customers', 'wa_dunning_sends', 'customer_referrals', 'reseller_accounts',
     'audit_log', 'customer_accounts'
   ]) {
     await db(tabela).del();
@@ -133,6 +133,10 @@ async function semear() {
     await tinsertReturningId('customer_referrals', {
       referrer_contract: `INDICADOR-${slug}`, name: 'Indicado Qualquer', phone_e164: '5599911110000',
       status: 'won', contract: `CONTRATO-${slug}`, reward_status: 'due'
+    });
+    // A revenda é este contrato, com senha de portal: a linha fica (livro), o acesso cai.
+    await tinsertReturningId('reseller_accounts', {
+      contract: `CONTRATO-${slug}`, status: 'active', password_hash: `hash-${slug}`, session_version: 3
     });
     await tinsertReturningId('sgp_events', {
       dedupe_key: `evento-${slug}`,
@@ -315,6 +319,19 @@ describe('as indicações', () => {
     assert.equal((await apagar()).status, 200);
     assert.equal(await cru('customer_referrals', { tenant_id: meu, contract: 'CONTRATO-meu' }), undefined);
     assert.ok(await cru('customer_referrals', { tenant_id: vizinho, contract: 'CONTRATO-vizinho' }));
+  });
+});
+
+describe('a revenda', () => {
+  it('a linha fica, mas a senha do portal cai e a sessão aberta é encerrada; a do vizinho não muda', async () => {
+    assert.equal((await apagar()).status, 200);
+    const minha = await cru('reseller_accounts', { tenant_id: meu, contract: 'CONTRATO-meu' });
+    assert.ok(minha, 'o registro financeiro fica');
+    assert.equal(minha.password_hash, null);
+    assert.equal(Number(minha.session_version), 4);
+    const dele = await cru('reseller_accounts', { tenant_id: vizinho, contract: 'CONTRATO-vizinho' });
+    assert.equal(dele.password_hash, 'hash-vizinho');
+    assert.equal(Number(dele.session_version), 3);
   });
 });
 

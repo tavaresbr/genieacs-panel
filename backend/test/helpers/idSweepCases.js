@@ -340,6 +340,13 @@ export const casos = [
   },
   {
     chave: 'reseller',
+    label: 'POST /api/whatsapp/resellers/:id/password',
+    method: 'POST',
+    path: (id) => `/api/whatsapp/resellers/${id}/password`,
+    tabela: 'reseller_accounts'
+  },
+  {
+    chave: 'reseller',
     label: 'DELETE /api/whatsapp/resellers/:id',
     method: 'DELETE',
     path: (id) => `/api/whatsapp/resellers/${id}`,
