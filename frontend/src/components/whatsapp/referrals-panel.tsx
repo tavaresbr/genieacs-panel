@@ -11,7 +11,7 @@ import type { TranslationKey } from '@/lib/i18n'
 import { StatTile } from '@/components/ui/stat-tile'
 import { displayDate } from '@/lib/date-format'
 import { referralActions } from '@/lib/referrals'
-import { ResellersPanel } from './resellers-panel'
+import { ResellersPanel, ResellerSettings } from './resellers-panel'
 
 /**
  * "Indique e ganhe": quem cada cliente indicou pelo link dele.
@@ -119,7 +119,7 @@ function ConfirmReferralDialog({ referral, onClose, onDone }: {
 }
 
 export function ReferralsPanel() {
-  const [tab, setTab] = useState<'customers' | 'resellers'>('customers')
+  const [tab, setTab] = useState<'customers' | 'resellers' | 'settings'>('customers')
   const { t } = useTranslation()
   return (
     <div className="space-y-5">
@@ -130,8 +130,11 @@ export function ReferralsPanel() {
         <button type="button" role="tab" aria-selected={tab === 'resellers'} className={tab === 'resellers' ? 'modern-badge-info' : 'modern-badge'} onClick={() => setTab('resellers')}>
           {t('whatsapp.referral.tabResellers')}
         </button>
+        <button type="button" role="tab" aria-selected={tab === 'settings'} className={tab === 'settings' ? 'modern-badge-info' : 'modern-badge'} onClick={() => setTab('settings')}>
+          {t('whatsapp.referral.tabSettings')}
+        </button>
       </div>
-      {tab === 'customers' ? <CustomersReferrals /> : <ResellersPanel />}
+      {tab === 'customers' ? <CustomersReferrals /> : tab === 'resellers' ? <ResellersPanel /> : <ResellerSettings />}
     </div>
   )
 }
