@@ -75,6 +75,14 @@ router.get(
   portalBillingLimiter,
   CustomerPortalController.billing
 );
+// O link de indicação do assinante e quem ele indicou. Só a sessão de assinante:
+// a revenda sem ONT não tem contrato de cliente aqui.
+router.get(
+  '/referral/mine',
+  authenticatePortalCustomer,
+  portalAccountLimiter,
+  CustomerPortalController.myReferrals
+);
 router.get(
   '/reseller',
   authenticatePortalCustomerOrReseller,

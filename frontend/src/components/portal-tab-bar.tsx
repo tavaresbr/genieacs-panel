@@ -2,7 +2,7 @@ import { Icon } from '@/components/ui/icon'
 import { useTranslation } from '@/contexts/language-context'
 import type { PortalTab } from '@/lib/portal-tabs'
 
-const ICON: Record<PortalTab, string> = { home: 'home', wifi: 'wifi', devices: 'phone', billing: 'invoice', reseller: 'contacts', help: 'chat' }
+const ICON: Record<PortalTab, string> = { home: 'home', wifi: 'wifi', devices: 'phone', billing: 'invoice', reseller: 'contacts', referral: 'gift', help: 'chat' }
 
 /** A barra de abas de baixo, só no celular (`sm:hidden`): no resto a página mostra tudo. */
 export function PortalTabBar({ tabs, active, onChange }: { tabs: PortalTab[]; active: PortalTab; onChange: (tab: PortalTab) => void }) {
