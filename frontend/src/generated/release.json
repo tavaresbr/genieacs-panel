@@ -1,15 +1,39 @@
 {
-  "version": "1.88.0",
-  "build": 2150,
-  "sourceCommit": "4dec42cfc434",
+  "version": "1.89.0",
+  "build": 2158,
+  "sourceCommit": "2f5fea38bf3b",
   "releasedAt": "2026-12-09",
-  "basedOnTag": "v1.87.0",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/698047ed76ac...4dec42cfc434",
+  "basedOnTag": "v1.88.0",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/d802d12fe065...2f5fea38bf3b",
   "changes": [
     {
-      "shortHash": "b68cf0f9",
+      "shortHash": "bcb8c339",
       "date": "2026-12-08",
-      "title": "Mostra o endereço do portal nas credenciais da revenda e abre o login em modo revenda",
+      "title": "Marca do provedor no backend (nome, cor e logo)",
+      "category": "New"
+    },
+    {
+      "shortHash": "745fbddc",
+      "date": "2026-12-08",
+      "title": "Marca do provedor no portal (nome, cor e logo) e a tela em Configurações",
+      "category": "New"
+    },
+    {
+      "shortHash": "4a4d5588",
+      "date": "2026-12-09",
+      "title": "Recusa corpo que não é buffer antes de olhar o tipo da imagem",
+      "category": "Fixed"
+    },
+    {
+      "shortHash": "d7a6cc6e",
+      "date": "2026-12-09",
+      "title": "Usa o dia de Brasília, como o servidor, para contar o atraso",
+      "category": "Maintenance"
+    },
+    {
+      "shortHash": "777654bc",
+      "date": "2026-12-09",
+      "title": "Aba Indique e ganhe do assinante",
       "category": "New"
     }
   ]

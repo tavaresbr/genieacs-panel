@@ -7,6 +7,24 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.89.0] - 2026-12-09
+
+### New
+
+- Marca do provedor no backend (nome, cor e logo) (`bcb8c339`)
+- Marca do provedor no portal (nome, cor e logo) e a tela em Configurações (`745fbddc`)
+- Aba Indique e ganhe do assinante (`777654bc`)
+
+### Fixed
+
+- Recusa corpo que não é buffer antes de olhar o tipo da imagem (`4a4d5588`)
+
+### Maintenance
+
+- Usa o dia de Brasília, como o servidor, para contar o atraso (`d7a6cc6e`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/d802d12fe065...2f5fea38bf3b)
+
 ## [1.88.0] - 2026-12-09
 
 ### New
