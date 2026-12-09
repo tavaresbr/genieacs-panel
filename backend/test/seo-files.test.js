@@ -170,8 +170,9 @@ describe('o sitemap.xml', () => {
     // provedores (0123), aberta só pelo link com token: nada a indexar. E
     // `/receipt` é o recibo do link do bot da plataforma, também só pelo token.
     // Nenhuma é página. `/afiliados` é o portal do afiliado (0126), atrás do
-    // login próprio dele: nada a indexar.
-    const NAO_E_PAGINA = new Set(['/impersonate', '/platform', '/nps', '/receipt', '/afiliados', '*']);
+    // login próprio dele: nada a indexar. `/revenda` é a entrada da revenda (digita
+    // o código do provedor e segue para o portal dele): ferramenta, não página.
+    const NAO_E_PAGINA = new Set(['/impersonate', '/platform', '/nps', '/receipt', '/afiliados', '/revenda', '*']);
     const naoClassificadas = [...rotasDoConsole()]
       .filter((p) => !PUBLIC_PATHS.includes(p) && !NAO_E_PAGINA.has(p));
 

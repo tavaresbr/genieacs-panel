@@ -100,6 +100,7 @@ const PUBLICAS = new Map([
   ['GET /api/public/info', 'o nome do produto e o WhatsApp de contato, do ambiente'],
   ['GET /api/public/plans', 'o catálogo à venda: só planos ativos e marcados como públicos, sem id nem contagem'],
   ['GET /api/public/slug-available', 'a mesma pergunta que o cadastro faz ao gravar, feita antes; responde só livre/ocupado'],
+  ['GET /api/public/portal-address', 'o endereço do portal de um provedor, a partir do código dele; 404 idêntico para qualquer slug que não seja um provedor ativo; prova em public-portal-address.test.js'],
   ['GET /api/public/cnpj', 'o cadastro da Receita, que é público; limite apertado porque sai para uma API de fora'],
   ['GET /api/messenger-webhook', 'a verificação do webhook da Meta: devolve o desafio NUMÉRICO se o verify token da plataforma bater, e nada mais; não lê dado de provedor; prova em messenger.test.js'],
   ['POST /api/messenger-webhook/deauthorize', 'aviso da Meta de que o usuário do Facebook removeu o app: a assinatura do signed_request É a credencial (falha fechada sem o segredo); só marca como "requer atenção" as Páginas que aquele usuário conectou; prova em messenger-facebook-notices.test.js'],
