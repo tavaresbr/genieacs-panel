@@ -3,11 +3,11 @@ import { providerCodeFromInput } from '../src/lib/reseller-entry'
 
 describe('providerCodeFromInput', () => {
   it('limpa espaço e maiúsculas', () => {
-    expect(providerCodeFromInput('  TavaresFibra ')).toBe('tavaresfibra')
+    expect(providerCodeFromInput('  Alfa ')).toBe('alfa')
   })
   it('aceita o endereço inteiro do portal', () => {
-    expect(providerCodeFromInput('https://tavaresfibra.portal.tr69.com.br/?revenda=1')).toBe('tavaresfibra')
-    expect(providerCodeFromInput('tavaresfibra.portal.tr69.com.br:443')).toBe('tavaresfibra')
+    expect(providerCodeFromInput('https://alfa.portal.exemplo.com/?revenda=1')).toBe('alfa')
+    expect(providerCodeFromInput('alfa.portal.exemplo.com:443')).toBe('alfa')
   })
   it('descarta o que não cabe num slug', () => {
     expect(providerCodeFromInput('a b_c!')).toBe('abc')

@@ -1,9 +1,9 @@
 /**
  * O que a revenda digitou no campo "Código do provedor", reduzido ao slug.
  *
- * Aceita o que a pessoa de fato cola: o código puro (`tavaresfibra`), com
+ * Aceita o que a pessoa de fato cola: o código puro (`alfa`), com
  * maiúsculas ou espaço nas pontas, ou o endereço inteiro que recebeu
- * (`https://tavaresfibra.portal.tr69.com.br/…`) — nesse caso vale o primeiro
+ * (o link `https://<código>.portal…`) — nesse caso vale o primeiro
  * rótulo do host. Quem decide se o código existe é o servidor; aqui só se limpa.
  */
 export function providerCodeFromInput(value: string): string {
