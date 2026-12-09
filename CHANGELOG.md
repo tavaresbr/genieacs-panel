@@ -7,6 +7,14 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.88.0] - 2026-12-09
+
+### New
+
+- Mostra o endereço do portal nas credenciais da revenda e abre o login em modo revenda (`b68cf0f9`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/698047ed76ac...4dec42cfc434)
+
 ## [1.87.0] - 2026-12-08
 
 ### New
