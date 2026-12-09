@@ -9,7 +9,7 @@ import { testConnection } from './config/database.js';
 import { IS_SAAS, IS_SELF_HOSTED } from './config/edition.js';
 import { TRUST_PROXY } from './config/proxy.js';
 import { attachLocale } from './middleware/locale.js';
-import { isPlatformHost, platformHostOnly, resolveTenant } from './middleware/tenantResolver.js';
+import { isPlatformHost, platformHostOnly, resolvePortalTenant, resolveTenant } from './middleware/tenantResolver.js';
 import { llmsFor, robotsFor, sitemapFor } from './services/seoFiles.js';
 import { loadPublicPlans, renderSeo } from './services/seoHead.js';
 import { buildManifest } from './services/pwaManifest.js';
@@ -781,7 +781,7 @@ portalApp.get('/api/health', (req, res) => {
 });
 portalApp.use('/api', requestLogger());
 portalApp.use('/api', httpMetrics());
-portalApp.use('/api', resolveTenant);
+portalApp.use('/api', resolvePortalTenant);
 // Nada do portal (senha da rede, faturas, dados da conexão) pode ficar em cache
 // de navegador compartilhado ou de proxy.
 portalApp.use('/api/customer', (req, res, next) => {

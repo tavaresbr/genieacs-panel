@@ -25,7 +25,8 @@ Todas estão em `deploy/saas.env.example`, com comentário. As que não podem fa
 - `TENANT_BASE_DOMAIN` e `PORTAL_BASE_DOMAIN`: `alfa.painel.exemplo.com` é o painel do
   provedor `alfa`; `alfa.portal.exemplo.com` é o portal do assinante dele. Ligar só o
   do painel é legítimo — sem `PORTAL_BASE_DOMAIN` a 5891 apenas deixa de ter endereço,
-  e o painel não é afetado. O console mostra as duas em **Saúde do deploy**, e um
+  e o painel não é afetado. O contrário também vale: ligar só `PORTAL_BASE_DOMAIN`, com o
+  painel num endereço único, dá endereço ao portal e deixa o painel como está. O console mostra as duas em **Saúde do deploy**, e um
   travessão ali é estado, não falha.
 - `DATABASE_URL`: `postgres://user:pass@host:5432/db?schema=painel&sslmode=require`.
   Vence o `db-config.json` quando os dois existem, para uma imagem nunca ser apontada
