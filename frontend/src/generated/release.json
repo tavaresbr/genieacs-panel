@@ -1,21 +1,15 @@
 {
-  "version": "1.90.0",
-  "build": 2162,
-  "sourceCommit": "0ec8a6c3e3db",
+  "version": "1.90.1",
+  "build": 2165,
+  "sourceCommit": "90865233b247",
   "releasedAt": "2026-12-09",
-  "basedOnTag": "v1.89.0",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/25e187883040...0ec8a6c3e3db",
+  "basedOnTag": "v1.90.0",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/689bf93cbfec...90865233b247",
   "changes": [
     {
-      "shortHash": "52e8a458",
+      "shortHash": "df295fce",
       "date": "2026-12-09",
-      "title": "Entrada única da revenda e portal pronto para vários provedores",
-      "category": "New"
-    },
-    {
-      "shortHash": "d8a8dc91",
-      "date": "2026-12-09",
-      "title": "Classificar /revenda no SEO e tirar host de exemplo do código",
+      "title": "PORTAL_BASE_DOMAIN sozinho não pode tirar o painel de endereço único do ar",
       "category": "Fixed"
     }
   ]

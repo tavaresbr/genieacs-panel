@@ -7,6 +7,14 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.90.1] - 2026-12-09
+
+### Fixed
+
+- PORTAL_BASE_DOMAIN sozinho não pode tirar o painel de endereço único do ar (`df295fce`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/689bf93cbfec...90865233b247)
+
 ## [1.90.0] - 2026-12-09
 
 ### New
