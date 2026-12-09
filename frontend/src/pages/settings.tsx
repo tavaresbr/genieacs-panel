@@ -1,5 +1,6 @@
 'use client'
 
+import { PortalBrandCard } from '@/components/settings/portal-brand-card'
 import { bulkPerHour } from '@/lib/wa-pace'
 import { Fragment, useCallback, useState, useEffect, useRef } from 'react'
 import {
@@ -2366,6 +2367,8 @@ export default function Settings() {
             <div className="mt-5 rounded-md border border-[hsl(var(--status-warning))]/40 bg-[hsl(var(--status-warning))]/10 p-4 text-sm leading-6">
               {t('settings.portal.disabledNotice')}
             </div>
+
+            <PortalBrandCard />
 
             <div className="mt-5 rounded-md border border-border p-4">
               <label className="flex cursor-pointer items-start gap-3">

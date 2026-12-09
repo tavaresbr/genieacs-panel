@@ -1,3 +1,4 @@
+import PortalBrandController from '../controllers/portalBrandController.js';
 import express from 'express';
 import CustomerPortalController from '../controllers/customerPortalController.js';
 import { authenticatePortalCustomer, authenticatePortalCustomerOrReseller } from '../middleware/portalAuth.js';
@@ -20,6 +21,9 @@ const router = express.Router();
 // whole customer base behind a reverse proxy or Cloudflare Tunnel.
 router.post('/login', CustomerPortalController.login);
 router.post('/reseller/login', CustomerPortalController.resellerLogin);
+// A marca do provedor do host, para a tela de login mostrar antes de haver sessão.
+router.get('/brand', PortalBrandController.publicView);
+router.get('/brand/logo', PortalBrandController.publicLogo);
 // A página de indicação: sem sessão, porque quem a abre é um amigo do cliente.
 // O token vai na query (leitura) e no corpo (cadastro) e não no caminho, que o
 // log do servidor grava inteiro; é ele que nomeia o provedor e o contrato.

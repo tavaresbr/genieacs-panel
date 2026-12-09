@@ -1,5 +1,6 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react'
-import { BrandMark } from '@/components/brand-mark'
+import { PortalBrandMark } from '@/components/portal-brand-mark'
+import { usePortalBrand } from '@/lib/portal-brand'
 import { hasContact, mailtoHref, messengerHref, telHref, whatsappHref, type ProviderContact } from '@/lib/portal-contact'
 import { Icon } from '@/components/ui/icon'
 import { QrCode } from '@/components/qr-code'
@@ -147,6 +148,8 @@ export default function CustomerPortal() {
   const { t, formatDate, formatDateTime, intlLocale } = useTranslation()
   const [checkingSession, setCheckingSession] = useState(true)
   const [wantedTab, setWantedTab] = useState<PortalTab>('home')
+  const brand = usePortalBrand()
+  const brandName = brand.name ?? 'TR69 Controle'
   const [authenticated, setAuthenticated] = useState(false)
   const [customerId, setCustomerId] = useState('')
   // A revenda sem ONT entra pelo CPF/CNPJ e só vê "Minha revenda".
@@ -664,7 +667,7 @@ export default function CustomerPortal() {
     return (
       <main className="flex min-h-screen items-center justify-center bg-background p-5">
         <div className="text-center" aria-live="polite">
-          <BrandMark className="mx-auto h-12 w-12" title="TR69 Controle" />
+          <PortalBrandMark brand={brand} className="mx-auto h-12 w-12" fallbackTitle={brandName} />
           <Icon name="refresh" className="mx-auto mt-5 animate-spin text-primary" />
           <p className="mt-2 text-sm text-muted-foreground">{t('portal.checkingSession')}</p>
         </div>
@@ -677,9 +680,9 @@ export default function CustomerPortal() {
       <main className="min-h-screen bg-background px-4 py-8 sm:flex sm:items-center sm:justify-center">
         <div className="mx-auto w-full max-w-md">
           <header className="mb-8 flex items-center gap-3">
-            <BrandMark className="h-12 w-12 shrink-0" title="TR69 Controle" />
+            <PortalBrandMark brand={brand} className="h-12 w-12 shrink-0" fallbackTitle={brandName} />
             <div className="min-w-0">
-              <p className="text-lg font-bold">TR69 Controle</p>
+              <p className="text-lg font-bold">{brandName}</p>
               <p className="text-sm text-muted-foreground">{t('portal.name')}</p>
             </div>
             <LanguageSwitcher collapseOnMobile className="ms-auto shrink-0" />
@@ -783,7 +786,7 @@ export default function CustomerPortal() {
         <header className="border-b border-border bg-card">
           <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-4 sm:px-6">
             <div className="flex min-w-0 items-center gap-3">
-              <BrandMark className="h-10 w-10 shrink-0" title="TR69 Controle" />
+              <PortalBrandMark brand={brand} className="h-10 w-10 shrink-0" fallbackTitle={brandName} />
               <p className="line-clamp-2 wrap-break-word font-bold leading-tight">{t('portal.name')}</p>
             </div>
             <div className="flex shrink-0 items-center gap-2">
@@ -834,7 +837,7 @@ export default function CustomerPortal() {
       <header className="border-b border-border bg-card">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-4 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
-            <BrandMark className="h-10 w-10 shrink-0" title="TR69 Controle" />
+            <PortalBrandMark brand={brand} className="h-10 w-10 shrink-0" fallbackTitle={brandName} />
             <div className="min-w-0">
               <p className="line-clamp-2 wrap-break-word font-bold leading-tight">{providerContact?.enabled && providerContact.name ? providerContact.name : t('portal.name')}</p>
               <p className="truncate font-mono text-xs text-muted-foreground">{overview?.customerId || customerId}</p>

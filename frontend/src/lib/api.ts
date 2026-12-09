@@ -1226,6 +1226,29 @@ export interface SignupResult {
   emailed: boolean
 }
 
+export interface PortalBrandSettings {
+  name: string
+  color: string
+  hasLogo: boolean
+  logoVersion: string | null
+}
+
+/** A marca do provedor no portal do assinante (nome, cor e logo), editada em Configurações. */
+export const portalBrandAPI = {
+  get: () => apiClient.get<PortalBrandSettings>('/settings/portal-brand'),
+  save: (payload: { name?: string; color?: string }) =>
+    apiClient.put<PortalBrandSettings>('/settings/portal-brand', payload),
+  /** O corpo é a imagem crua (PNG, JPEG ou WebP até 256 KB); o servidor confere os bytes. */
+  uploadLogo: (file: File) =>
+    apiClient.sendBlob<PortalBrandSettings>(
+      '/settings/portal-brand/logo',
+      file,
+      { 'Content-Type': 'application/octet-stream' },
+      'PUT'
+    ),
+  removeLogo: () => apiClient.delete<PortalBrandSettings>('/settings/portal-brand/logo'),
+}
+
 /**
  * The provider the browser's own address resolves to.
  *

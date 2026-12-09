@@ -14,7 +14,8 @@ let portalUrl;
 let tenantId;
 const sessions = {};
 const DAY = 86_400_000;
-const ymd = (offsetDays) => new Date(Date.now() + offsetDays * DAY).toISOString().slice(0, 10);
+// O dia de hoje é o de Brasília (UTC−3), como no servidor; em UTC, entre 21h e meia-noite o teste errava por um dia.
+const ymd = (offsetDays) => new Date(Date.now() - 3 * 3_600_000 + offsetDays * DAY).toISOString().slice(0, 10);
 
 async function entrar(db, customerId, deviceId, contract, n) {
   const created = await CustomerPortalPasswordService.createRecord();

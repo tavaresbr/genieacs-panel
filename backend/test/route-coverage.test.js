@@ -79,6 +79,8 @@ const PUBLICAS = new Map([
   ['GET /api/whatsapp-media/:id', 'anexo servido por um token assinado que já nomeia o provedor; prova em whatsapp-media-tenancy.test.js'],
   ['POST /api/auth/impersonate/redeem', 'o bilhete do console É a credencial: uso único, um minuto de vida, conferido por hash e contra o provedor do host'],
   ['POST /api/customer/login', 'a porta de entrada do assinante, no listener do portal'],
+  ['GET /api/customer/brand', 'o nome, a cor e o endereço da logo do provedor DO HOST, para a tela de login do portal antes de haver sessão; atrás do resolvedor, não lê dado de assinante; prova em portal-brand.test.js'],
+  ['GET /api/customer/brand/logo', 'os bytes da logo do provedor do host (PNG, JPEG ou WebP até 256 KB, tipo conferido nos bytes); prova em portal-brand.test.js'],
   ['POST /api/customer/reseller/login', 'a porta de entrada da revenda sem ONT (CPF/CNPJ + senha gerada), com a mesma trava por conta e limite do login do assinante; prova em reseller-login.test.js'],
   ['GET /api/customer/referral', 'a página de indicação: o token assinado na query É a credencial e nomeia provedor e contrato; prova em customer-referrals.test.js'],
   ['POST /api/customer/referral', 'o cadastro do indicado: idem, token no corpo; só escreve em `customer_referrals` do provedor do token, e só se o host pode agir por ele'],
