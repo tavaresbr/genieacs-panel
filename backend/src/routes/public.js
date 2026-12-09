@@ -17,6 +17,7 @@ const router = express.Router();
 router.get('/info', publicReadLimiter, PublicController.info);
 router.get('/plans', publicReadLimiter, PublicController.plans);
 router.get('/slug-available', publicReadLimiter, PublicController.slugAvailable);
+router.get('/portal-address', publicReadLimiter, PublicController.portalAddress);
 router.get('/cnpj', publicCnpjLimiter, PublicController.cnpj);
 router.post('/leads', publicLeadLimiter, PublicController.createLead);
 // O recibo pelo link assinado que o bot do WhatsApp da plataforma manda ao

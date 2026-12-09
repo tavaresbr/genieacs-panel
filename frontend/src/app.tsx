@@ -42,6 +42,7 @@ const PlatformPage = lazy(() => import('@/pages/platform'))
 const LoginPage = lazy(() => import('@/pages/login'))
 const SetupPage = lazy(() => import('@/pages/setup'))
 const SignupPage = lazy(() => import('@/pages/signup'))
+const ResellerEntryPage = lazy(() => import('@/pages/reseller-entry'))
 const LandingPage = lazy(() => import('@/pages/landing'))
 const PrivacyPage = lazy(() => import('@/pages/privacy'))
 const PlanPage = lazy(() => import('@/pages/plan'))
@@ -345,6 +346,8 @@ function ConsoleRoutes() {
     <Routes>
       <Route path="/" element={<Suspense fallback={<AuthFallback />}><LandingRoute /></Suspense>} />
       <Route path="/login" element={<Suspense fallback={<AuthFallback />}><ConsoleLoginRoute /></Suspense>} />
+      {/* A entrada única da revenda: o código do provedor leva ao portal dele. */}
+      <Route path="/revenda" element={<Suspense fallback={<AuthFallback />}><ResellerEntryPage /></Suspense>} />
       <Route path="/signup" element={<Suspense fallback={<AuthFallback />}><SignupRoute /></Suspense>} />
       {/* A política de privacidade é pública e tem que estar onde está o
           formulário que coleta o dado: a vitrine mora aqui, e o aviso da LGPD

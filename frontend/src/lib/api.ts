@@ -8056,6 +8056,9 @@ export const publicAPI = {
     apiClient.get<{ slug: string; available: boolean; problem: 'invalid' | 'taken' | null }>(
       `/public/slug-available?slug=${encodeURIComponent(slug)}`
     ),
+  /** O endereço do portal de um provedor, pelo código dele (a entrada única da revenda). */
+  portalAddress: (slug: string) =>
+    apiClient.get<{ url: string }>(`/public/portal-address?slug=${encodeURIComponent(slug)}`),
   cnpj: (cnpj: string) => apiClient.get<CnpjData>(`/public/cnpj?cnpj=${encodeURIComponent(cnpj)}`),
   createLead: (payload: {
     name: string; company?: string; email?: string; phone?: string; city?: string

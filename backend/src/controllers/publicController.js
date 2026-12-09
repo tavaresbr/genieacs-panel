@@ -8,7 +8,7 @@ import { lookupCnpj } from '../services/cnpjLookupService.js';
 import { normalizeTaxId, isValidCnpj } from '../utils/taxId.js';
 import { slugProblem } from '../utils/slug.js';
 import { createResponse, createErrorResponse, isValidEmail } from '../utils/helpers.js';
-import { panelBaseDomain } from '../middleware/tenantResolver.js';
+import { panelBaseDomain, portalBaseDomain } from '../middleware/tenantResolver.js';
 import { PRODUCT_NAME } from '../config/brand.js';
 import { panelUrlFor } from '../services/mail/index.js';
 import { readProfile } from '../services/platformProfileService.js';
@@ -114,6 +114,31 @@ class PublicController {
       return res.json(createResponse('ok', { slug, available: !taken, problem: taken ? 'taken' : null }));
     } catch (error) {
       console.error('Slug check error:', error);
+      return res.status(500).json(createErrorResponse(req.t('common.internalError'), error.message));
+    }
+  }
+
+  /**
+   * `GET /api/public/portal-address?slug=` — a entrada única da revenda.
+   *
+   * O portal mora em `<slug>.<PORTAL_BASE_DOMAIN>`, e quem chega por
+   * `tr69.com.br/revenda` só sabe o código do provedor. Esta rota devolve o
+   * endereço onde a revenda faz o login, e NADA mais: nem o nome do provedor,
+   * nem o id. Slug inválido, desconhecido, suspenso, da caixa da plataforma ou
+   * deploy sem domínio de portal respondem o MESMO 404, para que a pergunta não
+   * sirva para listar quem é cliente.
+   */
+  static async portalAddress(req, res) {
+    const notFound = () => res.status(404).json(createErrorResponse(req.t('common.notFound')));
+    try {
+      const slug = typeof req.query?.slug === 'string' ? req.query.slug.trim().toLowerCase() : '';
+      const base = portalBaseDomain();
+      if (!base || !slug || slugProblem(slug)) return notFound();
+      const tenant = await Tenant.findBySlug(slug);
+      if (!tenant || tenant.kind !== 'provider' || tenant.status !== 'active') return notFound();
+      return res.json(createResponse('ok', { url: `https://${tenant.slug}.${base}/?revenda=1` }));
+    } catch (error) {
+      console.error('Portal address error:', error);
       return res.status(500).json(createErrorResponse(req.t('common.internalError'), error.message));
     }
   }
