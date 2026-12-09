@@ -134,6 +134,8 @@ Aplicação à parte, com porta e sessão próprias (`portalApp`). O cliente fin
 de cliente e a senha do portal, e alcança o que é dele: dados da conexão, troca de senha do
 WiFi e faturas quando o SGP está ligado.
 
+**Indique e ganhe (assinante).** A aba "Indique" do portal mostra o link pessoal do assinante (`GET /api/customer/referral/mine`, só sessão de assinante; o contrato vem da ONT da sessão) com **Compartilhar**/**Copiar** e a lista de quem ele indicou, **só pelo primeiro nome e pela situação** (nunca telefone, contrato nem a nota do operador). A aba só aparece quando há como montar o link, isto é, com endereço do portal configurado (`<slug>.PORTAL_BASE_DOMAIN` ou o salvo em Indicações › Configurações). A confirmação e a recompensa continuam sendo do operador, em WhatsApp › Indicações.
+
 **Marca do provedor.** Em Configurações › Portal, o provedor define o **nome**, a **cor principal** (`#RRGGBB`) e o **logo** (PNG, JPEG ou WebP até 256 KB; SVG não, porque sai da mesma origem e pode carregar script). Fica em `app_state['portal_brand']`, por provedor, e o portal lê sem sessão em `GET /api/customer/brand` (e `/brand/logo`), para a tela de login já sair com a marca do host. Sem nada salvo, o portal mostra a marca do sistema como sempre. Edição pelo painel: `GET/PUT /api/settings/portal-brand` e `PUT/DELETE /api/settings/portal-brand/logo`.
 
 Não compartilha sessão com o painel, e a origem é verificada (`portalOriginGuard`).

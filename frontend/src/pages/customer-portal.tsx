@@ -8,6 +8,7 @@ import { useWifiStatusFilter, WifiStatusFilterControl } from '@/components/wifi-
 import { filterWifiByStatus } from '@/lib/wifi-filter'
 import { looksLikeBrCode } from '@/lib/qr/encode'
 import { ResellerPortalTab, type RemindOutcome } from '@/components/reseller-portal-tab'
+import { PortalReferralTab, type PortalReferral } from '@/components/portal-referral-tab'
 import { applyReminderSent, type PortalReseller } from '@/lib/referrals'
 import { PortalTabBar } from '@/components/portal-tab-bar'
 import { portalTabs, resolvePortalTab, type PortalTab } from '@/lib/portal-tabs'
@@ -183,6 +184,7 @@ export default function CustomerPortal() {
   const [pwFeedback, setPwFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null)
   const [billing, setBilling] = useState<PortalBilling | null>(null)
   const [reseller, setReseller] = useState<PortalReseller | null>(null)
+  const [referral, setReferral] = useState<PortalReferral | null>(null)
   const [providerContact, setProviderContact] = useState<ProviderContact | null>(null)
   const [messengerBusy, setMessengerBusy] = useState(false)
   const [messengerFailed, setMessengerFailed] = useState(false)
@@ -274,6 +276,16 @@ export default function CustomerPortal() {
       setReseller(result.success && result.data?.isReseller ? result.data : null)
     } catch {
       setReseller(null)
+    }
+  }, [])
+
+  // O programa de indicação: sem link (sem endereço do portal), a aba não aparece.
+  const loadReferral = useCallback(async () => {
+    try {
+      const result = await portalRequest<PortalReferral>('/referral/mine')
+      setReferral(result.success && result.data?.enabled ? result.data : null)
+    } catch {
+      setReferral(null)
     }
   }, [])
 
@@ -370,6 +382,7 @@ export default function CustomerPortal() {
           void loadOverview()
           void loadBilling()
           void loadReseller()
+          void loadReferral()
           void loadProvider()
         }
       })
@@ -377,7 +390,7 @@ export default function CustomerPortal() {
         if (!cancelled) setCheckingSession(false)
       })
     return () => { cancelled = true }
-  }, [loadOverview, loadBilling, loadReseller, loadProvider])
+  }, [loadOverview, loadBilling, loadReseller, loadReferral, loadProvider])
 
   // A visão geral consulta o ACS do equipamento do cliente: o portal esquecido
   // numa aba de fundo não deve repetir isso a cada minuto. Ao voltar à aba,
@@ -440,6 +453,7 @@ export default function CustomerPortal() {
       await loadOverview()
       void loadBilling()
       void loadReseller()
+      void loadReferral()
       void loadProvider()
     } catch {
       setError(t('portal.error.retry'))
@@ -525,6 +539,7 @@ export default function CustomerPortal() {
     setAuthenticated(false)
     setOverview(null)
     setReseller(null)
+    setReferral(null)
     setCustomerId('')
     setDocNumber('')
     setLoginAs('customer')
@@ -658,7 +673,7 @@ export default function CustomerPortal() {
     (network) => network.enabled
   )
 
-  const tabs = portalTabs({ billing: Boolean(billing), contact: hasContact(providerContact), devices: Boolean(overview?.clients), isReseller: Boolean(reseller?.isReseller) })
+  const tabs = portalTabs({ billing: Boolean(billing), contact: hasContact(providerContact), devices: Boolean(overview?.clients), isReseller: Boolean(reseller?.isReseller), referral: Boolean(referral) })
   const tab = resolvePortalTab(wantedTab, tabs)
   // No celular cada aba é uma tela; de `sm` para cima a página mostra tudo.
   const show = (name: PortalTab) => (tab === name ? '' : 'hidden sm:block')
@@ -1322,6 +1337,7 @@ export default function CustomerPortal() {
           )}
 
           {reseller?.isReseller && <ResellerPortalTab data={reseller} onRemind={remindClient} className={show('reseller')} />}
+          {referral && <PortalReferralTab data={referral} className={show('referral')} />}
 
           {!billing && billingError && (
             <section className={`modern-card mt-5 border-destructive/40 p-4 ${show('home')}`} role="alert">

@@ -146,6 +146,30 @@ class CustomerReferralService {
     return token ? `${base}/indique?t=${token}` : null;
   }
 
+  /**
+   * A aba "Indique e ganhe" do assinante logado: o link dele e quem ele indicou.
+   * O indicado aparece só pelo primeiro nome e pela situação; telefone, contrato
+   * e a nota do operador não saem daqui. `enabled` é falso quando não há como
+   * montar o link (sem endereço do portal ou sem segredo): a aba não aparece.
+   */
+  static async mine(contract) {
+    const link = contract ? CustomerReferralService.buildLink(await CustomerReferralService.baseUrl(), contract) : null;
+    if (!link) return { enabled: false, link: null, counts: { total: 0, won: 0, rewarded: 0 }, referrals: [] };
+    const rows = await CustomerReferral.listByReferrer(contract);
+    const count = (...statuses) => rows.filter((r) => statuses.includes(r.status)).length;
+    return {
+      enabled: true,
+      link,
+      counts: { total: rows.length, won: count('won', 'rewarded'), rewarded: count('rewarded') },
+      referrals: rows.map((r) => ({
+        id: Number(r.id),
+        firstName: firstName(r.name),
+        status: r.status,
+        createdAt: r.created_at instanceof Date ? r.created_at.toISOString() : r.created_at
+      }))
+    };
+  }
+
   // ── A página pública ─────────────────────────────────────────────────────
 
   /** O que a página mostra: o provedor e o primeiro nome de quem indicou. */

@@ -7,6 +7,7 @@ import CustomerPortalPasswordService from '../services/customerPortalPasswordSer
 import CustomerWifiCredentialService from '../services/customerWifiCredentialService.js';
 import DeviceService from '../services/deviceService.js';
 import SgpLink from '../models/SgpLink.js';
+import CustomerReferralService from '../services/customerReferralService.js';
 import SgpService, { SgpError } from '../services/sgpService.js';
 import {
   PORTAL_COOKIE_NAME,
@@ -515,6 +516,17 @@ class CustomerPortalController {
       return res.status(502).json(createErrorResponse(
         req.t('portal.billingFailed')
       ));
+    }
+  }
+
+  /** `GET /api/customer/referral/mine` — o link de indicação do assinante da sessão e quem ele indicou. */
+  static async myReferrals(req, res) {
+    try {
+      const contract = await sessionResellerContract(req);
+      return res.json(createResponse('ok', await CustomerReferralService.mine(contract)));
+    } catch (error) {
+      console.error(`Customer portal referral error: ${JSON.stringify(logSafe(error?.message, 300))}`);
+      return res.status(500).json(createErrorResponse(req.t('portal.billingFailed')));
     }
   }
 

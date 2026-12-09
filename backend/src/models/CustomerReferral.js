@@ -35,6 +35,15 @@ class CustomerReferral {
     return query;
   }
 
+  /** As indicações de UM cliente, as mais novas primeiro. O contrato vem da sessão, nunca do navegador. */
+  static async listByReferrer(referrerContract, limit = 50) {
+    return tdb('customer_referrals')
+      .where({ referrer_contract: String(referrerContract) })
+      .orderBy('id', 'desc')
+      .limit(limit)
+      .select('id', 'name', 'status', 'created_at');
+  }
+
   static async counts() {
     const rows = await tdb('customer_referrals').select('status').count({ total: '*' }).groupBy('status');
     const counts = Object.fromEntries(REFERRAL_STATUSES.map((s) => [s, 0]));
