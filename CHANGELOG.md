@@ -7,6 +7,18 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.90.0] - 2026-12-09
+
+### New
+
+- Entrada única da revenda e portal pronto para vários provedores (`52e8a458`)
+
+### Fixed
+
+- Classificar /revenda no SEO e tirar host de exemplo do código (`d8a8dc91`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/25e187883040...0ec8a6c3e3db)
+
 ## [1.89.0] - 2026-12-09
 
 ### New

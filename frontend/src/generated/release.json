@@ -1,40 +1,22 @@
 {
-  "version": "1.89.0",
-  "build": 2158,
-  "sourceCommit": "2f5fea38bf3b",
+  "version": "1.90.0",
+  "build": 2162,
+  "sourceCommit": "0ec8a6c3e3db",
   "releasedAt": "2026-12-09",
-  "basedOnTag": "v1.88.0",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/d802d12fe065...2f5fea38bf3b",
+  "basedOnTag": "v1.89.0",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/25e187883040...0ec8a6c3e3db",
   "changes": [
     {
-      "shortHash": "bcb8c339",
-      "date": "2026-12-08",
-      "title": "Marca do provedor no backend (nome, cor e logo)",
-      "category": "New"
-    },
-    {
-      "shortHash": "745fbddc",
-      "date": "2026-12-08",
-      "title": "Marca do provedor no portal (nome, cor e logo) e a tela em Configurações",
-      "category": "New"
-    },
-    {
-      "shortHash": "4a4d5588",
+      "shortHash": "52e8a458",
       "date": "2026-12-09",
-      "title": "Recusa corpo que não é buffer antes de olhar o tipo da imagem",
+      "title": "Entrada única da revenda e portal pronto para vários provedores",
+      "category": "New"
+    },
+    {
+      "shortHash": "d8a8dc91",
+      "date": "2026-12-09",
+      "title": "Classificar /revenda no SEO e tirar host de exemplo do código",
       "category": "Fixed"
-    },
-    {
-      "shortHash": "d7a6cc6e",
-      "date": "2026-12-09",
-      "title": "Usa o dia de Brasília, como o servidor, para contar o atraso",
-      "category": "Maintenance"
-    },
-    {
-      "shortHash": "777654bc",
-      "date": "2026-12-09",
-      "title": "Aba Indique e ganhe do assinante",
-      "category": "New"
     }
   ]
 }
