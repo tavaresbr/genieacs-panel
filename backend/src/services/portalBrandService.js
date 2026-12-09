@@ -105,8 +105,13 @@ class PortalBrandService {
     return PortalBrandService.read();
   }
 
-  static async saveLogo(buffer) {
-    if (!Buffer.isBuffer(buffer) || buffer.length === 0) {
+  static async saveLogo(input) {
+    // O corpo vem da requisição: texto ou lista (parâmetro adulterado) não é imagem.
+    if (typeof input === 'string' || Array.isArray(input) || !Buffer.isBuffer(input)) {
+      throw new PortalBrandError('Empty body', { code: 'portal_brand_empty' });
+    }
+    const buffer = input;
+    if (buffer.length === 0) {
       throw new PortalBrandError('Empty body', { code: 'portal_brand_empty' });
     }
     if (buffer.length > LOGO_LIMIT) {
