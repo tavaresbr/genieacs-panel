@@ -1,27 +1,33 @@
 {
-  "version": "1.93.0",
-  "build": 2183,
-  "sourceCommit": "01726c50f496",
+  "version": "1.93.1",
+  "build": 2191,
+  "sourceCommit": "6152be78b492",
   "releasedAt": "2026-12-10",
-  "basedOnTag": "v1.92.0",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/607633df17b8...01726c50f496",
+  "basedOnTag": "v1.93.0",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/4b97ad861992...6152be78b492",
   "changes": [
     {
-      "shortHash": "4847aa82",
+      "shortHash": "b54cbb61",
       "date": "2026-12-10",
-      "title": "\"Novo cliente\" como página (/contacts/new)",
-      "category": "New"
+      "title": "Encerrar uma vez só, janela de encerrar mantém o motivo em erro e o sino não remonta a caixa de entrada",
+      "category": "Fixed"
     },
     {
-      "shortHash": "f593fdd0",
+      "shortHash": "19ffd577",
       "date": "2026-12-10",
-      "title": "Cadastro completo do indicado e fila \"Aguardando conferência\"",
+      "title": "Renovação da assinatura de teste em data futura (a fixa passou a contar como em atraso)",
       "category": "Maintenance"
     },
     {
-      "shortHash": "1d766820",
+      "shortHash": "d1ba4be8",
       "date": "2026-12-10",
-      "title": "Documento sem cadastro completo responde 409, não 404",
+      "title": "Renovação em 2037 (o TIMESTAMP do MySQL não passa de 2038)",
+      "category": "Maintenance"
+    },
+    {
+      "shortHash": "80551399",
+      "date": "2026-12-10",
+      "title": "Indicação: \"Conferir e cadastrar\" abre Novo cliente preenchido e confirma ao criar",
       "category": "Maintenance"
     }
   ]

@@ -7,6 +7,20 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.93.1] - 2026-12-10
+
+### Fixed
+
+- Encerrar uma vez só, janela de encerrar mantém o motivo em erro e o sino não remonta a caixa de entrada (`b54cbb61`)
+
+### Maintenance
+
+- Renovação da assinatura de teste em data futura (a fixa passou a contar como em atraso) (`19ffd577`)
+- Renovação em 2037 (o TIMESTAMP do MySQL não passa de 2038) (`d1ba4be8`)
+- Indicação: "Conferir e cadastrar" abre Novo cliente preenchido e confirma ao criar (`80551399`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/4b97ad861992...6152be78b492)
+
 ## [1.93.0] - 2026-12-10
 
 ### New
