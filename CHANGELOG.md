@@ -7,6 +7,15 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.93.4] - 2026-12-10
+
+### Maintenance
+
+- Faturas pagas com comprovante e cartão Instalar como app (`86214626`)
+- Portal faturas pagas: log do erro sem o valor cru (`32083d7f`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/55a26616fb3e...42a5cf69f762)
+
 ## [1.93.3] - 2026-12-10
 
 ### Improved
