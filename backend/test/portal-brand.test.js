@@ -88,6 +88,16 @@ describe('marca do provedor no portal', () => {
     assert.equal(r.status, 413);
   });
 
+  it('trocar a marca, a logo ou tirá-la deixa rastro na trilha', async () => {
+    const { getDb } = await import('./helpers/harness.js');
+    await painel('', { method: 'PUT', body: { name: 'Marca Auditada', color: '#16A34A' } });
+    assert.equal((await enviar(PNG)).status, 200);
+    await painel('/logo', { method: 'DELETE' });
+    const trilha = await getDb()('audit_log').where({ action: 'portal_brand.updated' });
+    const oque = trilha.map((linha) => JSON.parse(linha.detail ?? linha.details ?? '{}').what);
+    assert.ok(oque.includes('name_color') && oque.includes('logo_saved') && oque.includes('logo_removed'), oque.join(','));
+  });
+
   it('sem sessão do painel, nada se grava', async () => {
     assert.equal((await enviar(PNG, {})).status, 401);
     const r = await call(`${panelUrl}/api/settings/portal-brand`, { method: 'PUT', body: { name: 'x' } });

@@ -44,9 +44,32 @@ class CustomerReferral {
       .select('id', 'name', 'status', 'created_at');
   }
 
-  /** Desfaz uma indicação recém-criada (o lançamento manual que não confirmou). */
+  /**
+   * Desfaz uma indicação recém-criada (o lançamento manual que não confirmou).
+   * Só apaga a que continua sem confirmação: uma indicação confirmada já tem
+   * vínculo e recompensa, e apagá-la os deixaria órfãos.
+   */
   static async deleteById(id) {
-    return tdb('customer_referrals').where({ id }).delete();
+    return tdb('customer_referrals').where({ id }).whereNull('confirmed_at').delete();
+  }
+
+  /** Quantas indicações um indicador recebeu desde `since` (o teto contra spam). */
+  static async countSince(referrerContract, since) {
+    const row = await tdb('customer_referrals')
+      .where({ referrer_contract: String(referrerContract) })
+      .where('created_at', '>=', since)
+      .count({ total: '*' })
+      .first();
+    return Number(row?.total ?? 0);
+  }
+
+  /** O indicador já foi avisado desde `since`? (um aviso por hora, não um por indicação) */
+  static async notifiedSince(referrerContract, since) {
+    const row = await tdb('customer_referrals')
+      .where({ referrer_contract: String(referrerContract) })
+      .where('referrer_notified_at', '>=', since)
+      .first();
+    return Boolean(row);
   }
 
   static async counts() {

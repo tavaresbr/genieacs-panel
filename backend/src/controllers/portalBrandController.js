@@ -1,4 +1,5 @@
 import PortalBrandService, { PortalBrandError } from '../services/portalBrandService.js';
+import AuditLog from '../models/AuditLog.js';
 import { createResponse, createErrorResponse } from '../utils/helpers.js';
 
 function fail(res, error) {
@@ -22,7 +23,10 @@ class PortalBrandController {
   static async save(req, res) {
     try {
       const { name, color } = req.body ?? {};
-      return res.json(createResponse('ok', await PortalBrandService.save({ name, color })));
+      const result = await PortalBrandService.save({ name, color });
+      // O nome e a logo aparecem na tela de login dos assinantes: trocar é auditável.
+      await AuditLog.fromRequest(req, { action: AuditLog.ACTIONS.PORTAL_BRAND_UPDATED, subjectType: 'portal_brand', subjectId: 'brand', detail: { what: 'name_color' } });
+      return res.json(createResponse('ok', result));
     } catch (error) {
       return fail(res, error);
     }
@@ -30,7 +34,9 @@ class PortalBrandController {
 
   static async saveLogo(req, res) {
     try {
-      return res.json(createResponse('ok', await PortalBrandService.saveLogo(req.body)));
+      const result = await PortalBrandService.saveLogo(req.body);
+      await AuditLog.fromRequest(req, { action: AuditLog.ACTIONS.PORTAL_BRAND_UPDATED, subjectType: 'portal_brand', subjectId: 'brand', detail: { what: 'logo_saved' } });
+      return res.json(createResponse('ok', result));
     } catch (error) {
       return fail(res, error);
     }
@@ -38,7 +44,9 @@ class PortalBrandController {
 
   static async removeLogo(req, res) {
     try {
-      return res.json(createResponse('ok', await PortalBrandService.removeLogo()));
+      const result = await PortalBrandService.removeLogo();
+      await AuditLog.fromRequest(req, { action: AuditLog.ACTIONS.PORTAL_BRAND_UPDATED, subjectType: 'portal_brand', subjectId: 'brand', detail: { what: 'logo_removed' } });
+      return res.json(createResponse('ok', result));
     } catch (error) {
       return fail(res, error);
     }
