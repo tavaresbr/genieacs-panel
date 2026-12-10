@@ -771,20 +771,34 @@ class WaConversationService {
     // Valida antes de encerrar: um resultado inválido não pode deixar a conversa encerrada sem registro.
     const resultado = status === 'closed' && !conversation.closed_at ? await this.lerResultadoDaVenda(conversation, lead) : null;
     const closing = status === 'closed';
-    const wasOpen = !conversation.closed_at;
+    let wasOpen = !conversation.closed_at;
     // Grupo nunca recebe pesquisa nem "não perturbe": não tem cliente do outro lado.
     if (conversation.is_group) { survey = false; noContact = false; lead = null; }
     // Reopening an open thread and closing a closed one are both writes that
     // change nothing; letting them through keeps the route idempotent, which is
     // what a double-click on the button deserves.
-    const updated = await WaConversation.update(conversation.id, {
+    const patch = {
       closed_at: closing ? new Date() : null,
       // Encerrada não espera ninguém: sai da fila da distribuição.
       ...(closing ? { waiting_since: null } : {}),
       // Reabrir libera: quem reabre decidiu falar com o cliente de novo.
       ...(closing ? {} : { no_contact_at: null, no_contact_by: null }),
       ...(resultado ?? {})
-    });
+    };
+    let updated;
+    if (closing && wasOpen) {
+      // Encerrar de verdade é atômico: só uma de duas chamadas simultâneas
+      // encerra, e só ela dispara pesquisa, "sem enviar nada" e o resto. A que
+      // perdeu vira o segundo clique, que não muda nada.
+      updated = await WaConversation.closeIfOpen(conversation.id, patch);
+      if (!updated) {
+        wasOpen = false;
+        updated = await this.get(conversation.id);
+      }
+    } else {
+      updated = await WaConversation.update(conversation.id, patch);
+    }
+    const closedNow = closing && wasOpen;
     // "Encerrar sem enviar nada": marca, "não perturbe" parcial e fila limpa.
     // A pesquisa nunca sai junto.
     const semContato = closing && wasOpen && noContact === true && !(await this.isAlertNumber(updated));
@@ -799,7 +813,11 @@ class WaConversationService {
     if (closing && wasOpen && survey !== false) await WaSatisfactionService.onClosed(updated, { userId });
     // A venda terminou: a IA propõe itens para a base (inativos, a equipe aprova). Segue sozinho; nunca lança.
     if (resultado) void WaAiLearningService.sugerir(updated.id);
-    return this.decorate(semContato ? await this.get(updated.id) : updated);
+    const decorated = await this.decorate(semContato ? await this.get(updated.id) : updated);
+    // Quem chama precisa saber se FOI esta chamada que encerrou (para gravar a
+    // nota do motivo e mandar o convite uma vez só). Não vai para a resposta.
+    Object.defineProperty(decorated, 'closedNow', { value: closedNow, enumerable: false });
+    return decorated;
   }
 
   /**
