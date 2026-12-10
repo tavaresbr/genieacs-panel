@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
+import { Link } from 'react-router'
 import { whatsappAPI, type WhatsAppReferral, type WhatsAppReferralList, type WhatsAppReferralStatus } from '@/lib/api'
 import { useToast } from '@/components/ui/toast'
 import { useTranslation } from '@/contexts/language-context'
@@ -444,6 +445,11 @@ function CustomersReferrals() {
                       <button type="button" className="modern-button" disabled={busyId === referral.id} onClick={() => setConfirming(referral)}>
                         {t('whatsapp.referral.confirm')}
                       </button>
+                    )}
+                    {canManage && referral.signup && referral.status === 'new' && (
+                      <Link to={`/contacts/new?pedido=${referral.id}`} className="modern-button">
+                        {t('whatsapp.referral.review')}
+                      </Link>
                     )}
                     {canManage && referral.signup && referral.status === 'new' && (
                       <button type="button" className="modern-button" disabled={busyId === referral.id} onClick={() => void move(referral, 'lost')}>

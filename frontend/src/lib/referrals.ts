@@ -262,3 +262,29 @@ export function reminderTemplatePayload(input: {
   if (input.templates !== 'loaded' || input.selected === input.initial) return {}
   return { reminderTemplateId: reminderTemplateFromSelect(input.selected) }
 }
+
+/** O pedido da fila vira o que o "Novo cliente" já sabe (nome, WhatsApp, endereço); vazio fica de fora. */
+export function referralToInitial(row: {
+  name: string
+  phone: string
+  neighborhood?: string | null
+  address?: { zip: string | null; street: string | null; number: string | null; complement: string | null; city: string | null; state: string | null } | null
+}) {
+  const initial = {
+    name: row.name,
+    whatsappPhone: row.phone,
+    zip: row.address?.zip ?? undefined,
+    street: row.address?.street ?? undefined,
+    number: row.address?.number ?? undefined,
+    complement: row.address?.complement ?? undefined,
+    district: row.neighborhood ?? undefined,
+    city: row.address?.city ?? undefined,
+    state: row.address?.state ?? undefined
+  }
+  return Object.fromEntries(Object.entries(initial).filter(([, value]) => value)) as Partial<typeof initial>
+}
+
+/** O contrato que confirma o pedido: só quando o cliente criado tem exatamente um; com zero ou vários, a equipe confirma à mão. */
+export function contractToConfirm(contracts: { contract: string }[] | null | undefined): string | null {
+  return contracts && contracts.length === 1 && contracts[0].contract ? contracts[0].contract : null
+}

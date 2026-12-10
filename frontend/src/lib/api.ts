@@ -6087,6 +6087,8 @@ export interface WhatsAppReferral {
   /** CPF/CNPJ mascarado; o completo só sai por `referralDocument`. */
   documentMasked?: string | null
   address?: { zip: string | null; street: string | null; number: string | null; complement: string | null; city: string | null; state: string | null } | null
+  planId?: string | null
+  dueDayId?: string | null
   planName?: string | null
   dueDayLabel?: string | null
   /** Aceitou receber ofertas (aceite separado do cadastro). */
@@ -7583,7 +7585,7 @@ export const whatsappAPI = {
     apiClient.get<WhatsAppReferralList>(`/whatsapp/referrals${status ? `?status=${status}` : ''}`),
 
   referralDocument: (id: number) =>
-    apiClient.get<{ document: string }>(`/whatsapp/referrals/${id}/document`),
+    apiClient.get<{ document: string; referral: WhatsAppReferral }>(`/whatsapp/referrals/${id}/document`),
 
   updateReferral: (id: number, patch: { status?: WhatsAppReferralStatus; note?: string }) =>
     apiClient.patch<WhatsAppReferral>(`/whatsapp/referrals/${id}`, patch),
