@@ -313,6 +313,14 @@ export const casos = [
     tabela: 'customer_referrals'
   },
   {
+    // O documento completo: o pedido do vizinho dá 404 antes de decifrar.
+    chave: 'referral',
+    label: 'GET /api/whatsapp/referrals/:id/document',
+    method: 'GET',
+    path: (id) => `/api/whatsapp/referrals/${id}/document`,
+    tabela: 'customer_referrals'
+  },
+  {
     chave: 'referral',
     label: 'POST /api/whatsapp/referrals/:id/grant',
     method: 'POST',
