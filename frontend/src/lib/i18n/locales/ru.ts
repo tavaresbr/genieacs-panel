@@ -6163,6 +6163,8 @@ const ru: Dictionary = {
   'siteMap.inner.deviceReached': "Нажмите на устройство в инвентаре",
   'siteMap.inner.contact': "Карточка контакта",
   'siteMap.inner.contactReached': "Нажмите на контакт в разделе «Контакты»",
+  'siteMap.inner.contactNew': "New client",
+  'siteMap.inner.contactNewReached': "\"New client\" button in Contacts",
   'siteMap.inner.onboarding': "Первая настройка",
   'siteMap.inner.onboardingReached': "Открывается сама при первом входе без настроенного ACS",
   'sidebar.siteMap': "Карта панели",

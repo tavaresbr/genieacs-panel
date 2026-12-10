@@ -6156,6 +6156,8 @@ const zhTW: Dictionary = {
   'siteMap.inner.deviceReached': "在設備清單中點選一台設備",
   'siteMap.inner.contact': "聯絡人詳情",
   'siteMap.inner.contactReached': "在「聯絡人」中點選一位聯絡人",
+  'siteMap.inner.contactNew': "New client",
+  'siteMap.inner.contactNewReached': "\"New client\" button in Contacts",
   'siteMap.inner.onboarding': "首次設定",
   'siteMap.inner.onboardingReached': "在尚未設定 ACS 的情況下首次登入時自動開啟",
   'sidebar.siteMap': "面板地圖",

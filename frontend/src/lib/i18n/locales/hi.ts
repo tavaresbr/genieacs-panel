@@ -6163,6 +6163,8 @@ const hi: Dictionary = {
   'siteMap.inner.deviceReached': "इन्वेंट्री में किसी डिवाइस पर क्लिक करें",
   'siteMap.inner.contact': "संपर्क का विवरण",
   'siteMap.inner.contactReached': "“संपर्क” में किसी संपर्क पर क्लिक करें",
+  'siteMap.inner.contactNew': "New client",
+  'siteMap.inner.contactNewReached': "\"New client\" button in Contacts",
   'siteMap.inner.onboarding': "पहली सेटअप",
   'siteMap.inner.onboardingReached': "ACS कॉन्फिगर न होने पर पहले लॉगइन पर खुद खुलती है",
   'sidebar.siteMap': "पैनल का नक्शा",

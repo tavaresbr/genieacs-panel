@@ -6157,6 +6157,8 @@ const en = {
   'siteMap.inner.deviceReached': "Click a device in the inventory",
   'siteMap.inner.contact': "Contact detail",
   'siteMap.inner.contactReached': "Click a contact in Contacts",
+  'siteMap.inner.contactNew': "New client",
+  'siteMap.inner.contactNewReached': "\"New client\" button in Contacts",
   'siteMap.inner.onboarding': "First-time setup",
   'siteMap.inner.onboardingReached': "Opens on its own on the first sign-in with no ACS configured",
   'sidebar.siteMap': "Panel map",

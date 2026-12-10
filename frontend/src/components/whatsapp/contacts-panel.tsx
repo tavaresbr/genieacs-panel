@@ -15,7 +15,6 @@ import { loadContactFilters, saveContactFilters } from '@/lib/contact-filters'
 import { sessionOwner } from '@/lib/session-owner'
 import { whatsappErrorMessage } from '@/components/whatsapp-connection'
 import { SGP_CONTACTS_HREF } from '@/components/settings/sgp-contacts-sync-panel'
-import { NewContactModal } from '@/components/whatsapp/new-contact-modal'
 import { riskBadge } from '@/lib/teiah'
 import { TeiahPhonesModal } from '@/components/contacts/teiah-phones-modal'
 
@@ -220,7 +219,6 @@ export function ContactsPanel({ onOpenConversation, defaultState = '', persistKe
   const numbers = useConnectedAccounts(canSend && can('whatsapp.read'))
   const canOpenProfile = can('contacts.read')
   const canCreate = can('contacts.edit')
-  const [creating, setCreating] = useState(false)
   const [importing, setImporting] = useState(false)
   const [teiahPhones, setTeiahPhones] = useState(false)
   const [exporting, setExporting] = useState(false)
@@ -414,10 +412,10 @@ export function ContactsPanel({ onOpenConversation, defaultState = '', persistKe
             </button>
           )}
           {canCreate && (
-            <button type="button" className="modern-button" onClick={() => setCreating(true)}>
+            <Link to="/contacts/new" className="modern-button">
               <Icon name="contacts" size={16} />
               {t('contacts.profile.new')}
-            </button>
+            </Link>
           )}
           <button
             type="button"
@@ -430,7 +428,6 @@ export function ContactsPanel({ onOpenConversation, defaultState = '', persistKe
           </button>
         </div>
       </header>
-      {creating && <NewContactModal onClose={() => setCreating(false)} />}
       {teiahPhones && (
         <TeiahPhonesModal
           onClose={() => setTeiahPhones(false)}

@@ -6155,6 +6155,8 @@ const zhCN: Dictionary = {
   'siteMap.inner.deviceReached': "在设备清单中点击一台设备",
   'siteMap.inner.contact': "联系人详情",
   'siteMap.inner.contactReached': "在“联系人”中点击一位联系人",
+  'siteMap.inner.contactNew': "New client",
+  'siteMap.inner.contactNewReached': "\"New client\" button in Contacts",
   'siteMap.inner.onboarding': "首次配置",
   'siteMap.inner.onboardingReached': "在未配置 ACS 的情况下首次登录时自动打开",
   'sidebar.siteMap': "面板地图",
