@@ -6084,6 +6084,19 @@ export interface WhatsAppReferral {
   resellerId?: number | null
 }
 
+/** Quem indicou um cliente (a ficha do contato), com a recompensa dela. */
+export interface WhatsAppReferredBy {
+  contract: string
+  referrerContract: string
+  referrerName: string | null
+  referrerType: 'reseller' | 'client'
+  rewardStatus: 'none' | 'due' | 'granted'
+  confirmedAt: string | null
+  confirmedBy: string | null
+  /** Lançada à mão pelo operador, não pelo link. */
+  manual: boolean
+}
+
 export type WhatsAppResellerStatus = 'active' | 'suspended' | 'ended'
 
 export interface WhatsAppReseller {
@@ -7566,6 +7579,15 @@ export const whatsappAPI = {
 
   confirmReferral: (id: number, contract: string) =>
     apiClient.post<WhatsAppReferral>(`/whatsapp/referrals/${id}/confirm`, { contract }),
+
+  searchReferrers: (q: string) =>
+    apiClient.get<{ referrers: { contract: string; name: string | null; reseller: boolean }[] }>(`/whatsapp/referrals/referrers?q=${encodeURIComponent(q)}`),
+
+  referredBy: (contracts: string[]) =>
+    apiClient.get<{ referredBy: WhatsAppReferredBy[] }>(`/whatsapp/referrals/by-contract?contracts=${encodeURIComponent(contracts.join(','))}`),
+
+  createManualReferral: (contract: string, referrerContract: string) =>
+    apiClient.post<WhatsAppReferral>('/whatsapp/referrals/manual', { contract, referrerContract }),
 
   grantReferral: (id: number) =>
     apiClient.post<WhatsAppReferral>(`/whatsapp/referrals/${id}/grant`, {}),

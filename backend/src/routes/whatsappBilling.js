@@ -86,6 +86,9 @@ router.post('/broadcasts/:id/status', ...gestao, WhatsAppBillingController.setBr
 router.get('/referrals', ...leitura, ReferralController.list);
 router.put('/referrals/base-url', ...gestao, ReferralController.setBaseUrl);
 router.get('/referrals/contracts', ...leitura, ReferralController.contracts);
+router.get('/referrals/referrers', ...leitura, ReferralController.referrers);
+router.get('/referrals/by-contract', ...leitura, ReferralController.byContract);
+router.post('/referrals/manual', ...gestao, ReferralController.manual);
 router.post('/referrals/:id/confirm', ...gestao, ReferralController.confirm);
 router.post('/referrals/:id/grant', ...gestao, ReferralController.grant);
 router.put('/referrals/general-link', ...gestao, ReferralController.setGeneralLink);
