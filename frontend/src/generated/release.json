@@ -1,21 +1,27 @@
 {
-  "version": "1.92.0",
-  "build": 2175,
-  "sourceCommit": "6372003968f5",
+  "version": "1.93.0",
+  "build": 2183,
+  "sourceCommit": "01726c50f496",
   "releasedAt": "2026-12-10",
-  "basedOnTag": "v1.91.0",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/0d5bef260ee0...6372003968f5",
+  "basedOnTag": "v1.92.0",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/607633df17b8...01726c50f496",
   "changes": [
     {
-      "shortHash": "233a2199",
+      "shortHash": "4847aa82",
       "date": "2026-12-10",
-      "title": "Link de indicação curto e limite para o link geral",
+      "title": "\"Novo cliente\" como página (/contacts/new)",
       "category": "New"
     },
     {
-      "shortHash": "daf76a1d",
+      "shortHash": "f593fdd0",
       "date": "2026-12-10",
-      "title": "Teste do bot do dono: vencimento relativo a hoje, não data fixa",
+      "title": "Cadastro completo do indicado e fila \"Aguardando conferência\"",
+      "category": "Maintenance"
+    },
+    {
+      "shortHash": "1d766820",
+      "date": "2026-12-10",
+      "title": "Documento sem cadastro completo responde 409, não 404",
       "category": "Maintenance"
     }
   ]

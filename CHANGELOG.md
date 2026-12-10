@@ -7,6 +7,19 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.93.0] - 2026-12-10
+
+### New
+
+- "Novo cliente" como página (/contacts/new) (`4847aa82`)
+
+### Maintenance
+
+- Cadastro completo do indicado e fila "Aguardando conferência" (`f593fdd0`)
+- Documento sem cadastro completo responde 409, não 404 (`1d766820`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/607633df17b8...01726c50f496)
+
 ## [1.92.0] - 2026-12-10
 
 ### New
