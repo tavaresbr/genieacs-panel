@@ -486,6 +486,26 @@ describe('customer portal billing', () => {
     assert.ok(!JSON.stringify(body).includes('12345678909'));
   });
 
+  it('refuses the paid history without a portal session', async () => {
+    const { status } = await call(`${portalUrl}/api/customer/billing/paid`);
+    assert.equal(status, 401);
+  });
+
+  it('lists the paid invoices with only what a receipt shows', async () => {
+    const cookie = await portalSession();
+    const { status, body } = await call(`${portalUrl}/api/customer/billing/paid`, { headers: { Cookie: cookie } });
+    assert.equal(status, 200, JSON.stringify(body));
+    assert.equal(body.data.invoices.length, 1);
+    const [paid] = body.data.invoices;
+    assert.deepEqual(Object.keys(paid).sort(), ['amount', 'description', 'dueDate', 'id', 'paidAt']);
+    assert.equal(paid.id, '900122');
+    assert.equal(paid.paidAt, '2026-09-08');
+    // The open and the cancelled invoice are not in the history.
+    assert.ok(!JSON.stringify(body).includes('900123'));
+    assert.ok(!JSON.stringify(body).includes('800001'));
+    assert.ok(!JSON.stringify(body).includes('12345678909'));
+  });
+
   it('sends the trust unlock for the session contract', async () => {
     const cookie = await portalSession();
     const before = requests.length;
@@ -510,6 +530,10 @@ describe('customer portal billing', () => {
     });
     assert.equal(billing.status, 404);
     assert.equal(billing.body.code, 'billing_disabled');
+
+    const paid = await call(`${portalUrl}/api/customer/billing/paid`, { headers: { Cookie: cookie } });
+    assert.equal(paid.status, 404);
+    assert.equal(paid.body.code, 'billing_disabled');
 
     const unlock = await call(`${portalUrl}/api/customer/billing/trust-unlock`, {
       method: 'POST',

@@ -1,5 +1,8 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react'
 import { PortalBrandMark } from '@/components/portal-brand-mark'
+import type { PaidInvoice } from '@/lib/portal-receipt'
+import { PortalPaidInvoices } from '@/components/portal-paid-invoices'
+import { PortalInstallCard } from '@/components/portal-install-card'
 import { usePortalBrand } from '@/lib/portal-brand'
 import { hasContact, mailtoHref, messengerHref, telHref, whatsappHref, type ProviderContact } from '@/lib/portal-contact'
 import { Icon } from '@/components/ui/icon'
@@ -188,6 +191,7 @@ export default function CustomerPortal() {
   const [providerContact, setProviderContact] = useState<ProviderContact | null>(null)
   const [messengerBusy, setMessengerBusy] = useState(false)
   const [messengerFailed, setMessengerFailed] = useState(false)
+  const [billingView, setBillingView] = useState<'open' | 'paid'>('open')
   const [billingLoading, setBillingLoading] = useState(false)
   const [billingError, setBillingError] = useState('')
   const [unlockPending, setUnlockPending] = useState(false)
@@ -307,6 +311,8 @@ export default function CustomerPortal() {
     }
     return { ok: false, code: result.code, nextRemindAt: result.nextRemindAt }
   }, [loadReseller])
+
+  const loadPaid = useCallback(() => portalRequest<{ contract: { contract: string }; invoices: PaidInvoice[] }>('/billing/paid'), [])
 
   const loadBilling = useCallback(async () => {
     setBillingLoading(true)
@@ -908,6 +914,7 @@ export default function CustomerPortal() {
                 {t('portal.overview.offlineWarning')}
               </div>
             )}
+            <PortalInstallCard className={show('home')} />
             <div className={show('home')}><PortalVerdictCard status={overview.status} rxPower={overview.optical.rxPower} hasContact={hasContact(providerContact)} onContact={() => setWantedTab('help')} /></div>
             <section className={`grid gap-3 sm:grid-cols-2 lg:grid-cols-4 ${tab === 'home' ? '' : 'max-sm:hidden'}`} aria-label={t('portal.overview.metricsAria')}>
               <MetricCard
@@ -1237,7 +1244,24 @@ export default function CustomerPortal() {
                 </div>
               )}
 
-              {billing.invoices.length === 0 ? (
+              <div className="mt-4 inline-flex rounded-md border border-border p-0.5" role="tablist" aria-label={t('portal.billing.viewAria')}>
+                {(['open', 'paid'] as const).map((view) => (
+                  <button
+                    key={view}
+                    type="button"
+                    role="tab"
+                    aria-selected={billingView === view}
+                    className={`rounded px-3 py-1.5 text-sm font-medium ${billingView === view ? 'bg-primary text-primary-foreground' : 'text-muted-foreground'}`}
+                    onClick={() => setBillingView(view)}
+                  >
+                    {t(view === 'open' ? 'portal.billing.tab.open' : 'portal.billing.tab.paid')}
+                  </button>
+                ))}
+              </div>
+
+              {billingView === 'paid' ? (
+                <PortalPaidInvoices load={loadPaid} provider={brandName} />
+              ) : billing.invoices.length === 0 ? (
                 <div className="mt-5 rounded-md border border-dashed border-border p-6 text-center">
                   <Icon name="check" className="mx-auto text-[hsl(var(--status-success))]" />
                   <p className="mt-2 text-sm font-semibold">{t('portal.billing.none')}</p>

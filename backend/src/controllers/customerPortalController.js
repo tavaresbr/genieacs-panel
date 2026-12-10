@@ -519,6 +519,51 @@ class CustomerPortalController {
     }
   }
 
+  /**
+   * `GET /api/customer/billing/paid` — o histórico do que o assinante já pagou,
+   * para o comprovante. O contrato sai da ONT da sessão; a resposta leva só o
+   * que o comprovante mostra (nada de linha digitável, código de barras, pix
+   * ou link do boleto).
+   */
+  static async billingPaid(req, res) {
+    try {
+      const config = await SgpService.getConfig();
+      if (!SgpService.isReady(config) || !config.portalBilling) {
+        return res.status(404).json({
+          ...createErrorResponse(req.t('portal.billingUnavailable')),
+          code: 'billing_disabled'
+        });
+      }
+      const { link } = await SgpService.resolveDeviceContract(req.customer.device_id);
+      const { invoices } = await SgpService.listInvoices({ contract: link.contract, onlyOpen: false, limit: 24 });
+      const paid = invoices
+        .filter((invoice) => invoice.paid)
+        .sort((left, right) => String(right.paidAt || '').localeCompare(String(left.paidAt || '')))
+        .slice(0, 12)
+        .map((invoice) => ({
+          id: invoice.id,
+          description: invoice.description,
+          amount: invoice.amount,
+          dueDate: invoice.dueDate,
+          paidAt: invoice.paidAt
+        }));
+      return res.json(createResponse(req.t('portal.invoicesReady'), {
+        contract: SgpService.portalLink(link),
+        invoices: paid,
+        generatedAt: new Date().toISOString()
+      }));
+    } catch (error) {
+      if (error instanceof SgpError) {
+        return res.status(error.status === 409 ? 404 : error.status).json({
+          ...createErrorResponse(translateError(req.t, error), null, 'wifi_rejected'),
+          code: error.code
+        });
+      }
+      console.error('Customer portal paid invoices error:', error);
+      return res.status(502).json(createErrorResponse(req.t('portal.billingFailed')));
+    }
+  }
+
   /** `GET /api/customer/referral/mine` — o link de indicação do assinante da sessão e quem ele indicou. */
   static async myReferrals(req, res) {
     try {
