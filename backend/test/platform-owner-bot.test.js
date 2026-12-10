@@ -173,7 +173,7 @@ async function assinatura(tenantId, plano) {
   await runInTenant(tenantId, async () => {
     await getDb()('subscriptions').where({ tenant_id: tenantId }).del();
     await Subscription.createCurrent({
-      plan_id: plano.id, status: 'active', renews_at: new Date('2099-12-10T12:00:00Z')
+      plan_id: plano.id, status: 'active', renews_at: new Date('2037-12-10T12:00:00Z')
     });
   });
   SubscriptionService.invalidate(tenantId);
