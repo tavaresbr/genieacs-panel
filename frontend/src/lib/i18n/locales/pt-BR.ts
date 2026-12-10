@@ -154,6 +154,7 @@ const ptBR: Dictionary = {
   'contacts.referral.reward.granted': 'Mensalidade grátis já concedida.',
   'contacts.referral.manual': 'lançada à mão por {who}',
   'contacts.referral.none': 'Sem indicação registrada.',
+  'contacts.referral.noContract': 'Este cliente ainda não tem contrato no SGP (foi criado só no painel). A indicação é ligada ao contrato: cadastre o cliente no SGP primeiro.',
   'contacts.referral.register': 'Registrar indicação',
   'contacts.referral.dialogTitle': 'Registrar quem indicou este cliente',
   'contacts.referral.dialogHint': 'Para clientes que não vieram pelo link de indicação. Escolha a revenda ou o cliente que indicou.',

@@ -33,7 +33,17 @@ export function ReferralSection({ contracts, canManage, version, onChanged, bare
     // `key` stands for the contract list; `version` re-reads after a change.
   }, [key, version]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (found === null || contracts.length === 0) return null
+  // Sem contrato (cliente criado só no painel) não há a quem ligar a indicação: o cartão
+  // aparece mesmo assim, para dizer o que falta, em vez de sumir sem explicação.
+  if (contracts.length === 0) {
+    return bare ? null : (
+      <section className="modern-card mt-5 p-5 sm:p-6" data-testid="referral-no-contract">
+        <h2 className="section-heading mb-4">{t('contacts.referral.title')}</h2>
+        <p className="text-sm text-muted-foreground">{t('contacts.referral.noContract')}</p>
+      </section>
+    )
+  }
+  if (found === null) return null
   const current = found[0] ?? null
   const body: ReactNode = current ? (
     <div className="text-sm">

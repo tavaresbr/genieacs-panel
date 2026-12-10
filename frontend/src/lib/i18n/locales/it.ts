@@ -154,6 +154,7 @@ const it: Dictionary = {
   'contacts.referral.reward.granted': 'Mese gratuito già concesso.',
   'contacts.referral.manual': 'inserita a mano da {who}',
   'contacts.referral.none': 'Nessuna segnalazione registrata.',
+  'contacts.referral.noContract': 'Questo cliente non ha ancora un contratto nel SGP (creato solo nel pannello). La segnalazione è legata al contratto: registra prima il cliente nel SGP.',
   'contacts.referral.register': 'Registra segnalazione',
   'contacts.referral.dialogTitle': 'Registra chi ha segnalato questo cliente',
   'contacts.referral.dialogHint': 'Per clienti arrivati senza il link di segnalazione. Scegli il rivenditore o cliente che l\'ha segnalato.',
