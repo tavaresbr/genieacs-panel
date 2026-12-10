@@ -734,6 +734,9 @@ class ContactOnboardingService {
     const phones = Array.isArray(value('phones')) ? value('phones') : [];
     const emails = Array.isArray(value('emails')) ? value('emails') : [];
     const input = body && typeof body === 'object' ? body : {};
+    // Here the login is always asked for (the dialog fills one in), so the
+    // duplicate-login check below can never be skipped by leaving it out.
+    if (!clean(input.login, 64)) throw invalid('login');
     return this.createPreRegistration({
       ...input,
       newContract: false,

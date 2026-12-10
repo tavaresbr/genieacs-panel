@@ -165,6 +165,13 @@ describe('cadastrar no SGP um cliente criado só no painel', () => {
     assert.equal(res.body.code, 'not_panel_client');
   });
 
+  it('exige o login', async () => {
+    const ficha = await criarNoPainel({ name: 'Sem Login', document: '16899535009', address: ENDERECO });
+    const res = await promover(ficha.key, CONTRATO({ login: '' }));
+    assert.equal(res.status, 400);
+    assert.deepEqual(enviados, []);
+  });
+
   it('ficha que não existe dá 404', async () => {
     const res = await promover('c:999999', CONTRATO());
     assert.equal(res.status, 404);
