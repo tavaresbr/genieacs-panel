@@ -544,6 +544,23 @@ class ContactOnboardingService {
   }
 
   /**
+   * The PPPoE login must not be in use. Checked again at creation: two
+   * operators may type the same login at once. An empty login is allowed (the
+   * SGP then makes its own), so there is nothing to check.
+   */
+  static async assertLoginFree(login) {
+    if (!login) return;
+    const check = await this.checkLogin(login);
+    if (check.taken) {
+      throw new ContactProfileError('contacts.error.loginTaken', {
+        code: 'login_taken',
+        status: 409,
+        vars: { suggestion: check.suggestion || '' }
+      });
+    }
+  }
+
+  /**
    * The client WITH a contract, through the SGP's pre-registration: plan and
    * due day picked from the lists the admin keeps in Settings → SGP, POP,
    * carrier and seller from the same place, and the PPPoE login typed here.
@@ -586,17 +603,7 @@ class ContactOnboardingService {
         throw invalid('splitterPort');
       }
     }
-    if (login) {
-      // Checked again here: two operators may type the same login at once.
-      const check = await this.checkLogin(login);
-      if (check.taken) {
-        throw new ContactProfileError('contacts.error.loginTaken', {
-          code: 'login_taken',
-          status: 409,
-          vars: { suggestion: check.suggestion || '' }
-        });
-      }
-    }
+    await this.assertLoginFree(login);
     const password = String(input.password ?? '').trim().slice(0, 64);
 
     const sent = await SgpService.createPreRegistration({
