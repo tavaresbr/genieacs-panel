@@ -7728,7 +7728,7 @@ export const whatsappAPI = {
   // stay, and an inbound message reopens it — a customer who writes again is
   // not answered by an archive.
   setConversationStatus: (conversationId: number, status: 'open' | 'closed', options: { survey?: boolean; lead?: SaleResult; noContact?: boolean; reason?: string; referral?: boolean } = {}) =>
-    apiClient.post<WhatsAppConversation & { inviteError?: string }>(`/whatsapp/conversations/${conversationId}/status`, {
+    apiClient.post<WhatsAppConversation & { inviteError?: string; noteError?: string }>(`/whatsapp/conversations/${conversationId}/status`, {
       status,
       // O motivo do encerramento (vira nota interna) e o convite Indique e Ganhe.
       ...(options.reason ? { reason: options.reason } : {}),

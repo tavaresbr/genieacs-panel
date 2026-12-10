@@ -81,6 +81,27 @@ describe('encerrar com motivo obrigatório', () => {
   });
 });
 
+describe('encerrar uma vez só', () => {
+  it('dois encerramentos ao mesmo tempo: uma nota, um convite, um encerramento', async () => {
+    await asTenant(() => CustomerReferralService.setGeneralLink('https://tavaresfibra.exemplo/indique'));
+    const c = await conversa();
+    const corpo = { reason: 'Cliente resolveu o problema.', referral: true };
+    const [a, b] = await Promise.all([fechar(c.id, corpo), fechar(c.id, corpo)]);
+    assert.ok([a.status, b.status].every((s) => s === 200 || s === 409), `${a.status} ${b.status}`);
+    assert.equal(await aberta(c.id), false);
+    assert.equal((await notas(c.id)).length, 1, 'uma nota só');
+    assert.equal((await saidas(c.id)).length, 1, 'um convite só');
+  });
+
+  it('resultado de venda recusado: a conversa continua aberta e nenhuma nota é gravada', async () => {
+    const c = await conversa();
+    const r = await fechar(c.id, { reason: 'Cliente resolveu o problema.', lead: { outcome: 'won' } });
+    assert.ok(r.status >= 400 && r.status < 500, String(r.status));
+    assert.equal(await aberta(c.id), true);
+    assert.equal((await notas(c.id)).length, 0);
+  });
+});
+
 describe('convite Indique e Ganhe ao encerrar', () => {
   it('sem vínculo e sem link geral: indisponível; recusa antes de qualquer mudança', async () => {
     const c = await conversa();

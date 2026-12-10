@@ -361,9 +361,9 @@ class WhatsAppMessageController {
       const userId = req.user?.userId ?? null;
       let reason = null;
       let invite = null;
-      // Encerrar uma conversa ABERTA exige o motivo (vira nota interna). Tudo é
-      // conferido ANTES de mexer em qualquer coisa: um pedido recusado não deixa
-      // a conversa encerrada sem registro nem a nota gravada sem encerrar.
+      // Encerrar uma conversa ABERTA exige o motivo (vira nota interna). O motivo, o
+      // convite e o resultado da venda são conferidos ANTES de encerrar; a nota só é
+      // gravada depois, por quem de fato encerrou.
       const atual = status === 'closed' ? await WaConversationService.get(req.params?.id) : null;
       if (atual && !atual.closed_at) {
         reason = String(req.body?.reason ?? '').trim().replace(/\s+/g, ' ');
@@ -389,14 +389,6 @@ class WhatsAppMessageController {
           }
         }
       }
-      if (reason) {
-        await WaSendService.enqueue({
-          conversationId: atual.id,
-          body: `${req.t('whatsapp.closeReason.notePrefix')} ${reason}`,
-          isNote: true,
-          userId
-        });
-      }
       const conversation = await WaConversationService.setStatus(req.params?.id, status, {
         userId,
         // Só `false` dispensa a pesquisa; omitido continua como sempre.
@@ -405,10 +397,28 @@ class WhatsAppMessageController {
         lead: req.body?.lead ?? null,
         noContact: req.body?.noContact === true
       });
+      // A nota do motivo e o convite só saem de QUEM encerrou: dois pedidos
+      // simultâneos encerram uma vez (o outro volta como segundo clique), e uma
+      // venda recusada acima nunca chega aqui — então não sobra nota sem encerramento.
+      const closedNow = conversation?.closedNow === true;
+      let noteError = null;
+      if (closedNow && reason) {
+        try {
+          await WaSendService.enqueue({
+            conversationId: atual.id,
+            body: `${req.t('whatsapp.closeReason.notePrefix')} ${reason}`,
+            isNote: true,
+            userId
+          });
+        } catch (error) {
+          noteError = error?.code || 'note_failed';
+          console.warn(`[wa] nota do motivo (conversa ${Number(atual.id) || 0}) não gravada: ${String(noteError).slice(0, 80)}`);
+        }
+      }
       // O convite sai DEPOIS do encerramento, como mensagem de atendente: assim
       // passa pela guarda de "encerrada sem enviar nada" e conta como resposta humana.
       let inviteError = null;
-      if (invite) {
+      if (invite && closedNow) {
         try {
           await WaSendService.enqueue({ conversationId: atual.id, body: invite.text, userId, source: 'operator', marketing: true });
           await AuditLog.fromRequest(req, {
@@ -440,7 +450,7 @@ class WhatsAppMessageController {
       }
       return res.json(createResponse(
         req.t(status === 'closed' ? 'whatsapp.conversationClosed' : 'whatsapp.conversationReopened'),
-        inviteError ? { ...conversation, inviteError } : conversation
+        inviteError || noteError ? { ...conversation, ...(inviteError ? { inviteError } : {}), ...(noteError ? { noteError } : {}) } : conversation
       ));
     } catch (error) {
       return handleError(req, res, error, 'whatsapp.conversationStatusFailed');

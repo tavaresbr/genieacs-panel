@@ -132,6 +132,20 @@ class WaConversation {
   }
 
   /**
+   * Encerra SÓ se ainda está aberta: `UPDATE ... WHERE closed_at IS NULL`.
+   * Devolve a conversa quando esta chamada foi a que encerrou e `null` quando
+   * outra chegou antes (duplo clique, dois atendentes). Quem recebe `null` não
+   * grava nota, não manda pesquisa nem convite: o encerramento já foi de outro.
+   */
+  static async closeIfOpen(id, patch) {
+    const changed = await tdb('wa_conversations')
+      .where({ id })
+      .whereNull('closed_at')
+      .update({ ...patch, updated_at: new Date() });
+    return Number(changed) > 0 ? this.getById(id) : null;
+  }
+
+  /**
    * `%` e `_` são os curingas do LIKE. Antes eram tirados do termo, e quem
    * buscava `joao_silva` (um login PPPoE comum) procurava `joaosilva` e não
    * achava. Agora são escapados com `!` — o mesmo escape de

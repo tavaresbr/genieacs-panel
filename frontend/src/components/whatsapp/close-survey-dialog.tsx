@@ -31,7 +31,8 @@ export function CloseSurveyDialog({ busy, conversationId, survey, sale, onChoose
   survey: boolean
   /** A conversa é uma venda entregue pela IA e ainda sem resultado. */
   sale: boolean
-  onChoose: (survey: boolean, lead?: SaleResult, noContact?: boolean, reason?: string, referral?: boolean) => void
+  /** Devolve se o servidor aceitou; a janela só fecha em sucesso (quem chama fecha). */
+  onChoose: (survey: boolean, lead?: SaleResult, noContact?: boolean, reason?: string, referral?: boolean) => Promise<boolean> | void
   onCancel: () => void
 }) {
   const { t } = useTranslation()

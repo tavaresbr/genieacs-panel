@@ -2,6 +2,7 @@ import CustomerReferralService from './customerReferralService.js';
 import SgpContact from '../models/SgpContact.js';
 import Tenant from '../models/Tenant.js';
 import WaMarketingOptOut from '../models/WaMarketingOptOut.js';
+import WaSendService from './waSendService.js';
 import { currentTenantId } from '../config/tenantContext.js';
 import { DEFAULT_LOCALE, translatorFor } from '../i18n/index.js';
 
@@ -33,6 +34,10 @@ class WaReferralInviteService {
     if (await WaMarketingOptOut.isActive({ waPhone: conversation.wa_phone_e164, waLid: conversation.wa_lid })) {
       return unavailable('marketing_opt_out');
     }
+    // O que o envio recusaria depois (sem destino, sem número, fora da janela de
+    // 24 h do número oficial): dizer agora, antes de encerrar.
+    const refusal = await WaSendService.refusalFor(conversation);
+    if (refusal) return unavailable(refusal);
     const provider = (await Tenant.findPortalContactById(currentTenantId()))?.name || '';
     const t = translatorFor(DEFAULT_LOCALE);
 
