@@ -138,6 +138,8 @@ describe('a página pública', () => {
 
 describe('o aviso a quem indicou', () => {
   it('entra na fila do WhatsApp do cliente que indicou, uma vez', async () => {
+    // Indicações de testes anteriores já avisaram este indicador (um aviso por hora).
+    await getDb()('customer_referrals').where({ referrer_contract: '555' }).update({ referrer_notified_at: null });
     const t = signReferralToken(1, '555');
     const r = await enviar({ t, name: 'Carlos Rocha', phone: '93991115555' });
     assert.equal(r.status, 201, JSON.stringify(r.body));
@@ -212,5 +214,34 @@ describe('a variável {{link_indicacao}} da campanha', () => {
   it('recusa um endereço que não é http(s)', async () => {
     const r = await api('/referrals/base-url', { method: 'PUT', body: { baseUrl: 'javascript:alert(1)' } });
     assert.equal(r.status, 400);
+  });
+});
+
+describe('teto contra spam no link', () => {
+  // Pelo serviço: o limite por IP da rota pública (10 por hora) é outra camada.
+  it('depois de 5 indicações em 24 h o link recusa com 429 e não grava mais', async () => {
+    const { default: CustomerReferralService } = await import('../src/services/customerReferralService.js');
+    await getDb()('customer_referrals').where({ referrer_contract: '555' }).del();
+    for (let i = 0; i < 5; i += 1) {
+      // eslint-disable-next-line no-await-in-loop
+      const r = await asTenant(() => CustomerReferralService.submit('555', { name: `Amigo Numero ${i}`, phone: `9399111${String(7000 + i)}` }));
+      assert.equal(r.created, true);
+    }
+    await assert.rejects(
+      asTenant(() => CustomerReferralService.submit('555', { name: 'Amigo Sexto', phone: '93991118000' })),
+      (error) => error.code === 'referral_rate_limited' && error.status === 429
+    );
+    assert.equal((await getDb()('customer_referrals').where({ referrer_contract: '555' })).length, 5);
+    // O mesmo indicado de novo é só "já existe", sem estourar o teto.
+    const repetido = await asTenant(() => CustomerReferralService.submit('555', { name: 'Amigo Numero 0', phone: '93991117000' }));
+    assert.equal(repetido.created, false);
+  });
+
+  it('nome e bairro que não são texto são recusados em vez de virarem "[object Object]"', async () => {
+    const { default: CustomerReferralService } = await import('../src/services/customerReferralService.js');
+    await assert.rejects(
+      asTenant(() => CustomerReferralService.submit('555', { name: { a: 1 }, phone: '93991119999' })),
+      (error) => error.code === 'invalid_name'
+    );
   });
 });

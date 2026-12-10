@@ -198,6 +198,14 @@ class ReferralController {
   static async setBaseUrl(req, res) {
     try {
       const baseUrl = await CustomerReferralService.setBaseUrl(req.body?.baseUrl);
+      // O endereço vai em toda mensagem de indicação: trocá-lo deixa rastro (o valor
+      // é um endereço, sem token).
+      await AuditLog.fromRequest(req, {
+        action: AuditLog.ACTIONS.WHATSAPP_REFERRAL_LINK_CONFIG,
+        subjectType: 'referral_link',
+        subjectId: 'base_url',
+        detail: { which: 'base_url', value: baseUrl }
+      });
       return res.json(createResponse(req.t('whatsapp.referral.baseUrlSaved'), { baseUrl }));
     } catch (error) {
       return handleError(req, res, error, 'whatsapp.referral.baseUrlFailed');
@@ -207,6 +215,12 @@ class ReferralController {
   static async setGeneralLink(req, res) {
     try {
       const generalLink = await CustomerReferralService.setGeneralLink(req.body?.generalLink);
+      await AuditLog.fromRequest(req, {
+        action: AuditLog.ACTIONS.WHATSAPP_REFERRAL_LINK_CONFIG,
+        subjectType: 'referral_link',
+        subjectId: 'general_link',
+        detail: { which: 'general_link', value: generalLink }
+      });
       return res.json(createResponse(req.t('whatsapp.referral.generalLinkSaved'), { generalLink }));
     } catch (error) {
       return handleError(req, res, error, 'whatsapp.referral.generalLinkFailed');

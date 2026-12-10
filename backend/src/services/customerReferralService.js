@@ -111,7 +111,12 @@ const firstName = (name) => {
 export const EXTERNAL_REFERRER = ''
 
 /** Início da nota das indicações lançadas à mão (o resto é quem lançou). */
-const MANUAL_NOTE = 'Lançada manualmente por';
+const MANUAL_NOTE = 'Lançada manualmente por'
+/** O teto de indicações por link de cliente em 24 h, e do formulário geral por dia (contra spam). */
+const MAX_PER_LINK_DAY = 5;
+const MAX_GENERAL_DAY = 200;
+const NOTICE_INTERVAL_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;;
 
 const publicRow = (row) => ({
   id: Number(row.id),
@@ -171,7 +176,7 @@ class CustomerReferralService {
 
   static async setBaseUrl(value) {
     const text = String(value ?? '').trim().replace(/\/+$/, '');
-    if (text && !/^https?:\/\/[^\s/]+(\/\S*)?$/i.test(text)) {
+    if (text && (text.length > 200 || !/^https?:\/\/[^\s/]+(\/\S*)?$/i.test(text))) {
       throw invalid('whatsapp.referral.invalidBaseUrl', 'invalid_base_url');
     }
     await Setting.upsert(BASE_URL_KEY, text);
@@ -283,11 +288,12 @@ class CustomerReferralService {
     const row = await SgpContact.getByContract(contract);
     if (!row) throw invalid('whatsapp.referral.invalidLink', 'invalid_link', 404);
 
-    const name = String(input.name ?? '').trim().replace(/\s+/g, ' ').slice(0, 120);
+    const clean = (value, max) => (typeof value === 'string' ? value.trim().replace(/\s+/g, ' ').slice(0, max) : '');
+    const name = clean(input.name, 120);
     if (name.length < 2) throw invalid('whatsapp.referral.invalidName', 'invalid_name');
-    const phone = normalizarTelefoneBr(input.phone);
+    const phone = normalizarTelefoneBr(typeof input.phone === 'string' ? input.phone : '');
     if (!phone) throw invalid('whatsapp.referral.invalidPhone', 'invalid_phone');
-    const neighborhood = String(input.neighborhood ?? '').trim().slice(0, 120) || null;
+    const neighborhood = clean(input.neighborhood, 120) || null;
 
     // Quem indica a si mesmo não ganha nada, e o cadastro seria só ruído.
     // Comparado pelas grafias com e sem o nono dígito: o cadastro guarda uma,
@@ -303,6 +309,11 @@ class CustomerReferralService {
     // na segunda) não duplica.
     const again = await CustomerReferral.findDuplicate(contract, variants);
     if (again) return { referral: publicRow(again), created: false };
+    // O link é feito para ser compartilhado: sem teto, qualquer um com ele geraria
+    // aviso de WhatsApp ao dono do link e encheria a lista.
+    if (await CustomerReferral.countSince(contract, new Date(Date.now() - DAY_MS)) >= MAX_PER_LINK_DAY) {
+      throw invalid('whatsapp.referral.rateLimited', 'referral_rate_limited', 429);
+    }
 
     const signup = await this.signupColumns(input, variants);
     const referral = await CustomerReferral.create({
@@ -352,6 +363,9 @@ class CustomerReferralService {
     }
     const again = await CustomerReferral.findDuplicate(EXTERNAL_REFERRER, variants);
     if (again) return { referral: publicRow(again), created: false };
+    if (await CustomerReferral.countSince(EXTERNAL_REFERRER, new Date(Date.now() - DAY_MS)) >= MAX_GENERAL_DAY) {
+      throw invalid('whatsapp.referral.rateLimited', 'referral_rate_limited', 429);
+    }
 
     const signup = await this.signupColumns(input, variants);
     const referral = await CustomerReferral.create({
@@ -369,6 +383,8 @@ class CustomerReferralService {
 
   /** "Fulano se cadastrou pelo seu link": mensagem a quem indicou, uma vez. */
   static async notifyReferrer(referral, contactRow) {
+    // Um aviso por hora por indicador: dez indicados seguidos não viram dez mensagens.
+    if (await CustomerReferral.notifiedSince(referral.referrer_contract, new Date(Date.now() - NOTICE_INTERVAL_MS))) return false;
     const links = await SgpLink.getByContracts([referral.referrer_contract]);
     const to = normalizarTelefoneBr(whatsappPhoneOf(links[0] ?? null, contactRow).phone);
     if (!to) return false;
@@ -420,6 +436,9 @@ class CustomerReferralService {
     const patch = {};
     if (status !== undefined) {
       if (!REFERRAL_STATUSES.includes(status)) throw invalid('whatsapp.referral.invalidStatus', 'invalid_status');
+      // Confirmada tem contrato, vínculo e recompensa: mexer no estado por aqui
+      // deixaria a lista mentindo e a comissão da revenda correndo.
+      if (row.confirmed_at && status !== row.status) throw invalid('whatsapp.referral.locked', 'referral_locked', 409);
       // Ganha/recompensada nascem de Confirmar e Concedida: por aqui a indicação
       // viraria "ganha" sem contrato, sem vínculo e sem recompensa devida.
       if ((status === 'won' || status === 'rewarded') && status !== row.status) {
@@ -427,7 +446,14 @@ class CustomerReferralService {
       }
       patch.status = status;
     }
-    if (note !== undefined) patch.note = String(note ?? '').trim().slice(0, 500) || null;
+    if (note !== undefined) {
+      const text = String(note ?? '').trim().slice(0, 500) || null;
+      // O selo "manual" vem do começo da nota: só o lançamento manual pode escrevê-lo.
+      if (text && text.startsWith(MANUAL_NOTE) && !String(row.note || '').startsWith(MANUAL_NOTE)) {
+        throw invalid('whatsapp.referral.invalidNote', 'invalid_note');
+      }
+      patch.note = text;
+    }
     return publicRow(await CustomerReferral.update(numeric, patch));
   }
 
@@ -598,7 +624,15 @@ class CustomerReferralService {
     try {
       return await this.confirm(referral.id, { contract: wanted, actor, manual: true });
     } catch (error) {
-      await CustomerReferral.deleteById(referral.id).catch(() => {});
+      // Só desfaz o que não chegou a confirmar. Se a confirmação já valeu (e só a
+      // leitura final falhou), a indicação fica, com vínculo e recompensa, e é
+      // devolvida: apagá-la deixaria o vínculo órfão e o novo lançamento
+      // responderia "contrato já vinculado".
+      const apagadas = await CustomerReferral.deleteById(referral.id).catch(() => 0);
+      if (!apagadas) {
+        const atual = await CustomerReferral.getById(referral.id).catch(() => null);
+        if (atual?.confirmed_at) return publicRow(atual);
+      }
       throw error;
     }
   }

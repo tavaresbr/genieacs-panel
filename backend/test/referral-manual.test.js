@@ -124,3 +124,51 @@ describe('buscar indicadores e quem indicou', () => {
     assert.equal(r.body.data.referredBy.length, 2);
   });
 });
+
+describe('indicação confirmada não volta atrás, nem a nota forja o selo manual', () => {
+  const patch = (id, body) => api(`/referrals/${id}`, { method: 'PATCH', body });
+
+  it('PATCH de status numa indicação confirmada: 409 referral_locked e nada muda', async () => {
+    const row = await getDb()('customer_referrals').where({ contract: '22' }).first();
+    assert.ok(row?.confirmed_at);
+    const r = await patch(row.id, { status: 'lost' });
+    assert.equal(r.status, 409, JSON.stringify(r.body));
+    assert.equal(r.body.code, 'referral_locked');
+    const depois = await getDb()('customer_referrals').where({ id: row.id }).first();
+    assert.equal(depois.status, row.status);
+    assert.equal(depois.reward_status, row.reward_status);
+    // Repetir o MESMO estado ou mexer só na nota continua valendo.
+    assert.equal((await patch(row.id, { status: row.status })).status, 200);
+  });
+
+  it('a nota de uma indicação comum não pode imitar o selo de lançamento manual', async () => {
+    const [id] = await getDb()('customer_referrals').insert({
+      tenant_id: 1, referrer_contract: '10', referrer_name: 'CLIENTE INDICADOR', name: 'Indicado Comum', phone_e164: '5593991117777',
+      status: 'new', created_at: new Date(), updated_at: new Date()
+    }).returning('id').then((rows) => rows.map((r) => (typeof r === 'object' ? r.id : r)));
+    const r = await patch(id, { note: 'Lançada manualmente por alguém' });
+    assert.equal(r.status, 400, JSON.stringify(r.body));
+    assert.equal(r.body.code, 'invalid_note');
+    assert.equal((await patch(id, { note: 'Ligar amanhã' })).status, 200);
+  });
+
+  it('o lançamento manual apaga só o que não confirmou: confirmada nunca é apagada', async () => {
+    const { default: CustomerReferral } = await import('../src/models/CustomerReferral.js');
+    const { asTenant } = await import('./helpers/harness.js');
+    const row = await getDb()('customer_referrals').where({ contract: '22' }).first();
+    assert.equal(await asTenant(() => CustomerReferral.deleteById(row.id)), 0);
+    assert.ok(await getDb()('customer_referrals').where({ id: row.id }).first());
+  });
+});
+
+describe('endereços do link de indicação deixam rastro', () => {
+  it('base-url e link geral gravam auditoria, e o endereço longo é recusado', async () => {
+    const put = (rota, body) => api(rota, { method: 'PUT', body });
+    assert.equal((await put('/referrals/base-url', { baseUrl: 'https://portal.exemplo.test' })).status, 200);
+    assert.equal((await put('/referrals/general-link', { generalLink: 'https://exemplo.test/indique' })).status, 200);
+    const trilha = await getDb()('audit_log').where({ action: 'whatsapp.referral_link_config' });
+    assert.ok(trilha.length >= 2);
+    const longo = `https://exemplo.test/${'a'.repeat(250)}`;
+    assert.equal((await put('/referrals/base-url', { baseUrl: longo })).status, 400);
+  });
+});
