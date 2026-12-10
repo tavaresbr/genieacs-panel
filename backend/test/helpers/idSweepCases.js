@@ -1215,6 +1215,17 @@ export const casos = [
     tabela: 'sgp_links',
     coluna: 'contract'
   },
+  // Cadastrar no SGP: a ficha é procurada antes de qualquer chamada ao SGP, então
+  // o contrato do vizinho dá 404; no controle a ficha é achada e recusada
+  // (409 `not_panel_client`: não é um cliente criado só no painel).
+  {
+    chave: 'sgpContract',
+    label: 'POST /api/contacts/:key/sgp',
+    method: 'POST',
+    path: (contract) => `/api/contacts/${encodeURIComponent(contract)}/sgp`,
+    tabela: 'sgp_links',
+    coluna: 'contract'
+  },
   // O contrato do corpo não existe em nenhum dos dois, de propósito: com o id do
   // vizinho a conversa não pode ser achada (404 `conversation_not_found`), e
   // com o próprio a rota passa dela e recusa o contrato — o controle exige só

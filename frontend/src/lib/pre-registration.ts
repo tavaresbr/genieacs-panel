@@ -40,3 +40,42 @@ export function sortSplitters(
       return a.label.localeCompare(b.label, 'pt-BR', { numeric: true })
     })
 }
+
+/** A login out of the name ("maria.silva"): first and last name, no accents. */
+export function suggestLogin(name: string): string {
+  const parts = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/[^a-z\s]/g, '').split(/\s+/).filter(Boolean)
+  return parts.length ? [parts[0], parts.at(-1)].filter((part, index, all) => all.indexOf(part) === index).join('.') : ''
+}
+
+/** A first password to change, without the characters that look alike. */
+export function suggestPassword(): string {
+  const alphabet = 'abcdefghjkmnpqrstuvwxyz23456789'
+  const bytes = new Uint8Array(10)
+  crypto.getRandomValues(bytes)
+  return Array.from(bytes, (byte) => alphabet[byte % alphabet.length]).join('')
+}
+
+export type SgpMissingField = 'document' | 'street' | 'district' | 'city' | 'zip' | 'state'
+
+/**
+ * What a client typed only in the panel still lacks before the SGP accepts it:
+ * a valid-length document and the whole installation address. The server
+ * checks the same and answers with the list; this one lets the dialog ask
+ * before the trip.
+ */
+export function missingForSgp(fields: {
+  document: string | null
+  address: { street?: string | null; district?: string | null; city?: string | null; state?: string | null; zip?: string | null } | null
+}): SgpMissingField[] {
+  const missing: SgpMissingField[] = []
+  const digits = (fields.document ?? '').replace(/\D/g, '')
+  if (digits.length !== 11 && digits.length !== 14) missing.push('document')
+  const address = fields.address ?? {}
+  if (!address.street?.trim()) missing.push('street')
+  if (!address.district?.trim()) missing.push('district')
+  if (!address.city?.trim()) missing.push('city')
+  if ((address.zip ?? '').replace(/\D/g, '').length !== 8) missing.push('zip')
+  if (!/^[A-Za-z]{2}$/.test((address.state ?? '').trim())) missing.push('state')
+  return missing
+}

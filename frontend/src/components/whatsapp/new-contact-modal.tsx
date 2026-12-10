@@ -7,7 +7,7 @@ import { contactsAPI, whatsappAPI, type ContactDocumentLookup, type PreRegistrat
 import { TeiahAddressCheck, type TeiahAddressOutcome } from '@/components/contacts/teiah-address-check'
 import { teiahRiskWarnings } from '@/lib/teiah'
 import { formatMoney } from '@/lib/money'
-import { formatDistance, sortSplitters } from '@/lib/pre-registration'
+import { formatDistance, sortSplitters, suggestLogin, suggestPassword } from '@/lib/pre-registration'
 import { Icon } from '@/components/ui/icon'
 import { useToast } from '@/components/ui/toast'
 import { useTranslation } from '@/contexts/language-context'
@@ -188,19 +188,7 @@ export function NewContactModal({ onClose, initial, referral, variant = 'modal' 
     })
   }, [canCreateInSgp, preRegOptions, referral?.planId, referral?.dueDayId])
 
-  // A login out of the name ("maria.silva") and a password to change, so the
-  // operator rarely has to invent either.
-  const suggestLogin = (name = form.name) => {
-    const parts = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-      .replace(/[^a-z\s]/g, '').split(/\s+/).filter(Boolean)
-    return parts.length ? [parts[0], parts.at(-1)].filter((part, index, all) => all.indexOf(part) === index).join('.') : ''
-  }
-  const suggestPassword = () => {
-    const alphabet = 'abcdefghjkmnpqrstuvwxyz23456789'
-    const bytes = new Uint8Array(10)
-    crypto.getRandomValues(bytes)
-    return Array.from(bytes, (byte) => alphabet[byte % alphabet.length]).join('')
-  }
+  // A login out of the name and a password to change, so the operator rarely has to invent either.
   const loginTyped = contract.login.trim().toLowerCase()
   useEffect(() => {
     if (!toPreRegister || !loginTyped) return
@@ -721,7 +709,7 @@ export function NewContactModal({ onClose, initial, referral, variant = 'modal' 
                         setWithContract(true)
                         setContract((current) => ({
                           ...current,
-                          login: current.login || suggestLogin(),
+                          login: current.login || suggestLogin(form.name),
                           password: current.password || suggestPassword()
                         }))
                       }}
