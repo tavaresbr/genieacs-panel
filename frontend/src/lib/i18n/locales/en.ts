@@ -156,6 +156,7 @@ const en = {
   'contacts.referral.reward.granted': 'Free month already granted.',
   'contacts.referral.manual': 'entered manually by {who}',
   'contacts.referral.none': 'No referral recorded.',
+  'contacts.referral.noContract': 'This customer has no SGP contract yet (it was created in the panel only). A referral is tied to a contract: register the customer in the SGP first.',
   'contacts.referral.register': 'Record referral',
   'contacts.referral.dialogTitle': 'Record who referred this client',
   'contacts.referral.dialogHint': 'For clients who did not come through the referral link. Pick the reseller or client who referred them.',

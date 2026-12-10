@@ -154,6 +154,7 @@ const de: Dictionary = {
   'contacts.referral.reward.granted': 'Gratismonat bereits gewährt.',
   'contacts.referral.manual': 'manuell erfasst von {who}',
   'contacts.referral.none': 'Keine Empfehlung erfasst.',
+  'contacts.referral.noContract': 'Dieser Kunde hat noch keinen SGP-Vertrag (nur im Panel angelegt). Die Empfehlung hängt am Vertrag: Kunden zuerst im SGP anlegen.',
   'contacts.referral.register': 'Empfehlung erfassen',
   'contacts.referral.dialogTitle': 'Erfassen, wer diesen Kunden empfohlen hat',
   'contacts.referral.dialogHint': 'Für Kunden, die nicht über den Empfehlungslink kamen. Wählen Sie den Wiederverkäufer oder Kunden, der empfohlen hat.',

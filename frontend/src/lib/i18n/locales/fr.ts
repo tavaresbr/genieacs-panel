@@ -154,6 +154,7 @@ const fr: Dictionary = {
   'contacts.referral.reward.granted': 'Mois gratuit déjà accordé.',
   'contacts.referral.manual': 'saisie à la main par {who}',
   'contacts.referral.none': 'Aucune recommandation enregistrée.',
+  'contacts.referral.noContract': 'Ce client n\'a pas encore de contrat dans le SGP (créé seulement dans le panneau). Le parrainage est lié au contrat : enregistrez d\'abord le client dans le SGP.',
   'contacts.referral.register': 'Enregistrer une recommandation',
   'contacts.referral.dialogTitle': 'Enregistrer qui a recommandé ce client',
   'contacts.referral.dialogHint': 'Pour les clients arrivés sans le lien de recommandation. Choisissez le revendeur ou client qui l\'a recommandé.',

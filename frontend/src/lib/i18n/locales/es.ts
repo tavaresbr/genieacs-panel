@@ -154,6 +154,7 @@ const es: Dictionary = {
   'contacts.referral.reward.granted': 'Mes gratis ya concedido.',
   'contacts.referral.manual': 'registrada a mano por {who}',
   'contacts.referral.none': 'Sin recomendación registrada.',
+  'contacts.referral.noContract': 'Este cliente aún no tiene contrato en el SGP (se creó solo en el panel). La recomendación se vincula al contrato: registra primero al cliente en el SGP.',
   'contacts.referral.register': 'Registrar recomendación',
   'contacts.referral.dialogTitle': 'Registrar quién recomendó a este cliente',
   'contacts.referral.dialogHint': 'Para clientes que no llegaron por el enlace de recomendación. Elija el revendedor o cliente que lo recomendó.',
