@@ -131,6 +131,12 @@ async function apagarConversa(telefone) {
   await getDb()('wa_conversations').where({ id: c.id }).del();
 }
 
+/** O vencimento do cenário: sempre no futuro, para a assinatura não virar "Em atraso" com o passar dos dias. */
+const VENCIMENTO_DATA = new Date(Date.now() + 20 * 24 * 60 * 60 * 1000);
+VENCIMENTO_DATA.setUTCHours(12, 0, 0, 0);
+const VENCIMENTO = VENCIMENTO_DATA.toISOString().slice(0, 10);
+const VENCIMENTO_BR = VENCIMENTO.split('-').reverse().join('/');
+
 /** Uma cobrança escrita direto. */
 let periodo = 0;
 async function cobranca(tenantId, patch) {
@@ -141,7 +147,7 @@ async function cobranca(tenantId, patch) {
     currency: 'BRL',
     provider: 'asaas',
     status: 'pending',
-    due_date: '2026-12-10',
+    due_date: VENCIMENTO,
     ...patch
   }));
 }
@@ -154,7 +160,7 @@ async function segundaViaFalsa(chargeId) {
     chargeId: Number(linha.id),
     status: linha.status,
     amountCents: Number(linha.amount_cents),
-    dueDate: '2026-12-10',
+    dueDate: VENCIMENTO,
     invoiceUrl: `https://gateway.exemplo.test/i/${linha.gateway_charge_id}`,
     pix: { payload: `PIX-${linha.gateway_charge_id}` },
     boleto: { identificationField: `LINHA-${linha.gateway_charge_id}` }
@@ -173,7 +179,7 @@ async function assinatura(tenantId, plano) {
   await runInTenant(tenantId, async () => {
     await getDb()('subscriptions').where({ tenant_id: tenantId }).del();
     await Subscription.createCurrent({
-      plan_id: plano.id, status: 'active', renews_at: new Date('2026-12-10T12:00:00Z')
+      plan_id: plano.id, status: 'active', renews_at: new Date(`${VENCIMENTO}T12:00:00Z`)
     });
   });
   SubscriptionService.invalidate(tenantId);
@@ -412,7 +418,7 @@ describe('o menu de quem confirmou', () => {
     assert.equal(saidas.length, 3, JSON.stringify(saidas));
     assert.match(saidas[0], /Provedor Alfa/);
     assert.match(saidas[0], /R\$ 199,00/);
-    assert.match(saidas[0], /10\/12\/2026/);
+    assert.match(saidas[0], new RegExp(VENCIMENTO_BR.replaceAll('/', '\\/')));
     assert.match(saidas[0], /gateway\.exemplo\.test\/i\/pay_alfa_aberta/);
     assert.equal(saidas[1], 'PIX-pay_alfa_aberta');
     assert.equal(saidas[2], 'LINHA-pay_alfa_aberta');
@@ -456,7 +462,7 @@ describe('o menu de quem confirmou', () => {
     const [situacao] = await trocar(FONE_ALFA, '2');
     assert.match(situacao, /Plano Pro do Bot/);
     assert.match(situacao, new RegExp(t('whatsapp.platformBot.statusLabel.active')));
-    assert.match(situacao, /10\/12\/2026/);
+    assert.match(situacao, new RegExp(VENCIMENTO_BR.replaceAll('/', '\\/')));
     assert.match(situacao, /R\$ 199,00/);
     const trilha = await getDb()('platform_audit')
       .where({ action: 'bot.billing_disclosed', tenant_id: alfa })
