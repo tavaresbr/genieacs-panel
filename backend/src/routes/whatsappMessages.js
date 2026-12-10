@@ -118,11 +118,12 @@ router.post(
 );
 
 // O convite "Indique e Ganhe" que a janela de encerrar oferece: a prévia do
-// texto (com o link do cliente) e se dá para mandar. Só lê.
+// texto (com o link assinado do cliente) e se dá para mandar. Só lê, mas quem
+// vê o link assinado é quem pode mandar o convite: a mesma permissão do envio.
 router.get(
   '/conversations/:id/referral-invite',
   authenticateToken,
-  requirePermission('whatsapp.read'),
+  requirePermission('whatsapp.send'),
   WhatsAppMessageController.referralInvite
 );
 

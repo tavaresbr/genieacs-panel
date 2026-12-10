@@ -3032,7 +3032,7 @@ const de: Dictionary = {
   'whatsapp.health.failed24h': '{count} in den letzten 24 h fehlgeschlagen',
   'whatsapp.health.silent': 'Nichts angekommen {when}',
   'whatsapp.health.neverAny': 'Es ist noch nie etwas angekommen',
-  'whatsapp.health.waiting': '{count} customer(s) waiting for a reply for over 5 min — the oldest for {minutes} min',
+  'whatsapp.health.waiting': '{count} customer(s) waiting for a reply for over {limit} min — the oldest for {minutes} min',
   'whatsapp.health.unread': '{count} unread conversation(s)',
   'whatsapp.health.aiNoBalance': 'AI stopped: out of credit',
   'whatsapp.health.aiUnauthorized': 'AI stopped: the key was rejected',

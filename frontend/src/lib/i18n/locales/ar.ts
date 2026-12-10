@@ -3126,7 +3126,7 @@ const ar: Dictionary = {
   'whatsapp.health.failed24h': 'أخفق {count} خلال آخر ٢٤ ساعة',
   'whatsapp.health.silent': 'لم يصل شيء {when}',
   'whatsapp.health.neverAny': 'لم يصل شيء قط',
-  'whatsapp.health.waiting': '{count} customer(s) waiting for a reply for over 5 min — the oldest for {minutes} min',
+  'whatsapp.health.waiting': '{count} customer(s) waiting for a reply for over {limit} min — the oldest for {minutes} min',
   'whatsapp.health.unread': '{count} unread conversation(s)',
   'whatsapp.health.aiNoBalance': 'AI stopped: out of credit',
   'whatsapp.health.aiUnauthorized': 'AI stopped: the key was rejected',

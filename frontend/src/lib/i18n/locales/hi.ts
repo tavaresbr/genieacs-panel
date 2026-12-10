@@ -3126,7 +3126,7 @@ const hi: Dictionary = {
   'whatsapp.health.failed24h': 'पिछले 24 घंटे में {count} विफल',
   'whatsapp.health.silent': '{when} से कुछ नहीं आया',
   'whatsapp.health.neverAny': 'अब तक कभी कुछ नहीं आया',
-  'whatsapp.health.waiting': '{count} customer(s) waiting for a reply for over 5 min — the oldest for {minutes} min',
+  'whatsapp.health.waiting': '{count} customer(s) waiting for a reply for over {limit} min — the oldest for {minutes} min',
   'whatsapp.health.unread': '{count} unread conversation(s)',
   'whatsapp.health.aiNoBalance': 'AI stopped: out of credit',
   'whatsapp.health.aiUnauthorized': 'AI stopped: the key was rejected',

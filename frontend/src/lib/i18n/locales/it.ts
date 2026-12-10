@@ -3155,7 +3155,7 @@ const it: Dictionary = {
   'whatsapp.health.failed24h': '{count} fallite nelle ultime 24 h',
   'whatsapp.health.silent': 'Non è arrivato nulla {when}',
   'whatsapp.health.neverAny': 'Non è mai arrivato nulla',
-  'whatsapp.health.waiting': '{count} customer(s) waiting for a reply for over 5 min — the oldest for {minutes} min',
+  'whatsapp.health.waiting': '{count} customer(s) waiting for a reply for over {limit} min — the oldest for {minutes} min',
   'whatsapp.health.unread': '{count} unread conversation(s)',
   'whatsapp.health.aiNoBalance': 'AI stopped: out of credit',
   'whatsapp.health.aiUnauthorized': 'AI stopped: the key was rejected',

@@ -1795,7 +1795,7 @@ reclamando.
   webhook: { broken, unchecked, unverifiable, unreachable, refusedAt }
   metaBridge: { enabled, ok24h, failed24h, lastEventAt, accounts: [{ id, lastEventAt, ok, failed }] }
   attention: {
-    waiting: { count, oldestMinutes }            // esperando resposta de atendente há mais de 5 min
+    waiting: { count, oldestMinutes, thresholdMinutes } // esperando resposta de atendente além do limite do alerta de espera (o mesmo da tela)
     ai: { errorCode, errorAt }                   // falha da IA na última hora (crédito, chave, instável)
     campaigns: { heldByDailyLimit, queued, failed24h }
     receipts                                     // régua pausada à espera de conferir comprovante
@@ -1804,7 +1804,7 @@ reclamando.
 }
 ```
 
-`attention` só traz contagens e instantes, nunca texto de conversa; cada bloco que não carrega vira zero.
+`attention` só traz contagens e instantes, nunca texto de conversa; cada bloco que não carrega vira zero (com uma linha de log por bloco a cada 10 min) e a leitura fica guardada 30 s por provedor.
 O sino leva cada aviso à tela onde ele se resolve (a página decide a aba pelo destino de cada linha).
 
 `metaBridge` mede a ponte de eventos da Meta (ver acima): quantas entregas o Evolution aceitou ou recusou nas últimas
@@ -2189,5 +2189,5 @@ O motivo vira **nota interna** da conversa ("Motivo do encerramento: ..."), grav
 com assinante vinculado vai o link pessoal ("uma mensalidade por cliente indicado"); sem vínculo vai o
 **link geral** (`PUT /referrals/general-link` `{ generalLink }`, `gestao`) e a mensagem diz que a
 indicação é paga em dinheiro. O convite desliga a pesquisa. Se o convite falhar depois do encerramento, a
-resposta traz a conversa com `inviteError`. `GET /conversations/:id/referral-invite` (`whatsapp.read`)
+resposta traz a conversa com `inviteError`. `GET /conversations/:id/referral-invite` (`whatsapp.send`, porque o texto leva o link assinado do cliente)
 devolve `{ available, reason, variant: 'linked'|'general', text }` para a prévia.

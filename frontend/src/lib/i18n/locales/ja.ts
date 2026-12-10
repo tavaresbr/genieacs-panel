@@ -3148,7 +3148,7 @@ const ja: Dictionary = {
   'whatsapp.health.failed24h': '過去24時間で {count} 件が失敗',
   'whatsapp.health.silent': '{when} から何も届いていません',
   'whatsapp.health.neverAny': 'まだ何も届いていません',
-  'whatsapp.health.waiting': '{count} customer(s) waiting for a reply for over 5 min — the oldest for {minutes} min',
+  'whatsapp.health.waiting': '{count} customer(s) waiting for a reply for over {limit} min — the oldest for {minutes} min',
   'whatsapp.health.unread': '{count} unread conversation(s)',
   'whatsapp.health.aiNoBalance': 'AI stopped: out of credit',
   'whatsapp.health.aiUnauthorized': 'AI stopped: the key was rejected',

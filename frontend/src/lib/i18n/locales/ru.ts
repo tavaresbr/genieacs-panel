@@ -3156,7 +3156,7 @@ const ru: Dictionary = {
   'whatsapp.health.failed24h': 'не отправлено за последние 24 ч: {count}',
   'whatsapp.health.silent': 'Ничего не поступало {when}',
   'whatsapp.health.neverAny': 'Не поступало ещё ничего',
-  'whatsapp.health.waiting': '{count} customer(s) waiting for a reply for over 5 min — the oldest for {minutes} min',
+  'whatsapp.health.waiting': '{count} customer(s) waiting for a reply for over {limit} min — the oldest for {minutes} min',
   'whatsapp.health.unread': '{count} unread conversation(s)',
   'whatsapp.health.aiNoBalance': 'AI stopped: out of credit',
   'whatsapp.health.aiUnauthorized': 'AI stopped: the key was rejected',
