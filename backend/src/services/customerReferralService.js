@@ -605,7 +605,7 @@ class CustomerReferralService {
   static async revealDocument(id) {
     const row = await this.#load(id);
     const document = row.signup_at ? revealDocument(row) : null;
-    if (!document) throw invalid('whatsapp.referral.noDocument', 'no_document', 404);
+    if (!document) throw invalid('whatsapp.referral.noDocument', 'no_document', 409);
     return { document, referral: publicRow(row) };
   }
 
