@@ -306,7 +306,7 @@ function notesFor(
         tone: a.waiting.oldestMinutes >= 15 ? 'alarm' : 'warn',
         icon: 'chat',
         target: { kind: 'tab', tab: 'inbox', inboxFilter: 'open' },
-        text: t('whatsapp.health.waiting', { count: formatNumber(a.waiting.count), minutes: formatNumber(Math.round(a.waiting.oldestMinutes)) })
+        text: t('whatsapp.health.waiting', { count: formatNumber(a.waiting.count), limit: formatNumber(a.waiting.thresholdMinutes), minutes: formatNumber(Math.round(a.waiting.oldestMinutes)) })
       })
     }
     if (health.inbox.unread > 0) {

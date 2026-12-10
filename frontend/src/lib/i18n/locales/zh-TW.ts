@@ -3168,7 +3168,7 @@ const zhTW: Dictionary = {
   'whatsapp.health.failed24h': '過去 24 小時內 {count} 則失敗',
   'whatsapp.health.silent': '{when} 起沒有收到任何訊息',
   'whatsapp.health.neverAny': '從未收到過任何訊息',
-  'whatsapp.health.waiting': '{count} customer(s) waiting for a reply for over 5 min — the oldest for {minutes} min',
+  'whatsapp.health.waiting': '{count} customer(s) waiting for a reply for over {limit} min — the oldest for {minutes} min',
   'whatsapp.health.unread': '{count} unread conversation(s)',
   'whatsapp.health.aiNoBalance': 'AI stopped: out of credit',
   'whatsapp.health.aiUnauthorized': 'AI stopped: the key was rejected',

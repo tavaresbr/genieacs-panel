@@ -3168,7 +3168,7 @@ const ptBR: Dictionary = {
   'whatsapp.health.failed24h': '{count} falharam nas últimas 24 h',
   'whatsapp.health.silent': 'Nada chegou {when}',
   'whatsapp.health.neverAny': 'Nunca chegou nada',
-  'whatsapp.health.waiting': '{count} cliente(s) esperando resposta há mais de 5 min — a mais antiga há {minutes} min',
+  'whatsapp.health.waiting': '{count} cliente(s) esperando resposta há mais de {limit} min — a mais antiga há {minutes} min',
   'whatsapp.health.unread': '{count} conversa(s) não lida(s)',
   'whatsapp.health.aiNoBalance': 'IA parada: o crédito acabou',
   'whatsapp.health.aiUnauthorized': 'IA parada: a chave foi recusada',

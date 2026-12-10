@@ -4807,6 +4807,13 @@ async function createIndexOnline(db, table, columns, name) {
  */
 const WA_CONVERSATION_HEALTH_INDEXES = ['last_inbound_at', 'closed_at', 'unread_count'];
 
+/** Tabela, colunas e nome dos índices da migração 0166. */
+const ATTENTION_INDEXES = [
+  ['wa_satisfaction', ['tenant_id', 'answered_at'], 'wa_satisfaction_answered_idx'],
+  ['customer_referrals', ['tenant_id', 'status'], 'customer_referrals_status_idx'],
+  ['wa_opt_outs', ['tenant_id', 'origin', 'created_at'], 'wa_opt_outs_origin_idx']
+];
+
 /** The ordered list. Ids are stable and are never renumbered or reused. */
 export const migrations = [
   {
@@ -9083,6 +9090,30 @@ export const migrations = [
       if (!(await db.schema.hasTable('customer_referrals'))) return;
       const falta = await missingColumns(db, 'customer_referrals', CUSTOMER_REFERRAL_SIGNUP_COLUMNS);
       if (falta.length) await db.schema.alterTable('customer_referrals', (t) => { for (const add of falta) add(t); });
+    }
+  },
+  {
+    /**
+     * Índices do sino de avisos (`WaHealthService.attention`): ele conta, a cada
+     * minuto, indicações novas, SAIR recentes e notas baixas, e essas tabelas só
+     * tinham índice por provedor e data de criação.
+     */
+    id: '0166_attention_indexes',
+    async isApplied(db) {
+      const ok = [];
+      for (const [table, name] of ATTENTION_INDEXES.map(([t, , n]) => [t, n])) {
+        // eslint-disable-next-line no-await-in-loop -- poucas tabelas
+        if (!(await db.schema.hasTable(table))) { ok.push(true); continue; }
+        // eslint-disable-next-line no-await-in-loop
+        ok.push(await hasIndex(db, table, name));
+      }
+      return ok.every(Boolean);
+    },
+    async up(db) {
+      for (const [table, columns, name] of ATTENTION_INDEXES) {
+        // eslint-disable-next-line no-await-in-loop -- poucas tabelas
+        if (await db.schema.hasTable(table)) await createIndexOnline(db, table, columns, name);
+      }
     }
   }
 ];

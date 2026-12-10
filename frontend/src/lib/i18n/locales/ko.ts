@@ -3173,7 +3173,7 @@ const ko: Dictionary = {
   'whatsapp.health.failed24h': '지난 24시간 동안 {count}건 실패',
   'whatsapp.health.silent': '{when} 이후 아무것도 도착하지 않았습니다',
   'whatsapp.health.neverAny': '아직 아무것도 도착하지 않았습니다',
-  'whatsapp.health.waiting': '{count} customer(s) waiting for a reply for over 5 min — the oldest for {minutes} min',
+  'whatsapp.health.waiting': '{count} customer(s) waiting for a reply for over {limit} min — the oldest for {minutes} min',
   'whatsapp.health.unread': '{count} unread conversation(s)',
   'whatsapp.health.aiNoBalance': 'AI stopped: out of credit',
   'whatsapp.health.aiUnauthorized': 'AI stopped: the key was rejected',

@@ -6264,7 +6264,7 @@ export interface WhatsAppHealth {
   inbox: { unread: number; openConversations: number }
   /** O que pede uma pessoa agora (ausente em servidor antigo). */
   attention?: {
-    waiting: { count: number; oldestMinutes: number }
+    waiting: { count: number; oldestMinutes: number; thresholdMinutes: number }
     ai: { errorCode: string | null; errorAt: string | null }
     campaigns: { heldByDailyLimit: boolean; queued: number; failed24h: number }
     receipts: number

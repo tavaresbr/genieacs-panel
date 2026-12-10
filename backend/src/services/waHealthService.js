@@ -10,6 +10,7 @@ import WhatsAppConfigService from './whatsappConfigService.js';
 import WaBotConfigService from './waBotConfigService.js';
 import WaResponseTimeService from './waResponseTimeService.js';
 import WaMessage from '../models/WaMessage.js';
+import { TenantCache } from '../config/tenantCache.js';
 
 /**
  * One read that answers "is this working?".
@@ -118,6 +119,25 @@ function newestIso(values) {
   return best;
 }
 
+/**
+ * O bloco `attention` é uma dezena de contagens e o sino lê a cada minuto, de
+ * cada aba aberta: guardado por 30 s por provedor, várias abas e vários
+ * atendentes dividem uma leitura só.
+ */
+const ATTENTION_TTL_MS = 30_000;
+const attentionCache = new TenantCache(ATTENTION_TTL_MS);
+
+/** Um bloco que falha vira zero, mas deixa uma linha no log (no máximo uma por bloco a cada 10 min). */
+const WARN_EVERY_MS = 10 * 60 * 1000;
+const lastWarned = new Map();
+function warnOnce(block, error) {
+  const key = `${currentTenantId() ?? ''}:${block}`;
+  const now = Date.now();
+  if (now - (lastWarned.get(key) ?? 0) < WARN_EVERY_MS) return;
+  lastWarned.set(key, now);
+  console.warn(`[health] bloco "${block}" do sino não carregou: ${String(error?.message ?? error).slice(0, 120)}`);
+}
+
 /** The window `failed24h` means, and the only reason this module knows a clock. */
 const FAILURE_WINDOW_MS = 24 * 60 * 60 * 1000;
 
@@ -178,20 +198,42 @@ class WaHealthService {
    * relatório.
    */
   static async attention() {
-    const safe = async (fn, fallback) => {
-      try { return await fn(); } catch { return fallback; }
+    const cached = attentionCache.get();
+    if (cached) return cached;
+    return attentionCache.set(await this.readAttention());
+  }
+
+  /** Esquece a leitura guardada (testes e quem acabou de mudar algo que o sino conta). */
+  static forgetAttention({ warnings = false } = {}) {
+    attentionCache.clear();
+    if (warnings) lastWarned.clear();
+  }
+
+  static async readAttention() {
+    const safe = async (fn, fallback, block = 'attention') => {
+      try { return await fn(); } catch (error) { warnOnce(block, error); return fallback; }
     };
     const now = Date.now();
     const since = (ms) => new Date(now - ms);
 
     // Esperando resposta de atendente: a mesma conta do chip da lista, com o
     // limite do alerta de espera (mínimo 5 min para o sino não acender à toa).
+    // O mesmo limite e o mesmo horário da tela e da faixa de espera: assim a
+    // espera é calculada uma vez só (a chave do cache é o limite) e o sino
+    // nunca diz um número diferente do da lista.
     const waiting = await safe(async () => {
-      const items = await WaResponseTimeService.waitingNowCached({ minMinutes: 5, urgentMinMinutes: 5 });
+      const { default: WaAlertService } = await import('./waAlertService.js');
+      const settings = await WaAlertService.getSettings();
+      const thresholdMinutes = Math.max(1, Number(settings.rules?.wa_waiting?.threshold) || 15);
+      if (!(await WaBotConfigService.withinHours(new Date()))) return { count: 0, oldestMinutes: 0, thresholdMinutes };
+      const items = await WaResponseTimeService.waitingNowCached({
+        minMinutes: thresholdMinutes,
+        urgentMinMinutes: Math.max(1, Math.floor(thresholdMinutes / 2))
+      });
       const list = Array.isArray(items) ? items : [];
       const oldest = list.reduce((max, item) => Math.max(max, Number(item.minutes ?? item.waitingMinutes ?? 0)), 0);
-      return { count: list.length, oldestMinutes: oldest };
-    }, { count: 0, oldestMinutes: 0 });
+      return { count: list.length, oldestMinutes: oldest, thresholdMinutes };
+    }, { count: 0, oldestMinutes: 0, thresholdMinutes: 15 }, 'waiting');
 
     // A IA parou de responder por um motivo que pede gente (crédito, chave).
     const ai = await safe(async () => {
@@ -200,7 +242,7 @@ class WaHealthService {
       const recent = Number.isFinite(at) && now - at < 60 * 60 * 1000;
       const code = recent && ['ai_no_balance', 'ai_unauthorized', 'ai_timeout', 'ai_unreachable'].includes(last.code) ? last.code : null;
       return { errorCode: code, errorAt: code ? new Date(at).toISOString() : null };
-    }, { errorCode: null, errorAt: null });
+    }, { errorCode: null, errorAt: null }, 'ai');
 
     // Campanhas: segurada pelo limite diário (há fila e o teto do dia foi usado)
     // e falhas das últimas 24 h de envio automático.
@@ -215,23 +257,23 @@ class WaHealthService {
         .where('updated_at', '>=', since(FAILURE_WINDOW_MS))
         .count({ total: '*' });
       return { heldByDailyLimit: limit > 0 && queued > 0 && sent24h >= limit, queued, failed24h: asCount(failedRow) };
-    }, { heldByDailyLimit: false, queued: 0, failed24h: 0 });
+    }, { heldByDailyLimit: false, queued: 0, failed24h: 0 }, 'campaigns');
 
     // Régua pausada à espera de alguém conferir o comprovante no SGP.
     const receipts = await safe(async () => {
       const [row] = await tdb('wa_dunning_pauses').where({ reason: 'receipt' }).where('until', '>', new Date()).count({ total: '*' });
       return asCount(row);
-    }, 0);
+    }, 0, 'receipts');
 
     const referralsNew = await safe(async () => {
       const [row] = await tdb('customer_referrals').where({ status: 'new' }).count({ total: '*' });
       return asCount(row);
-    }, 0);
+    }, 0, 'referralsNew');
 
     const optOut24h = await safe(async () => {
       const [row] = await tdb('wa_opt_outs').where({ origin: 'customer' }).whereNull('revoked_at').where('created_at', '>=', since(FAILURE_WINDOW_MS)).count({ total: '*' });
       return asCount(row);
-    }, 0);
+    }, 0, 'optOut24h');
 
     const lowScores7d = await safe(async () => {
       const [row] = await tdb('wa_satisfaction')
@@ -239,7 +281,7 @@ class WaHealthService {
         .where('answered_at', '>=', since(7 * FAILURE_WINDOW_MS))
         .count({ total: '*' });
       return asCount(row);
-    }, 0);
+    }, 0, 'lowScores7d');
 
     return { waiting, ai, campaigns, receipts, referralsNew, optOut24h, lowScores7d };
   }
