@@ -559,7 +559,7 @@ class CustomerPortalController {
           code: error.code
         });
       }
-      console.error('Customer portal paid invoices error:', error);
+      console.error(`Customer portal paid invoices error: ${JSON.stringify(logSafe(error?.message, 300))}`);
       return res.status(502).json(createErrorResponse(req.t('portal.billingFailed')));
     }
   }
