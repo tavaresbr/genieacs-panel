@@ -24,7 +24,8 @@ function handleError(req, res, error, fallbackKey) {
   if (error instanceof ContactProfileError || error instanceof SgpError || error instanceof WaError || error instanceof FocusChatError || error instanceof TeiahError || error instanceof AsaasProviderError) {
     return res.status(error.status).json({
       ...createErrorResponse(translateError(req.t, error), error.code),
-      code: error.code
+      code: error.code,
+      ...(error.extra && typeof error.extra === 'object' ? error.extra : {})
     });
   }
   console.error(`${fallbackKey}:`, error);
@@ -549,6 +550,27 @@ class ContactController {
     }
   }
 
+  /** `POST /api/contacts/:key/sgp` — a client typed only in the panel, registered in the SGP with a contract. */
+  static async promoteToSgp(req, res) {
+    try {
+      const { profile, sent, filed } = await ContactOnboardingService.promotePanelClient(req.params.key, req.body);
+      await AuditLog.fromRequest(req, {
+        action: AuditLog.ACTIONS.CONTACT_SGP_CREATED,
+        subjectType: 'contact',
+        subjectId: profile.key,
+        // Where it ended up and the SGP's ids — never the data sent.
+        detail: {
+          filed,
+          sgpClientId: sent.clientId,
+          preRegistrationId: sent.preRegistrationId,
+          ...(req.body?.riskAcknowledged === true ? { riskAcknowledged: true } : {})
+        }
+      });
+      return res.status(201).json(createResponse(req.t(filed === 'sgp' ? 'contacts.promotedToSgp' : 'contacts.promotedPending'), { ...profile, filed }));
+    } catch (error) {
+      return handleError(req, res, error, 'contacts.saveFailed');
+    }
+  }
 }
 
 /** The day in the file name, so two exports of the same day sort together. */

@@ -32,6 +32,7 @@ import { AsaasCard } from '@/components/contacts/asaas-card'
 import { SendInvoiceModal } from '@/components/contacts/send-invoice-modal'
 import { TeiahCard } from '@/components/contacts/teiah-card'
 import { ReferralSection } from '@/components/contacts/referral-card'
+import { PromoteSgpDialog } from '@/components/contacts/promote-sgp-dialog'
 import { LinkDeviceModal } from '@/components/contacts/link-device-modal'
 import { parseAmountToCents } from '@/lib/utils'
 import { resellerForContracts } from '@/lib/referrals'
@@ -107,6 +108,7 @@ export default function ContactDetailPage() {
   const [loading, setLoading] = useState(true)
   const [notFound, setNotFound] = useState(false)
   const [editing, setEditing] = useState(false)
+  const [promoting, setPromoting] = useState(false)
   const [linking, setLinking] = useState<{ contract: ContactProfileContract; replaceDeviceId?: string } | null>(null)
   const [opening, setOpening] = useState(false)
   const [syncing, setSyncing] = useState(false)
@@ -122,6 +124,7 @@ export default function ContactDetailPage() {
   const [pickedContract, setPickedContract] = useState('')
   const resellerContract = pickedContract && contractNumbers.includes(pickedContract) ? pickedContract : contractNumbers[0] ?? null
   const canLink = can('sgp.act')
+  const canPromote = canEdit && canLink
 
   useEffect(() => {
     if (!canReseller || !resellerContract) return
@@ -341,6 +344,14 @@ export default function ContactDetailPage() {
       {credentials && (
         <ResellerCredentialsDialog name={credentials.name} login={credentials.login} onClose={() => setCredentials(null)} />
       )}
+      {promoting && (
+        <PromoteSgpDialog
+          profile={profile}
+          onClose={() => setPromoting(false)}
+          onEdit={() => { setPromoting(false); setEditing(true) }}
+          onDone={() => { setPromoting(false); void load() }}
+        />
+      )}
       <div className="page-frame" data-testid="contact-detail">
         <header className="page-header">
           <div className="min-w-0">
@@ -362,6 +373,11 @@ export default function ContactDetailPage() {
               <a className="modern-button-secondary" href={profile.sgpUrl} target="_blank" rel="noreferrer">
                 <Icon name="external" size={16} /> {t('contacts.profile.openInSgp')}
               </a>
+            )}
+            {profile.source === 'panel' && canPromote && (
+              <button type="button" className="modern-button" data-testid="promote-sgp-button" onClick={() => setPromoting(true)}>
+                <Icon name="external" size={16} /> {t('contacts.promote.button')}
+              </button>
             )}
             {canEdit && (
               <button
@@ -548,6 +564,7 @@ export default function ContactDetailPage() {
             canManage={canReseller}
             version={referralVersion}
             onChanged={() => setReferralVersion((v) => v + 1)}
+            onRegisterSgp={profile.source === 'panel' && canPromote ? () => setPromoting(true) : undefined}
           />
         )}
 

@@ -9,7 +9,7 @@ import { percentFromBp } from '@/lib/referrals'
 type Referrer = { contract: string; name: string | null; reseller: boolean }
 
 /** Quem indicou este cliente: o que já está registrado e, para quem gerencia, o botão de registrar. */
-export function ReferralSection({ contracts, canManage, version, onChanged, bare = false }: {
+export function ReferralSection({ contracts, canManage, version, onChanged, bare = false, onRegisterSgp }: {
   contracts: string[]
   canManage: boolean
   /** Muda quando o vínculo muda em outro lugar da tela, para reler. */
@@ -17,6 +17,8 @@ export function ReferralSection({ contracts, canManage, version, onChanged, bare
   onChanged: () => void
   /** Sem moldura: o formato de campo dentro do "Editar cadastro". */
   bare?: boolean
+  /** Cliente só do painel: atalho para cadastrá-lo no SGP, de onde sai o contrato. */
+  onRegisterSgp?: () => void
 }) {
   const { t } = useTranslation()
   const [found, setFound] = useState<WhatsAppReferredBy[] | null>(null)
@@ -40,6 +42,9 @@ export function ReferralSection({ contracts, canManage, version, onChanged, bare
       <section className="modern-card mt-5 p-5 sm:p-6" data-testid="referral-no-contract">
         <h2 className="section-heading mb-4">{t('contacts.referral.title')}</h2>
         <p className="text-sm text-muted-foreground">{t('contacts.referral.noContract')}</p>
+        {onRegisterSgp && (
+          <button type="button" className="modern-button mt-3" onClick={onRegisterSgp}>{t('contacts.promote.button')}</button>
+        )}
       </section>
     )
   }

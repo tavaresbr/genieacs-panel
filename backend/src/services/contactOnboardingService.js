@@ -554,7 +554,7 @@ class ContactOnboardingService {
    * document, and failing that the client is kept here with a note — the next
    * contacts sync joins it to what the SGP made of it.
    */
-  static async createPreRegistration(body) {
+  static async createPreRegistration(body, { adopt = null } = {}) {
     const newContract = body?.newContract === true;
     const prepared = await this.prepareSgpClient(body, { newContract });
     const {
@@ -637,6 +637,8 @@ class ContactOnboardingService {
       return { profile: await ContactProfileService.get(key), sent, filed: 'sgp', newContract: true };
     }
 
+    if (adopt) return this.adoptSent({ adopt, sent });
+
     let row = null;
     if (sent.clientId) {
       row = await this.fileSgpClient({
@@ -674,6 +676,74 @@ class ContactOnboardingService {
         + `${plan ? ` — plano ${plan.name}` : ''}${sent.preRegistrationId ? ` (#${sent.preRegistrationId})` : ''}.`
     }, null);
     return { profile, sent, filed: 'panel' };
+  }
+
+  /**
+   * What the "Cadastrar no SGP" button does with the SGP's answer: the panel's
+   * own record becomes the SGP client (same row, same `c:<id>` key, so the
+   * conversations, notes and edits stay where they are) instead of a second
+   * record filed beside it. Without an id from the SGP nothing is touched:
+   * the next contacts sync joins the two by document.
+   */
+  static async adoptSent({ adopt, sent }) {
+    const { clientRow, contactRow } = adopt;
+    const clientId = sent.clientId ? String(sent.clientId).slice(0, 64) : null;
+    if (!clientId || (await SgpClient.getBySgpId(clientId))) {
+      return {
+        profile: await ContactProfileService.get(`c:${contactRow.id}`), sent, filed: 'panel'
+      };
+    }
+    await SgpClient.adoptPanelClient(clientRow, clientId);
+    return {
+      profile: await ContactProfileService.get(`c:${contactRow.id}`), sent, filed: 'sgp'
+    };
+  }
+
+  /**
+   * "Cadastrar no SGP" on the sheet of a client typed only in the panel. The
+   * client's data is the sheet's own (what the operator typed, edits
+   * included); the body brings only what the contract needs. What is missing
+   * from the sheet is answered as a list, for the dialog to ask for.
+   */
+  static async promotePanelClient(key, body) {
+    const profile = await ContactProfileService.get(key);
+    if (!profile) throw new ContactProfileError('contacts.error.notFound', { code: 'not_found', status: 404 });
+    if (profile.source !== 'panel') {
+      throw new ContactProfileError('contacts.error.notPanelClient', { code: 'not_panel_client', status: 409 });
+    }
+    const row = await ContactProfileService.rowFor(key);
+    const clientRow = await ContactProfileService.clientFor(row);
+    if (!row?.id || !clientRow) {
+      throw new ContactProfileError('contacts.error.notFound', { code: 'not_found', status: 404 });
+    }
+
+    const value = (field) => profile.fields[field]?.value;
+    const address = value('address') && typeof value('address') === 'object' ? value('address') : {};
+    const missing = [];
+    const document = String(value('document') ?? '').replace(/\D/g, '');
+    if (!personTypeOf(document)) missing.push('document');
+    for (const part of ['street', 'district', 'city']) if (!clean(address[part])) missing.push(`address.${part}`);
+    if (String(address.zip ?? '').replace(/\D/g, '').length !== 8) missing.push('address.zip');
+    if (!/^[A-Za-z]{2}$/.test(clean(address.state, 2))) missing.push('address.state');
+    if (missing.length > 0) {
+      throw new ContactProfileError('contacts.error.missingForSgp', {
+        code: 'missing_fields', status: 400, vars: { fields: missing.join(', ') }, extra: { missing }
+      });
+    }
+
+    const phones = Array.isArray(value('phones')) ? value('phones') : [];
+    const emails = Array.isArray(value('emails')) ? value('emails') : [];
+    const input = body && typeof body === 'object' ? body : {};
+    return this.createPreRegistration({
+      ...input,
+      newContract: false,
+      name: value('name'),
+      document,
+      birthDate: value('birthDate') || undefined,
+      email: emails[0] || undefined,
+      whatsappPhone: profile.whatsappPhone || phones[0] || undefined,
+      address
+    }, { adopt: { clientRow, contactRow: row } });
   }
 }
 

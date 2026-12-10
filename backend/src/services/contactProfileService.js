@@ -52,8 +52,9 @@ export function whatsappPhoneOf(link, contact) {
 }
 
 export class ContactProfileError extends Error {
-  constructor(message, { code = 'invalid', status = 400, vars = null } = {}) {
+  constructor(message, { code = 'invalid', status = 400, vars = null, extra = null } = {}) {
     super(message);
+    this.extra = extra;
     this.code = code;
     this.status = status;
     this.translationKey = message;

@@ -51,6 +51,7 @@ export const AUDIT_ACTION_LABEL_KEYS: Record<string, TranslationKey> = {
   'customer_data.erased': 'audit.action.customerDataErased',
   'contact.updated': 'audit.action.contactUpdated',
   'contact.created': 'audit.action.contactCreated',
+  'contact.sgp_created': 'audit.action.contactSgpCreated',
   'contact.teiah_lookup': 'audit.action.contactTeiahLookup',
   'contact.teiah_applied': 'audit.action.contactTeiahApplied',
   'contact.teiah_report': 'audit.action.contactTeiahReport',

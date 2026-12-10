@@ -4549,6 +4549,18 @@ export const contactsAPI = {
   }) =>
     apiClient.post<ContactProfile & { filed: 'sgp' | 'panel'; newContract?: boolean }>('/contacts/sgp/precadastro', data),
 
+  /** A client typed only in the panel, registered in the SGP with a contract (same record, now with the SGP's id). */
+  promoteToSgp: (key: string, data: {
+    planId: number
+    dueDayId: number
+    login?: string
+    password?: string
+    sellerId?: number
+    technicianId?: number
+    riskAcknowledged?: boolean
+  }) =>
+    apiClient.post<ContactProfile & { filed: 'sgp' | 'panel' }>(`/contacts/${encodeURIComponent(key)}/sgp`, data),
+
   /** The pre-registration lists (plans, due days) the "Novo cliente" form offers. */
   preRegistrationOptions: () =>
     apiClient.get<PreRegistrationOptions>('/contacts/sgp/precadastro/options'),

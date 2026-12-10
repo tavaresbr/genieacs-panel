@@ -184,6 +184,7 @@ class AuditLog {
     // mesmo motivo de `tenant.billing_changed`.
     CONTACT_UPDATED: 'contact.updated',
     CONTACT_CREATED: 'contact.created',
+    CONTACT_SGP_CREATED: 'contact.sgp_created',
     // O CPF/CNPJ de quem ia ser cadastrado foi consultado na TeiaH Valid — um
     // birô de dados pessoais. O `detail` diz se achou, nunca o documento nem
     // o que veio.
