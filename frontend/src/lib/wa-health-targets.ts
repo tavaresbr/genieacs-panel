@@ -15,7 +15,7 @@ export type HealthInboxFilter = 'open' | 'unread' | 'noreply'
 
 export type HealthTarget =
   /** Uma aba da própria página do WhatsApp (e, na caixa de entrada, a pilha). */
-  | { kind: 'tab'; tab: 'inbox' | 'billing' | 'campaigns' | 'referrals' | 'optOut' | 'botReport'; inboxFilter?: HealthInboxFilter }
+  | { kind: 'tab'; tab: 'inbox' | 'billing' | 'campaigns' | 'referrals' | 'optOut' | 'botReport'; inboxFilter?: HealthInboxFilter; referralStatus?: 'new' }
   /** Uma aba de Configurações (`/settings?tab=...`). */
   | { kind: 'settings'; tab: 'whatsapp' | 'chatbot' }
 

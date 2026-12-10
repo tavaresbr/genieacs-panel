@@ -361,7 +361,7 @@ function notesFor(
         key: 'referrals',
         tone: 'warn',
         icon: 'info',
-        target: { kind: 'tab', tab: 'referrals' },
+        target: { kind: 'tab', tab: 'referrals', referralStatus: 'new' },
         text: t('whatsapp.health.referralsNew', { count: formatNumber(a.referralsNew) })
       })
     }
@@ -505,8 +505,25 @@ export function HealthBell({ actions, onNavigate, canOpen }: {
       if (Date.now() < blockedUntil.current) return
       void load()
     }, HEALTH_POLL_MS)
-    return () => clearInterval(timer)
+    // Voltando à aba, lê na hora: o intervalo pula os ticks da aba escondida e o
+    // sino ficaria até um minuto desatualizado.
+    const onVisible = () => {
+      if (document.visibilityState === 'visible' && Date.now() >= blockedUntil.current) void load()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
   }, [load])
+
+  // Aberto por teclado, o foco vai para o primeiro aviso clicável (ou o fechar).
+  useEffect(() => {
+    if (!open) return
+    const first = rootRef.current?.querySelector<HTMLElement>('[data-testid="health-panel"] button')
+    first?.focus()
+    // Só na abertura: a leitura de cada minuto não pode tirar o foco de onde a pessoa está.
+  }, [open])
 
   // Aberto, o painel fecha num clique fora ou no Esc — e o Esc devolve o foco
   // ao sino, para quem navega pelo teclado não se perder na página.
@@ -517,6 +534,10 @@ export function HealthBell({ actions, onNavigate, canOpen }: {
     }
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return
+      // Só quando o foco está no sino ou no painel: outro diálogo aberto por
+      // cima tem o próprio Esc.
+      const active = document.activeElement
+      if (active && active !== document.body && !rootRef.current?.contains(active)) return
       setOpen(false)
       buttonRef.current?.focus()
     }
@@ -634,6 +655,8 @@ export function HealthBell({ actions, onNavigate, canOpen }: {
                         data-testid={`health-note-${note.key}`}
                         onClick={() => {
                           setOpen(false)
+                          // O aviso clicado sai da tela: o foco volta ao sino em vez de cair no <body>.
+                          buttonRef.current?.focus()
                           onNavigate?.(note.target as HealthTarget)
                         }}
                       >

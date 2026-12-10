@@ -1671,6 +1671,9 @@ export default function WhatsAppPage() {
   // que remonta a caixa de entrada a cada pedido, mesmo já estando nela.
   const [inboxPile, setInboxPile] = useState<{ status: ConversationStatus; seq: number } | null>(null)
   const pileSeq = useRef(0)
+  // O filtro de indicações pedido pelo sino; vale para a aba na próxima abertura.
+  const [referralPile, setReferralPile] = useState<{ status: 'new'; seq: number } | null>(null)
+  const referralSeq = useRef(0)
   const consumePile = useCallback(() => setInboxPile(null), [])
   // "WhatsApp" no menu lateral com a página já aberta: o mesmo endereço de
   // novo, só um `location.key` novo. Volta para a lista de conversas. O
@@ -1758,6 +1761,10 @@ export default function WhatsAppPage() {
               if (target.tab === 'inbox') {
                 { pileSeq.current += 1; setInboxPile({ status: target.inboxFilter ?? 'open', seq: pileSeq.current }) }
               }
+              if (target.tab === 'referrals') {
+                referralSeq.current += 1
+                setReferralPile(target.referralStatus ? { status: target.referralStatus, seq: referralSeq.current } : null)
+              }
               setTab(target.tab)
             }}
             actions={(disponivel) => (
@@ -1784,7 +1791,7 @@ export default function WhatsAppPage() {
         )}
         {tab === 'billing' && <DunningSection />}
         {tab === 'campaigns' && <CampaignsPanel />}
-        {tab === 'referrals' && <ReferralsPanel />}
+        {tab === 'referrals' && <ReferralsPanel key={referralPile?.seq ?? 0} initialStatus={referralPile?.status ?? ''} />}
         {tab === 'templates' && <TemplatesPanel />}
         {tab === 'optOut' && <OptOutPanel />}
         {tab === 'botReport' && (

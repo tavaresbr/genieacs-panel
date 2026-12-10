@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { useRovingKeys } from '@/lib/use-roving'
+import { escapeShouldClose, useDialogFocus } from '@/lib/use-dialog-focus'
 import { createPortal } from 'react-dom'
 import { whatsappAPI, type ReferralInvitePreview, type SalesPlan, type SaleLostReason, type SaleResult } from '@/lib/api'
 import { useTranslation } from '@/contexts/language-context'
@@ -36,7 +37,9 @@ export function CloseSurveyDialog({ busy, conversationId, survey, sale, onChoose
   onCancel: () => void
 }) {
   const { t } = useTranslation()
-  const first = useRef<HTMLButtonElement>(null)
+  const panelRef = useRef<HTMLElement>(null)
+  // Foco no motivo ao abrir, Tab preso na janela e foco de volta ao botão Encerrar ao fechar.
+  useDialogFocus(panelRef, '#close-reason')
   const [choice, setChoice] = useState<Choice>('unknown')
   const [reason, setReason] = useState<SaleLostReason | ''>('')
   const [closeReason, setCloseReason] = useState('')
@@ -54,9 +57,12 @@ export function CloseSurveyDialog({ busy, conversationId, survey, sale, onChoose
   useEffect(() => { cancelRef.current = onCancel }, [onCancel])
   const busyRef = useRef(busy)
   useEffect(() => { busyRef.current = busy }, [busy])
+  // Texto digitado que o Esc perderia: guardado em ref para o listener não refazer.
+  const typedRef = useRef(false)
   useEffect(() => {
-    first.current?.focus()
-    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape' && !busyRef.current) cancelRef.current() }
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !busyRef.current && escapeShouldClose(event, event.target, typedRef.current)) cancelRef.current()
+    }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
@@ -88,6 +94,7 @@ export function CloseSurveyDialog({ busy, conversationId, survey, sale, onChoose
   }
   const cleanReason = closeReason.replace(/\s+/g, ' ').trim()
   const reasonOk = cleanReason.length >= CLOSE_REASON_MIN
+  useEffect(() => { typedRef.current = cleanReason.length > 0 }, [cleanReason])
   const incomplete = (sale && choice === 'lost' && !reason) || !reasonOk
   const inviteOn = invite && !!preview?.available
   const choose = (surveyOn: boolean, noContact: boolean, referral = false) => onChoose(surveyOn, result(), noContact, cleanReason, referral || undefined)
@@ -96,7 +103,7 @@ export function CloseSurveyDialog({ busy, conversationId, survey, sale, onChoose
   return createPortal(
     <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="close-survey-title">
       <button type="button" className="absolute inset-0 cursor-default" onClick={() => { if (!busy) onCancel() }} aria-label={t('common.close')} tabIndex={-1} />
-      <section className="modern-card relative w-full max-w-md space-y-4 p-5">
+      <section ref={panelRef} className="modern-card relative w-full max-w-md space-y-4 p-5">
         <div>
           <h2 id="close-survey-title" className="text-lg font-semibold text-foreground">
             {t('whatsapp.closeNoContact.title')}
@@ -128,7 +135,7 @@ export function CloseSurveyDialog({ busy, conversationId, survey, sale, onChoose
             {choice === 'won' && plans.length > 0 && (
               <div>
                 <label htmlFor="sale-plan" className="field-label">{t('whatsapp.closeSale.plan')}</label>
-                <select id="sale-plan" className="modern-input w-full" value={planId} onChange={(e) => setPlanId(e.target.value)}>
+                <select id="sale-plan" className="modern-input w-full" value={planId} disabled={busy} onChange={(e) => setPlanId(e.target.value)}>
                   <option value="">{t('whatsapp.closeSale.planNone')}</option>
                   {plans.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                 </select>
@@ -137,7 +144,7 @@ export function CloseSurveyDialog({ busy, conversationId, survey, sale, onChoose
             {choice === 'lost' && (
               <div>
                 <label htmlFor="sale-reason" className="field-label">{t('whatsapp.closeSale.reason')}</label>
-                <select id="sale-reason" className="modern-input w-full" value={reason} onChange={(e) => setReason(e.target.value as SaleLostReason | '')}>
+                <select id="sale-reason" className="modern-input w-full" value={reason} disabled={busy} onChange={(e) => setReason(e.target.value as SaleLostReason | '')}>
                   <option value="">{t('whatsapp.closeSale.reasonPick')}</option>
                   {REASONS.map((r) => <option key={r} value={r}>{t(`whatsapp.closeSale.${r}` as TranslationKey)}</option>)}
                 </select>
@@ -151,6 +158,8 @@ export function CloseSurveyDialog({ busy, conversationId, survey, sale, onChoose
           <textarea
             id="close-reason"
             className="modern-input w-full"
+            required
+            aria-describedby="close-reason-counter"
             rows={3}
             maxLength={1000}
             value={closeReason}
@@ -158,12 +167,13 @@ export function CloseSurveyDialog({ busy, conversationId, survey, sale, onChoose
             onChange={(event) => setCloseReason(event.target.value)}
             disabled={busy}
           />
-          <p className={`mt-1 text-xs ${reasonOk ? 'text-muted-foreground' : 'text-destructive'}`}>
+          <p id="close-reason-counter" aria-live="polite" className={`mt-1 text-xs ${reasonOk ? 'text-muted-foreground' : 'text-destructive'}`}>
             {t('whatsapp.closeReason.counter', { count: cleanReason.length, min: CLOSE_REASON_MIN })}
           </p>
         </div>
 
         <fieldset className="space-y-2 rounded-md border border-border p-3">
+          <legend className="sr-only">{t('whatsapp.closeInvite.label')}</legend>
           <label className="flex items-start gap-2 text-sm font-medium text-foreground">
             <input
               type="checkbox"
@@ -195,7 +205,7 @@ export function CloseSurveyDialog({ busy, conversationId, survey, sale, onChoose
             {t('common.cancel')}
           </button>
           {inviteOn ? (
-            <button ref={first} type="button" className="modern-button" onClick={() => choose(false, false, true)} disabled={busy || incomplete}>
+            <button type="button" className="modern-button" onClick={() => choose(false, false, true)} disabled={busy || incomplete}>
               {t('whatsapp.closeInvite.send')}
             </button>
           ) : (
@@ -209,7 +219,7 @@ export function CloseSurveyDialog({ busy, conversationId, survey, sale, onChoose
             </button>
           )}
           {!inviteOn && (
-            <button ref={first} type="button" className="modern-button" onClick={() => choose(false, true)} disabled={busy || incomplete}>
+            <button type="button" className="modern-button" onClick={() => choose(false, true)} disabled={busy || incomplete}>
               {t('whatsapp.closeNoContact.confirm')}
             </button>
           )}

@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { whatsappAPI, type WhatsAppReferral, type WhatsAppReferralList, type WhatsAppReferralStatus } from '@/lib/api'
 import { useToast } from '@/components/ui/toast'
@@ -12,6 +12,7 @@ import type { TranslationKey } from '@/lib/i18n'
 import { StatTile } from '@/components/ui/stat-tile'
 import { displayDate } from '@/lib/date-format'
 import { referralActions } from '@/lib/referrals'
+import { escapeShouldClose, useDialogFocus } from '@/lib/use-dialog-focus'
 import { ResellersPanel, ResellerSettings } from './resellers-panel'
 
 /**
@@ -45,16 +46,35 @@ function ConfirmReferralDialog({ referral, onClose, onDone }: {
   const [searching, setSearching] = useState(false)
   const [saving, setSaving] = useState(false)
 
+  const panelRef = useRef<HTMLDivElement>(null)
+  useDialogFocus(panelRef, 'input')
+  // Esc fecha (menos durante o envio); a janela é modal e o foco fica nela.
+  const savingRef = useRef(false)
+  useEffect(() => { savingRef.current = saving }, [saving])
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !savingRef.current && escapeShouldClose(event, event.target, false)) onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+
+  // Cada busca vale só até a próxima: a resposta velha não sobrescreve a nova, e
+  // uma busca que falha também destrava o "procurando".
   useEffect(() => {
     let alive = true
     setSearching(true)
     const timer = setTimeout(() => {
-      void whatsappAPI.searchReferralContracts(term.trim()).then((res) => {
-        if (!alive) return
-        setSearching(false)
-        if (res.success && res.data) setOptions(res.data.contracts)
-        else setOptions([])
-      })
+      void whatsappAPI.searchReferralContracts(term.trim())
+        .then((res) => {
+          if (!alive) return
+          const found = res.success && res.data ? res.data.contracts : []
+          setOptions(found)
+          // O contrato escolhido que saiu da lista não pode ser confirmado às cegas.
+          setChosen((current) => (current && found.some((option) => option.contract === current) ? current : null))
+        })
+        .catch(() => { if (alive) setOptions([]) })
+        .finally(() => { if (alive) setSearching(false) })
     }, 250)
     return () => { alive = false; clearTimeout(timer) }
   }, [term])
@@ -77,7 +97,7 @@ function ConfirmReferralDialog({ referral, onClose, onDone }: {
 
   return (
     <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="referral-confirm-title">
-      <div className="modal-panel modern-card max-w-xl p-5 sm:p-6">
+      <div ref={panelRef} className="modal-panel modern-card max-w-xl p-5 sm:p-6">
         <h2 id="referral-confirm-title" className="section-heading mb-1">
           {t('whatsapp.referral.confirmTitle', { name: referral.name })}
         </h2>
@@ -89,13 +109,13 @@ function ConfirmReferralDialog({ referral, onClose, onDone }: {
           aria-label={t('whatsapp.referral.confirmSearch')}
           value={term}
           onChange={(event) => setTerm(event.target.value)}
-          autoFocus
         />
-        <ul className="mt-3 max-h-64 divide-y divide-border overflow-y-auto" role="listbox">
+        <ul className="mt-3 max-h-64 divide-y divide-border overflow-y-auto" aria-busy={searching}>
           {options.map((option) => (
-            <li key={option.contract} role="option" aria-selected={chosen === option.contract}>
+            <li key={option.contract}>
               <button
                 type="button"
+                aria-pressed={chosen === option.contract}
                 className={`flex w-full items-center justify-between gap-3 px-2 py-2 text-left text-sm hover:bg-muted ${chosen === option.contract ? 'bg-muted font-semibold' : ''}`}
                 onClick={() => setChosen(option.contract)}
               >
@@ -109,7 +129,7 @@ function ConfirmReferralDialog({ referral, onClose, onDone }: {
           )}
         </ul>
         <div className="mt-4 flex justify-end gap-2">
-          <button type="button" className="modern-button-secondary" onClick={onClose}>{t('common.cancel')}</button>
+          <button type="button" className="modern-button-secondary" onClick={onClose} disabled={saving}>{t('common.cancel')}</button>
           <button type="button" className="modern-button" disabled={!chosen || saving} onClick={() => void submit()}>
             {t('whatsapp.referral.confirmSubmit')}
           </button>
@@ -119,12 +139,13 @@ function ConfirmReferralDialog({ referral, onClose, onDone }: {
   )
 }
 
-export function ReferralsPanel() {
+/** `initialStatus`: o aviso do sino leva direto às indicações novas. */
+export function ReferralsPanel({ initialStatus = '' }: { initialStatus?: WhatsAppReferralStatus | '' } = {}) {
   const [tab, setTab] = useState<'customers' | 'resellers' | 'settings'>('customers')
   const { t } = useTranslation()
   return (
     <div className="space-y-5">
-      <div className="flex gap-2" role="tablist">
+      <div className="flex gap-2" role="tablist" aria-label={t('whatsapp.referral.title')}>
         <button type="button" role="tab" aria-selected={tab === 'customers'} className={tab === 'customers' ? 'modern-badge-info' : 'modern-badge'} onClick={() => setTab('customers')}>
           {t('whatsapp.referral.tabCustomers')}
         </button>
@@ -135,19 +156,19 @@ export function ReferralsPanel() {
           {t('whatsapp.referral.tabSettings')}
         </button>
       </div>
-      {tab === 'customers' ? <CustomersReferrals /> : tab === 'resellers' ? <ResellersPanel /> : <ResellerSettings />}
+      {tab === 'customers' ? <CustomersReferrals initialStatus={initialStatus} /> : tab === 'resellers' ? <ResellersPanel /> : <ResellerSettings />}
     </div>
   )
 }
 
-function CustomersReferrals() {
+function CustomersReferrals({ initialStatus = '' }: { initialStatus?: WhatsAppReferralStatus | '' }) {
   const { t, formatDateTime } = useTranslation()
   const toast = useToast()
   const { can } = useAuth()
   const canManage = can('campaigns.manage')
 
   const [data, setData] = useState<WhatsAppReferralList | null>(null)
-  const [filter, setFilter] = useState<WhatsAppReferralStatus | '' | 'awaiting'>('')
+  const [filter, setFilter] = useState<WhatsAppReferralStatus | '' | 'awaiting'>(initialStatus)
   const [revealed, setRevealed] = useState<Record<number, string>>({})
   const [loading, setLoading] = useState(true)
   const [baseUrl, setBaseUrl] = useState('')
@@ -157,10 +178,16 @@ function CustomersReferrals() {
   const [busyId, setBusyId] = useState<number | null>(null)
   const [confirming, setConfirming] = useState<WhatsAppReferral | null>(null)
 
+  // Só a última leitura vale: clicar em "Novo" e logo em "Perdido" não pode
+  // mostrar a lista de "Novo" sob a aba "Perdido" se a resposta velha chegar depois.
+  const loadSeq = useRef(0)
   const load = useCallback(async () => {
+    loadSeq.current += 1
+    const mine = loadSeq.current
     setLoading(true)
     try {
       const res = await whatsappAPI.listReferrals(filter === 'awaiting' ? 'new' : filter)
+      if (mine !== loadSeq.current) return
       if (res.success && res.data) {
         setData(res.data)
         setBaseUrl((current) => current || res.data?.baseUrl || '')
@@ -169,7 +196,7 @@ function CustomersReferrals() {
         toast.error(whatsappErrorMessage(t, res.code))
       }
     } finally {
-      setLoading(false)
+      if (mine === loadSeq.current) setLoading(false)
     }
   }, [filter, t, toast])
 
