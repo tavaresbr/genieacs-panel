@@ -276,7 +276,7 @@ function CustomersReferrals() {
             className="modern-input min-w-0 flex-1"
             value={generalLink}
             disabled={!canManage}
-            placeholder="https://painel.exemplo.com/indique"
+            placeholder={data?.generalLinkDefault ?? 'https://portal.exemplo.com/indique'}
             onChange={(event) => setGeneralLink(event.target.value)}
           />
           {canManage && (
@@ -286,6 +286,9 @@ function CustomersReferrals() {
           )}
         </div>
         <p className="field-hint">{t('whatsapp.referral.generalLinkHint')}</p>
+        {data?.generalLinkDefault && (
+          <p className="field-hint">{t('whatsapp.referral.generalLinkDefaultHint', { link: data.generalLinkDefault })}</p>
+        )}
       </div>
 
       <div className="grid gap-3 sm:grid-cols-4">
@@ -350,7 +353,19 @@ function CustomersReferrals() {
                     <span className="block font-mono text-xs text-muted-foreground">{referral.phone}</span>
                     <span className="block text-xs text-muted-foreground">{referral.createdAt ? formatDateTime(referral.createdAt) : '—'}</span>
                   </td>
-                  <td><ContactLink contract={referral.referrerContract} name={referral.referrerName ?? referral.referrerContract} /></td>
+                  <td>
+                    {referral.externalReferrer ? (
+                      <>
+                        <span className="font-medium">{referral.referrerName ?? '—'}</span>
+                        {referral.referrerPhone && (
+                          <span className="block font-mono text-xs text-muted-foreground">{referral.referrerPhone}</span>
+                        )}
+                        <span className="block text-xs text-muted-foreground">{t('whatsapp.referral.externalReferrer')}</span>
+                      </>
+                    ) : (
+                      <ContactLink contract={referral.referrerContract} name={referral.referrerName ?? referral.referrerContract} />
+                    )}
+                  </td>
                   <td>{referral.neighborhood ?? '—'}</td>
                   <td>
                     <select

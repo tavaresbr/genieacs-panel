@@ -2351,6 +2351,15 @@ const CUSTOMER_REFERRAL_TABLES = [
  * quem confirmou e quando, e a recompensa (`reward_status`: none|due|granted).
  * `reseller_id` marca a indicação feita por uma revenda.
  */
+/**
+ * Quem indica sem ser cliente (formulário geral do portal): o contrato fica
+ * vazio e o telefone de quem indicou vem aqui, para a recompensa em dinheiro
+ * ter para quem ir.
+ */
+const CUSTOMER_REFERRAL_EXTERNAL_COLUMNS = [
+  ['referrer_phone_e164', (t) => t.string('referrer_phone_e164', 24).nullable()]
+];
+
 const CUSTOMER_REFERRAL_CONFIRM_COLUMNS = [
   ['contract', (t) => t.string('contract', 64).nullable()],
   ['confirmed_at', (t) => t.timestamp('confirmed_at').nullable()],
@@ -9020,6 +9029,19 @@ export const migrations = [
       if (!(await db.schema.hasTable('reseller_accounts'))) return;
       const falta = await missingColumns(db, 'reseller_accounts', RESELLER_LOGIN_COLUMNS);
       if (falta.length) await db.schema.alterTable('reseller_accounts', (t) => { for (const add of falta) add(t); });
+    }
+  },
+  {
+    /** Indicação de quem não é cliente — ver `CUSTOMER_REFERRAL_EXTERNAL_COLUMNS`. */
+    id: '0164_referral_external',
+    async isApplied(db) {
+      if (!(await db.schema.hasTable('customer_referrals'))) return true;
+      return (await missingColumns(db, 'customer_referrals', CUSTOMER_REFERRAL_EXTERNAL_COLUMNS)).length === 0;
+    },
+    async up(db) {
+      if (!(await db.schema.hasTable('customer_referrals'))) return;
+      const falta = await missingColumns(db, 'customer_referrals', CUSTOMER_REFERRAL_EXTERNAL_COLUMNS);
+      if (falta.length) await db.schema.alterTable('customer_referrals', (t) => { for (const add of falta) add(t); });
     }
   }
 ];

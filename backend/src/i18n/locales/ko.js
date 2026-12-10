@@ -816,6 +816,8 @@ export default {
   'whatsapp.referral.invalidLink': '이 추천 링크는 유효하지 않습니다',
   'whatsapp.referral.invalidName': '추천하는 분의 이름을 입력하세요',
   'whatsapp.referral.invalidPhone': '지역 번호가 포함된 올바른 WhatsApp 번호를 입력하세요',
+  'whatsapp.referral.invalidReferrerName': 'Enter your name',
+  'whatsapp.referral.invalidReferrerPhone': 'Enter your WhatsApp number with area code, to receive the reward',
   'whatsapp.referral.selfReferral': '본인을 추천할 수 없습니다',
   'whatsapp.referral.invalidBaseUrl': 'http:// 또는 https://로 시작하는 주소를 입력하세요',
   'whatsapp.referral.linkReady': '추천 링크가 준비되었습니다',

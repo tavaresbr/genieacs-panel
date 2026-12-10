@@ -815,6 +815,8 @@ export default {
   'whatsapp.referral.invalidLink': 'Este link de indicação não é válido',
   'whatsapp.referral.invalidName': 'Informe o nome de quem você está indicando',
   'whatsapp.referral.invalidPhone': 'Informe um WhatsApp válido, com DDD',
+  'whatsapp.referral.invalidReferrerName': 'Informe o seu nome',
+  'whatsapp.referral.invalidReferrerPhone': 'Informe o seu WhatsApp, com DDD, para receber a recompensa',
   'whatsapp.referral.selfReferral': 'Você não pode indicar a si mesmo',
   'whatsapp.referral.invalidBaseUrl': 'Informe um endereço que comece com http:// ou https://',
   'whatsapp.referral.linkReady': 'Link de indicação pronto',
