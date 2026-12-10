@@ -1,6 +1,6 @@
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { authHeaders, call, getDb, startTestServers, stopTestServers } from './helpers/harness.js';
+import { asTenant, authHeaders, call, getDb, startTestServers, stopTestServers } from './helpers/harness.js';
 
 /**
  * O formulário geral do portal (`/indique` sem token): quem indica não é
@@ -96,5 +96,16 @@ describe('o formulário geral', () => {
     });
     lista = await api('/referrals');
     assert.equal(lista.body.data.generalLink, 'https://outro.exemplo.test/indicar');
+  });
+});
+
+describe('o link geral salvo', () => {
+  it('recusa um endereço longo demais para uma mensagem', async () => {
+    const { default: Service } = await import('../src/services/customerReferralService.js');
+    const longo = `https://exemplo.test/form/?token=${'a'.repeat(200)}`;
+    await assert.rejects(
+      asTenant(() => Service.setGeneralLink(longo)),
+      (error) => error.code === 'general_link_too_long'
+    );
   });
 });

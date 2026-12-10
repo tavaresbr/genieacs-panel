@@ -42,22 +42,53 @@ function sign(payload) {
   return crypto.createHmac('sha256', key).update(`referral.${TOKEN_VERSION}.${payload}`).digest('base64url').slice(0, 22);
 }
 
-/** O token de um contrato: provedor e contrato, assinados. Nulo sem segredo. */
+/** Contrato que cabe no token curto (v2): letras, números, `_` e `-`. */
+const SHORT_CONTRACT = /^[A-Za-z0-9_-]{1,40}$/;
+
+function signShort(tenantId, contract) {
+  const key = secret();
+  if (!key) return null;
+  return crypto.createHmac('sha256', key).update(`referral.2.${tenantId}.${contract}`).digest('base64url').slice(0, 12);
+}
+
+/**
+ * O token de um contrato: provedor e contrato, assinados. Nulo sem segredo.
+ * Curto (`2.<provedor>.<contrato>.<assinatura>`) quando o contrato é simples;
+ * os links antigos (v1) continuam valendo.
+ */
 export function signReferralToken(tenantId, contract) {
-  const payload = Buffer.from(JSON.stringify([Number(tenantId), String(contract)])).toString('base64url');
+  const id = Number(tenantId);
+  const wanted = String(contract);
+  if (Number.isInteger(id) && id > 0 && SHORT_CONTRACT.test(wanted)) {
+    const short = signShort(id, wanted);
+    return short ? `2.${id}.${wanted}.${short}` : null;
+  }
+  const payload = Buffer.from(JSON.stringify([id, wanted])).toString('base64url');
   const signature = sign(payload);
   return signature ? `${TOKEN_VERSION}.${payload}.${signature}` : null;
 }
 
+const sameText = (a, b) => {
+  const left = Buffer.from(a);
+  const right = Buffer.from(b);
+  return left.length === right.length && crypto.timingSafeEqual(left, right);
+};
+
 /** `{ tenantId, contract }` de um token válido, ou null. */
 export function readReferralToken(token) {
-  const [version, payload, signature, ...rest] = String(token ?? '').split('.');
+  const parts = String(token ?? '').split('.');
+  if (parts[0] === '2') {
+    if (parts.length !== 4) return null;
+    const [, tenant, contract, signature] = parts;
+    if (!/^[1-9]\d{0,9}$/.test(tenant) || !SHORT_CONTRACT.test(contract)) return null;
+    const expected = signShort(Number(tenant), contract);
+    if (!expected || !sameText(signature, expected)) return null;
+    return { tenantId: Number(tenant), contract };
+  }
+  const [version, payload, signature, ...rest] = parts;
   if (version !== TOKEN_VERSION || !payload || !signature || rest.length > 0) return null;
   const expected = sign(payload);
-  if (!expected) return null;
-  const a = Buffer.from(signature);
-  const b = Buffer.from(expected);
-  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  if (!expected || !sameText(signature, expected)) return null;
   try {
     const [tenantId, contract] = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
     if (!Number.isInteger(tenantId) || tenantId <= 0 || !contract) return null;
@@ -156,7 +187,8 @@ class CustomerReferralService {
     if (text && !/^https?:\/\/[^\s/]+(\/\S*)?$/i.test(text)) {
       throw invalid('whatsapp.referral.invalidGeneralLink', 'invalid_general_link');
     }
-    if (text.length > 500) throw invalid('whatsapp.referral.invalidGeneralLink', 'invalid_general_link');
+    // Endereço longo demais (um formulário do SGP com tokens, por exemplo) não cabe numa mensagem.
+    if (text.length > 120) throw invalid('whatsapp.referral.generalLinkTooLong', 'general_link_too_long');
     await Setting.upsert(GENERAL_LINK_KEY, text);
     return text || null;
   }
