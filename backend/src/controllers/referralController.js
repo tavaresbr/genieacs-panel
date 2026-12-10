@@ -103,6 +103,50 @@ class ReferralController {
     }
   }
 
+  static async referrers(req, res) {
+    try {
+      const q = typeof req.query?.q === 'string' ? req.query.q : '';
+      const referrers = await CustomerReferralService.searchReferrers(q);
+      return res.json(createResponse(req.t('whatsapp.referral.referrersReady'), { referrers }));
+    } catch (error) {
+      return handleError(req, res, error, 'whatsapp.referral.referrersFailed');
+    }
+  }
+
+  static async byContract(req, res) {
+    try {
+      const raw = typeof req.query?.contracts === 'string' ? req.query.contracts : '';
+      const referredBy = await CustomerReferralService.referredBy(raw.split(','));
+      return res.json(createResponse(req.t('whatsapp.referral.referredByReady'), { referredBy }));
+    } catch (error) {
+      return handleError(req, res, error, 'whatsapp.referral.referredByFailed');
+    }
+  }
+
+  static async manual(req, res) {
+    try {
+      const referral = await CustomerReferralService.createManual({
+        contract: req.body?.contract,
+        referrerContract: req.body?.referrerContract,
+        actor: req.user?.username ?? null
+      });
+      await AuditLog.fromRequest(req, {
+        action: AuditLog.ACTIONS.WHATSAPP_REFERRAL_MANUAL,
+        subjectType: 'referral',
+        subjectId: String(referral.id),
+        detail: {
+          contract: referral.contract,
+          referrerContract: referral.referrerContract,
+          rewardStatus: referral.rewardStatus,
+          resellerId: referral.resellerId
+        }
+      });
+      return res.status(201).json(createResponse(req.t('whatsapp.referral.manualCreated'), referral));
+    } catch (error) {
+      return handleError(req, res, error, 'whatsapp.referral.manualFailed');
+    }
+  }
+
   static async confirm(req, res) {
     try {
       const referral = await CustomerReferralService.confirm(req.params.id, {

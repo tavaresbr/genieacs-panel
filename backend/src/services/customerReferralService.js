@@ -74,7 +74,10 @@ const firstName = (name) => {
 };
 
 /** `referrer_contract` das indicações de quem não é cliente (formulário geral). */
-export const EXTERNAL_REFERRER = '';
+export const EXTERNAL_REFERRER = ''
+
+/** Início da nota das indicações lançadas à mão (o resto é quem lançou). */
+const MANUAL_NOTE = 'Lançada manualmente por';
 
 const publicRow = (row) => ({
   id: Number(row.id),
@@ -365,7 +368,7 @@ class CustomerReferralService {
    * nasce o vínculo (taxas copiadas da revenda agora) e não há mensalidade
    * grátis; senão a recompensa fica devida. Indicação e vínculo mudam juntos.
    */
-  static async confirm(id, { contract, actor = null } = {}) {
+  static async confirm(id, { contract, actor = null, manual = false } = {}) {
     const referral = await this.#load(id);
     if (referral.confirmed_at || referral.status === 'won' || referral.status === 'rewarded') {
       throw invalid('whatsapp.referral.alreadyConfirmed', 'already_confirmed', 409);
@@ -390,11 +393,15 @@ class CustomerReferralService {
 
     // Sem data de criação no SGP o sistema não decide: quem confirma decide.
     // Comparado por dia: o SGP dá só a data, e contrato do mesmo dia vale.
-    const createdDay = isoDay(client.contract_created_at);
-    // A indicação tem hora; o contrato do SGP só a data (de Brasília).
-    const referredDay = isoDay(referral.created_at, { brasilia: true });
-    if (createdDay && referredDay && createdDay < referredDay) {
-      throw invalid('whatsapp.referral.contractAlreadyClient', 'contract_already_client', 409);
+    // O lançamento manual pula só esta checagem: o operador registra uma
+    // indicação antiga, de um cliente que já existe.
+    if (!manual) {
+      const createdDay = isoDay(client.contract_created_at);
+      // A indicação tem hora; o contrato do SGP só a data (de Brasília).
+      const referredDay = isoDay(referral.created_at, { brasilia: true });
+      if (createdDay && referredDay && createdDay < referredDay) {
+        throw invalid('whatsapp.referral.contractAlreadyClient', 'contract_already_client', 409);
+      }
     }
 
     const linked = () => invalid('whatsapp.referral.contractAlreadyLinked', 'contract_already_linked', 409);
@@ -437,6 +444,82 @@ class CustomerReferralService {
       throw error;
     }
     return publicRow(await CustomerReferral.getById(referral.id));
+  }
+
+  // ── O lançamento manual: o operador diz quem indicou um cliente ──────────
+
+  /** Revendas e clientes que podem ser o indicador, as revendas primeiro. */
+  static async searchReferrers(q) {
+    const rows = await this.searchContracts(q);
+    const resellers = new Set(
+      (await Reseller.list()).filter((r) => r.status !== 'ended').map((r) => String(r.contract))
+    );
+    return rows
+      .map((row) => ({ ...row, reseller: resellers.has(row.contract) }))
+      .sort((a, b) => Number(b.reseller) - Number(a.reseller));
+  }
+
+  /**
+   * Quem indicou cada um destes contratos (a ficha do cliente pode ter mais de
+   * um). Só os que têm indicação confirmada aparecem.
+   */
+  static async referredBy(contracts) {
+    const wanted = [...new Set((Array.isArray(contracts) ? contracts : [])
+      .filter((c) => typeof c === 'string' && c.trim())
+      .map((c) => c.trim()))].slice(0, 20);
+    const found = [];
+    for (const contract of wanted) {
+      const referral = await CustomerReferral.findByContract(contract);
+      if (!referral) continue;
+      const link = await Reseller.linkByClient(contract);
+      found.push({
+        contract,
+        referrerContract: referral.referrer_contract,
+        referrerName: referral.referrer_name || null,
+        referrerType: link ? 'reseller' : 'client',
+        rewardStatus: referral.reward_status,
+        confirmedAt: referral.confirmed_at,
+        confirmedBy: referral.confirmed_by || null,
+        manual: String(referral.note || '').startsWith(MANUAL_NOTE)
+      });
+    }
+    return found;
+  }
+
+  /**
+   * `contract` é cliente de `referrerContract` (revenda ou cliente), sem ter
+   * passado pelo link. Cria a indicação com os dados do próprio cliente e
+   * confirma de uma vez; se a confirmação falhar, a linha criada é desfeita.
+   */
+  static async createManual({ contract, referrerContract, actor = null } = {}) {
+    const wanted = typeof contract === 'string' ? contract.trim() : '';
+    const referrerWanted = typeof referrerContract === 'string' ? referrerContract.trim() : '';
+    if (!wanted) throw invalid('whatsapp.referral.contractNotFound', 'contract_not_found', 404);
+    if (!referrerWanted) throw invalid('whatsapp.referral.referrerNotFound', 'referrer_not_found', 404);
+    if (wanted === referrerWanted) throw invalid('whatsapp.referral.contractIsReferrer', 'contract_is_referrer');
+    const client = await SgpContact.getByContract(wanted);
+    if (!client) throw invalid('whatsapp.referral.contractNotFound', 'contract_not_found', 404);
+    const referrer = await SgpContact.getByContract(referrerWanted);
+    if (!referrer) throw invalid('whatsapp.referral.referrerNotFound', 'referrer_not_found', 404);
+    if (await Reseller.linkByClient(wanted) || await CustomerReferral.findByContract(wanted)) {
+      throw invalid('whatsapp.referral.contractAlreadyLinked', 'contract_already_linked', 409);
+    }
+
+    const who = actor ? String(actor).slice(0, 80) : '';
+    const referral = await CustomerReferral.create({
+      referrer_contract: referrerWanted,
+      referrer_name: referrer.client_name || null,
+      name: String(client.client_name || wanted).slice(0, 120),
+      phone_e164: String(client.phone_manual || client.phone_e164 || '').slice(0, 24),
+      status: 'new',
+      note: `${MANUAL_NOTE}${who ? ` ${who}` : ''}`.slice(0, 500)
+    });
+    try {
+      return await this.confirm(referral.id, { contract: wanted, actor, manual: true });
+    } catch (error) {
+      await CustomerReferral.deleteById(referral.id).catch(() => {});
+      throw error;
+    }
   }
 
   /** A mensalidade grátis foi dada. Só vale quando ela estava devida. */

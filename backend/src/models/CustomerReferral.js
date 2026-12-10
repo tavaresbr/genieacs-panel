@@ -44,6 +44,11 @@ class CustomerReferral {
       .select('id', 'name', 'status', 'created_at');
   }
 
+  /** Desfaz uma indicação recém-criada (o lançamento manual que não confirmou). */
+  static async deleteById(id) {
+    return tdb('customer_referrals').where({ id }).delete();
+  }
+
   static async counts() {
     const rows = await tdb('customer_referrals').select('status').count({ total: '*' }).groupBy('status');
     const counts = Object.fromEntries(REFERRAL_STATUSES.map((s) => [s, 0]));

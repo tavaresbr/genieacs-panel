@@ -31,6 +31,7 @@ import { ServiceStatusCard } from '@/components/contacts/service-status-card'
 import { AsaasCard } from '@/components/contacts/asaas-card'
 import { SendInvoiceModal } from '@/components/contacts/send-invoice-modal'
 import { TeiahCard } from '@/components/contacts/teiah-card'
+import { ReferralSection } from '@/components/contacts/referral-card'
 import { LinkDeviceModal } from '@/components/contacts/link-device-modal'
 import { parseAmountToCents } from '@/lib/utils'
 import { resellerForContracts } from '@/lib/referrals'
@@ -111,6 +112,8 @@ export default function ContactDetailPage() {
   const [syncing, setSyncing] = useState(false)
   const canEdit = can('contacts.edit')
   const canReseller = can('campaigns.manage')
+  const canSeeReferral = can('campaigns.read')
+  const [referralVersion, setReferralVersion] = useState(0)
   const [reseller, setReseller] = useState<WhatsAppReseller | null>(null)
   const [makingReseller, setMakingReseller] = useState(false)
   const [credentials, setCredentials] = useState<{ name: string; login: WhatsAppResellerLogin } | null>(null)
@@ -539,6 +542,15 @@ export default function ContactDetailPage() {
           </Card>
         </div>
 
+        {canSeeReferral && (
+          <ReferralSection
+            contracts={contractNumbers}
+            canManage={canReseller}
+            version={referralVersion}
+            onChanged={() => setReferralVersion((v) => v + 1)}
+          />
+        )}
+
         {can('devices.inspect') && <ServiceStatusCard contactKey={profile.key} hasContracts={profile.contracts.length > 0} />}
         {can('teiah.act') && canEdit && profile.teiahReady && (
           <TeiahCard profile={profile} onProfile={setProfile} onReload={load} />
@@ -624,6 +636,15 @@ export default function ContactDetailPage() {
         {editing && (
           <EditModal
             profile={profile}
+            referralSlot={canSeeReferral && (
+              <ReferralSection
+                bare
+                contracts={contractNumbers}
+                canManage={canReseller}
+                version={referralVersion}
+                onChanged={() => setReferralVersion((v) => v + 1)}
+              />
+            )}
             onClose={() => setEditing(false)}
             onSave={async (patch) => {
               if (Object.keys(patch).length === 0) {
@@ -1086,8 +1107,9 @@ function patchFrom(before: EditForm, after: EditForm): ContactProfilePatch {
   return patch
 }
 
-function EditModal({ profile, onClose, onSave }: {
+function EditModal({ profile, referralSlot, onClose, onSave }: {
   profile: ContactProfile
+  referralSlot?: ReactNode
   onClose: () => void
   onSave: (patch: ContactProfilePatch) => Promise<void>
 }) {
@@ -1240,6 +1262,7 @@ function EditModal({ profile, onClose, onSave }: {
             <label className="field-label" htmlFor="contact-notes">{t('contacts.profile.notes')}</label>
             <textarea id="contact-notes" className="modern-input min-h-24" value={form.notes} onChange={set('notes')} />
           </div>
+          {referralSlot ? <div className="sm:col-span-2">{referralSlot}</div> : null}
         </div>
 
         <div className="mt-6 flex flex-wrap justify-end gap-2">
