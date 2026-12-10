@@ -1,16 +1,22 @@
 {
-  "version": "1.90.1",
-  "build": 2165,
-  "sourceCommit": "90865233b247",
-  "releasedAt": "2026-12-09",
-  "basedOnTag": "v1.90.0",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/689bf93cbfec...90865233b247",
+  "version": "1.91.0",
+  "build": 2170,
+  "sourceCommit": "6d989efdfdd8",
+  "releasedAt": "2026-12-10",
+  "basedOnTag": "v1.90.1",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/b78d8121144d...6d989efdfdd8",
   "changes": [
     {
-      "shortHash": "df295fce",
-      "date": "2026-12-09",
-      "title": "PORTAL_BASE_DOMAIN sozinho não pode tirar o painel de endereço único do ar",
-      "category": "Fixed"
+      "shortHash": "ea0508ee",
+      "date": "2026-12-10",
+      "title": "Formulário geral de indicação e link padrão do WhatsApp",
+      "category": "New"
+    },
+    {
+      "shortHash": "46f9f847",
+      "date": "2026-12-10",
+      "title": "Registrar à mão quem indicou o cliente, na ficha do contato",
+      "category": "New"
     }
   ]
 }

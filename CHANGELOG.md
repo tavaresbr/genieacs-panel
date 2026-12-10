@@ -7,6 +7,15 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.91.0] - 2026-12-10
+
+### New
+
+- Formulário geral de indicação e link padrão do WhatsApp (`ea0508ee`)
+- Registrar à mão quem indicou o cliente, na ficha do contato (`46f9f847`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/b78d8121144d...6d989efdfdd8)
+
 ## [1.90.1] - 2026-12-09
 
 ### Fixed
