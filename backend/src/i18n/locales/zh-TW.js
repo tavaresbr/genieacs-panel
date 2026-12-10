@@ -817,6 +817,8 @@ export default {
   'whatsapp.referral.invalidLink': '此推薦連結無效',
   'whatsapp.referral.invalidName': '請輸入被推薦人的姓名',
   'whatsapp.referral.invalidPhone': '請輸入含區碼的有效 WhatsApp 號碼',
+  'whatsapp.referral.invalidReferrerName': 'Enter your name',
+  'whatsapp.referral.invalidReferrerPhone': 'Enter your WhatsApp number with area code, to receive the reward',
   'whatsapp.referral.selfReferral': '不能推薦自己',
   'whatsapp.referral.invalidBaseUrl': '請輸入以 http:// 或 https:// 開頭的位址',
   'whatsapp.referral.linkReady': '推薦連結已就緒',

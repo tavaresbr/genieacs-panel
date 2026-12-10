@@ -818,6 +818,8 @@ export default {
   'whatsapp.referral.invalidLink': '此推荐链接无效',
   'whatsapp.referral.invalidName': '请输入被推荐人的姓名',
   'whatsapp.referral.invalidPhone': '请输入带区号的有效 WhatsApp 号码',
+  'whatsapp.referral.invalidReferrerName': 'Enter your name',
+  'whatsapp.referral.invalidReferrerPhone': 'Enter your WhatsApp number with area code, to receive the reward',
   'whatsapp.referral.selfReferral': '不能推荐自己',
   'whatsapp.referral.invalidBaseUrl': '请输入以 http:// 或 https:// 开头的地址',
   'whatsapp.referral.linkReady': '推荐链接已就绪',

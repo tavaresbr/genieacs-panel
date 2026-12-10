@@ -6065,6 +6065,10 @@ export interface WhatsAppReferral {
   id: number
   referrerContract: string
   referrerName: string | null
+  /** Telefone de quem indicou sem ser cliente (formulário geral). */
+  referrerPhone?: string | null
+  /** Verdadeiro quando quem indicou não é cliente: não há contrato. */
+  externalReferrer?: boolean
   name: string
   phone: string
   neighborhood: string | null
@@ -6134,6 +6138,8 @@ export interface WhatsAppReferralList {
   baseUrl: string | null
   /** O link geral da empresa (para quem ainda não é cliente); nulo enquanto ninguém informou. */
   generalLink?: string | null
+  /** O formulário geral do portal, usado quando nenhum link geral foi salvo. */
+  generalLinkDefault?: string | null
   /** Falso quando o servidor não tem segredo para assinar links. */
   linksReady: boolean
 }

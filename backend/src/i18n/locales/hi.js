@@ -818,6 +818,8 @@ export default {
   'whatsapp.referral.invalidLink': 'यह रेफ़रल लिंक मान्य नहीं है',
   'whatsapp.referral.invalidName': 'जिसे आप रेफ़र कर रहे हैं उसका नाम दर्ज करें',
   'whatsapp.referral.invalidPhone': 'एरिया कोड के साथ मान्य WhatsApp नंबर दर्ज करें',
+  'whatsapp.referral.invalidReferrerName': 'Enter your name',
+  'whatsapp.referral.invalidReferrerPhone': 'Enter your WhatsApp number with area code, to receive the reward',
   'whatsapp.referral.selfReferral': 'आप स्वयं को रेफ़र नहीं कर सकते',
   'whatsapp.referral.invalidBaseUrl': 'http:// या https:// से शुरू होने वाला पता दर्ज करें',
   'whatsapp.referral.linkReady': 'रेफ़रल लिंक तैयार है',

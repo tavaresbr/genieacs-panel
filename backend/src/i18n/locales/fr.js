@@ -837,6 +837,8 @@ export default {
   'whatsapp.referral.invalidLink': 'Ce lien de parrainage n’est pas valide',
   'whatsapp.referral.invalidName': 'Indiquez le nom de la personne que vous recommandez',
   'whatsapp.referral.invalidPhone': 'Indiquez un numéro WhatsApp valide avec l’indicatif',
+  'whatsapp.referral.invalidReferrerName': 'Saisissez votre nom',
+  'whatsapp.referral.invalidReferrerPhone': "Saisissez votre WhatsApp, avec l'indicatif, pour recevoir la récompense",
   'whatsapp.referral.selfReferral': 'Vous ne pouvez pas vous parrainer vous-même',
   'whatsapp.referral.invalidBaseUrl': 'Indiquez une adresse commençant par http:// ou https://',
   'whatsapp.referral.linkReady': 'Lien de parrainage prêt',

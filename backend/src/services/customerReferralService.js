@@ -73,10 +73,15 @@ const firstName = (name) => {
   return first ? first.charAt(0).toLocaleUpperCase('pt-BR') + first.slice(1).toLocaleLowerCase('pt-BR') : null;
 };
 
+/** `referrer_contract` das indicações de quem não é cliente (formulário geral). */
+export const EXTERNAL_REFERRER = '';
+
 const publicRow = (row) => ({
   id: Number(row.id),
   referrerContract: row.referrer_contract,
   referrerName: row.referrer_name || null,
+  referrerPhone: row.referrer_phone_e164 || null,
+  externalReferrer: row.referrer_contract === EXTERNAL_REFERRER,
   name: row.name,
   phone: row.phone_e164,
   neighborhood: row.neighborhood || null,
@@ -124,9 +129,23 @@ class CustomerReferralService {
     return text || null;
   }
 
-  /** O link geral da empresa (para quem ainda não é cliente), ou null. */
+  /**
+   * O link geral da empresa (para quem ainda não é cliente), ou null: o que o
+   * operador salvou, e na falta disso o formulário do próprio portal.
+   */
   static async generalLink() {
+    return (await this.savedGeneralLink()) || (await this.defaultGeneralLink());
+  }
+
+  /** Só o que foi digitado em Configurações, sem o padrão. */
+  static async savedGeneralLink() {
     return String((await Setting.getByKey(GENERAL_LINK_KEY)) ?? '').trim() || null;
+  }
+
+  /** O formulário geral do portal (`<portal>/indique`, sem token), ou null sem endereço. */
+  static async defaultGeneralLink() {
+    const base = await this.baseUrl();
+    return base ? `${base}/indique` : null;
   }
 
   static async setGeneralLink(value) {
@@ -220,6 +239,50 @@ class CustomerReferralService {
     return { referral: publicRow(referral), created: true };
   }
 
+  // ── O formulário geral (sem token): quem indica não é cliente ────────────
+
+  /** O que a página geral mostra: só o nome do provedor. */
+  static async publicInfoGeneral() {
+    const provider = await Tenant.findPortalContactById(currentTenantId());
+    return { provider: provider?.name || null, referrerFirstName: null, general: true };
+  }
+
+  /**
+   * Alguém que não é cliente indica um amigo. Quem indicou deixa nome e
+   * telefone (para a recompensa em dinheiro) e a indicação nasce sem contrato:
+   * o operador confirma quando o indicado virar cliente.
+   */
+  static async submitGeneral(input = {}) {
+    const clean = (value, max) => (typeof value === 'string' ? value.trim().replace(/\s+/g, ' ').slice(0, max) : '');
+    const referrerName = clean(input.referrerName, 120);
+    if (referrerName.length < 2) throw invalid('whatsapp.referral.invalidReferrerName', 'invalid_referrer_name');
+    const referrerPhone = normalizarTelefoneBr(typeof input.referrerPhone === 'string' ? input.referrerPhone : '');
+    if (!referrerPhone) throw invalid('whatsapp.referral.invalidReferrerPhone', 'invalid_referrer_phone');
+    const name = clean(input.name, 120);
+    if (name.length < 2) throw invalid('whatsapp.referral.invalidName', 'invalid_name');
+    const phone = normalizarTelefoneBr(typeof input.phone === 'string' ? input.phone : '');
+    if (!phone) throw invalid('whatsapp.referral.invalidPhone', 'invalid_phone');
+    const neighborhood = clean(input.neighborhood, 120) || null;
+
+    const variants = variantesTelefoneBr(phone);
+    if (variantesTelefoneBr(referrerPhone).some((spelling) => variants.includes(spelling))) {
+      throw invalid('whatsapp.referral.selfReferral', 'self_referral');
+    }
+    const again = await CustomerReferral.findDuplicate(EXTERNAL_REFERRER, variants);
+    if (again) return { referral: publicRow(again), created: false };
+
+    const referral = await CustomerReferral.create({
+      referrer_contract: EXTERNAL_REFERRER,
+      referrer_name: referrerName,
+      referrer_phone_e164: referrerPhone,
+      name,
+      phone_e164: phone,
+      neighborhood,
+      status: 'new'
+    });
+    return { referral: publicRow(referral), created: true };
+  }
+
   /** "Fulano se cadastrou pelo seu link": mensagem a quem indicou, uma vez. */
   static async notifyReferrer(referral, contactRow) {
     const links = await SgpLink.getByContracts([referral.referrer_contract]);
@@ -260,7 +323,8 @@ class CustomerReferralService {
       referrals: rows.map(publicRow),
       counts: await CustomerReferral.counts(),
       baseUrl: await this.baseUrl(),
-      generalLink: await this.generalLink(),
+      generalLink: await this.savedGeneralLink(),
+      generalLinkDefault: await this.defaultGeneralLink(),
       linksReady: Boolean(secret())
     };
   }

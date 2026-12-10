@@ -30,12 +30,19 @@ async function withLink(req, token, fn) {
   return runInTenant(link.tenantId, () => fn(link));
 }
 
+/** Sem token nenhum (ausente ou vazio): o formulário geral. */
+const isGeneral = (token) => token === undefined || token === null || token === '';
+
 class ReferralController {
   // ── Pública: a página que o link abre ────────────────────────────────────
 
   static async publicInfo(req, res) {
     try {
-      const info = await withLink(req, req.query?.t, (link) => CustomerReferralService.publicInfo(link.contract));
+      // Sem `t` é o formulário geral (quem indica não é cliente); com `t` que
+      // não é texto, o link é inválido — nunca cai no formulário geral.
+      const info = isGeneral(req.query?.t)
+        ? await CustomerReferralService.publicInfoGeneral()
+        : await withLink(req, req.query?.t, (link) => CustomerReferralService.publicInfo(link.contract));
       return res.json(createResponse(req.t('whatsapp.referral.linkReady'), info));
     } catch (error) {
       return handleError(req, res, error, 'whatsapp.referral.linkFailed');
@@ -45,7 +52,9 @@ class ReferralController {
   static async publicSubmit(req, res) {
     try {
       const body = req.body ?? {};
-      const result = await withLink(req, body.t, (link) => CustomerReferralService.submit(link.contract, body));
+      const result = isGeneral(body.t)
+        ? await CustomerReferralService.submitGeneral(body)
+        : await withLink(req, body.t, (link) => CustomerReferralService.submit(link.contract, body));
       return res.status(result.created ? 201 : 200).json(createResponse(req.t('whatsapp.referral.received'), { created: result.created }));
     } catch (error) {
       return handleError(req, res, error, 'whatsapp.referral.submitFailed');

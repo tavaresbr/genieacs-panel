@@ -11,7 +11,7 @@ import { getActiveLocale } from '@/lib/i18n'
  * liga o cadastro ao cliente que indicou.
  */
 
-type Info = { provider: string | null; referrerFirstName: string | null }
+type Info = { provider: string | null; referrerFirstName: string | null; general?: boolean }
 type Reply<T> = { success: boolean; message?: string; data?: T }
 
 async function request<T>(path: string, init?: RequestInit): Promise<Reply<T>> {
@@ -32,11 +32,15 @@ export default function ReferralPage() {
   const { t } = useTranslation()
   const token = new URLSearchParams(window.location.search).get('t') ?? ''
 
+  const general = !token
   const [info, setInfo] = useState<Info | null>(null)
   const [state, setState] = useState<'loading' | 'ready' | 'invalid'>('loading')
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
   const [neighborhood, setNeighborhood] = useState('')
+  // O formulário geral (sem token): quem indica não é cliente e deixa os próprios dados.
+  const [referrerName, setReferrerName] = useState('')
+  const [referrerPhone, setReferrerPhone] = useState('')
   const [sending, setSending] = useState(false)
   const [done, setDone] = useState(false)
   const [error, setError] = useState('')
@@ -63,7 +67,9 @@ export default function ReferralPage() {
     try {
       const res = await request('', {
         method: 'POST',
-        body: JSON.stringify({ t: token, name, phone, neighborhood })
+        body: JSON.stringify(
+          general ? { name, phone, neighborhood, referrerName, referrerPhone } : { t: token, name, phone, neighborhood }
+        )
       })
       if (res.success) setDone(true)
       else setError(res.message || t('portal.referral.sendFailed'))
@@ -118,6 +124,39 @@ export default function ReferralPage() {
                   : t('portal.referral.subtitleNoProvider')}
               </p>
               <form className="space-y-4" onSubmit={submit}>
+                {general && (
+                  <>
+                    <p className="text-sm font-semibold">{t('portal.referral.generalYou')}</p>
+                    <div>
+                      <label className="field-label" htmlFor="referral-referrer-name">{t('portal.referral.generalYourName')}</label>
+                      <input
+                        id="referral-referrer-name"
+                        className="modern-input"
+                        value={referrerName}
+                        maxLength={120}
+                        autoComplete="name"
+                        onChange={(event) => setReferrerName(event.target.value)}
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label className="field-label" htmlFor="referral-referrer-phone">{t('portal.referral.generalYourPhone')}</label>
+                      <input
+                        id="referral-referrer-phone"
+                        className="modern-input"
+                        type="tel"
+                        inputMode="tel"
+                        value={referrerPhone}
+                        maxLength={20}
+                        autoComplete="tel"
+                        placeholder="(93) 99999-9999"
+                        onChange={(event) => setReferrerPhone(event.target.value)}
+                        required
+                      />
+                    </div>
+                    <p className="pt-2 text-sm font-semibold">{t('portal.referral.generalFriend')}</p>
+                  </>
+                )}
                 <div>
                   <label className="field-label" htmlFor="referral-name">{t('portal.referral.name')}</label>
                   <input

@@ -819,6 +819,8 @@ export default {
   'whatsapp.referral.invalidLink': 'Эта реферальная ссылка недействительна',
   'whatsapp.referral.invalidName': 'Укажите имя человека, которого вы рекомендуете',
   'whatsapp.referral.invalidPhone': 'Укажите действительный номер WhatsApp с кодом региона',
+  'whatsapp.referral.invalidReferrerName': 'Enter your name',
+  'whatsapp.referral.invalidReferrerPhone': 'Enter your WhatsApp number with area code, to receive the reward',
   'whatsapp.referral.selfReferral': 'Нельзя рекомендовать самого себя',
   'whatsapp.referral.invalidBaseUrl': 'Укажите адрес, начинающийся с http:// или https://',
   'whatsapp.referral.linkReady': 'Реферальная ссылка готова',

@@ -816,6 +816,8 @@ export default {
   'whatsapp.referral.invalidLink': 'Questo link di segnalazione non è valido',
   'whatsapp.referral.invalidName': 'Inserisci il nome della persona che segnali',
   'whatsapp.referral.invalidPhone': 'Inserisci un numero WhatsApp valido con prefisso',
+  'whatsapp.referral.invalidReferrerName': 'Inserisci il tuo nome',
+  'whatsapp.referral.invalidReferrerPhone': 'Inserisci il tuo WhatsApp, con prefisso, per ricevere il premio',
   'whatsapp.referral.selfReferral': 'Non puoi segnalare te stesso',
   'whatsapp.referral.invalidBaseUrl': 'Inserisci un indirizzo che inizi con http:// o https://',
   'whatsapp.referral.linkReady': 'Link di segnalazione pronto',

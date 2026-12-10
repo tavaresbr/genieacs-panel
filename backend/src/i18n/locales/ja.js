@@ -813,6 +813,8 @@ export default {
   'whatsapp.referral.invalidLink': 'この紹介リンクは無効です',
   'whatsapp.referral.invalidName': '紹介する方のお名前を入力してください',
   'whatsapp.referral.invalidPhone': '市外局番付きの有効なWhatsApp番号を入力してください',
+  'whatsapp.referral.invalidReferrerName': 'Enter your name',
+  'whatsapp.referral.invalidReferrerPhone': 'Enter your WhatsApp number with area code, to receive the reward',
   'whatsapp.referral.selfReferral': 'ご自身を紹介することはできません',
   'whatsapp.referral.invalidBaseUrl': 'http:// または https:// で始まるアドレスを入力してください',
   'whatsapp.referral.linkReady': '紹介リンクの準備ができました',

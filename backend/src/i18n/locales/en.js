@@ -818,6 +818,8 @@ export default {
   'whatsapp.referral.invalidLink': 'This referral link is not valid',
   'whatsapp.referral.invalidName': 'Enter the name of the person you are referring',
   'whatsapp.referral.invalidPhone': 'Enter a valid WhatsApp number with area code',
+  'whatsapp.referral.invalidReferrerName': 'Enter your name',
+  'whatsapp.referral.invalidReferrerPhone': 'Enter your WhatsApp number with area code, to receive the reward',
   'whatsapp.referral.selfReferral': 'You cannot refer yourself',
   'whatsapp.referral.invalidBaseUrl': 'Enter an address starting with http:// or https://',
   'whatsapp.referral.linkReady': 'Referral link ready',
