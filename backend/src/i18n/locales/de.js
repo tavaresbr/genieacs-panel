@@ -892,6 +892,7 @@ export default {
   'whatsapp.referral.inviteReady': "Invitation ready",
   'whatsapp.referral.inviteFailed': "Could not prepare the invitation",
   'whatsapp.referral.invalidGeneralLink': "Enter an address that starts with http:// or https://",
+  'whatsapp.referral.generalLinkTooLong': "Die Adresse ist für eine Nachricht zu lang. Verwenden Sie eine kurze, etwa das Portalformular (leer lassen für den Standard).",
   'whatsapp.referral.generalLinkSaved': "General referral link saved",
   'whatsapp.referral.generalLinkFailed': "Could not save the general referral link",
   'whatsapp.campaign.updated': 'Kampagne mit {count} Empfänger(n) aktualisiert',

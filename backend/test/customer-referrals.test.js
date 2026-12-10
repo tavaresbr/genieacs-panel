@@ -65,6 +65,19 @@ describe('o token do link', () => {
     assert.equal(readReferralToken('lixo'), null);
     assert.ok(payload);
   });
+
+  it('é curto para contrato simples e os links antigos (v1) continuam valendo', () => {
+    const t = signReferralToken(1, '555');
+    assert.match(t, /^2\.1\.555\.[A-Za-z0-9_-]{12}$/);
+    assert.ok(t.length < 30);
+    const [, , , sig] = t.split('.');
+    assert.equal(readReferralToken(`2.1.556.${sig}`), null, 'a assinatura é do contrato 555');
+    assert.equal(readReferralToken(`2.2.555.${sig}`), null, 'e do provedor 1');
+    assert.equal(readReferralToken(`2.1.555.${sig}.x`), null);
+    const exotic = signReferralToken(1, 'AB 12/3');
+    assert.ok(exotic.startsWith('v1.'));
+    assert.deepEqual(readReferralToken(exotic), { tenantId: 1, contract: 'AB 12/3' });
+  });
 });
 
 describe('a página pública', () => {
@@ -190,7 +203,7 @@ describe('a variável {{link_indicacao}} da campanha', () => {
     });
     assert.equal(com.body.data.counts.reachable, 1);
     const texto = com.body.data.sample[0].body;
-    assert.match(texto, /^Indique: https:\/\/portal\.provedor\.test\/indique\?t=v1\./);
+    assert.match(texto, /^Indique: https:\/\/portal\.provedor\.test\/indique\?t=2\.1\.555\./);
     const link = texto.replace('Indique: ', '');
     const lido = readReferralToken(new URL(link).searchParams.get('t'));
     assert.deepEqual(lido, { tenantId: 1, contract: '555' });

@@ -888,6 +888,7 @@ export default {
   'whatsapp.referral.inviteReady': "Invitación lista",
   'whatsapp.referral.inviteFailed': "No se pudo preparar la invitación",
   'whatsapp.referral.invalidGeneralLink': "Introduce una dirección que empiece por http:// o https://",
+  'whatsapp.referral.generalLinkTooLong': "La dirección es demasiado larga para un mensaje. Use una corta, como el formulario del portal (déjela en blanco para el valor por defecto).",
   'whatsapp.referral.generalLinkSaved': "Enlace general de indicación guardado",
   'whatsapp.referral.generalLinkFailed': "No se pudo guardar el enlace general de indicación",
   'whatsapp.campaign.updated': 'Campaña actualizada con {count} destinatario(s)',
