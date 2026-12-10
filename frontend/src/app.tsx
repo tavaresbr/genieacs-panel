@@ -35,6 +35,7 @@ const WhatsAppPage = lazy(() => import('@/pages/whatsapp'))
 const MessengerPage = lazy(() => import('@/pages/messenger'))
 const TelegramChatPage = lazy(() => import('@/pages/telegram-chat'))
 const ContactsPage = lazy(() => import('@/pages/contacts'))
+const ContactNewPage = lazy(() => import('@/pages/contact-new'))
 const SiteMapPage = lazy(() => import('@/pages/site-map'))
 const AccountPage = lazy(() => import('@/pages/account'))
 const ContactDetailPage = lazy(() => import('@/pages/contact-detail'))
@@ -463,6 +464,7 @@ function ProviderRoutes() {
                     <Route path="/messenger" element={<MessengerPage />} />
                     <Route path="/telegram-chat" element={<TelegramChatPage />} />
                     <Route path="/contacts" element={<ContactsPage />} />
+                    <Route path="/contacts/new" element={<ContactNewPage />} />
                     <Route path="/contacts/:key" element={<ContactDetailPage />} />
                   </Route>
                   <Route path="*" element={<Navigate to="/dashboard" replace />} />

@@ -146,7 +146,8 @@ function CustomersReferrals() {
   const canManage = can('campaigns.manage')
 
   const [data, setData] = useState<WhatsAppReferralList | null>(null)
-  const [filter, setFilter] = useState<WhatsAppReferralStatus | ''>('')
+  const [filter, setFilter] = useState<WhatsAppReferralStatus | '' | 'awaiting'>('')
+  const [revealed, setRevealed] = useState<Record<number, string>>({})
   const [loading, setLoading] = useState(true)
   const [baseUrl, setBaseUrl] = useState('')
   const [savingUrl, setSavingUrl] = useState(false)
@@ -158,7 +159,7 @@ function CustomersReferrals() {
   const load = useCallback(async () => {
     setLoading(true)
     try {
-      const res = await whatsappAPI.listReferrals(filter)
+      const res = await whatsappAPI.listReferrals(filter === 'awaiting' ? 'new' : filter)
       if (res.success && res.data) {
         setData(res.data)
         setBaseUrl((current) => current || res.data?.baseUrl || '')
@@ -232,7 +233,18 @@ function CustomersReferrals() {
     }
   }
 
+  const reveal = async (referral: WhatsAppReferral) => {
+    const res = await whatsappAPI.referralDocument(referral.id)
+    if (res.success && res.data) {
+      const document = res.data.document
+      setRevealed((current) => ({ ...current, [referral.id]: document }))
+    } else {
+      toast.error(res.message || whatsappErrorMessage(t, res.code))
+    }
+  }
+
   const rows = data?.referrals ?? []
+  const shown = filter === 'awaiting' ? rows.filter((row) => row.signup && row.status === 'new') : rows
   const toGrantCount = rows.filter((row) => row.confirmedAt && row.rewardStatus === 'due').length
   const grantedCount = rows.filter((row) => row.rewardStatus === 'granted').length
   const confirmedCount = rows.filter((row) => row.confirmedAt).length
@@ -312,6 +324,15 @@ function CustomersReferrals() {
         >
           {t('whatsapp.referral.filterAll')} · {total}
         </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={filter === 'awaiting'}
+          className={filter === 'awaiting' ? 'modern-badge-info' : 'modern-badge'}
+          onClick={() => setFilter('awaiting')}
+        >
+          {t('whatsapp.referral.filterAwaiting')} · {data?.counts.awaiting ?? 0}
+        </button>
         {STATUSES.map((status) => (
           <button
             key={status}
@@ -326,7 +347,7 @@ function CustomersReferrals() {
         ))}
       </div>
 
-      {!data || data.referrals.length === 0 ? (
+      {!data || shown.length === 0 ? (
         <div className="modern-card">
           <div className="empty-state">
             <p className="empty-state-title">{loading ? t('common.loading') : t('whatsapp.referral.empty')}</p>
@@ -346,12 +367,36 @@ function CustomersReferrals() {
               </tr>
             </thead>
             <tbody>
-              {data.referrals.map((referral) => (
+              {shown.map((referral) => (
                 <tr key={referral.id} data-referral-id={referral.id}>
                   <td>
                     <span className="font-medium">{referral.name}</span>
                     <span className="block font-mono text-xs text-muted-foreground">{referral.phone}</span>
                     <span className="block text-xs text-muted-foreground">{referral.createdAt ? formatDateTime(referral.createdAt) : '—'}</span>
+                    {referral.signup && (
+                      <div className="mt-1 space-y-0.5 text-xs text-muted-foreground" data-testid="referral-signup">
+                        <span className="block font-mono">
+                          {revealed[referral.id] ?? referral.documentMasked}
+                          {canManage && !revealed[referral.id] && (
+                            <button type="button" className="ms-2 underline" onClick={() => void reveal(referral)}>
+                              {t('whatsapp.referral.showDocument')}
+                            </button>
+                          )}
+                        </span>
+                        {referral.address && (
+                          <span className="block">
+                            {[referral.address.street, referral.address.number, referral.address.city && `${referral.address.city}/${referral.address.state ?? ''}`, referral.address.zip].filter(Boolean).join(', ')}
+                          </span>
+                        )}
+                        {(referral.planName || referral.dueDayLabel) && (
+                          <span className="block">{[referral.planName, referral.dueDayLabel].filter(Boolean).join(' · ')}</span>
+                        )}
+                        {referral.marketingConsent && <span className="modern-badge-info">{t('whatsapp.referral.marketingOk')}</span>}
+                        {referral.existingContract && (
+                          <span className="modern-badge-warning">{t('whatsapp.referral.alreadyClient', { contract: referral.existingContract })}</span>
+                        )}
+                      </div>
+                    )}
                   </td>
                   <td>
                     {referral.externalReferrer ? (
@@ -398,6 +443,11 @@ function CustomersReferrals() {
                     {canManage && referralActions(referral).includes('confirm') && (
                       <button type="button" className="modern-button" disabled={busyId === referral.id} onClick={() => setConfirming(referral)}>
                         {t('whatsapp.referral.confirm')}
+                      </button>
+                    )}
+                    {canManage && referral.signup && referral.status === 'new' && (
+                      <button type="button" className="modern-button" disabled={busyId === referral.id} onClick={() => void move(referral, 'lost')}>
+                        {t('whatsapp.referral.reject')}
                       </button>
                     )}
                     {canManage && referralActions(referral).includes('grant') && (

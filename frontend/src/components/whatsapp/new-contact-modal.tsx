@@ -98,7 +98,12 @@ function maskDocument(value: string) {
 /** What the caller already knows (the WhatsApp lead: phone, name, the address checked). */
 export type NewContactInitial = Partial<Pick<Form, 'name' | 'whatsappPhone' | 'zip' | 'street' | 'number' | 'complement' | 'district' | 'city' | 'state'>>
 
-export function NewContactModal({ onClose, initial }: { onClose: () => void; initial?: NewContactInitial }) {
+export function NewContactModal({ onClose, initial, variant = 'modal' }: {
+  onClose: () => void
+  initial?: NewContactInitial
+  /** `page`: the same form as a page of its own (a stable address), not a window over another one. */
+  variant?: 'modal' | 'page'
+}) {
   const { t, formatDateTime } = useTranslation()
   const toast = useToast()
   const navigate = useNavigate()
@@ -382,9 +387,18 @@ export function NewContactModal({ onClose, initial }: { onClose: () => void; ini
   const documentDigits = document.replace(/\D/g, '')
 
   return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="new-contact-title">
-      <div className="modal-panel modern-card max-h-[92vh] w-full max-w-2xl overflow-y-auto p-5 sm:p-6" data-testid="new-contact-modal">
-        <h2 id="new-contact-title" className="section-heading mb-1">{t('contacts.profile.new')}</h2>
+    <div
+      className={variant === 'page' ? 'mx-auto w-full max-w-3xl' : 'modal-backdrop'}
+      {...(variant === 'page' ? {} : { role: 'dialog', 'aria-modal': true })}
+      aria-labelledby="new-contact-title"
+    >
+      <div
+        className={variant === 'page' ? 'modern-card p-5 sm:p-7' : 'modal-panel modern-card max-h-[92vh] w-full max-w-2xl overflow-y-auto p-5 sm:p-6'}
+        data-testid={variant === 'page' ? 'new-contact-page' : 'new-contact-modal'}
+      >
+        {variant === 'page'
+          ? <h1 id="new-contact-title" className="section-heading mb-1 text-2xl">{t('contacts.profile.new')}</h1>
+          : <h2 id="new-contact-title" className="section-heading mb-1">{t('contacts.profile.new')}</h2>}
         <p className="section-description mb-5">{t('contacts.new.documentHint')}</p>
 
         <form

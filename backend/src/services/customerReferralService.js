@@ -14,6 +14,9 @@ import { brasiliaClock, windowEnd } from './resellerRules.js';
 import { WaError } from './whatsappConfigService.js';
 import { whatsappPhoneOf } from './contactProfileService.js';
 import { normalizeTaxId } from '../utils/taxId.js';
+import SgpService from './sgpService.js';
+import { buildSignup, documentSpellings, hasSignup, maskDocument, revealDocument } from './referralSignup.js';
+import { tdb } from '../config/database.js';
 import { currentTenantId } from '../config/tenantContext.js';
 import { getDb, isUniqueViolation } from '../config/database.js';
 import { portalBaseDomain } from '../middleware/tenantResolver.js';
@@ -126,7 +129,17 @@ const publicRow = (row) => ({
   confirmedAt: row.confirmed_at ? new Date(row.confirmed_at).toISOString() : null,
   rewardStatus: row.reward_status || 'none',
   grantedAt: row.granted_at ? new Date(row.granted_at).toISOString() : null,
-  resellerId: row.reseller_id ? Number(row.reseller_id) : null
+  resellerId: row.reseller_id ? Number(row.reseller_id) : null,
+  // O cadastro completo (só quando o indicado preencheu): o documento sai mascarado.
+  signup: Boolean(row.signup_at),
+  documentMasked: row.signup_at ? maskDocument(row.document_last4) : null,
+  address: row.signup_at
+    ? { zip: row.zip || null, street: row.street || null, number: row.address_number || null, complement: row.complement || null, city: row.city || null, state: row.state || null }
+    : null,
+  planName: row.plan_name || null,
+  dueDayLabel: row.due_day_label || null,
+  marketingConsent: Boolean(row.marketing_consent),
+  existingContract: row.existing_contract || null
 });
 
 const isoDay = (value, { brasilia = false } = {}) => {
@@ -227,11 +240,41 @@ class CustomerReferralService {
   // ── A página pública ─────────────────────────────────────────────────────
 
   /** O que a página mostra: o provedor e o primeiro nome de quem indicou. */
+  /** As listas que o formulário de cadastro oferece (Configurações › SGP); vazias, o plano e o vencimento ficam livres. */
+  static async signupOptions() {
+    try {
+      const config = await SgpService.getConfig();
+      return {
+        plans: (config.preRegPlans || []).map((plan) => ({ id: String(plan.id), name: String(plan.name) })),
+        dueDays: (config.preRegDueDays || []).map((day) => ({ id: String(day.id), label: String(day.label) }))
+      };
+    } catch {
+      return { plans: [], dueDays: [] };
+    }
+  }
+
+  /**
+   * As colunas do cadastro completo, ou nada quando o corpo não traz documento
+   * (o formulário simples). Se o documento ou o telefone já é de um cliente, o
+   * contrato fica marcado para a conferência — e o indicado não é avisado: a
+   * resposta é a mesma, para o formulário não virar consulta de quem é cliente.
+   */
+  static async signupColumns(input, phoneVariants) {
+    if (!hasSignup(input)) return {};
+    const columns = buildSignup(input, await this.signupOptions());
+    const spellings = documentSpellings(normalizeTaxId(input.document));
+    let existing = await tdb('sgp_contacts').whereIn('document', spellings).whereNotNull('contract').first();
+    if (!existing && phoneVariants.length) {
+      existing = await tdb('sgp_contacts').whereIn('phone_e164', phoneVariants).whereNotNull('contract').first();
+    }
+    return { ...columns, existing_contract: existing ? String(existing.contract) : null };
+  }
+
   static async publicInfo(contract) {
     const row = await SgpContact.getByContract(contract);
     if (!row) throw invalid('whatsapp.referral.invalidLink', 'invalid_link', 404);
     const provider = await Tenant.findPortalContactById(currentTenantId());
-    return { provider: provider?.name || null, referrerFirstName: firstName(row.client_name) };
+    return { provider: provider?.name || null, referrerFirstName: firstName(row.client_name), signup: await this.signupOptions() };
   }
 
   static async submit(contract, input = {}) {
@@ -259,13 +302,15 @@ class CustomerReferralService {
     const again = await CustomerReferral.findDuplicate(contract, variants);
     if (again) return { referral: publicRow(again), created: false };
 
+    const signup = await this.signupColumns(input, variants);
     const referral = await CustomerReferral.create({
       referrer_contract: String(contract),
       referrer_name: row.client_name || null,
       name,
       phone_e164: phone,
       neighborhood,
-      status: 'new'
+      status: 'new',
+      ...signup
     });
     // O aviso a quem indicou nunca derruba o cadastro do indicado.
     this.notifyReferrer(referral, row).catch((error) => {
@@ -279,7 +324,7 @@ class CustomerReferralService {
   /** O que a página geral mostra: só o nome do provedor. */
   static async publicInfoGeneral() {
     const provider = await Tenant.findPortalContactById(currentTenantId());
-    return { provider: provider?.name || null, referrerFirstName: null, general: true };
+    return { provider: provider?.name || null, referrerFirstName: null, general: true, signup: await this.signupOptions() };
   }
 
   /**
@@ -306,6 +351,7 @@ class CustomerReferralService {
     const again = await CustomerReferral.findDuplicate(EXTERNAL_REFERRER, variants);
     if (again) return { referral: publicRow(again), created: false };
 
+    const signup = await this.signupColumns(input, variants);
     const referral = await CustomerReferral.create({
       referrer_contract: EXTERNAL_REFERRER,
       referrer_name: referrerName,
@@ -313,7 +359,8 @@ class CustomerReferralService {
       name,
       phone_e164: phone,
       neighborhood,
-      status: 'new'
+      status: 'new',
+      ...signup
     });
     return { referral: publicRow(referral), created: true };
   }
@@ -356,7 +403,7 @@ class CustomerReferralService {
     });
     return {
       referrals: rows.map(publicRow),
-      counts: await CustomerReferral.counts(),
+      counts: { ...(await CustomerReferral.counts()), awaiting: await CustomerReferral.awaitingCount() },
       baseUrl: await this.baseUrl(),
       generalLink: await this.savedGeneralLink(),
       generalLinkDefault: await this.defaultGeneralLink(),
@@ -552,6 +599,14 @@ class CustomerReferralService {
       await CustomerReferral.deleteById(referral.id).catch(() => {});
       throw error;
     }
+  }
+
+  /** O CPF/CNPJ completo de um pedido, para quem confere o cadastro (a trilha registra quem abriu). */
+  static async revealDocument(id) {
+    const row = await this.#load(id);
+    const document = row.signup_at ? revealDocument(row) : null;
+    if (!document) throw invalid('whatsapp.referral.noDocument', 'no_document', 409);
+    return { document, referral: publicRow(row) };
   }
 
   /** A mensalidade grátis foi dada. Só vale quando ela estava devida. */

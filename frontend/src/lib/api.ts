@@ -6082,6 +6082,17 @@ export interface WhatsAppReferral {
   grantedAt?: string | null
   /** Preenchido quando quem indicou é uma revenda (sem mensalidade grátis). */
   resellerId?: number | null
+  /** O indicado preencheu o cadastro completo (aguarda conferência enquanto o status é "new"). */
+  signup?: boolean
+  /** CPF/CNPJ mascarado; o completo só sai por `referralDocument`. */
+  documentMasked?: string | null
+  address?: { zip: string | null; street: string | null; number: string | null; complement: string | null; city: string | null; state: string | null } | null
+  planName?: string | null
+  dueDayLabel?: string | null
+  /** Aceitou receber ofertas (aceite separado do cadastro). */
+  marketingConsent?: boolean
+  /** Contrato de um cliente que já tem esse CPF ou telefone, para a conferência. */
+  existingContract?: string | null
 }
 
 /** Quem indicou um cliente (a ficha do contato), com a recompensa dela. */
@@ -6146,7 +6157,7 @@ export interface ReferralInvitePreview {
 
 export interface WhatsAppReferralList {
   referrals: WhatsAppReferral[]
-  counts: Record<WhatsAppReferralStatus, number>
+  counts: Record<WhatsAppReferralStatus, number> & { awaiting?: number }
   /** De onde o link abre; nulo enquanto ninguém informou e não há como derivar. */
   baseUrl: string | null
   /** O link geral da empresa (para quem ainda não é cliente); nulo enquanto ninguém informou. */
@@ -7570,6 +7581,9 @@ export const whatsappAPI = {
 
   listReferrals: (status?: WhatsAppReferralStatus | '') =>
     apiClient.get<WhatsAppReferralList>(`/whatsapp/referrals${status ? `?status=${status}` : ''}`),
+
+  referralDocument: (id: number) =>
+    apiClient.get<{ document: string }>(`/whatsapp/referrals/${id}/document`),
 
   updateReferral: (id: number, patch: { status?: WhatsAppReferralStatus; note?: string }) =>
     apiClient.patch<WhatsAppReferral>(`/whatsapp/referrals/${id}`, patch),
