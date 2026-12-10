@@ -6162,6 +6162,8 @@ const ko: Dictionary = {
   'siteMap.inner.deviceReached': "장치 목록에서 장치를 클릭",
   'siteMap.inner.contact': "연락처 상세",
   'siteMap.inner.contactReached': "‘연락처’에서 연락처를 클릭",
+  'siteMap.inner.contactNew': "New client",
+  'siteMap.inner.contactNewReached': "\"New client\" button in Contacts",
   'siteMap.inner.onboarding': "초기 설정",
   'siteMap.inner.onboardingReached': "ACS가 설정되지 않은 상태에서 처움 로개인하면 자동으로 열립니다",
   'sidebar.siteMap': "패널 지도",

@@ -65,6 +65,7 @@ Telas fora do menu, alcançadas de dentro de outra:
 | Endereço | Chega-se por | Permissão |
 | --- | --- | --- |
 | `/devices/detail?id=…` | clique num aparelho | `devices.list` |
+| `/contacts/new` | botão "Novo cliente" em Contatos (o mesmo formulário, agora como página com endereço próprio) | `contacts.edit` |
 | `/contacts/:key` | clique num contato | `whatsapp.read` |
 | `/onboarding` | automático, no primeiro acesso sem ACS configurado | `settings.write` |
 | `/sitemap` | o pé da barra lateral | nenhuma — todo papel abre |

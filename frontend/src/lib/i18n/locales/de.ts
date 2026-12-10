@@ -6159,6 +6159,8 @@ const de: Dictionary = {
   'siteMap.inner.deviceReached': "Auf ein Gerät im Inventar klicken",
   'siteMap.inner.contact': "Kontaktdetails",
   'siteMap.inner.contactReached': "Auf einen Kontakt unter Kontakte klicken",
+  'siteMap.inner.contactNew': "Neuer Kunde",
+  'siteMap.inner.contactNewReached': "Schaltfläche „Neuer Kunde“ in Kontakte",
   'siteMap.inner.onboarding': "Erste Einrichtung",
   'siteMap.inner.onboardingReached': "Öffnet sich beim ersten Anmelden ohne konfiguriertes ACS von selbst",
   'sidebar.siteMap': "Panel-Übersicht",

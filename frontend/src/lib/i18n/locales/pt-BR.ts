@@ -6155,6 +6155,8 @@ const ptBR: Dictionary = {
   'siteMap.inner.deviceReached': "Clique num aparelho do inventário",
   'siteMap.inner.contact': "Tela do contato",
   'siteMap.inner.contactReached': "Clique num contato em Contatos",
+  'siteMap.inner.contactNew': "Novo cliente",
+  'siteMap.inner.contactNewReached': "Botão \"Novo cliente\" em Contatos",
   'siteMap.inner.onboarding': "Primeira configuração",
   'siteMap.inner.onboardingReached': "Abre sozinha no primeiro acesso sem ACS configurado",
   'sidebar.siteMap': "Mapa do painel",

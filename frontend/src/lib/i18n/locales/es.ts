@@ -6155,6 +6155,8 @@ const es: Dictionary = {
   'siteMap.inner.deviceReached': "Haz clic en un equipo del inventario",
   'siteMap.inner.contact': "Detalle del contacto",
   'siteMap.inner.contactReached': "Haz clic en un contacto en Contactos",
+  'siteMap.inner.contactNew': "Nuevo cliente",
+  'siteMap.inner.contactNewReached': "Botón \"Nuevo cliente\" en Contactos",
   'siteMap.inner.onboarding': "Primera configuración",
   'siteMap.inner.onboardingReached': "Se abre sola en el primer acceso sin ACS configurado",
   'sidebar.siteMap': "Mapa del panel",

@@ -6155,6 +6155,8 @@ const ja: Dictionary = {
   'siteMap.inner.deviceReached': "在庫一覧で端末をクリック",
   'siteMap.inner.contact': "連絡先の詳細",
   'siteMap.inner.contactReached': "「連絡先」で連絡先をクリック",
+  'siteMap.inner.contactNew': "New client",
+  'siteMap.inner.contactNewReached': "\"New client\" button in Contacts",
   'siteMap.inner.onboarding': "初回設定",
   'siteMap.inner.onboardingReached': "ACS 未設定のまま初回ログインすると自動で開きます",
   'sidebar.siteMap': "パネルマップ",

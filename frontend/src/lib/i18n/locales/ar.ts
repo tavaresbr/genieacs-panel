@@ -6164,6 +6164,8 @@ const ar: Dictionary = {
   'siteMap.inner.deviceReached': "انقر على جهاز في المخزون",
   'siteMap.inner.contact': "تفاصيل جهة الاتصال",
   'siteMap.inner.contactReached': "انقر على جهة اتصال في «جهات الاتصال»",
+  'siteMap.inner.contactNew': "New client",
+  'siteMap.inner.contactNewReached': "\"New client\" button in Contacts",
   'siteMap.inner.onboarding': "الإعداد الأول",
   'siteMap.inner.onboardingReached': "تُفتح وحدها عند أول دخول دون إعداد ACS",
   'sidebar.siteMap': "خريطة اللوحة",
