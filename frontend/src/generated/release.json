@@ -1,34 +1,22 @@
 {
-  "version": "1.93.1",
-  "build": 2191,
-  "sourceCommit": "6152be78b492",
+  "version": "1.93.2",
+  "build": 2196,
+  "sourceCommit": "5c8d6e8d619d",
   "releasedAt": "2026-12-10",
-  "basedOnTag": "v1.93.0",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/4b97ad861992...6152be78b492",
+  "basedOnTag": "v1.93.1",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/7d0f981b20cb...5c8d6e8d619d",
   "changes": [
     {
-      "shortHash": "b54cbb61",
+      "shortHash": "48411706",
       "date": "2026-12-10",
-      "title": "Encerrar uma vez só, janela de encerrar mantém o motivo em erro e o sino não remonta a caixa de entrada",
+      "title": "Cartão Indicação aparece também sem contrato, com explicação",
+      "category": "Maintenance"
+    },
+    {
+      "shortHash": "f0b1e8b9",
+      "date": "2026-12-10",
+      "title": "Teto contra spam no link, status travado depois de confirmar, auditoria dos links e da marca do portal",
       "category": "Fixed"
-    },
-    {
-      "shortHash": "19ffd577",
-      "date": "2026-12-10",
-      "title": "Renovação da assinatura de teste em data futura (a fixa passou a contar como em atraso)",
-      "category": "Maintenance"
-    },
-    {
-      "shortHash": "d1ba4be8",
-      "date": "2026-12-10",
-      "title": "Renovação em 2037 (o TIMESTAMP do MySQL não passa de 2038)",
-      "category": "Maintenance"
-    },
-    {
-      "shortHash": "80551399",
-      "date": "2026-12-10",
-      "title": "Indicação: \"Conferir e cadastrar\" abre Novo cliente preenchido e confirma ao criar",
-      "category": "Maintenance"
     }
   ]
 }

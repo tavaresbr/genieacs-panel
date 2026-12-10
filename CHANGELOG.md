@@ -7,6 +7,18 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.93.2] - 2026-12-10
+
+### Fixed
+
+- Teto contra spam no link, status travado depois de confirmar, auditoria dos links e da marca do portal (`f0b1e8b9`)
+
+### Maintenance
+
+- Cartão Indicação aparece também sem contrato, com explicação (`48411706`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/7d0f981b20cb...5c8d6e8d619d)
+
 ## [1.93.1] - 2026-12-10
 
 ### Fixed
