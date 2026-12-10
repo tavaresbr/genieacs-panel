@@ -1,8 +1,9 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
-import { contactsAPI, type ContactDocumentLookup, type PreRegistrationOptions } from '@/lib/api'
+import { contractToConfirm } from '@/lib/referrals'
+import { contactsAPI, whatsappAPI, type ContactDocumentLookup, type PreRegistrationOptions } from '@/lib/api'
 import { TeiahAddressCheck, type TeiahAddressOutcome } from '@/components/contacts/teiah-address-check'
 import { teiahRiskWarnings } from '@/lib/teiah'
 import { formatMoney } from '@/lib/money'
@@ -98,9 +99,19 @@ function maskDocument(value: string) {
 /** What the caller already knows (the WhatsApp lead: phone, name, the address checked). */
 export type NewContactInitial = Partial<Pick<Form, 'name' | 'whatsappPhone' | 'zip' | 'street' | 'number' | 'complement' | 'district' | 'city' | 'state'>>
 
-export function NewContactModal({ onClose, initial, variant = 'modal' }: {
+/** A request from the referral queue: its data pre-fills the form, and creating the client confirms it. */
+export interface NewContactReferral {
+  id: number
+  document?: string
+  planId?: string
+  dueDayId?: string
+}
+
+export function NewContactModal({ onClose, initial, referral, variant = 'modal' }: {
   onClose: () => void
   initial?: NewContactInitial
+  /** The queue request this registration answers (confirmed on creating the client). */
+  referral?: NewContactReferral
   /** `page`: the same form as a page of its own (a stable address), not a window over another one. */
   variant?: 'modal' | 'page'
 }) {
@@ -166,12 +177,16 @@ export function NewContactModal({ onClose, initial, variant = 'modal' }: {
       setContract((current) => ({
         ...current,
         installOs: options.installOs !== false,
-        planId: current.planId || (options.suggestedPlanId ? String(options.suggestedPlanId) : ''),
-        dueDayId: current.dueDayId || (options.suggestedDueDayId ? String(options.suggestedDueDayId) : ''),
+        planId: current.planId
+          || (referral?.planId && options.plans.some((plan) => String(plan.id) === referral.planId) ? referral.planId : '')
+          || (options.suggestedPlanId ? String(options.suggestedPlanId) : ''),
+        dueDayId: current.dueDayId
+          || (referral?.dueDayId && options.dueDays.some((day) => String(day.id) === referral.dueDayId) ? referral.dueDayId : '')
+          || (options.suggestedDueDayId ? String(options.suggestedDueDayId) : ''),
         sellerId: current.sellerId || (options.defaultSellerId ? String(options.defaultSellerId) : '')
       }))
     })
-  }, [canCreateInSgp, preRegOptions])
+  }, [canCreateInSgp, preRegOptions, referral?.planId, referral?.dueDayId])
 
   // A login out of the name ("maria.silva") and a password to change, so the
   // operator rarely has to invent either.
@@ -204,6 +219,20 @@ export function NewContactModal({ onClose, initial, variant = 'modal' }: {
   )
   const chosenSplitter = splitters.find((splitter) => String(splitter.id) === contract.splitterId)
   const missingContract = toPreRegister && (!contract.planId || !contract.dueDayId || loginTaken)
+
+  // The request came from the queue: the new contract confirms it (the reseller's link or
+  // the free month). A failure never undoes the registration; the request stays in the queue.
+  const confirmQueuedReferral = async (contracts: { contract: string }[] | undefined) => {
+    if (!referral) return
+    const created = contractToConfirm(contracts)
+    if (!created) {
+      toast.warning(t('contacts.new.referralNoContract'))
+      return
+    }
+    const confirmed = await whatsappAPI.confirmReferral(referral.id, created)
+    if (confirmed.success) toast.success(t('contacts.new.referralConfirmed'))
+    else toast.warning(t('contacts.new.referralConfirmFailed', { reason: confirmed.message || '' }))
+  }
 
   const open = (key: string) => navigate(`/contacts/${encodeURIComponent(key)}`)
 
@@ -253,6 +282,20 @@ export function NewContactModal({ onClose, initial, variant = 'modal' }: {
       setLooking(false)
     }
   }
+
+  // A queue request brings the tax ID: the lookup runs once, as if it had been typed.
+  const autoLookedUp = useRef(false)
+  useEffect(() => {
+    if (autoLookedUp.current || !referral?.document) return
+    autoLookedUp.current = true
+    setDocument(maskDocument(referral.document))
+  }, [referral?.document])
+  useEffect(() => {
+    if (!referral?.document || document !== maskDocument(referral.document) || lookup || looking || lookupError) return
+    void runLookup()
+    // runLookup reads the state above; it runs once, right after the tax ID is filled.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [document])
 
   const fillFromCep = async () => {
     const digits = form.zip.replace(/\D/g, '')
@@ -381,6 +424,7 @@ export function NewContactModal({ onClose, initial, variant = 'modal' }: {
     }
     setSaving(false)
     toast.success(t(newContract ? 'contacts.new.newContractSent' : toPreRegister ? 'contacts.new.preRegistered' : toSgp ? 'contacts.new.createdInSgp' : 'contacts.profile.created'))
+    if (referral) await confirmQueuedReferral(res.data.contracts)
     open(res.data.key)
   }
 

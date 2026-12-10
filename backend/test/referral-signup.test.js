@@ -118,4 +118,17 @@ describe('o cadastro completo', () => {
     const res = await call(`${portalUrl}/api/customer/referral`);
     assert.deepEqual(res.body.data.signup, { plans: [], dueDays: [] });
   });
+
+  it('o pedido da fila é confirmado pelo contrato criado: sai de "aguardando"', async () => {
+    const antes = await api('/referrals');
+    const item = antes.body.data.referrals.find((r) => r.signup && r.status === 'new' && r.planId === null);
+    assert.ok(item, 'há um pedido na fila');
+    assert.ok('planId' in item && 'dueDayId' in item, 'a conferência recebe plano e vencimento escolhidos');
+    const res = await call(`${panelUrl}/api/whatsapp/referrals/${item.id}/confirm`, {
+      method: 'POST', headers: authHeaders(token), body: { contract: '481' }
+    });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    const depois = await api('/referrals');
+    assert.equal(depois.body.data.counts.awaiting, antes.body.data.counts.awaiting - 1);
+  });
 });

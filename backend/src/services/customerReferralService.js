@@ -136,6 +136,8 @@ const publicRow = (row) => ({
   address: row.signup_at
     ? { zip: row.zip || null, street: row.street || null, number: row.address_number || null, complement: row.complement || null, city: row.city || null, state: row.state || null }
     : null,
+  planId: row.plan_id || null,
+  dueDayId: row.due_day_id || null,
   planName: row.plan_name || null,
   dueDayLabel: row.due_day_label || null,
   marketingConsent: Boolean(row.marketing_consent),
