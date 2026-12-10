@@ -7,6 +7,18 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.92.0] - 2026-12-10
+
+### New
+
+- Link de indicação curto e limite para o link geral (`233a2199`)
+
+### Maintenance
+
+- Teste do bot do dono: vencimento relativo a hoje, não data fixa (`daf76a1d`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/0d5bef260ee0...6372003968f5)
+
 ## [1.91.0] - 2026-12-10
 
 ### New
