@@ -1,22 +1,40 @@
 {
-  "version": "1.93.2",
-  "build": 2196,
-  "sourceCommit": "5c8d6e8d619d",
+  "version": "1.93.3",
+  "build": 2205,
+  "sourceCommit": "e72beffd30fb",
   "releasedAt": "2026-12-10",
-  "basedOnTag": "v1.93.1",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/7d0f981b20cb...5c8d6e8d619d",
+  "basedOnTag": "v1.93.2",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/ff0446f4b645...e72beffd30fb",
   "changes": [
     {
-      "shortHash": "48411706",
+      "shortHash": "4b0f74e0",
       "date": "2026-12-10",
-      "title": "Cartão Indicação aparece também sem contrato, com explicação",
+      "title": "Foco e teclado nas janelas de encerrar e confirmar indicação, sino sem perder o foco e busca de indicações sem corrida",
+      "category": "Fixed"
+    },
+    {
+      "shortHash": "a66dddd4",
+      "date": "2026-12-10",
+      "title": "Botão Cadastrar no SGP para cliente criado só no painel",
       "category": "Maintenance"
     },
     {
-      "shortHash": "f0b1e8b9",
+      "shortHash": "1e936b3c",
       "date": "2026-12-10",
-      "title": "Teto contra spam no link, status travado depois de confirmar, auditoria dos links e da marca do portal",
-      "category": "Fixed"
+      "title": "Cadastrar no SGP: login obrigatório, para a checagem de login repetido nunca ser pulada",
+      "category": "Maintenance"
+    },
+    {
+      "shortHash": "f732a7ab",
+      "date": "2026-12-10",
+      "title": "Pré-cadastro: checagem de login repetido em método próprio",
+      "category": "Maintenance"
+    },
+    {
+      "shortHash": "e8784010",
+      "date": "2026-12-10",
+      "title": "Sino com cache de 30 s, espera calculada uma vez, indices das contagens e rastro dos blocos que falham; previa do convite exige whatsapp.send",
+      "category": "Improved"
     }
   ]
 }

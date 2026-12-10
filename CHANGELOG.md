@@ -7,6 +7,24 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.93.3] - 2026-12-10
+
+### Improved
+
+- Sino com cache de 30 s, espera calculada uma vez, indices das contagens e rastro dos blocos que falham; previa do convite exige whatsapp.send (`e8784010`)
+
+### Fixed
+
+- Foco e teclado nas janelas de encerrar e confirmar indicação, sino sem perder o foco e busca de indicações sem corrida (`4b0f74e0`)
+
+### Maintenance
+
+- Botão Cadastrar no SGP para cliente criado só no painel (`a66dddd4`)
+- Cadastrar no SGP: login obrigatório, para a checagem de login repetido nunca ser pulada (`1e936b3c`)
+- Pré-cadastro: checagem de login repetido em método próprio (`f732a7ab`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/ff0446f4b645...e72beffd30fb)
+
 ## [1.93.2] - 2026-12-10
 
 ### Fixed
