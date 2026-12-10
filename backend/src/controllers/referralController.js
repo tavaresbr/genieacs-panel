@@ -147,6 +147,21 @@ class ReferralController {
     }
   }
 
+  static async document(req, res) {
+    try {
+      const { document, referral } = await CustomerReferralService.revealDocument(req.params.id);
+      await AuditLog.fromRequest(req, {
+        action: AuditLog.ACTIONS.WHATSAPP_REFERRAL_DOCUMENT_VIEWED,
+        subjectType: 'referral',
+        subjectId: String(referral.id),
+        detail: {}
+      });
+      return res.json(createResponse(req.t('whatsapp.referral.documentReady'), { document }));
+    } catch (error) {
+      return handleError(req, res, error, 'whatsapp.referral.documentFailed');
+    }
+  }
+
   static async confirm(req, res) {
     try {
       const referral = await CustomerReferralService.confirm(req.params.id, {

@@ -2360,6 +2360,34 @@ const CUSTOMER_REFERRAL_EXTERNAL_COLUMNS = [
   ['referrer_phone_e164', (t) => t.string('referrer_phone_e164', 24).nullable()]
 ];
 
+/**
+ * O cadastro completo do indicado (0165): quem recebe o link preenche CPF/CNPJ,
+ * endereço, plano e vencimento e dá o aceite; o pedido espera a conferência do
+ * atendimento (`signup_at` marca os pedidos desse tipo). O documento fica
+ * cifrado; `marketing_consent` é um segundo aceite, separado, só para ofertas.
+ */
+const CUSTOMER_REFERRAL_SIGNUP_COLUMNS = [
+  ['signup_at', (t) => t.timestamp('signup_at').nullable()],
+  ['document_ciphertext', (t) => t.text('document_ciphertext').nullable()],
+  ['document_iv', (t) => t.string('document_iv', 64).nullable()],
+  ['document_tag', (t) => t.string('document_tag', 64).nullable()],
+  ['document_key_version', (t) => t.integer('document_key_version').nullable()],
+  ['document_last4', (t) => t.string('document_last4', 4).nullable()],
+  ['zip', (t) => t.string('zip', 9).nullable()],
+  ['street', (t) => t.string('street', 160).nullable()],
+  ['address_number', (t) => t.string('address_number', 20).nullable()],
+  ['complement', (t) => t.string('complement', 120).nullable()],
+  ['city', (t) => t.string('city', 120).nullable()],
+  ['state', (t) => t.string('state', 2).nullable()],
+  ['plan_id', (t) => t.string('plan_id', 64).nullable()],
+  ['plan_name', (t) => t.string('plan_name', 120).nullable()],
+  ['due_day_id', (t) => t.string('due_day_id', 64).nullable()],
+  ['due_day_label', (t) => t.string('due_day_label', 32).nullable()],
+  ['consent_at', (t) => t.timestamp('consent_at').nullable()],
+  ['marketing_consent', (t) => t.boolean('marketing_consent').notNullable().defaultTo(false)],
+  ['existing_contract', (t) => t.string('existing_contract', 64).nullable()]
+];
+
 const CUSTOMER_REFERRAL_CONFIRM_COLUMNS = [
   ['contract', (t) => t.string('contract', 64).nullable()],
   ['confirmed_at', (t) => t.timestamp('confirmed_at').nullable()],
@@ -9041,6 +9069,19 @@ export const migrations = [
     async up(db) {
       if (!(await db.schema.hasTable('customer_referrals'))) return;
       const falta = await missingColumns(db, 'customer_referrals', CUSTOMER_REFERRAL_EXTERNAL_COLUMNS);
+      if (falta.length) await db.schema.alterTable('customer_referrals', (t) => { for (const add of falta) add(t); });
+    }
+  },
+  {
+    /** O cadastro completo do indicado — ver `CUSTOMER_REFERRAL_SIGNUP_COLUMNS`. */
+    id: '0165_referral_signup',
+    async isApplied(db) {
+      if (!(await db.schema.hasTable('customer_referrals'))) return true;
+      return (await missingColumns(db, 'customer_referrals', CUSTOMER_REFERRAL_SIGNUP_COLUMNS)).length === 0;
+    },
+    async up(db) {
+      if (!(await db.schema.hasTable('customer_referrals'))) return;
+      const falta = await missingColumns(db, 'customer_referrals', CUSTOMER_REFERRAL_SIGNUP_COLUMNS);
       if (falta.length) await db.schema.alterTable('customer_referrals', (t) => { for (const add of falta) add(t); });
     }
   }

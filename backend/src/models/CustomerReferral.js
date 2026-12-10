@@ -56,6 +56,12 @@ class CustomerReferral {
     return counts;
   }
 
+  /** Os pedidos de cadastro completo que ainda esperam a conferência. */
+  static async awaitingCount() {
+    const row = await tdb('customer_referrals').whereNotNull('signup_at').where({ status: 'new' }).count({ total: '*' }).first();
+    return Number(row?.total ?? 0);
+  }
+
   static async update(id, patch) {
     await tdb('customer_referrals').where({ id }).update({ ...patch, updated_at: new Date() });
     return this.getById(id);
