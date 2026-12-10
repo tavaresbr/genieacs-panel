@@ -634,3 +634,20 @@ html[data-tabbar='on'] { --tabbar-h: calc(4rem + env(safe-area-inset-bottom)); }
   border-left: 0;
   padding-left: 0;
 }
+
+/* Comprovante do portal: ao imprimir / salvar PDF só ele sai, sem o resto da página. */
+@media print {
+  body:has([data-testid='portal-receipt']) * {
+    visibility: hidden;
+  }
+  [data-testid='portal-receipt'],
+  [data-testid='portal-receipt'] * {
+    visibility: visible;
+  }
+  [data-testid='portal-receipt'] {
+    position: absolute;
+    inset-inline: 0;
+    top: 0;
+    margin: 0 auto;
+  }
+}
