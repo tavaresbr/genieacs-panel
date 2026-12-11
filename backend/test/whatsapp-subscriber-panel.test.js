@@ -9,6 +9,7 @@ const { default: WhatsAppAccount } = await import('../src/models/WhatsAppAccount
 const { default: WaConversation } = await import('../src/models/WaConversation.js');
 const { default: SgpLink } = await import('../src/models/SgpLink.js');
 const { default: TeiahService } = await import('../src/services/teiahService.js');
+const { default: WaSubscriberPanelService } = await import('../src/services/waSubscriberPanelService.js');
 
 const APP = 'painel';
 const SGP_TOKEN = 'token-secreto-modulo';
@@ -189,6 +190,8 @@ after(async () => {
 });
 
 beforeEach(() => {
+  // As consultas ao SGP do painel ficam guardadas por 60 s: cada teste parte do zero.
+  asTenant(() => WaSubscriberPanelService.forgetLookups());
   sgpDown = false;
   sgpRequests.length = 0;
 });
@@ -247,6 +250,7 @@ describe('the SGP module beside a thread', () => {
 
   it('falls back to the stored link while SGP is failing', async () => {
     sgpDown = true;
+    asTenant(() => WaSubscriberPanelService.forgetLookups());
     const { status, body } = await painel(fios.assinante);
     assert.equal(status, 200, JSON.stringify(body));
     assert.equal(body.data.contracts.stale, true);
@@ -274,6 +278,7 @@ describe('acting from the thread', () => {
 
   it('refuses to authorise from the stale link while SGP is failing', async () => {
     sgpDown = true;
+    asTenant(() => WaSubscriberPanelService.forgetLookups());
     const { status } = await agir(fios.assinante, 'unlock', { contract: SUSPENSO });
     assert.notEqual(status, 200);
     assert.equal(liberacoes().length, 0);
@@ -420,3 +425,52 @@ describe('"Enviar na conversa": a fatura em mensagens separadas', () => {
     assert.equal((await saidas()).length, antes);
   });
 });
+
+describe('o painel abre depressa: cache curto, etapas medidas e roteador enxuto', () => {
+  const chamadasAoSgp = () => sgpRequests.filter((r) => /\/(consultacliente|titulos|cliente)/.test(r.url) || true).length;
+
+  it('a resposta traz o tempo de cada etapa, sem dado do cliente', async () => {
+    const { status, body } = await painel(fios.assinante);
+    assert.equal(status, 200, JSON.stringify(body));
+    const t = body.data.timings;
+    assert.ok(t && Number.isFinite(t.total) && t.total >= 0);
+    for (const value of Object.values(t)) assert.equal(typeof value, 'number');
+    assert.ok(!JSON.stringify(t).match(/[A-Za-z]{4,}\s[A-Za-z]{4,}/), 'só nomes de etapa e milissegundos');
+  });
+
+  it('abrir de novo dentro de 60 s não repete as idas ao SGP; uma ação esquece o que estava guardado', async () => {
+    await painel(fios.assinante);
+    const antes = chamadasAoSgp();
+    await painel(fios.assinante);
+    assert.equal(chamadasAoSgp(), antes, 'a segunda abertura saiu do cache');
+    asTenant(() => WaSubscriberPanelService.forgetLookups());
+    await painel(fios.assinante);
+    assert.ok(chamadasAoSgp() > antes, 'depois de esquecer, vai ao SGP de novo');
+  });
+
+  it('o roteador do módulo pede uma projeção enxuta (sem as redes Wi-Fi nem a lista de aparelhos)', async () => {
+    const { default: DeviceService } = await import('../src/services/deviceService.js');
+    const original = DeviceService.fetchFromGenieAcs;
+    const projecoes = [];
+    DeviceService.fetchFromGenieAcs = async function capturar(path, params) {
+      projecoes.push(String(params?.projection ?? ''));
+      return original.call(this, path, params);
+    };
+    try {
+      asTenant(() => WaSubscriberPanelService.forgetLookups());
+      const { status, body } = await painel(fios.assinante);
+      assert.equal(status, 200, JSON.stringify(body));
+      assert.equal(body.data.router.available, true);
+      assert.equal(body.data.router.ipAddress, WAN_IP);
+    } finally {
+      DeviceService.fetchFromGenieAcs = original;
+    }
+    const doOverview = projecoes.filter((p) => p.includes('_lastInform'));
+    assert.ok(doOverview.length >= 1);
+    for (const projecao of doOverview) {
+      assert.ok(!projecao.includes('Hosts.Host'), 'sem a lista de aparelhos da casa');
+      assert.ok(!projecao.includes('WLANConfiguration'), 'sem as redes Wi-Fi');
+    }
+  });
+});
+
