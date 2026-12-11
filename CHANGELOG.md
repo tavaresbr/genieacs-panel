@@ -7,6 +7,14 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.96.1] - 2026-12-11
+
+### Fixed
+
+- Revenda sem ONT nao e deslogada pela visao geral (`c55575c7`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/2533310ad718...a987f00e4188)
+
 ## [1.96.0] - 2026-12-11
 
 ### New
