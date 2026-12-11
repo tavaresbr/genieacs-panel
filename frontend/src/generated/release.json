@@ -1,16 +1,28 @@
 {
-  "version": "1.95.0",
-  "build": 2215,
-  "sourceCommit": "401d70320e8c",
+  "version": "1.96.0",
+  "build": 2222,
+  "sourceCommit": "b8e167adecdd",
   "releasedAt": "2026-12-11",
-  "basedOnTag": "v1.94.0",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/3391604d1b64...401d70320e8c",
+  "basedOnTag": "v1.95.0",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/b75df4c0b075...b8e167adecdd",
   "changes": [
     {
-      "shortHash": "9d7682ec",
+      "shortHash": "bee609c6",
       "date": "2026-12-11",
-      "title": "Link, extrato e relatório na área da revenda",
+      "title": "Título e Open Graph do link da revenda (Portal da Revenda)",
       "category": "New"
+    },
+    {
+      "shortHash": "ccd94301",
+      "date": "2026-12-11",
+      "title": "Pré-visualização do link da revenda",
+      "category": "Maintenance"
+    },
+    {
+      "shortHash": "77b4b405",
+      "date": "2026-12-11",
+      "title": "ToastProvider na raiz do portal (tela em branco na revenda)",
+      "category": "Fixed"
     }
   ]
 }

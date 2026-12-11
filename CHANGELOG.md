@@ -7,6 +7,22 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.96.0] - 2026-12-11
+
+### New
+
+- Título e Open Graph do link da revenda (Portal da Revenda) (`bee609c6`)
+
+### Fixed
+
+- ToastProvider na raiz do portal (tela em branco na revenda) (`77b4b405`)
+
+### Maintenance
+
+- Pré-visualização do link da revenda (`ccd94301`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/b75df4c0b075...b8e167adecdd)
+
 ## [1.95.0] - 2026-12-11
 
 ### New
