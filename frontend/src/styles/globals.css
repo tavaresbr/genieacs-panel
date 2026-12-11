@@ -661,6 +661,12 @@ html[data-tabbar='on'] { --tabbar-h: calc(4rem + env(safe-area-inset-bottom)); }
   [data-testid='reseller-report'][data-printing='true'] * {
     visibility: visible;
   }
+  [data-testid='reseller-report'][data-printing='true'],
+  [data-testid='reseller-report'][data-printing='true'] * {
+    color: #111 !important;
+    background: transparent !important;
+    border-color: #bbb !important;
+  }
   [data-testid='reseller-report'][data-printing='true'] {
     position: absolute;
     inset-inline: 0;

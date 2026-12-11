@@ -99,10 +99,19 @@ export function ResellerPortalTab({ data, onRemind, className = '' }: {
   }
 
   const printReport = () => {
+    // O portal abre no tema escuro do aparelho: o texto claro sumia no papel
+    // branco (PDF em branco). Imprime no tema claro e devolve o escuro depois.
+    const root = document.documentElement
+    const wasDark = root.classList.contains('dark')
+    root.classList.remove('dark')
     setPrinting(true)
     // Espera o atributo chegar ao DOM antes de abrir o diálogo de impressão.
     window.setTimeout(() => {
-      const done = () => { setPrinting(false); window.removeEventListener('afterprint', done) }
+      const done = () => {
+        setPrinting(false)
+        if (wasDark) root.classList.add('dark')
+        window.removeEventListener('afterprint', done)
+      }
       window.addEventListener('afterprint', done)
       window.print()
     }, 50)
