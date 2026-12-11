@@ -1,15 +1,15 @@
 {
-  "version": "1.94.0",
-  "build": 2212,
-  "sourceCommit": "419b5d7b79ff",
+  "version": "1.95.0",
+  "build": 2215,
+  "sourceCommit": "401d70320e8c",
   "releasedAt": "2026-12-11",
-  "basedOnTag": "v1.93.4",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/30ccd8c0af4e...419b5d7b79ff",
+  "basedOnTag": "v1.94.0",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/3391604d1b64...401d70320e8c",
   "changes": [
     {
-      "shortHash": "0f18546c",
+      "shortHash": "9d7682ec",
       "date": "2026-12-11",
-      "title": "Tornar revenda cliente criado só no painel (sem contrato)",
+      "title": "Link, extrato e relatório na área da revenda",
       "category": "New"
     }
   ]
