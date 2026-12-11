@@ -122,7 +122,9 @@ export default function ContactDetailPage() {
   const contractNumbers = (profile?.contracts ?? []).map((c) => c.contract)
   const contractsKey = contractNumbers.join('|')
   const [pickedContract, setPickedContract] = useState('')
-  const resellerContract = pickedContract && contractNumbers.includes(pickedContract) ? pickedContract : contractNumbers[0] ?? null
+  // Sem contrato (cliente criado só no painel), a revenda usa a chave da ficha.
+  const resellerKeys = contractNumbers.length ? contractNumbers : (profile?.key ? [profile.key] : [])
+  const resellerContract = pickedContract && contractNumbers.includes(pickedContract) ? pickedContract : resellerKeys[0] ?? null
   const canLink = can('sgp.act')
   const canPromote = canEdit && canLink
 
@@ -131,9 +133,10 @@ export default function ContactDetailPage() {
     let alive = true
     void whatsappAPI.listResellers().then((res) => {
       if (!alive) return
-      setReseller(res.success && res.data ? resellerForContracts(contractsKey ? contractsKey.split('|') : [], res.data.resellers) : null)
+      setReseller(res.success && res.data ? resellerForContracts(resellerKeys, res.data.resellers) : null)
     })
     return () => { alive = false }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `resellerKeys` muda só com estas duas
   }, [canReseller, resellerContract, contractsKey])
 
   const makeReseller = async () => {

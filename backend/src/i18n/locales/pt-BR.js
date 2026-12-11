@@ -856,7 +856,7 @@ export default {
   'whatsapp.referral.locked': 'Indicação já confirmada: o estado não pode mais ser alterado por aqui.',
   'whatsapp.referral.invalidNote': 'Essa observação é reservada ao lançamento manual.',
   'whatsapp.reseller.notFound': 'Revenda não encontrada',
-  'whatsapp.reseller.documentRequired': 'Este contrato não tem CPF/CNPJ válido no SGP, então a revenda não teria como entrar. Corrija o documento no SGP primeiro.',
+  'whatsapp.reseller.documentRequired': 'Este cadastro não tem CPF/CNPJ válido, então a revenda não teria como entrar. Preencha o documento em Editar (ou no SGP) primeiro.',
   'whatsapp.reseller.passwordReset': 'Nova senha do portal gerada',
   'whatsapp.reseller.passwordFailed': 'Não foi possível gerar a senha do portal',
   'whatsapp.reseller.alreadyEnded': 'Esta revenda foi encerrada. Reative antes de gerar uma senha.',

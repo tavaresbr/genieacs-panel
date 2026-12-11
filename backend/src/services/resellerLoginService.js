@@ -1,4 +1,6 @@
 import bcrypt from 'bcryptjs';
+import { tdb } from '../config/database.js';
+import SgpClient from '../models/SgpClient.js';
 import Reseller from '../models/Reseller.js';
 import SgpContact from '../models/SgpContact.js';
 import CustomerPortalPasswordService from './customerPortalPasswordService.js';
@@ -11,6 +13,47 @@ export function normalizeDocument(value) {
   return digits.length === 11 || digits.length === 14 ? digits : null;
 }
 
+/** A chave de uma ficha sem contrato (`c:<id>`), a que a revenda usa quando não há contrato. */
+export const CONTACT_KEY = /^c:(\d{1,12})$/;
+
+/** A ficha do painel vale mais que a linha da lista: documento e nome editados ficam nos `overrides`. */
+async function withOverrides(rows) {
+  const refs = rows.map((r) => r.client_ref).filter(Boolean);
+  if (!refs.length) return rows;
+  const clients = new Map((await tdb('sgp_clients').whereIn('sgp_client_id', refs)).map((c) => {
+    const parsed = SgpClient.parse(c);
+    return [c.sgp_client_id, parsed.overrides ?? {}];
+  }));
+  return rows.map((r) => {
+    const o = clients.get(r.client_ref) ?? {};
+    return { ...r, document: o.document?.value ?? r.document, client_name: o.name?.value ?? r.client_name };
+  });
+}
+
+/** O cadastro (linha de `sgp_contacts`) de uma revenda: pelo contrato ou pela chave `c:<id>`. */
+export async function contactOfKey(key) {
+  const match = CONTACT_KEY.exec(String(key ?? ''));
+  if (match) {
+    const row = await tdb('sgp_contacts').where({ id: Number(match[1]) }).whereNull('contract').first();
+    return row ? (await withOverrides([row]))[0] : null;
+  }
+  return SgpContact.getByContract(key);
+}
+
+/** Vários de uma vez: `Map<chave, linha>`. */
+export async function contactsOfKeys(keys) {
+  const out = new Map();
+  const ids = [];
+  const contracts = [];
+  for (const key of keys.map(String)) {
+    const match = CONTACT_KEY.exec(key);
+    if (match) ids.push(Number(match[1])); else contracts.push(key);
+  }
+  for (const c of await SgpContact.getByContracts(contracts)) out.set(String(c.contract), c);
+  if (ids.length) for (const c of await withOverrides(await tdb('sgp_contacts').whereIn('id', ids).whereNull('contract'))) out.set(`c:${c.id}`, c);
+  return out;
+}
+
 /**
  * O login da revenda no portal. O usuário é o CPF/CNPJ do cadastro dela no SGP
  * (não é guardado de novo: sai de `sgp_contacts`), e a senha é gerada pela
@@ -20,7 +63,7 @@ export function normalizeDocument(value) {
 class ResellerLoginService {
   /** O CPF/CNPJ (só dígitos) do contrato da revenda, ou `null` se o SGP não o tem. */
   static async documentOf(reseller) {
-    const contact = await SgpContact.getByContract(reseller.contract);
+    const contact = await contactOfKey(reseller.contract);
     return normalizeDocument(contact?.document);
   }
 
@@ -39,9 +82,8 @@ class ResellerLoginService {
     if (!digits) return null;
     const rows = (await Reseller.list()).filter((r) => r.status === 'active' && r.password_hash);
     if (!rows.length) return null;
-    const contacts = await SgpContact.getByContracts(rows.map((r) => r.contract));
-    const documents = new Map(contacts.map((c) => [String(c.contract), normalizeDocument(c.document)]));
-    const matches = rows.filter((r) => documents.get(String(r.contract)) === digits);
+    const contacts = await contactsOfKeys(rows.map((r) => r.contract));
+    const matches = rows.filter((r) => normalizeDocument(contacts.get(String(r.contract))?.document) === digits);
     return matches.length === 1 ? matches[0] : null;
   }
 

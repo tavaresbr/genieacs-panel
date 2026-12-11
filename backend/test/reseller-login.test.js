@@ -173,3 +173,40 @@ describe('revenda anterior ao login', () => {
     assert.equal((await entrar('52998224725', r.body.data.login.password)).status, 200);
   });
 });
+
+describe('revenda de cliente criado só no painel (sem contrato)', () => {
+  const criarCliente = async (body) => {
+    const r = await call(`${panelUrl}/api/contacts`, { method: 'POST', headers: authHeaders(token), body });
+    assert.equal(r.status, 201, JSON.stringify(r.body));
+    return r.body.data.key;
+  };
+
+  it('vira revenda pela chave da ficha, entra com o CPF da ficha e a lista mostra o nome', async () => {
+    const key = await criarCliente({ name: 'RODOLFO DO PAINEL', document: '111.444.777-35' });
+    assert.match(key, /^c:\d+$/);
+    const r = await api('/resellers', { method: 'POST', body: { contract: key } });
+    assert.equal(r.status, 201, JSON.stringify(r.body));
+    assert.equal(r.body.data.login.document, '11144477735');
+    assert.equal(r.body.data.name, 'RODOLFO DO PAINEL');
+    const repetida = await api('/resellers', { method: 'POST', body: { contract: key } });
+    assert.equal(repetida.status, 409);
+    const lista = await api('/resellers');
+    assert.equal(lista.body.data.resellers.find((x) => x.contract === key).name, 'RODOLFO DO PAINEL');
+    const entrou = await entrar('11144477735', r.body.data.login.password);
+    assert.equal(entrou.status, 200, JSON.stringify(entrou.body));
+    assert.equal(entrou.body.data.kind, 'reseller');
+  });
+
+  it('sem CPF na ficha, recusa com document_required e não cria a revenda', async () => {
+    const key = await criarCliente({ name: 'SEM CPF PAINEL' });
+    const r = await api('/resellers', { method: 'POST', body: { contract: key } });
+    assert.equal(r.status, 400, JSON.stringify(r.body));
+    assert.equal(r.body.code, 'document_required');
+    assert.equal(await getDb()('reseller_accounts').where({ contract: key }).first(), undefined);
+  });
+
+  it('chave de ficha que não existe é 404', async () => {
+    const r = await api('/resellers', { method: 'POST', body: { contract: 'c:999999' } });
+    assert.equal(r.status, 404);
+  });
+});
