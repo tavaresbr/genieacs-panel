@@ -859,7 +859,7 @@ export default {
   'whatsapp.referral.locked': 'This referral is already confirmed: its status can no longer be changed here.',
   'whatsapp.referral.invalidNote': 'That note is reserved for manual entries.',
   'whatsapp.reseller.notFound': 'Reseller not found',
-  'whatsapp.reseller.documentRequired': 'This contract has no valid CPF/CNPJ in the ERP, so the reseller would have no way to log in. Fix the document in the ERP first.',
+  'whatsapp.reseller.documentRequired': 'This record has no valid CPF/CNPJ, so the reseller would have no way to log in. Fill in the document (Edit, or in the ERP) first.',
   'whatsapp.reseller.passwordReset': 'New portal password generated',
   'whatsapp.reseller.passwordFailed': 'Could not generate the portal password',
   'whatsapp.reseller.alreadyEnded': 'This reseller has ended. Reactivate it before generating a password.',

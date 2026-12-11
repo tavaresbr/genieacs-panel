@@ -1,10 +1,9 @@
 import Reseller, { RESELLER_STATUSES } from '../models/Reseller.js';
-import SgpContact from '../models/SgpContact.js';
 import Setting from '../models/Setting.js';
 import ResellerCommissionService from './resellerCommissionService.js';
 import WaTemplate from '../models/WaTemplate.js';
 import { WaError } from './whatsappConfigService.js';
-import ResellerLoginService from './resellerLoginService.js';
+import ResellerLoginService, { contactOfKey, contactsOfKeys } from './resellerLoginService.js';
 import CustomerReferralService from './customerReferralService.js';
 import { getDb, isUniqueViolation } from '../config/database.js';
 
@@ -103,15 +102,15 @@ class ResellerService {
   }
 
   static async #nameOf(contract) {
-    return (await SgpContact.getByContract(contract))?.client_name ?? null;
+    return (await contactOfKey(contract))?.client_name ?? null;
   }
 
   static async list() {
     const [rows, defaults, counts, sums] = await Promise.all([
       Reseller.list(), this.defaults(), Reseller.linkCounts(), Reseller.ledgerSums()
     ]);
-    const contacts = await SgpContact.getByContracts(rows.map((r) => r.contract));
-    const names = new Map(contacts.map((c) => [String(c.contract), c.client_name]));
+    const contacts = await contactsOfKeys(rows.map((r) => r.contract));
+    const names = new Map([...contacts].map(([k, c]) => [k, c.client_name]));
     const resellers = rows.map((r) => publicRow(r, names.get(String(r.contract)) ?? null, {
       linkCount: counts.get(Number(r.id)) ?? 0,
       dueCents: sums.get(`${r.id}:accrued`) ?? 0,
@@ -129,7 +128,7 @@ class ResellerService {
   static async create(contractInput) {
     const contract = String(contractInput ?? '').trim();
     if (!contract) throw invalid('whatsapp.reseller.contractRequired', 'contract_required');
-    const contact = await SgpContact.getByContract(contract);
+    const contact = await contactOfKey(contract);
     if (!contact) throw invalid('whatsapp.reseller.contractNotFound', 'contract_not_found', 404);
     // O login é o CPF/CNPJ do cadastro: sem ele a revenda não teria como entrar.
     const document = await ResellerLoginService.documentOf({ contract });

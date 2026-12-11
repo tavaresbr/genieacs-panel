@@ -66,6 +66,10 @@ describe('more conversion cases', () => {
 })
 
 describe('resellerForContracts', () => {
+  it('casa pela chave da ficha quando o cliente não tem contrato', () => {
+    expect(resellerForContracts(['c:7'], [{ id: 1, contract: 'c:7' }, { id: 2, contract: '10' }])?.id).toBe(1)
+  })
+
   const list = [{ contract: '20', id: 1 }, { contract: '30', id: 2 }]
   it('finds a reseller on any contract', () => {
     expect(resellerForContracts(['10', '30'], list)?.id).toBe(2)
