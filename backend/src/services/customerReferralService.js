@@ -2,6 +2,7 @@ import { logSafe } from '../utils/logger.js';
 import crypto from 'node:crypto';
 import CustomerReferral, { REFERRAL_STATUSES } from '../models/CustomerReferral.js';
 import SgpContact from '../models/SgpContact.js';
+import { contactOfKey } from './resellerLoginService.js';
 import SgpLink from '../models/SgpLink.js';
 import Setting from '../models/Setting.js';
 import Tenant from '../models/Tenant.js';
@@ -278,14 +279,14 @@ class CustomerReferralService {
   }
 
   static async publicInfo(contract) {
-    const row = await SgpContact.getByContract(contract);
+    const row = await contactOfKey(contract);
     if (!row) throw invalid('whatsapp.referral.invalidLink', 'invalid_link', 404);
     const provider = await Tenant.findPortalContactById(currentTenantId());
     return { provider: provider?.name || null, referrerFirstName: firstName(row.client_name), signup: await this.signupOptions() };
   }
 
   static async submit(contract, input = {}) {
-    const row = await SgpContact.getByContract(contract);
+    const row = await contactOfKey(contract);
     if (!row) throw invalid('whatsapp.referral.invalidLink', 'invalid_link', 404);
 
     const clean = (value, max) => (typeof value === 'string' ? value.trim().replace(/\s+/g, ' ').slice(0, max) : '');
@@ -492,7 +493,7 @@ class CustomerReferralService {
     // documento de um dos lados, não há o que comparar.
     const clientDocument = normalizeTaxId(client.document);
     if (clientDocument) {
-      const referrerContact = await SgpContact.getByContract(referral.referrer_contract);
+      const referrerContact = await contactOfKey(referral.referrer_contract);
       if (clientDocument === normalizeTaxId(referrerContact?.document)) {
         throw invalid('whatsapp.referral.contractSamePerson', 'contract_same_person', 409);
       }
@@ -606,7 +607,7 @@ class CustomerReferralService {
     if (wanted === referrerWanted) throw invalid('whatsapp.referral.contractIsReferrer', 'contract_is_referrer');
     const client = await SgpContact.getByContract(wanted);
     if (!client) throw invalid('whatsapp.referral.contractNotFound', 'contract_not_found', 404);
-    const referrer = await SgpContact.getByContract(referrerWanted);
+    const referrer = await contactOfKey(referrerWanted);
     if (!referrer) throw invalid('whatsapp.referral.referrerNotFound', 'referrer_not_found', 404);
     if (await Reseller.linkByClient(wanted) || await CustomerReferral.findByContract(wanted)) {
       throw invalid('whatsapp.referral.contractAlreadyLinked', 'contract_already_linked', 409);

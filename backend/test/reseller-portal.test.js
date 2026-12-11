@@ -124,6 +124,12 @@ describe('GET /api/customer/reseller', () => {
     assert.equal(res.status, 200, JSON.stringify(res.body));
     const d = res.body.data;
     assert.equal(d.isReseller, true);
+    assert.deepEqual(Object.keys(d.rates).sort(), ['bonusCents', 'commissionBp', 'windowMonths']);
+    assert.equal(d.link, null, 'sem endereço do portal configurado, sem link');
+    // O extrato: só os lançamentos DELA, com o cliente pelo nome curto e sem contrato.
+    assert.ok(Array.isArray(d.statement) && d.statement.length > 0);
+    assert.deepEqual(Object.keys(d.statement[0]).sort(), ['amountCents', 'client', 'createdAt', 'id', 'kind', 'paidAt', 'status']);
+    assert.equal(d.statement.reduce((t, e) => t + e.amountCents, 0) >= 0, true);
     assert.deepEqual(d.summary, { linkCount: 4, lateCount: 1, dueCents: 5500, paidCents: 900 });
     // started_at descendente
     assert.deepEqual(d.links.map((l) => l.displayName), ['Carla D.', 'Bruno', 'Ana S.', 'Dani R.']);
