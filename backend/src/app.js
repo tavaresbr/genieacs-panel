@@ -9,6 +9,7 @@ import { testConnection } from './config/database.js';
 import { IS_SAAS, IS_SELF_HOSTED } from './config/edition.js';
 import { TRUST_PROXY } from './config/proxy.js';
 import { attachLocale } from './middleware/locale.js';
+import { providerNameForHost, renderPortalHtml } from './services/portalHead.js';
 import { isPlatformHost, platformHostOnly, resolvePortalTenant, resolveTenant } from './middleware/tenantResolver.js';
 import { llmsFor, robotsFor, sitemapFor } from './services/seoFiles.js';
 import { loadPublicPlans, renderSeo } from './services/seoHead.js';
@@ -647,6 +648,16 @@ function serveFrontend(target, htmlFile) {
       return res.status(503).json({ success: false, message: req.t('common.buildUnavailable'), code: 'build_unavailable' });
     }
     res.setHeader('Cache-Control', 'no-cache');
+    if (htmlFile === 'portal.html') {
+      // A pré-visualização do link lê só este HTML: título e descrição saem por requisição.
+      return fs.promises.readFile(htmlPath, 'utf8')
+        .then(async (html) => {
+          const revenda = req.query.revenda !== undefined || /^\/revenda\/?$/.test(req.path);
+          const body = renderPortalHtml({ html, revenda, providerName: await providerNameForHost(req.hostname) });
+          res.type('html').send(req.method === 'HEAD' ? undefined : body);
+        })
+        .catch(next);
+    }
     // Com `root`, e não com um caminho absoluto.
     //
     // `send` aplica a regra de dotfiles ao caminho que ele RESOLVE. Passando o

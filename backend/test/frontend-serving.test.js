@@ -21,7 +21,7 @@ const buildDir = fs.mkdtempSync(path.join(os.tmpdir(), 'skygenpanel-serve-'));
 const dottedDir = path.join(buildDir, '.hidden', 'dist');
 fs.mkdirSync(dottedDir, { recursive: true });
 fs.writeFileSync(path.join(dottedDir, 'index.html'), '<html><body>painel</body></html>');
-fs.writeFileSync(path.join(dottedDir, 'portal.html'), '<html><body>portal</body></html>');
+fs.writeFileSync(path.join(dottedDir, 'portal.html'), '<html><head><meta name="description" content="x" /><title>Portal do Cliente · TR69 Controle</title></head><body>portal</body></html>');
 fs.writeFileSync(path.join(dottedDir, 'whatsapp-signup.html'), '<html><body>signup</body></html>');
 fs.writeFileSync(path.join(dottedDir, '.env'), 'SECRET=nao-deve-sair-daqui');
 process.env.FRONTEND_DIR = dottedDir;
@@ -51,6 +51,14 @@ describe('serving the build from a path that contains a dot segment', () => {
     const { status, body } = await call(`${portalUrl}/faturas`);
     assert.equal(status, 200);
     assert.match(String(body), /portal/);
+  });
+
+  it('o portal com ?revenda=1 sai com o título de Portal da Revenda no HTML', async () => {
+    const revenda = await call(`${portalUrl}/?revenda=1`);
+    assert.equal(revenda.status, 200);
+    assert.match(String(revenda.body), /og:title" content="Portal da Revenda · /);
+    const cliente = await call(`${portalUrl}/`);
+    assert.match(String(cliente.body), /og:title" content="Portal do Cliente · /);
   });
 
   it('never hands out a dotfile from inside the build', async () => {
