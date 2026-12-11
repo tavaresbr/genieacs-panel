@@ -172,8 +172,24 @@ export type PortalResellerLink = {
   nextRemindAt?: string | null
 }
 
+export type PortalResellerEntry = {
+  id: number
+  kind: 'bonus' | 'commission' | 'clawback'
+  status: 'accrued' | 'held' | 'reversed' | 'paid'
+  amountCents: number
+  client: string
+  createdAt: string
+  paidAt: string | null
+}
+
 export type PortalReseller = {
   isReseller: boolean
+  /** Primeiro nome da revenda (com a inicial do sobrenome). */
+  name?: string
+  /** O link de indicação dela; nulo sem endereço do portal ou sem segredo. */
+  link?: string | null
+  rates?: { bonusCents: number; commissionBp: number; windowMonths: number }
+  statement?: PortalResellerEntry[]
   summary: { linkCount: number; lateCount: number; dueCents: number; paidCents: number }
   links: PortalResellerLink[]
 }
@@ -287,4 +303,28 @@ export function referralToInitial(row: {
 /** O contrato que confirma o pedido: só quando o cliente criado tem exatamente um; com zero ou vários, a equipe confirma à mão. */
 export function contractToConfirm(contracts: { contract: string }[] | null | undefined): string | null {
   return contracts && contracts.length === 1 && contracts[0].contract ? contracts[0].contract : null
+}
+
+/** Uma célula de CSV: aspas dobradas e prefixo contra fórmula (`=`, `+`, `-`, `@`) quando abre em planilha. */
+export function csvCell(value: string | number): string {
+  const text = String(value ?? '')
+  const isNumber = /^-?\d+([.,]\d+)?$/.test(text)
+  const safe = !isNumber && /^[=+\-@\t\r]/.test(text) ? `'${text}` : text
+  return /[";\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe
+}
+
+/** O CSV do relatório da revenda: os clientes vinculados e o extrato, com valores em reais (vírgula decimal). */
+export function resellerCsv(
+  data: PortalReseller,
+  labels: { state: (state: string) => string; kind: (kind: string) => string; status: (status: string) => string; header: string[] },
+  formatDate: (iso: string) => string
+): string {
+  const reais = (cents: number) => (cents / 100).toFixed(2).replace('.', ',')
+  const lines: string[] = [labels.header.map(csvCell).join(';')]
+  for (const entry of data.statement ?? []) {
+    lines.push([
+      entry.client, labels.kind(entry.kind), labels.status(entry.status), reais(entry.amountCents), formatDate(entry.createdAt),
+    ].map(csvCell).join(';'))
+  }
+  return `\uFEFF${lines.join('\r\n')}\r\n`
 }

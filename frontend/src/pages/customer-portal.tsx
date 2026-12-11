@@ -808,7 +808,7 @@ export default function CustomerPortal() {
           <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-4 sm:px-6">
             <div className="flex min-w-0 items-center gap-3">
               <PortalBrandMark brand={brand} className="h-10 w-10 shrink-0" fallbackTitle={brandName} />
-              <p className="line-clamp-2 wrap-break-word font-bold leading-tight">{t('portal.name')}</p>
+              <p className="line-clamp-2 wrap-break-word font-bold leading-tight">{brand.name ?? t('portal.name')}</p>
             </div>
             <div className="flex shrink-0 items-center gap-2">
               <LanguageSwitcher compact className="w-11 sm:hidden" />

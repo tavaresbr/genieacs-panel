@@ -4,8 +4,13 @@ import { readOpenInvoice } from './resellerInvoice.js';
 import { tdb } from '../config/database.js';
 import { monthsUntil } from './resellerRules.js';
 import ResellerReminderService from './resellerReminderService.js';
+import CustomerReferralService from './customerReferralService.js';
+import { contactOfKey } from './resellerLoginService.js';
 
 export { monthsUntil };
+
+/** Lançamentos do extrato que o portal devolve (os mais recentes). */
+const STATEMENT_MAX = 200;
 
 /** Leituras simultâneas no SGP e o tempo total que o painel espera por elas. */
 export const OPEN_AMOUNT_CONCURRENCY = 4;
@@ -114,8 +119,30 @@ class ResellerPortalService {
 
     const sum = (status) => ledger.filter((r) => r.status === status)
       .reduce((total, r) => total + Number(r.amount_cents || 0), 0);
+    const linkName = new Map(links.map((l) => [l.id, shortName(nameOf.get(String(l.client_contract)))]));
+    const statement = [...ledger]
+      .sort((a, b) => b.id - a.id)
+      .slice(0, STATEMENT_MAX)
+      .map((r) => ({
+        id: r.id,
+        kind: r.kind,
+        status: r.status,
+        amountCents: Number(r.amount_cents || 0),
+        client: linkName.get(r.link_id) ?? '',
+        createdAt: r.created_at instanceof Date ? r.created_at.toISOString() : r.created_at,
+        paidAt: r.paid_at instanceof Date ? r.paid_at.toISOString() : r.paid_at ?? null
+      }));
+    const self = await contactOfKey(account.contract);
+    let link = null;
+    try {
+      link = CustomerReferralService.buildLink(await CustomerReferralService.baseUrl(), account.contract);
+    } catch { /* sem endereço do portal: o cartão do link simplesmente não aparece */ }
     return {
       isReseller: true,
+      name: shortName(self?.client_name),
+      link,
+      rates: { bonusCents: account.bonus_cents, commissionBp: account.commission_bp, windowMonths: account.window_months },
+      statement,
       summary: {
         linkCount: links.length,
         lateCount: rows.filter((r) => r.state === 'late').length,

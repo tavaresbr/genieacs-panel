@@ -1,6 +1,10 @@
 import { useState } from 'react'
 import { useTranslation } from '@/contexts/language-context'
-import { monthsLeftLabel, nextRemindLabel, remindErrorKey, resellerStateLabelKey, type PortalReseller, type PortalResellerLink } from '@/lib/referrals'
+import type { TranslationKey } from '@/lib/i18n'
+import { QrCode } from '@/components/qr-code'
+import { Icon } from '@/components/ui/icon'
+import { useToast } from '@/components/ui/toast'
+import { monthsLeftLabel, resellerCsv, nextRemindLabel, remindErrorKey, resellerStateLabelKey, type PortalReseller, type PortalResellerLink } from '@/lib/referrals'
 
 const BADGE: Record<string, string> = {
   late: 'modern-badge-error',
@@ -23,7 +27,9 @@ export function ResellerPortalTab({ data, onRemind, className = '' }: {
   const brl = (reais: number) => reais.toLocaleString(intlLocale, { style: 'currency', currency: 'BRL' })
   const fromCents = (cents: number) => brl((Number.isFinite(cents) ? cents : 0) / 100)
   const { summary, links } = data
+  const toast = useToast()
   const [busyId, setBusyId] = useState<number | null>(null)
+  const [printing, setPrinting] = useState(false)
   const [notes, setNotes] = useState<Record<number, { ok: boolean; text: string }>>({})
 
   const remind = async (link: PortalResellerLink) => {
@@ -65,6 +71,58 @@ export function ResellerPortalTab({ data, onRemind, className = '' }: {
     return parts.join(' · ')
   }
 
+  const kindLabel = (kind: string) => t(`portal.reseller.kind.${kind}` as TranslationKey)
+  const statusLabel = (status: string) => t(`portal.reseller.status.${status}` as TranslationKey)
+  const statement = data.statement ?? []
+
+  const copyLink = async () => {
+    if (!data.link) return
+    try {
+      await navigator.clipboard.writeText(data.link)
+      toast.success(t('portal.reseller.link.copied'))
+    } catch {
+      toast.error(t('portal.billing.copyFailed'))
+    }
+  }
+
+  const shareLink = async () => {
+    if (!data.link) return
+    if (typeof navigator.share === 'function') {
+      try {
+        await navigator.share({ title: t('portal.myReferral.shareTitle'), text: t('portal.reseller.link.shareText'), url: data.link })
+        return
+      } catch (error) {
+        if ((error as { name?: string })?.name === 'AbortError') return
+      }
+    }
+    await copyLink()
+  }
+
+  const printReport = () => {
+    setPrinting(true)
+    // Espera o atributo chegar ao DOM antes de abrir o diálogo de impressão.
+    window.setTimeout(() => {
+      const done = () => { setPrinting(false); window.removeEventListener('afterprint', done) }
+      window.addEventListener('afterprint', done)
+      window.print()
+    }, 50)
+  }
+
+  const downloadCsv = () => {
+    const csv = resellerCsv(data, {
+      state: (state) => t(resellerStateLabelKey(state)),
+      kind: kindLabel,
+      status: statusLabel,
+      header: [t('portal.reseller.col.client'), t('portal.reseller.col.kind'), t('portal.reseller.col.status'), t('portal.reseller.col.amount'), t('portal.reseller.col.date')],
+    }, (iso) => formatDate(iso))
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = 'relatorio-revenda.csv'
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+
   const tiles: Array<{ label: string; value: string; alert?: boolean }> = [
     { label: t('portal.reseller.tile.links'), value: String(summary.linkCount) },
     { label: t('portal.reseller.tile.late'), value: String(summary.lateCount), alert: summary.lateCount > 0 },
@@ -73,8 +131,47 @@ export function ResellerPortalTab({ data, onRemind, className = '' }: {
   ]
 
   return (
-    <section className={`modern-card mt-5 p-4 sm:p-6 ${className}`} aria-labelledby="portal-reseller-title">
-      <h2 id="portal-reseller-title" className="text-lg font-bold">{t('portal.reseller.title')}</h2>
+    <section className={`modern-card mt-5 p-4 sm:p-6 ${className}`} aria-labelledby="portal-reseller-title" data-testid="reseller-report" data-printing={printing ? 'true' : undefined}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 id="portal-reseller-title" className="text-lg font-bold">{t('portal.reseller.title')}</h2>
+          {data.name && <p className="text-sm text-muted-foreground">{t('portal.reseller.hello', { name: data.name })}</p>}
+          {data.rates && (
+            <p className="text-xs text-muted-foreground">
+              {t('portal.reseller.rates', {
+                bonus: fromCents(data.rates.bonusCents),
+                percent: String(data.rates.commissionBp / 100).replace('.', ','),
+                months: data.rates.windowMonths,
+              })}
+            </p>
+          )}
+        </div>
+        <div className="flex flex-wrap gap-2 print:hidden">
+          <button type="button" className="modern-button-secondary text-xs" onClick={printReport}>
+            <Icon name="invoice" size={15} /> {t('portal.reseller.report.print')}
+          </button>
+          <button type="button" className="modern-button-secondary text-xs" onClick={downloadCsv}>
+            {t('portal.reseller.report.csv')}
+          </button>
+        </div>
+      </div>
+      <p className="hidden text-xs text-muted-foreground print:block">{t('portal.reseller.report.generated', { date: formatDate(new Date().toISOString()) })}</p>
+      {data.link && (
+        <div className="mt-4 rounded-xl border border-border bg-muted/30 p-3 print:hidden" data-testid="reseller-link">
+          <p className="text-sm font-semibold">{t('portal.reseller.link.title')}</p>
+          <p className="text-xs text-muted-foreground">{t('portal.reseller.link.hint')}</p>
+          <div className="mt-2 flex flex-wrap items-center gap-3">
+            <QrCode value={data.link} size={96} ariaLabel={t('portal.reseller.link.qr')} />
+            <div className="min-w-0 flex-1">
+              <p className="break-all text-sm">{data.link}</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <button type="button" className="modern-button text-xs" onClick={() => void shareLink()}>{t('portal.reseller.link.share')}</button>
+                <button type="button" className="modern-button-secondary text-xs" onClick={() => void copyLink()}>{t('portal.reseller.link.copy')}</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
       <dl className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {tiles.map((tile) => (
           <div key={tile.label} className="rounded-xl border border-border bg-muted/30 p-3">
@@ -113,6 +210,35 @@ export function ResellerPortalTab({ data, onRemind, className = '' }: {
             )
           })}
         </ul>
+      )}
+      <h3 className="mt-6 text-sm font-bold">{t('portal.reseller.statement.title')}</h3>
+      {statement.length === 0 ? (
+        <p className="mt-2 text-sm text-muted-foreground">{t('portal.reseller.statement.empty')}</p>
+      ) : (
+        <div className="mt-2 overflow-x-auto rounded-xl border border-border">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-muted/40 text-muted-foreground">
+              <tr>
+                <th className="p-2">{t('portal.reseller.col.date')}</th>
+                <th className="p-2">{t('portal.reseller.col.client')}</th>
+                <th className="p-2">{t('portal.reseller.col.kind')}</th>
+                <th className="p-2">{t('portal.reseller.col.status')}</th>
+                <th className="p-2 text-right">{t('portal.reseller.col.amount')}</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {statement.map((entry) => (
+                <tr key={entry.id}>
+                  <td className="p-2 whitespace-nowrap">{formatDate(entry.createdAt)}</td>
+                  <td className="p-2">{entry.client}</td>
+                  <td className="p-2">{kindLabel(entry.kind)}</td>
+                  <td className="p-2">{statusLabel(entry.status)}</td>
+                  <td className={`p-2 text-right whitespace-nowrap ${entry.amountCents < 0 ? 'text-destructive' : ''}`}>{fromCents(entry.amountCents)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
       <p className="mt-4 text-xs text-muted-foreground">{t('portal.reseller.privacy')}</p>
     </section>
