@@ -210,3 +210,29 @@ describe('revenda de cliente criado só no painel (sem contrato)', () => {
     assert.equal(r.status, 404);
   });
 });
+
+describe('revenda sem contrato: link de indicação', () => {
+  it('o painel da revenda traz o link e o formulário público aceita a indicação por ele', async () => {
+    const put = await call(`${panelUrl}/api/whatsapp/referrals/base-url`, {
+      method: 'PUT', headers: authHeaders(token), body: { baseUrl: 'https://portal.exemplo.test' }
+    });
+    assert.equal(put.status, 200, JSON.stringify(put.body));
+    const k = await call(`${panelUrl}/api/contacts`, { method: 'POST', headers: authHeaders(token), body: { name: 'REVENDA LINK', document: '390.533.447-05' } });
+    const key = k.body.data.key;
+    const r = await api('/resellers', { method: 'POST', body: { contract: key } });
+    assert.equal(r.status, 201, JSON.stringify(r.body));
+    const entrou = await entrar('39053344705', r.body.data.login.password);
+    assert.equal(entrou.status, 200);
+    const painel = await portal('/reseller', { headers: { Cookie: cookieOf(entrou) } });
+    assert.equal(painel.status, 200, JSON.stringify(painel.body));
+    assert.equal(painel.body.data.name, 'Revenda L.');
+    const link = painel.body.data.link;
+    assert.match(link, /^https:\/\/portal\.exemplo\.test\/indique\?t=/);
+    const t = new URL(link).searchParams.get('t');
+    const info = await portal(`/referral?t=${encodeURIComponent(t)}`);
+    assert.equal(info.status, 200, JSON.stringify(info.body));
+    assert.equal(info.body.data.referrerFirstName, 'Revenda');
+    const envio = await portal('/referral', { method: 'POST', body: { t, name: 'Fulano Indicado', phone: '11988887777' } });
+    assert.equal(envio.status, 201, JSON.stringify(envio.body));
+  });
+});

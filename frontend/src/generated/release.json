@@ -1,22 +1,16 @@
 {
-  "version": "1.93.4",
-  "build": 2209,
-  "sourceCommit": "42a5cf69f762",
-  "releasedAt": "2026-12-10",
-  "basedOnTag": "v1.93.3",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/55a26616fb3e...42a5cf69f762",
+  "version": "1.94.0",
+  "build": 2212,
+  "sourceCommit": "419b5d7b79ff",
+  "releasedAt": "2026-12-11",
+  "basedOnTag": "v1.93.4",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/30ccd8c0af4e...419b5d7b79ff",
   "changes": [
     {
-      "shortHash": "86214626",
-      "date": "2026-12-10",
-      "title": "Faturas pagas com comprovante e cartão Instalar como app",
-      "category": "Maintenance"
-    },
-    {
-      "shortHash": "32083d7f",
-      "date": "2026-12-10",
-      "title": "Portal faturas pagas: log do erro sem o valor cru",
-      "category": "Maintenance"
+      "shortHash": "0f18546c",
+      "date": "2026-12-11",
+      "title": "Tornar revenda cliente criado só no painel (sem contrato)",
+      "category": "New"
     }
   ]
 }

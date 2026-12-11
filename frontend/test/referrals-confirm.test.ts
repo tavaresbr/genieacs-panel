@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bpFromPercent, centsFromReais, percentFromBp, reaisFromCents, referralActions, resellerForContracts, windowMonthsFromInput } from '@/lib/referrals'
+import { bpFromPercent, centsFromReais, percentFromBp, reaisFromCents, referralActions, resellerCsv, resellerForContracts, windowMonthsFromInput } from '@/lib/referrals'
 
 const base = { status: 'new', confirmedAt: null, rewardStatus: 'none', resellerId: null } as const
 
@@ -75,5 +75,23 @@ describe('resellerForContracts', () => {
     expect(resellerForContracts(['10', '30'], list)?.id).toBe(2)
     expect(resellerForContracts(['10'], list)).toBeNull()
     expect(resellerForContracts([], list)).toBeNull()
+  })
+})
+
+describe('resellerCsv', () => {
+  const labels = { state: (s: string) => s, kind: (k: string) => k, status: (s: string) => s, header: ['Cliente', 'Tipo', 'Situação', 'Valor', 'Data'] }
+  it('monta o extrato com vírgula decimal, BOM e sem abrir fórmula', () => {
+    const csv = resellerCsv({
+      isReseller: true,
+      summary: { linkCount: 0, lateCount: 0, dueCents: 0, paidCents: 0 },
+      links: [],
+      statement: [
+        { id: 1, kind: 'commission', status: 'accrued', amountCents: 1234, client: '=HYPERLINK("x")', createdAt: '2026-01-02', paidAt: null },
+        { id: 2, kind: 'clawback', status: 'reversed', amountCents: -500, client: 'Ana; B.', createdAt: '2026-01-03', paidAt: null },
+      ],
+    }, labels, (d) => d)
+    expect(csv.startsWith('﻿Cliente;Tipo;Situação;Valor;Data')).toBe(true)
+    expect(csv).toContain(`"'=HYPERLINK(""x"")";commission;accrued;12,34;2026-01-02`)
+    expect(csv).toContain('"Ana; B.";clawback;reversed;-5,00;2026-01-03')
   })
 })
