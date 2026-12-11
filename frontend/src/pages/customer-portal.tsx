@@ -401,7 +401,9 @@ export default function CustomerPortal() {
   // A visão geral consulta o ACS do equipamento do cliente: o portal esquecido
   // numa aba de fundo não deve repetir isso a cada minuto. Ao voltar à aba,
   // lê na hora para o cliente não ver um estado antigo.
-  useVisibleInterval(() => void loadOverview(), 60_000, authenticated)
+  // Sessão de revenda sem ONT não tem visão geral: `/overview` responde 401 e o
+  // portal tomaria isso por sessão vencida, deslogando a revenda a cada minuto.
+  useVisibleInterval(() => void loadOverview(), 60_000, authenticated && !resellerOnly)
 
   useEffect(() => {
     if (authenticated) return
