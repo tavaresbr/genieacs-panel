@@ -1,4 +1,5 @@
 import MessengerLinkTokenService from './messengerLinkTokenService.js';
+import { TenantCache } from '../config/tenantCache.js';
 import SgpService, { SgpError, deriveContractState } from './sgpService.js';
 import TeiahService from './teiahService.js';
 import DeviceService from './deviceService.js';
@@ -47,6 +48,40 @@ import {
  * The router half comes from GenieACS, not SGP: the ERP has no idea what
  * address the CPE holds, and the ONT does.
  */
+
+/**
+ * As idas ao SGP do painel ficam guardadas por 60 s por provedor: abrir de novo a
+ * conversa, ou voltar a ela depois de olhar outra, não repete três consultas ao
+ * ERP. As ações que mudam o contrato (liberar, 2ª via, fatura, chamado, vincular)
+ * esquecem tudo na hora (`forget`). Só sucesso é guardado: um erro do SGP tenta
+ * de novo na próxima abertura.
+ */
+const LOOKUP_TTL_MS = 60_000;
+const lookupCache = new TenantCache(LOOKUP_TTL_MS);
+
+async function cachedLookup(kind, filters, fn) {
+  let entries = lookupCache.get();
+  if (!entries) entries = lookupCache.set(new Map());
+  const key = `${kind}:${JSON.stringify(filters)}`;
+  const hit = entries.get(key);
+  if (hit) return hit;
+  const promise = fn();
+  entries.set(key, promise);
+  // Falhou: sai do cache para a próxima abertura tentar de novo.
+  promise.catch(() => { if (entries.get(key) === promise) entries.delete(key); });
+  return promise;
+}
+
+/** Quanto tempo uma etapa do painel demora, para dizer onde o módulo pesa. */
+const SLOW_PANEL_MS = 3000;
+async function timed(timings, name, fn) {
+  const start = Date.now();
+  try {
+    return await fn();
+  } finally {
+    if (timings) timings[name] = (timings[name] ?? 0) + (Date.now() - start);
+  }
+}
 
 function errorOf(error) {
   if (error instanceof SgpError) {
@@ -119,7 +154,7 @@ class WaSubscriberPanelService {
    * `document` is the operator's manual search, for a number the panel does
    * not know. Otherwise the stored document wins, then the bound contract.
    */
-  static async findContracts(conversation, { document = null } = {}) {
+  static async findContracts(conversation, { document = null, timings = null } = {}) {
     const { link, matchedOn } = await this.storedLink(conversation);
     // A thread bound to an SGP client with no contract and no ONT: its
     // document is the only handle the SGP lookup accepts.
@@ -143,16 +178,20 @@ class WaSubscriberPanelService {
 
     // The SGP registrations with no contract (a client signed up but not yet
     // contracted) — the contract lookup cannot see them. Best effort.
-    const registrations = await this.registrationsFor(conversation, contact, searchDocument);
+    // Corre junto da consulta de contratos: uma não espera a outra. O `catch`
+    // vazio só evita rejeição sem dono se a consulta abaixo falhar antes; quem
+    // lê o resultado (`await registrationsPromise`) ainda recebe o erro.
+    const registrationsPromise = timed(timings, 'registrations', () => this.registrationsFor(conversation, contact, searchDocument));
+    registrationsPromise.catch(() => {});
 
     if (!searchDocument && !searchContract) {
+      const registrations = await registrationsPromise;
       return { link, matchedOn, contracts: [], registrations, error: null, stale: false, searched: false };
     }
 
     try {
-      let { contracts } = await SgpService.lookupCustomer(
-        searchDocument ? { document: searchDocument } : { contract: searchContract }
-      );
+      const firstFilter = searchDocument ? { document: searchDocument } : { contract: searchContract };
+      let { contracts } = await timed(timings, 'lookup', () => cachedLookup('customer', firstFilter, () => SgpService.lookupCustomer(firstFilter)));
       // Um contrato de outro documento não é do cliente que se procurou.
       if (searchDocument) {
         contracts = contracts.filter((c) => {
@@ -167,13 +206,15 @@ class WaSubscriberPanelService {
         const documento = onlyDigits(SgpService.exactContract(contracts, searchContract)?.document);
         if (documento) {
           try {
-            const todos = (await SgpService.lookupCustomer({ document: documento })).contracts;
+            const byDocument = { document: documento };
+            const todos = (await timed(timings, 'lookupByDocument', () => cachedLookup('customer', byDocument, () => SgpService.lookupCustomer(byDocument)))).contracts;
             if (todos.some((c) => String(c.contract) === String(searchContract))) contracts = todos;
           } catch {
             // a lista curta, de um contrato só, continua valendo
           }
         }
       }
+      const registrations = await registrationsPromise;
       return { link, matchedOn, contracts, registrations, error: null, stale: false, searched: true };
     } catch (error) {
       if (error instanceof SgpError && error.code === 'not_configured') throw error;
@@ -184,7 +225,7 @@ class WaSubscriberPanelService {
         link,
         matchedOn,
         contracts: fallback ? [fallback] : [],
-        registrations,
+        registrations: await registrationsPromise,
         error: errorOf(error),
         cause: error,
         stale: Boolean(fallback),
@@ -221,7 +262,8 @@ class WaSubscriberPanelService {
     }
     if (searchDocument) {
       try {
-        const clients = await SgpService.lookupClients({ document: searchDocument });
+        const byDocument = { document: searchDocument };
+        const clients = await cachedLookup('clients', byDocument, () => SgpService.lookupClients(byDocument));
         for (const client of clients) {
           if (client.contract) continue;
           const stored = await SgpContact.upsertFromSgp(SgpService.contractToContactRow(client));
@@ -242,7 +284,7 @@ class WaSubscriberPanelService {
     if (!deviceId) return { available: false, reason: 'unlinked', deviceId: null, deviceIds: [] };
 
     const [overview, wan] = await Promise.allSettled([
-      DeviceService.getCustomerPortalOverview(deviceId),
+      DeviceService.getPanelOverview(deviceId),
       DeviceService.getWanAddresses(deviceId)
     ]);
     if (overview.status === 'rejected' && wan.status === 'rejected') {
@@ -267,7 +309,8 @@ class WaSubscriberPanelService {
   static async invoices(contract) {
     if (!contract) return { items: [], highlight: null, error: null };
     try {
-      const { invoices } = await SgpService.listInvoices({ contract, onlyOpen: true });
+      const filters = { contract, onlyOpen: true };
+      const { invoices } = await cachedLookup('invoices', filters, () => SgpService.listInvoices(filters));
       await BillingStatusService.record(contract, invoices);
       // `true`: here a not-yet-due invoice is still the one to point at, the
       // way a reminder would — the operator is answering, not dunning.
@@ -307,14 +350,18 @@ class WaSubscriberPanelService {
   }
 
   static async build(conversationId, { contract: wanted = null, document = null } = {}) {
+    const timings = {};
+    const startedAt = Date.now();
     let conversation = await WaConversationService.get(conversationId);
     // Aberta a conversa antiga de um cliente que trocou de número: ela sai do
     // contrato aqui, e o módulo passa a tratá-la como número não vinculado.
-    if (conversation.contract
-      && (await WaConversationService.retireStaleBindings(conversation.contract)).includes(conversation.id)) {
-      conversation = await WaConversationService.get(conversationId);
-    }
-    conversation = await WaConversationService.bindSubscriber(conversation);
+    await timed(timings, 'bind', async () => {
+      if (conversation.contract
+        && (await WaConversationService.retireStaleBindings(conversation.contract)).includes(conversation.id)) {
+        conversation = await WaConversationService.get(conversationId);
+      }
+      conversation = await WaConversationService.bindSubscriber(conversation);
+    });
 
     const config = await SgpService.getConfig();
     const attendance = {
@@ -336,23 +383,43 @@ class WaSubscriberPanelService {
       return { ready: false, attendance, ticketEnabled: false, teiahReady };
     }
 
-    const found = await this.findContracts(conversation, { document });
+    // Conversa já ligada a um contrato e nenhuma escolha do atendente: o roteador
+    // e as faturas daquele contrato começam já, sem esperar a lista de contratos
+    // (que quase sempre confirma o mesmo). Se a escolha final for outra, descarta.
+    const early = !wanted && !document && conversation.contract
+      ? {
+        contract: String(conversation.contract),
+        router: timed(timings, 'router', () => this.router(conversation.contract, conversation)).catch(() => null),
+        invoices: timed(timings, 'invoices', () => this.invoices(conversation.contract))
+      }
+      : null;
+    const found = await this.findContracts(conversation, { document, timings });
     const contracts = found.contracts;
     const bound = found.registrations.find((entry) => entry.key === attendance.registration) ?? null;
     const selected = wanted
       ? SgpService.exactContract(contracts, wanted)
       : SgpService.pickContract(contracts, conversation.contract || found.link?.contract || null);
 
+    const reuse = early && selected && String(selected.contract) === early.contract;
     const [router, invoices, contact, dunningPause] = await Promise.all([
-      this.router(selected?.contract ?? null, conversation),
-      this.invoices(selected?.contract ?? null),
+      (reuse ? early.router : null) ?? timed(timings, 'router', () => this.router(selected?.contract ?? null, conversation)),
+      reuse ? early.invoices : timed(timings, 'invoices', () => this.invoices(selected?.contract ?? null)),
       selected?.clientId || !selected ? null : SgpContact.getByContract(selected.contract),
       selected ? WaDunningService.pauseFor(selected.contract) : null
     ]);
     const sgpUrl = SgpService.clientPageUrl(config, selected?.clientId || contact?.sgp_client_id);
 
+    // Onde o tempo foi (só milissegundos por etapa, nada de dado do cliente). Uma
+    // abertura lenta deixa uma linha no log; a resposta leva os números para o
+    // operador ver qual etapa pesa no provedor dele.
+    timings.total = Date.now() - startedAt;
+    if (timings.total >= SLOW_PANEL_MS) {
+      console.warn(`[sgp-panel] abertura lenta: ${JSON.stringify(timings)}`);
+    }
+
     return {
       ready: true,
+      timings,
       attendance: {
         ...attendance,
         clientName: selected?.name || found.link?.client_name || bound?.name || null,
@@ -414,6 +481,11 @@ class WaSubscriberPanelService {
     return { conversation, contract: clean };
   }
 
+  /** Esquece as consultas guardadas deste provedor: algo no contrato acabou de mudar. */
+  static forgetLookups() {
+    lookupCache.invalidate();
+  }
+
   /** The operator's correction: this thread belongs to that contract. */
   static async bind(conversationId, { contract, document = null }) {
     // A client with no contract: bound by its registration, `c:<id>`, which has
@@ -427,6 +499,7 @@ class WaSubscriberPanelService {
         throw new SgpError('sgp.error.contractNotInConversation', { code: 'contract_not_in_conversation', status: 409 });
       }
       await WaConversationService.linkSubscriber(conversation.id, { contract: registration });
+      this.forgetLookups();
       return this.build(conversation.id);
     }
     const { conversation, contract: clean } = await this.actionContract(conversationId, contract, { document });
@@ -439,18 +512,22 @@ class WaSubscriberPanelService {
       bound_via: 'operator',
       unlinked_at: null
     });
+    this.forgetLookups();
     return this.build(conversation.id, { contract: clean });
   }
 
   /** O atendente desvincula a conversa: ela passa a "não vinculada" e fica assim. */
   static async unbind(conversationId) {
     const conversation = await WaConversationService.unlinkSubscriber(conversationId);
+    this.forgetLookups();
     return this.build(conversation.id);
   }
 
   static async unlock(conversationId, { contract }) {
     const { contract: clean } = await this.actionContract(conversationId, contract);
     const result = await SgpService.requestTrustUnlock({ contract: clean });
+    // O contrato muda de situação no SGP: a próxima abertura lê de novo.
+    this.forgetLookups();
     return { contract: clean, message: result.message };
   }
 
@@ -568,6 +645,7 @@ class WaSubscriberPanelService {
       throw new WaError('whatsapp.error.invalidPhone', { code: 'invalid_phone', status: 400 });
     }
     await WaBillingService.setSubscriberPhone(clean, conversation.wa_phone_e164);
+    this.forgetLookups();
     return this.build(conversation.id, { contract: clean });
   }
 
@@ -580,6 +658,8 @@ class WaSubscriberPanelService {
     const result = await SgpService.openTicket({
       contract: clean, content, note, occurrenceType
     });
+    // Chamado aberto: o que o SGP devolve do contrato pode ter mudado.
+    this.forgetLookups();
 
     // O chamado já está aberto no SGP: avisar o cliente é um extra, e uma
     // falha aqui não pode virar "falha ao abrir o chamado".

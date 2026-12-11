@@ -2280,6 +2280,60 @@ class DeviceService {
   }
 
   /**
+   * A visão enxuta da ONT para o módulo SGP ao lado da conversa: situação, último
+   * contato, identificação, sinal óptico e quantos aparelhos estão ligados.
+   *
+   * `getCustomerPortalOverview` pede também as 8 redes Wi-Fi e a lista inteira de
+   * aparelhos da casa (`Hosts.Host`), que o módulo nunca mostra e que numa ONT
+   * cheia pesam muito na resposta do GenieACS. Cada conversa aberta pagava isso.
+   * Mesma forma de resposta nos campos que o painel lê.
+   */
+  static async getPanelOverview(deviceId) {
+    if (!deviceId) throw new Error('Device ID is required');
+    const virtualParams = await this.getVirtualParameters();
+    const learnedRxPaths = (await this.readRxPowerState())?.paths ?? [];
+    const projection = [
+      '_id',
+      '_deviceId._ProductClass',
+      '_deviceId._SerialNumber',
+      '_deviceId._Manufacturer',
+      'InternetGatewayDevice.DeviceInfo.HardwareVersion',
+      'InternetGatewayDevice.DeviceInfo.SoftwareVersion',
+      'InternetGatewayDevice.DeviceInfo.UpTime',
+      virtualParams.vpRxPower,
+      virtualParams.vpActiveDevices,
+      ...RX_POWER_FALLBACK_PATHS,
+      ...learnedRxPaths,
+      '_lastInform'
+    ];
+    const data = await this.fetchFromGenieAcs('', {
+      query: JSON.stringify({ _id: deviceId }),
+      projection: projection.filter(Boolean).join(',')
+    });
+    if (!Array.isArray(data) || data.length === 0) {
+      throw new TranslatableError('device.notFound', null, { status: 404 });
+    }
+    const item = data[0];
+    const getValue = (parameterPath) => this.getParameterValue(item, parameterPath);
+    const lastInform = item._lastInform || null;
+    const ageMs = lastInform ? Date.now() - new Date(lastInform).getTime() : Number.NaN;
+    return {
+      status: Number.isFinite(ageMs) && ageMs >= 0 && ageMs < 10 * 60 * 1000 ? 'online' : 'offline',
+      lastInform,
+      ont: {
+        manufacturer: item._deviceId?._Manufacturer || null,
+        model: item._deviceId?._ProductClass || null,
+        serialNumber: item._deviceId?._SerialNumber || null,
+        hardwareVersion: getValue('InternetGatewayDevice.DeviceInfo.HardwareVersion'),
+        softwareVersion: getValue('InternetGatewayDevice.DeviceInfo.SoftwareVersion'),
+        uptimeSeconds: getValue('InternetGatewayDevice.DeviceInfo.UpTime')
+      },
+      optical: { rxPower: this.resolveRxPower(item, virtualParams, learnedRxPaths).value },
+      connectedDevices: getValue(virtualParams.vpActiveDevices)
+    };
+  }
+
+  /**
    * The WAN addresses one ONT reports, for the operator's "router access".
    *
    * The ERP never had this: SGP knows the contract and the login, not the
