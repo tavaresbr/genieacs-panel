@@ -3194,6 +3194,7 @@ const ru: Dictionary = {
   'whatsapp.actions.disconnect': 'Отключить',
   'whatsapp.actions.delete': 'Удалить',
   'whatsapp.inbox.title': 'Диалоги',
+  'whatsapp.inbox.copyName': 'Copy customer name',
   'whatsapp.health.title': 'Работает ли интеграция?',
   'whatsapp.health.bellLabel': 'Предупреждений: {count}',
   'whatsapp.health.allGood': 'Всё в порядке',

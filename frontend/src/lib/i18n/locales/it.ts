@@ -3193,6 +3193,7 @@ const it: Dictionary = {
   'whatsapp.actions.disconnect': 'Disconnetti',
   'whatsapp.actions.delete': 'Elimina',
   'whatsapp.inbox.title': 'Conversazioni',
+  'whatsapp.inbox.copyName': 'Copy customer name',
   'whatsapp.health.title': 'Sta funzionando?',
   'whatsapp.health.bellLabel': '{count} avviso/i',
   'whatsapp.health.allGood': 'Tutto a posto',

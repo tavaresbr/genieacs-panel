@@ -3164,6 +3164,7 @@ const hi: Dictionary = {
   'whatsapp.actions.disconnect': 'लिंक हटाएँ',
   'whatsapp.actions.delete': 'हटाएँ',
   'whatsapp.inbox.title': 'बातचीत',
+  'whatsapp.inbox.copyName': 'Copy customer name',
   'whatsapp.health.title': 'क्या यह काम कर रहा है?',
   'whatsapp.health.bellLabel': '{count} चेतावनी',
   'whatsapp.health.allGood': 'सब ठीक है',

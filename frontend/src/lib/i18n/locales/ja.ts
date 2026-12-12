@@ -3186,6 +3186,7 @@ const ja: Dictionary = {
   'whatsapp.actions.disconnect': '切断',
   'whatsapp.actions.delete': '削除',
   'whatsapp.inbox.title': '会話',
+  'whatsapp.inbox.copyName': 'Copy customer name',
   'whatsapp.health.title': '動いていますか？',
   'whatsapp.health.bellLabel': '警告 {count} 件',
   'whatsapp.health.allGood': '問題ありません',

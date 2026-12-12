@@ -3187,6 +3187,7 @@ const zhCN: Dictionary = {
   'whatsapp.actions.disconnect': '断开连接',
   'whatsapp.actions.delete': '删除',
   'whatsapp.inbox.title': '会话',
+  'whatsapp.inbox.copyName': 'Copy customer name',
   'whatsapp.health.title': '运行正常吗？',
   'whatsapp.health.bellLabel': '{count} 条警告',
   'whatsapp.health.allGood': '一切正常',

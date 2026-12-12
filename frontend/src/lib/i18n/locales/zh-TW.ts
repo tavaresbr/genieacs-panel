@@ -3187,6 +3187,7 @@ const zhTW: Dictionary = {
   'whatsapp.actions.disconnect': '中斷連線',
   'whatsapp.actions.delete': '刪除',
   'whatsapp.inbox.title': '對話',
+  'whatsapp.inbox.copyName': 'Copy customer name',
   'whatsapp.health.title': '運作正常嗎？',
   'whatsapp.health.bellLabel': '{count} 則警告',
   'whatsapp.health.allGood': '一切正常',
