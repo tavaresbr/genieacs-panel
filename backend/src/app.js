@@ -490,12 +490,16 @@ app.use('/api/invites', inviteRoutes);
 app.use('/api/audit', auditRoutes);
 // O webhook do SGP chega de fora, sem sessão: fica aberto com o módulo desligado.
 app.use('/api/sgp', requireModule('sgp', { except: ['/events/webhook'] }));
+app.use('/api/sgp', requireAddon('sgp', { except: ['/events/webhook'] }));
 app.use('/api/sgp', sgpRoutes);
 app.use('/api/asaas', requireModule('asaas'));
+app.use('/api/asaas', requireAddon('asaas'));
 app.use('/api/asaas', asaasProviderRoutes);
 app.use('/api/teiah', requireModule('teiah'));
+app.use('/api/teiah', requireAddon('teiah'));
 app.use('/api/teiah', teiahRoutes);
 app.use('/api/focuschat', requireModule('focuschat'));
+app.use('/api/focuschat', requireAddon('focuschat'));
 app.use('/api/focuschat', focusChatRoutes);
 app.use('/api/contacts', contactRoutes);
 // O add-on de WhatsApp (0127), na frente dos quatro roteadores do prefixo.
@@ -509,11 +513,11 @@ app.use('/api/whatsapp', requireAddon('whatsapp', { except: WHATSAPP_ADDON_EXEMP
 app.use('/api/whatsapp', whatsappRoutes);
 // O Messenger vive sob o mesmo add-on do WhatsApp (o atendimento é um só).
 app.use('/api/messenger', requireModule('messenger'));
-app.use('/api/messenger', requireAddon('whatsapp'));
+app.use('/api/messenger', requireAddon('whatsapp', { module: 'messenger' }));
 app.use('/api/messenger', messengerRoutes);
 // O Telegram dos clientes vive sob o mesmo add-on (o atendimento é um só).
 app.use('/api/telegram-chat', requireModule('telegram'));
-app.use('/api/telegram-chat', requireAddon('whatsapp'));
+app.use('/api/telegram-chat', requireAddon('whatsapp', { module: 'telegram' }));
 app.use('/api/telegram-chat', telegramChatRoutes);
 app.use('/api/whatsapp', whatsappMessageRoutes);
 app.use('/api/whatsapp', whatsappAlertRoutes);

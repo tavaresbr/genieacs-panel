@@ -1,7 +1,7 @@
 import { getDb, insertReturningId } from '../config/database.js';
 import { runUnscoped } from '../config/tenantContext.js';
 import PlanModule from './PlanModule.js';
-import { modulesForFeature } from '../config/modules.js';
+import { primaryModuleOf } from '../config/modules.js';
 
 /**
  * O catálogo de add-ons pagos (0127) — ver `services/addonService.js`.
@@ -98,9 +98,9 @@ class Addon {
     const matriz = await PlanModule.matrix();
     const planosPorRecurso = new Map();
     for (const addon of deRecurso) {
-      const codigos = new Set(modulesForFeature(addon.feature));
+      const principal = primaryModuleOf(addon.feature);
       planosPorRecurso.set(addon.feature, new Set(Object.entries(matriz)
-        .filter(([, lista]) => lista.some((code) => codigos.has(code)))
+        .filter(([, lista]) => principal && lista.includes(principal))
         .map(([planId]) => Number(planId))));
     }
     const recursoDoAddon = new Map((addons ?? []).map((addon) => [Number(addon.id), addon.kind === 'feature' ? addon.feature : null]));

@@ -1,4 +1,5 @@
 import AuditLog from '../models/AuditLog.js';
+import ModuleService from '../services/moduleService.js';
 import SubscriptionService, { PlanLimitError } from '../services/subscriptionService.js';
 import { planLimitResponse } from '../utils/planLimit.js';
 import bcrypt from 'bcryptjs';
@@ -672,6 +673,8 @@ class UsersController {
       }
 
       await TenantUser.remove(tenantId, id);
+      // O que ela escondeu do menu e as exceções de módulo acabam com o vínculo.
+      await ModuleService.forgetUser(id);
       // Sem vínculo, nenhum convite que ela cunhou aqui vale mais: sem isto um
       // `admin` desligado guardaria um link de `admin` e voltaria com conta
       // nova. O aceite também confere; aqui a lista deixa de mentir.

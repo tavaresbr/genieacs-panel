@@ -96,6 +96,15 @@ export function modulesForFeature(feature) {
   return MODULES.filter((m) => m.feature === feature).map((m) => m.code);
 }
 
+/**
+ * O módulo "principal" de um recurso: o primeiro do registro que o usa. É o
+ * que a porta do add-on consulta no plano quando a rota não diz de qual módulo
+ * é (o bot, a IA, as campanhas): WhatsApp para o recurso `whatsapp`.
+ */
+export function primaryModuleOf(feature) {
+  return MODULES.find((m) => m.feature === feature)?.code ?? null;
+}
+
 /** A chave em `settings` (por provedor) com os códigos DESLIGADOS, em JSON. */
 export const DISABLED_SETTING_KEY = 'modules.disabled';
 
