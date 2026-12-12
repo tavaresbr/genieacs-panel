@@ -6167,6 +6167,8 @@ export interface ReferralInvitePreview {
   reason: string | null
   variant: 'linked' | 'general' | null
   text: string | null
+  /** A caixa do convite ja vem marcada (ajuste do chatbot). */
+  defaultOn?: boolean
 }
 
 export interface WhatsAppReferralList {
@@ -6729,6 +6731,8 @@ export interface BotConfig {
   hours: { enabled: boolean; timezone: string; week: BotHoursDay[] }
   /** A pesquisa de satisfação ao encerrar uma conversa com atendente. */
   satisfaction: { enabled: boolean }
+  /** A caixa do convite Indique e Ganhe ja vem marcada na janela de encerrar. */
+  closeInvite: { defaultOn: boolean }
   /** Dias antes do vencimento em que quem pede a fatura já a recebe (0 a 30). */
   invoice: { leadDays: number }
   /** A distribuição automática das conversas entre quem está disponível. */

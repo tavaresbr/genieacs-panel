@@ -77,6 +77,9 @@ function padroes() {
     hours: { enabled: false, timezone: 'America/Sao_Paulo', week: semanaPadrao() },
     // Desligada até o provedor ligar: é uma mensagem a mais para o cliente.
     satisfaction: { enabled: false },
+    // O convite Indique e Ganhe da janela de encerrar: a caixa ja vem marcada?
+    // Desligado, como sempre foi: o atendente marca quando quer mandar.
+    closeInvite: { defaultOn: false },
     // Quantos dias antes do vencimento o cliente que PEDE a fatura já a recebe.
     // Antes disso o bot só avisa a data e pergunta se ele quer agora.
     invoice: { leadDays: INVOICE_LEAD_DAYS_DEFAULT },
@@ -243,6 +246,12 @@ function lerPesquisa(raw, atual) {
   return { enabled: raw.enabled === undefined ? atual.enabled : raw.enabled === true };
 }
 
+function lerEncerramento(raw, atual) {
+  if (raw === undefined) return atual;
+  if (!raw || typeof raw !== 'object') throw invalido('whatsapp.error.invalidBotConfig', 'invalid_bot_close_invite');
+  return { defaultOn: raw.defaultOn === undefined ? atual.defaultOn : raw.defaultOn === true };
+}
+
 function fusoValido(tz) {
   try {
     new Intl.DateTimeFormat('en-US', { timeZone: tz });
@@ -322,6 +331,7 @@ class WaBotConfigService {
         week: Array.isArray(salvo.hours?.week) && salvo.hours.week.length === 7 ? salvo.hours.week : base.hours.week
       },
       satisfaction: { ...base.satisfaction, ...(salvo.satisfaction || {}) },
+      closeInvite: { ...base.closeInvite, ...(salvo.closeInvite || {}) },
       invoice: { ...base.invoice, ...(salvo.invoice || {}) },
       distribution: { ...base.distribution, ...(salvo.distribution || {}) },
       autoTags: { ...base.autoTags, ...(salvo.autoTags || {}) },
@@ -463,6 +473,7 @@ class WaBotConfigService {
       messages: lerMensagens(patch.messages, atual.messages),
       hours: lerHorario(patch.hours, atual.hours),
       satisfaction: lerPesquisa(patch.satisfaction, atual.satisfaction),
+      closeInvite: lerEncerramento(patch.closeInvite, atual.closeInvite),
       invoice: lerFatura(patch.invoice, atual.invoice),
       distribution: lerDistribuicao(patch.distribution, atual.distribution),
       autoTags: lerAutoTags(patch.autoTags, atual.autoTags),
