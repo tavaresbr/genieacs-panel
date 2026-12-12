@@ -7,6 +7,15 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.97.0] - 2026-12-12
+
+### New
+
+- Filtros no relatorio da revenda e CSV com clientes (`05372391`)
+- Opcao de deixar marcado o convite Indique e Ganhe na janela de encerrar (`d8a3a3f5`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/f7e8b52e0496...65e35efd9a11)
+
 ## [1.96.2] - 2026-12-12
 
 ### Improved

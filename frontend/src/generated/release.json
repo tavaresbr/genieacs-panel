@@ -1,22 +1,22 @@
 {
-  "version": "1.96.2",
-  "build": 2230,
-  "sourceCommit": "6aa93d7ee000",
+  "version": "1.97.0",
+  "build": 2235,
+  "sourceCommit": "65e35efd9a11",
   "releasedAt": "2026-12-12",
-  "basedOnTag": "v1.96.1",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/4baac0b09b79...6aa93d7ee000",
+  "basedOnTag": "v1.96.2",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/f7e8b52e0496...65e35efd9a11",
   "changes": [
     {
-      "shortHash": "4ae69dcd",
-      "date": "2026-12-11",
-      "title": "Modulo SGP da conversa abre mais rapido (etapas em paralelo, cache de 60 s, roteador enxuto e tempos por etapa)",
-      "category": "Improved"
+      "shortHash": "05372391",
+      "date": "2026-12-12",
+      "title": "Filtros no relatorio da revenda e CSV com clientes",
+      "category": "New"
     },
     {
-      "shortHash": "f4fe128b",
-      "date": "2026-12-11",
-      "title": "PDF do relatorio da revenda saia em branco no tema escuro",
-      "category": "Fixed"
+      "shortHash": "d8a3a3f5",
+      "date": "2026-12-12",
+      "title": "Opcao de deixar marcado o convite Indique e Ganhe na janela de encerrar",
+      "category": "New"
     }
   ]
 }
