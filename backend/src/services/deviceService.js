@@ -1,3 +1,4 @@
+import { createTrafficTracker, HEAVY_BYTES_PER_SECOND, normalizeMac, readWifiCounters } from './portalTraffic.js';
 import Setting from '../models/Setting.js';
 import CustomerAccount from '../models/CustomerAccount.js';
 import SgpLink from '../models/SgpLink.js';
@@ -2433,7 +2434,7 @@ class DeviceService {
       );
     }
     // Os aparelhos ligados à rede da casa (a tela "Aparelhos conectados").
-    projection.push('InternetGatewayDevice.LANDevice.1.Hosts.Host', 'Device.Hosts.Host');
+    projection.push('InternetGatewayDevice.LANDevice.1.Hosts.Host', 'Device.Hosts.Host', 'Device.WiFi.AccessPoint');
 
     const data = await this.fetchFromGenieAcs('', {
       query: JSON.stringify({ _id: deviceId }),
@@ -2485,7 +2486,7 @@ class DeviceService {
       },
       connectedDevices: getValue(virtualParams.vpActiveDevices),
       wifi,
-      clients: this.portalClients(item),
+      clients: this.portalClients(item, this.portalTraffic.observe(deviceId, readWifiCounters(item))),
       generatedAt: new Date().toISOString()
     };
   }
@@ -2495,7 +2496,9 @@ class DeviceService {
    * cabo) e se estão ligados agora. Sem MAC e sem IP de propósito — o assinante
    * reconhece o aparelho pelo nome, e o resto é do painel do operador.
    */
-  static portalClients(item) {
+  static portalTraffic = createTrafficTracker();
+
+  static portalClients(item, rates = new Map()) {
     const valueOf = (host, key) => {
       const node = host?.[key];
       const raw = node && typeof node === 'object' && '_value' in node ? node._value : node;
@@ -2522,7 +2525,9 @@ class DeviceService {
         clients.push({
           name: typeof name === 'string' && name.trim() ? name.trim().slice(0, 64) : null,
           connection: kindOf(host),
-          active: active === null || active === undefined ? null : this.isEnabledValue(active)
+          active: active === null || active === undefined ? null : this.isEnabledValue(active),
+          // null = o roteador não deu como saber; só true/false quando há taxa.
+          heavy: rates.has(normalizeMac(mac)) ? rates.get(normalizeMac(mac)) >= HEAVY_BYTES_PER_SECOND : null
         });
       }
     };

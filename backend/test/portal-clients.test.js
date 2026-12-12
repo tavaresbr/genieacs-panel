@@ -16,9 +16,9 @@ describe('DeviceService.portalClients', () => {
     };
     const clients = DeviceService.portalClients(item);
     assert.deepEqual(clients, [
-      { name: null, connection: 'ethernet', active: true },
-      { name: 'iPhone de Carla', connection: 'wifi', active: true },
-      { name: 'TV da sala', connection: 'ethernet', active: false }
+      { name: null, connection: 'ethernet', active: true, heavy: null },
+      { name: 'iPhone de Carla', connection: 'wifi', active: true, heavy: null },
+      { name: 'TV da sala', connection: 'ethernet', active: false, heavy: null }
     ]);
     assert.ok(!JSON.stringify(clients).includes('A4:83'));
     assert.ok(!JSON.stringify(clients).includes('192.168'));

@@ -1152,6 +1152,7 @@ const ar: Dictionary = {
   'portal.devices.empty': 'لم يبلغ الراوتر عن أي جهاز الآن.',
   'portal.devices.active': 'متصل',
   'portal.devices.idle': 'خامل',
+  'portal.devices.heavy': 'استخدام مرتفع',
   'portal.devices.viaWifi': 'Wi-Fi',
   'portal.devices.viaCable': 'كابل',
   'portal.devices.unnamed': 'جهاز بلا اسم',

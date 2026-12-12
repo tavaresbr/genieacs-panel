@@ -1161,6 +1161,7 @@ const es: Dictionary = {
   'portal.devices.empty': 'El router no informó ningún dispositivo ahora.',
   'portal.devices.active': 'Conectado',
   'portal.devices.idle': 'Inactivo',
+  'portal.devices.heavy': 'Uso intenso',
   'portal.devices.viaWifi': 'Wi-Fi',
   'portal.devices.viaCable': 'Cable',
   'portal.devices.unnamed': 'Dispositivo sin nombre',

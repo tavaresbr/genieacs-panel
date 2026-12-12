@@ -1161,6 +1161,7 @@ const ja: Dictionary = {
   'portal.devices.empty': '現在、ルーターから機器の報告はありません。',
   'portal.devices.active': '接続中',
   'portal.devices.idle': '待機中',
+  'portal.devices.heavy': '通信量が多い',
   'portal.devices.viaWifi': 'Wi-Fi',
   'portal.devices.viaCable': '有線',
   'portal.devices.unnamed': '名前のない機器',

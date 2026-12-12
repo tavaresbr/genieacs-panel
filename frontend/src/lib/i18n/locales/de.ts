@@ -1163,6 +1163,7 @@ const de: Dictionary = {
   'portal.devices.empty': 'Der Router meldet derzeit keine Geräte.',
   'portal.devices.active': 'Verbunden',
   'portal.devices.idle': 'Inaktiv',
+  'portal.devices.heavy': 'Hohe Nutzung',
   'portal.devices.viaWifi': 'WLAN',
   'portal.devices.viaCable': 'Kabel',
   'portal.devices.unnamed': 'Unbenanntes Gerät',

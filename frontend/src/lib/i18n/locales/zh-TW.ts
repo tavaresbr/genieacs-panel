@@ -1161,6 +1161,7 @@ const zhTW: Dictionary = {
   'portal.devices.empty': '路由器目前沒有回報任何裝置。',
   'portal.devices.active': '已連線',
   'portal.devices.idle': '閒置',
+  'portal.devices.heavy': '流量較大',
   'portal.devices.viaWifi': 'Wi-Fi',
   'portal.devices.viaCable': '有線',
   'portal.devices.unnamed': '未命名裝置',

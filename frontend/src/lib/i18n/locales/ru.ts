@@ -1163,6 +1163,7 @@ const ru: Dictionary = {
   'portal.devices.empty': 'Роутер сейчас не сообщил ни об одном устройстве.',
   'portal.devices.active': 'Подключено',
   'portal.devices.idle': 'Простаивает',
+  'portal.devices.heavy': 'Высокая нагрузка',
   'portal.devices.viaWifi': 'Wi-Fi',
   'portal.devices.viaCable': 'Кабель',
   'portal.devices.unnamed': 'Устройство без имени',

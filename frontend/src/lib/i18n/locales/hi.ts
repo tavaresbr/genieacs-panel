@@ -1152,6 +1152,7 @@ const hi: Dictionary = {
   'portal.devices.empty': 'राउटर ने अभी कोई डिवाइस नहीं बताया।',
   'portal.devices.active': 'जुड़ा हुआ',
   'portal.devices.idle': 'निष्क्रिय',
+  'portal.devices.heavy': 'ज़्यादा उपयोग',
   'portal.devices.viaWifi': 'Wi-Fi',
   'portal.devices.viaCable': 'केबल',
   'portal.devices.unnamed': 'बिना नाम का डिवाइस',
