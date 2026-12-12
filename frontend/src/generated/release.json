@@ -1,15 +1,21 @@
 {
-  "version": "1.96.1",
-  "build": 2225,
-  "sourceCommit": "a987f00e4188",
-  "releasedAt": "2026-12-11",
-  "basedOnTag": "v1.96.0",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/2533310ad718...a987f00e4188",
+  "version": "1.96.2",
+  "build": 2230,
+  "sourceCommit": "6aa93d7ee000",
+  "releasedAt": "2026-12-12",
+  "basedOnTag": "v1.96.1",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/4baac0b09b79...6aa93d7ee000",
   "changes": [
     {
-      "shortHash": "c55575c7",
+      "shortHash": "4ae69dcd",
       "date": "2026-12-11",
-      "title": "Revenda sem ONT nao e deslogada pela visao geral",
+      "title": "Modulo SGP da conversa abre mais rapido (etapas em paralelo, cache de 60 s, roteador enxuto e tempos por etapa)",
+      "category": "Improved"
+    },
+    {
+      "shortHash": "f4fe128b",
+      "date": "2026-12-11",
+      "title": "PDF do relatorio da revenda saia em branco no tema escuro",
       "category": "Fixed"
     }
   ]

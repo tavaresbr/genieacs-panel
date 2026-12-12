@@ -7,6 +7,18 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.96.2] - 2026-12-12
+
+### Improved
+
+- Modulo SGP da conversa abre mais rapido (etapas em paralelo, cache de 60 s, roteador enxuto e tempos por etapa) (`4ae69dcd`)
+
+### Fixed
+
+- PDF do relatorio da revenda saia em branco no tema escuro (`f4fe128b`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/4baac0b09b79...6aa93d7ee000)
+
 ## [1.96.1] - 2026-12-11
 
 ### Fixed
