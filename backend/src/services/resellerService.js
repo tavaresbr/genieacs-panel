@@ -5,6 +5,7 @@ import WaTemplate from '../models/WaTemplate.js';
 import { WaError } from './whatsappConfigService.js';
 import ResellerLoginService, { contactOfKey, contactsOfKeys } from './resellerLoginService.js';
 import CustomerReferralService from './customerReferralService.js';
+import ResellerPortalService from './resellerPortalService.js';
 import { getDb, isUniqueViolation } from '../config/database.js';
 
 const invalid = (key, code, status = 400) => new WaError(key, { code, status });
@@ -161,6 +162,16 @@ class ResellerService {
    * Gera uma senha nova (ou a primeira, para revenda anterior ao login). A
    * antiga deixa de valer e as sessões abertas caem. A senha volta uma vez só.
    */
+  /**
+   * "Ver como revenda": o mesmo painel que ela vê no portal, para o administrador,
+   * somente leitura. Nada de sessão nem de senha: é só a leitura dos mesmos dados.
+   */
+  static async portalPreview(id) {
+    const reseller = await this.#load(id);
+    const panel = await ResellerPortalService.panelFor(reseller.contract, new Date(), { includeInactive: true });
+    return { reseller: publicRow(reseller, await this.#nameOf(reseller.contract)), panel, rawReseller: reseller };
+  }
+
   static async resetPassword(id) {
     const reseller = await this.#load(id);
     if (reseller.status === 'ended') throw invalid('whatsapp.reseller.alreadyEnded', 'reseller_ended', 409);

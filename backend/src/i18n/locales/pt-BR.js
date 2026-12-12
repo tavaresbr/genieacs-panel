@@ -859,6 +859,8 @@ export default {
   'whatsapp.reseller.documentRequired': 'Este cadastro não tem CPF/CNPJ válido, então a revenda não teria como entrar. Preencha o documento em Editar (ou no SGP) primeiro.',
   'whatsapp.reseller.passwordReset': 'Nova senha do portal gerada',
   'whatsapp.reseller.passwordFailed': 'Não foi possível gerar a senha do portal',
+  'whatsapp.reseller.previewReady': 'Painel da revenda carregado',
+  'whatsapp.reseller.previewFailed': 'Não foi possível abrir o painel da revenda',
   'whatsapp.reseller.alreadyEnded': 'Esta revenda foi encerrada. Reative antes de gerar uma senha.',
   'whatsapp.reseller.invalidValue': 'Valor inválido: bônus inteiro ≥ 0, comissão de 0 a 10000 pontos-base, janela de 1 a 60 meses',
   'whatsapp.reseller.invalidStatus': 'Situação da revenda inválida',

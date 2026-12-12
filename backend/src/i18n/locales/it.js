@@ -860,6 +860,8 @@ export default {
   'whatsapp.reseller.documentRequired': "Questo contratto non ha un CPF/CNPJ valido nell'ERP, quindi il rivenditore non potrebbe accedere. Correggi prima il documento nell'ERP.",
   'whatsapp.reseller.passwordReset': 'Nuova password del portale generata',
   'whatsapp.reseller.passwordFailed': 'Impossibile generare la password del portale',
+  'whatsapp.reseller.previewReady': 'Reseller panel loaded',
+  'whatsapp.reseller.previewFailed': 'Could not open the reseller panel',
   'whatsapp.reseller.alreadyEnded': 'Questo rivenditore è terminato. Riattivalo prima di generare una password.',
   'whatsapp.reseller.invalidValue': 'Valore non valido: bonus intero >= 0, commissione da 0 a 10000 punti base, finestra da 1 a 60 mesi',
   'whatsapp.reseller.invalidStatus': 'Stato del rivenditore non valido',

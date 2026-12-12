@@ -59,6 +59,18 @@ class ResellerController {
     }
   }
 
+  /** `GET /resellers/:id/portal-preview` — o painel da revenda como ela vê, só leitura. */
+  static async portalPreview(req, res) {
+    try {
+      const { reseller, panel, rawReseller } = await ResellerService.portalPreview(req.params.id);
+      // Só o fato de ter visto: nada do que apareceu na tela vai para a trilha.
+      await audit(req, AuditLog.ACTIONS.WHATSAPP_RESELLER_PREVIEWED, rawReseller);
+      return res.json(createResponse(req.t('whatsapp.reseller.previewReady'), { reseller, panel }));
+    } catch (error) {
+      return handleError(req, res, error, 'whatsapp.reseller.previewFailed');
+    }
+  }
+
   static async resetPassword(req, res) {
     try {
       const reseller = await ResellerService.resetPassword(req.params.id);

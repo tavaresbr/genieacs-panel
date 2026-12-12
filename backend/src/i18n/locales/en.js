@@ -862,6 +862,8 @@ export default {
   'whatsapp.reseller.documentRequired': 'This record has no valid CPF/CNPJ, so the reseller would have no way to log in. Fill in the document (Edit, or in the ERP) first.',
   'whatsapp.reseller.passwordReset': 'New portal password generated',
   'whatsapp.reseller.passwordFailed': 'Could not generate the portal password',
+  'whatsapp.reseller.previewReady': 'Reseller panel loaded',
+  'whatsapp.reseller.previewFailed': 'Could not open the reseller panel',
   'whatsapp.reseller.alreadyEnded': 'This reseller has ended. Reactivate it before generating a password.',
   'whatsapp.reseller.invalidValue': 'Invalid value: bonus integer >= 0, commission 0 to 10000 basis points, window 1 to 60 months',
   'whatsapp.reseller.invalidStatus': 'Invalid reseller status',

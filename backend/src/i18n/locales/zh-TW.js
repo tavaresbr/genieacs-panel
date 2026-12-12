@@ -861,6 +861,8 @@ export default {
   'whatsapp.reseller.documentRequired': 'This contract has no valid CPF/CNPJ in the ERP, so the reseller would have no way to log in. Fix the document in the ERP first.',
   'whatsapp.reseller.passwordReset': 'New portal password generated',
   'whatsapp.reseller.passwordFailed': 'Could not generate the portal password',
+  'whatsapp.reseller.previewReady': 'Reseller panel loaded',
+  'whatsapp.reseller.previewFailed': 'Could not open the reseller panel',
   'whatsapp.reseller.alreadyEnded': 'This reseller has ended. Reactivate it before generating a password.',
   'whatsapp.reseller.invalidValue': '值無效：獎金為不小於0的整數，佣金為0至10000基點，期限為1至60個月',
   'whatsapp.reseller.invalidStatus': '經銷商狀態無效',
