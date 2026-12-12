@@ -129,6 +129,8 @@ export const SCOPED_TABLES = new Set([
   // A ponte de eventos da Meta: uma linha por entrega encaminhada ao Evolution,
   // só metadados (nenhum texto de mensagem nem telefone).
   'wa_meta_events',
+  // A agenda do app do WhatsApp Business: nome e telefone dos contatos do provedor.
+  'wa_meta_contacts',
   // Os modelos aprovados na conta da Meta de cada número oficial.
   'wa_meta_templates',
   'wa_broadcasts',

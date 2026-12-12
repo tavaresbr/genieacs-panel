@@ -165,6 +165,9 @@ class CustomerErasureService {
       wa_conversation_tags: conversaIds.length
         ? await contar('wa_conversation_tags', (q) => q.whereIn('conversation_id', conversaIds))
         : 0,
+      wa_meta_contacts: telefones.length
+        ? await contar('wa_meta_contacts', (q) => q.whereIn('phone_e164', telefones))
+        : 0,
       wa_broadcast_recipients: (telefones.length || contratos.length)
         ? await contar('wa_broadcast_recipients', (q) => q.where((w) => {
           if (telefones.length) w.whereIn('phone_e164', telefones);
@@ -359,6 +362,12 @@ class CustomerErasureService {
           if (telefones.length) q.whereIn('phone_e164', telefones);
           if (contratos.length) q.orWhereIn('contract', contratos);
         }).update({ phone_e164: '', client_name: null, rendered_body: '', meta_template: null });
+      }
+
+      // O nome do assinante na agenda do app do WhatsApp Business do provedor. Sai
+      // inteiro: é nome e telefone, e nada nele é do provedor além do vínculo.
+      if (telefones.length) {
+        await tdb('wa_meta_contacts', trx).whereIn('phone_e164', telefones).del();
       }
 
       // O histórico da régua automática sai inteiro: é quem foi cobrado,

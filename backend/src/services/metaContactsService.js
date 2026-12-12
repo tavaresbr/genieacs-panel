@@ -1,15 +1,18 @@
 import WaConversation from '../models/WaConversation.js';
+import WaMetaContact from '../models/WaMetaContact.js';
 import { historyBudgetMs } from './metaHistoryService.js';
 
 /**
  * Os contatos da agenda do app do WhatsApp Business (campo `smb_app_state_sync`, B5).
  *
- * O que o painel faz com eles — e só isto: preenche o NOME de exibição de uma
- * conversa que já existe e ainda não tem nome. Não cria conversa, não cria
- * contato, não guarda a agenda (o plano evitou de propósito coletar a agenda
- * inteira do provedor). Consequência declarada: um contato cuja conversa ainda não
- * existe no momento do evento não deixa rastro — o nome só chega às conversas que
- * já estão aqui.
+ * O que o painel faz com eles:
+ *  - GUARDA o par telefone → nome em `wa_meta_contacts` (um por número conectado), e
+ *    o apaga quando a Meta avisa que o contato saiu da agenda;
+ *  - usa o nome para PREENCHER o nome de exibição de uma conversa que ainda não tem
+ *    nome: a que já existe agora (aqui) e a que nascer depois (`WaConversation.ensure`).
+ * Nunca cria conversa, nunca troca um nome que já está na conversa (o do operador ou
+ * o que o cliente se deu) e remover da agenda NÃO apaga o nome já posto na conversa:
+ * ela é do painel.
  *
  * Formato (documentação da Meta): `value.state_sync[]`:
  *   `{ type:'contact', action:'add'|'remove', contact:{ full_name, first_name, phone_number, user_id }, metadata:{timestamp} }`
@@ -39,19 +42,26 @@ class MetaContactsService {
    */
   static async handle(account, value) {
     const items = Array.isArray(value?.state_sync) ? value.state_sync.slice(0, MAX_ITEMS) : [];
-    const summary = { named: 0, has_name: 0, no_conversation: 0, skipped: {}, incomplete: false };
+    const summary = { saved: 0, removed: 0, named: 0, has_name: 0, no_conversation: 0, skipped: {}, incomplete: false };
     const deadline = Date.now() + historyBudgetMs();
     for (const item of items) {
       if (item?.type !== 'contact') { count(summary.skipped, 'not_contact'); continue; }
-      // Remover da agenda não apaga o nome que já está na conversa: ela é do painel.
-      if (item.action === 'remove') { count(summary.skipped, 'removed'); continue; }
-      if (item.action !== 'add') { count(summary.skipped, 'unknown_action'); continue; }
+      if (item.action !== 'add' && item.action !== 'remove') { count(summary.skipped, 'unknown_action'); continue; }
       const phone = String(item.contact?.phone_number ?? '').replace(/\D/g, '');
       if (!PHONE_DIGITS.test(phone)) { count(summary.skipped, 'no_phone'); continue; }
+      if (Date.now() >= deadline) { summary.incomplete = true; break; }
+      // Sequencial: cada contato é uma ou duas leituras e no máximo duas escritas.
+      if (item.action === 'remove') {
+        // eslint-disable-next-line no-await-in-loop
+        if (await WaMetaContact.remove(account.id, phone)) summary.removed += 1;
+        else count(summary.skipped, 'not_saved');
+        continue;
+      }
       const name = nomeDoContato(item.contact, phone);
       if (!name) { count(summary.skipped, 'no_name'); continue; }
-      if (Date.now() >= deadline) { summary.incomplete = true; break; }
-      // Sequencial: cada contato é uma ou duas leituras e no máximo uma escrita.
+      // eslint-disable-next-line no-await-in-loop
+      await WaMetaContact.upsert(account.id, phone, name);
+      summary.saved += 1;
       // eslint-disable-next-line no-await-in-loop
       const result = await WaConversation.fillNameFromContact(account.id, phone, name);
       summary[result] += 1;

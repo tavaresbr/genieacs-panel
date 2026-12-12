@@ -559,6 +559,10 @@ class CustomerDataExportService {
         if (conversaIds.length) q.orWhereIn('conversation_id', conversaIds);
       }).orderBy('id')
       : []);
+    // O nome que o provedor deu a este telefone na agenda do app do WhatsApp Business.
+    guardar('wa_meta_contacts', todosTelefones.length
+      ? await tdb('wa_meta_contacts').whereIn('phone_e164', todosTelefones).orderBy('id')
+      : []);
     guardar('wa_broadcast_recipients', (todosTelefones.length || contratos.length)
       ? await tdb('wa_broadcast_recipients').where((q) => {
         if (todosTelefones.length) q.whereIn('phone_e164', todosTelefones);

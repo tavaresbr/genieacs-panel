@@ -79,7 +79,7 @@ async function semear() {
   const db = getDb();
   for (const tabela of [
     'telegram_notices', 'telegram_messages', 'telegram_link_tokens', 'telegram_conversations', 'telegram_customer_bots',
-    'wa_messages', 'wa_conversations', 'wa_opt_outs', 'wa_broadcast_recipients',
+    'wa_messages', 'wa_conversations', 'wa_meta_contacts', 'wa_opt_outs', 'wa_broadcast_recipients',
     'wa_broadcasts', 'whatsapp_accounts', 'sgp_events', 'sgp_links',
     'device_samples', 'device_sample_hours', 'device_swaps',
     'customer_wifi_credentials', 'mapping_edges', 'mapping_nodes',
@@ -186,6 +186,10 @@ async function semear() {
       conversation_id: conversaTgId, direction: 'in', external_id: `tg-${slug}`, body: `Oi, sou a Fulana do ${slug}`
     });
     await tinsertReturningId('telegram_notices', { conversation_id: conversaTgId, kind: 'outage', ref_key: `incidente:${slug}` });
+    // O nome que o provedor deu a ele na agenda do app do WhatsApp Business.
+    await tinsertReturningId('wa_meta_contacts', {
+      account_id: instanciaId, phone_e164: `551199999000${slug === 'meu' ? 1 : 2}`, name: `Fulana do ${slug} (agenda)`
+    });
     await tinsertReturningId('wa_opt_outs', {
       wa_phone_e164: `551199999000${slug === 'meu' ? 1 : 2}`,
       conversation_id: conversaId,
@@ -310,6 +314,15 @@ describe('o que a exclusão destrói', () => {
     assert.equal(res.status, 200);
     assert.equal(res.body.data.attachments, 1);
     await assert.rejects(() => fs.access(anexo), 'a foto do assinante continua no disco');
+  });
+});
+
+describe('a agenda do app do WhatsApp Business', () => {
+  it('o nome do assinante na agenda sai; o do vizinho fica', async () => {
+    assert.ok(await cru('wa_meta_contacts', { tenant_id: meu }), 'o fixture precisa ter o contato');
+    assert.equal((await apagar()).status, 200);
+    assert.equal(await cru('wa_meta_contacts', { tenant_id: meu }), undefined);
+    assert.ok(await cru('wa_meta_contacts', { tenant_id: vizinho }), 'o do vizinho fica');
   });
 });
 

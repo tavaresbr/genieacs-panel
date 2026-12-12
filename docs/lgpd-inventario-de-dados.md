@@ -58,7 +58,7 @@ São as que o dossiê percorre quando um assinante exerce o direito de acesso
 | **Contrato no ERP** | `sgp_links`, `sgp_contacts`, `sgp_clients`, `sgp_events` | nome, documento, telefone, login PPPoE, plano, situação |
 | **O aparelho** | `device_profiles`, `device_swaps`, `device_samples`, `device_sample_hours` | id da ONT, telemetria, histórico de troca |
 | **Rede** | `mapping_nodes`, `mapping_edges` | posição do assinante na planta de fibra |
-| **Atendimento (WhatsApp)** | `wa_conversations`, `wa_messages`, `wa_opt_outs`, `wa_marketing_opt_outs`, `wa_satisfaction`, `wa_bot_events`, `wa_conversation_tags`, `wa_alert_state`, `wa_broadcast_recipients`, `wa_dunning_sends`, `wa_dunning_pauses` | telefone, conteúdo das mensagens, anexos, avaliação |
+| **Atendimento (WhatsApp)** | `wa_conversations`, `wa_messages`, `wa_meta_contacts`, `wa_opt_outs`, `wa_marketing_opt_outs`, `wa_satisfaction`, `wa_bot_events`, `wa_conversation_tags`, `wa_alert_state`, `wa_broadcast_recipients`, `wa_dunning_sends`, `wa_dunning_pauses` | telefone, conteúdo das mensagens, anexos, avaliação |
 | **Operação** | `provisioning_runs`, `outage_incident_devices`, `maintenance_window_devices` | que aparelho foi ativado, atingido por queda ou avisado |
 | **Indicações e situação financeira** | `customer_referrals`, `sgp_billing_status` | nome e telefone de quem foi indicado (ainda não é cliente), contrato e fatura em aberto mais antiga |
 | **Trilha** | `audit_log` | quem fez o quê sobre aquele assinante |
@@ -160,7 +160,7 @@ diz isso; escolher um número para elas é decisão de negócio que ainda não f
 
 Onde a coluna "Quem muda" diz que o teto do plano pode encurtar, a janela que **vale** é o menor dos dois, e "para sempre" vira o próprio teto (`SubscriptionService.effectiveRetention`). É a única janela que o provedor não escolheu: a tela mostra o número dele, não o que vale.
 
-### 4.2 O que nenhuma rotina apaga por idade — 35 tabelas com dado de assinante
+### 4.2 O que nenhuma rotina apaga por idade — 36 tabelas com dado de assinante
 
 "Sem prazo" não é "nunca sai": várias têm saída pelo ciclo de vida, e todas as do assinante saem pela exclusão do art. 18. O que não existe é uma rotina que as apague porque ficaram velhas.
 
@@ -181,6 +181,7 @@ Onde a coluna "Quem muda" diz que o teto do plano pode encurtar, a janela que **
 | `telegram_conversations` | a conversa e o id do chat da pessoa no Telegram; nenhuma rotina a apaga por idade — sai pela exclusão do art. 18 ou junto com o provedor |
 | `telegram_notices` | o registro de que um aviso (fatura, queda, manutenção, campanha) já foi mandado àquela conversa; nenhuma rotina o apaga por idade — sai junto com a conversa |
 | `telegram_messages` | o texto trocado no Telegram; nenhuma rotina o apaga por idade — sai junto com a conversa |
+| `wa_meta_contacts` | nome e telefone dos contatos da agenda do app do WhatsApp Business; saem quando a Meta avisa que o contato saiu da agenda, ao remover o número (em cascata) ou pela exclusão do art. 18 |
 | `wa_opt_outs` | quem pediu para não receber mensagens; nenhuma rotina o apaga |
 | `wa_marketing_opt_outs` | quem pediu para não receber promoções, e quando voltou; nenhuma rotina o apaga — apagar seria desfazer o pedido |
 | `wa_satisfaction` | a avaliação do atendimento dada pelo assinante; sai só pela exclusão do art. 18 |
