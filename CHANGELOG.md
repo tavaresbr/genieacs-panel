@@ -7,6 +7,23 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.98.0] - 2026-12-12
+
+### New
+
+- Selo "Usando muito" nos aparelhos conectados (`50533b33`)
+- Guarda a agenda do app do WhatsApp Business (wa_meta_contacts) (`e02d06e1`)
+
+### Fixed
+
+- Salvar 'deixar marcado o convite Indique e Ganhe' pela rota (`83d9afd3`)
+
+### Maintenance
+
+- Módulos: correções da análise de erros (`6242b18b`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/d317ffd3928b...aa45d451827c)
+
 ## [1.97.0] - 2026-12-12
 
 ### New

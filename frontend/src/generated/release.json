@@ -1,21 +1,33 @@
 {
-  "version": "1.97.0",
-  "build": 2235,
-  "sourceCommit": "65e35efd9a11",
+  "version": "1.98.0",
+  "build": 2244,
+  "sourceCommit": "aa45d451827c",
   "releasedAt": "2026-12-12",
-  "basedOnTag": "v1.96.2",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/f7e8b52e0496...65e35efd9a11",
+  "basedOnTag": "v1.97.0",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/d317ffd3928b...aa45d451827c",
   "changes": [
     {
-      "shortHash": "05372391",
+      "shortHash": "83d9afd3",
       "date": "2026-12-12",
-      "title": "Filtros no relatorio da revenda e CSV com clientes",
+      "title": "Salvar 'deixar marcado o convite Indique e Ganhe' pela rota",
+      "category": "Fixed"
+    },
+    {
+      "shortHash": "50533b33",
+      "date": "2026-12-12",
+      "title": "Selo \"Usando muito\" nos aparelhos conectados",
       "category": "New"
     },
     {
-      "shortHash": "d8a3a3f5",
+      "shortHash": "6242b18b",
       "date": "2026-12-12",
-      "title": "Opcao de deixar marcado o convite Indique e Ganhe na janela de encerrar",
+      "title": "Módulos: correções da análise de erros",
+      "category": "Maintenance"
+    },
+    {
+      "shortHash": "e02d06e1",
+      "date": "2026-12-12",
+      "title": "Guarda a agenda do app do WhatsApp Business (wa_meta_contacts)",
       "category": "New"
     }
   ]
