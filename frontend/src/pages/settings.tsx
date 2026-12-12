@@ -78,6 +78,7 @@ import { MessengerTab } from '@/components/settings/messenger-tab'
 import { SectionTabs } from '@/components/settings/section-tabs'
 import { ModulesTab } from '@/components/settings/modules-tab'
 import { ModuleHeader } from '@/components/settings/module-header'
+import { moduleCodeForTab } from '@/lib/module-tabs'
 import { useModules } from '@/contexts/modules-context'
 import { MfaPolicyCard } from '@/components/mfa-policy-card'
 import { canOfferMfaReset, canOfferPasswordReset } from '@/lib/mfa-enrollment'
@@ -264,7 +265,8 @@ export default function Settings() {
   // Aba de um módulo desligado (ou bloqueado): a tela vai para a lista de módulos,
   // onde o provedor vê por que e pode ligar de novo.
   useEffect(() => {
-    const parado = panelModules.find((m) => m.settingsTab === activeTab && !(m.enabled && m.allowed))
+    const dono = moduleCodeForTab(panelModules, activeTab)
+    const parado = dono ? panelModules.find((m) => m.code === dono && !(m.enabled && m.allowed)) : null
     if (parado) setActiveTab('modules')
   }, [panelModules, activeTab])
   const tabRailRef = useRef<HTMLDivElement>(null)

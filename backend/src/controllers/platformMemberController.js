@@ -5,6 +5,7 @@ import TenantUser from '../models/TenantUser.js';
 import User from '../models/User.js';
 import AuditLog from '../models/AuditLog.js';
 import PlatformAudit from '../models/PlatformAudit.js';
+import ModuleService from '../services/moduleService.js';
 import { runInTenant } from '../config/tenantContext.js';
 import { ROLES, applyRoleSideEffects } from './usersController.js';
 import { normalizarTelefoneBr } from '../utils/wa/waDestino.js';
@@ -664,6 +665,8 @@ class PlatformMemberController {
       const role = presentRole(membership.role);
 
       await TenantUser.remove(tenantId, userId);
+      // O que a pessoa escondeu do menu e as exceções de módulo acabam com o vínculo.
+      await runInTenant(tenantId, () => ModuleService.forgetUser(userId));
 
       await PlatformAudit.fromRequest(req, {
         action: PlatformAudit.ACTIONS.MEMBER_REMOVED,

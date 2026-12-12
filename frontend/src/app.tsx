@@ -3,7 +3,7 @@ import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router'
 import Sidebar from '@/components/sidebar'
 import { ThemeProvider } from '@/contexts/theme-context'
 import { AuthProvider, useAuth } from '@/contexts/auth-context'
-import { ModulesProvider } from '@/contexts/modules-context'
+import { ModulesProvider, useModules } from '@/contexts/modules-context'
 import { ToastProvider, useToast } from '@/components/ui/toast'
 import { ConfirmHost } from '@/components/ui/confirm-dialog'
 import { LoadingProvider, RouteChangeLoader } from '@/components/ui/loading'
@@ -228,6 +228,19 @@ function SignupRoute() {
  * faz ao abrir, não a da ação mais poderosa que ela oferece: quem só lê entra e
  * vê; os botões de escrita se escondem sozinhos lá dentro.
  */
+/**
+ * A rota de um módulo (Configurações > Módulos): módulo desligado, bloqueado ou
+ * sem acesso para esta pessoa leva ao painel, em vez de abrir uma tela cujas
+ * chamadas o servidor recusa. Esconder do "Meu menu" não conta — é só
+ * preferência e a tela segue abrindo pelo endereço.
+ */
+function ModuleRoute({ module }: { module: string }) {
+  const { isModuleUsable, loaded } = useModules()
+  if (!loaded) return <AuthFallback />
+  if (!isModuleUsable(module)) return <Navigate to="/dashboard" replace />
+  return <Outlet />
+}
+
 function PermissionRoute({ permission }: { permission: Permission }) {
   const { can, loading } = useAuth()
   if (loading) return <AuthFallback />
@@ -443,7 +456,9 @@ function ProviderRoutes() {
                     <Route path="/platform" element={<PlatformPage />} />
                   </Route>
                   <Route element={<PermissionRoute permission="map.read" />}>
-                    <Route path="/network-map" element={<NetworkMapPage />} />
+                    <Route element={<ModuleRoute module="network-map" />}>
+                      <Route path="/network-map" element={<NetworkMapPage />} />
+                    </Route>
                   </Route>
                   {/* A trilha do provedor. A capacidade é a da leitura que a
                       tela faz ao abrir, e é a mesma do item no menu — item que
@@ -460,9 +475,15 @@ function ProviderRoutes() {
                     <Route path="/onboarding" element={<OnboardingPage />} />
                   </Route>
                   <Route element={<PermissionRoute permission="whatsapp.read" />}>
-                    <Route path="/whatsapp" element={<WhatsAppPage />} />
-                    <Route path="/messenger" element={<MessengerPage />} />
-                    <Route path="/telegram-chat" element={<TelegramChatPage />} />
+                    <Route element={<ModuleRoute module="whatsapp" />}>
+                      <Route path="/whatsapp" element={<WhatsAppPage />} />
+                    </Route>
+                    <Route element={<ModuleRoute module="messenger" />}>
+                      <Route path="/messenger" element={<MessengerPage />} />
+                    </Route>
+                    <Route element={<ModuleRoute module="telegram" />}>
+                      <Route path="/telegram-chat" element={<TelegramChatPage />} />
+                    </Route>
                     <Route path="/contacts" element={<ContactsPage />} />
                     <Route path="/contacts/new" element={<ContactNewPage />} />
                     <Route path="/contacts/:key" element={<ContactDetailPage />} />

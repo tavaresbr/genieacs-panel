@@ -77,7 +77,7 @@ export function useModuleActions() {
     if (!addon || !canWrite || busy) return
     const text = reactivate
       ? t('addons.confirm.reactivate', { name: addon.name })
-      : addonActivateText(t, { ...addon, name: nameOf(item.code) }, annual)
+      : addonActivateText(t, addon, annual)
     if (!await confirmDialog(text)) return
     setBusy(item.code)
     try {
@@ -85,7 +85,7 @@ export function useModuleActions() {
       if (res.success) {
         const invoice = res.data?.result.proration?.charge
         if (invoice?.invoiceUrl) window.open(invoice.invoiceUrl, '_blank', 'noopener,noreferrer')
-        toast.success(t('modules.hired', { name: nameOf(item.code) }))
+        toast.success(t('modules.hired', { name: addon.name }))
       } else {
         const key = res.code ? ADDON_REFUSAL_KEYS[res.code] : undefined
         toast.error(key ? t(key) : (res.message || t('modules.changeFailed')))
@@ -99,7 +99,7 @@ export function useModuleActions() {
   const cancelHire = async (item: PanelModule) => {
     const addon = item.addon
     if (!addon || !canWrite || busy) return
-    if (!await confirmDialog(t('addons.confirm.cancelAtRenewal', { name: nameOf(item.code) }), { danger: true })) return
+    if (!await confirmDialog(t('addons.confirm.cancelAtRenewal', { name: addon.name }), { danger: true })) return
     setBusy(item.code)
     try {
       const res = await addonsAPI.cancel(addon.code)

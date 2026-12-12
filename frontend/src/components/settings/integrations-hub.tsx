@@ -1,6 +1,7 @@
 'use client'
 
 import { Icon } from '@/components/ui/icon'
+import { moduleCodeForTab } from '@/lib/module-tabs'
 import { useTranslation } from '@/contexts/language-context'
 import type { TranslationKey } from '@/lib/i18n'
 
@@ -56,8 +57,7 @@ export function IntegrationsHub({ onOpen, canTeiah, canAsaas, canFocusChat, canC
   ]
 
   // O cartão de cada aba pertence a um módulo; o chatbot vive sob o WhatsApp.
-  const moduleOf: Record<string, string> = { chatbot: 'whatsapp' }
-  const shown = moduleEnabled ? cards.filter((card) => moduleEnabled(moduleOf[card.tab] ?? card.tab)) : cards
+  const shown = moduleEnabled ? cards.filter((card) => moduleEnabled(moduleCodeForTab([], card.tab) ?? card.tab)) : cards
 
   return (
     <section>
