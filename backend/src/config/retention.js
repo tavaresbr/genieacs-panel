@@ -290,6 +290,7 @@ export const SEM_PRAZO = Object.freeze({
   telegram_conversations: 'a conversa e o id do chat da pessoa no Telegram; nenhuma rotina a apaga por idade — sai pela exclusão do art. 18 ou junto com o provedor',
   telegram_notices: 'o registro de que um aviso (fatura, queda, manutenção, campanha) já foi mandado àquela conversa; nenhuma rotina o apaga por idade — sai junto com a conversa',
   telegram_messages: 'o texto trocado no Telegram; nenhuma rotina o apaga por idade — sai junto com a conversa',
+  wa_meta_contacts: 'nome e telefone dos contatos da agenda do app do WhatsApp Business; saem quando a Meta avisa que o contato saiu da agenda, ao remover o número (em cascata) ou pela exclusão do art. 18',
   wa_opt_outs: 'quem pediu para não receber mensagens; nenhuma rotina o apaga',
   wa_marketing_opt_outs: 'quem pediu para não receber promoções, e quando voltou; nenhuma rotina o apaga — apagar seria desfazer o pedido',
   wa_satisfaction: 'a avaliação do atendimento dada pelo assinante; sai só pela exclusão do art. 18',

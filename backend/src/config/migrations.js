@@ -4460,6 +4460,35 @@ const waMetaEventsTable = (db) => (t) => {
 
 const WA_META_EVENT_TABLES = [['wa_meta_events', waMetaEventsTable]];
 
+/**
+ * A agenda do app do WhatsApp Business (0167) — o que o campo `smb_app_state_sync`
+ * traz: nome e telefone de cada contato que o provedor salvou no celular.
+ *
+ * É dado de assinante (um nome ligado a um telefone) e por isso tem dono, prazo e
+ * saída escritos (retenção, dossiê e exclusão do art. 18). Uma linha por contato
+ * de cada número; some em cascata com o número ou com o provedor, quando a Meta
+ * avisa que o contato saiu da agenda, e pela exclusão do art. 18.
+ *
+ * Serve a UMA coisa: dar nome à conversa que ainda não tem — a que já existe e a
+ * que nasce depois (histórico importado, primeira mensagem). Nunca cria conversa
+ * nem contato por conta própria.
+ */
+const waMetaContactsTable = (db) => (t) => {
+  t.increments('id').primary();
+  t.integer('tenant_id').unsigned().notNullable()
+    .references('id').inTable('tenants').onDelete('CASCADE');
+  t.integer('account_id').unsigned().notNullable()
+    .references('id').inTable('whatsapp_accounts').onDelete('CASCADE');
+  t.string('phone_e164', 32).notNullable();
+  t.string('name', 120).notNullable();
+  t.timestamp('created_at').notNullable().defaultTo(db.fn.now());
+  t.timestamp('updated_at').notNullable().defaultTo(db.fn.now());
+  t.unique(['account_id', 'phone_e164'], 'wa_meta_contacts_phone_uq');
+  t.index(['tenant_id', 'phone_e164'], 'wa_meta_contacts_tenant_phone_idx');
+};
+
+const WA_META_CONTACT_TABLES = [['wa_meta_contacts', waMetaContactsTable]];
+
 const WA_ACCOUNT_BRIDGE_COLUMNS = [
   ['meta_bridge', (t) => t.boolean('meta_bridge').notNullable().defaultTo(false)],
   ['meta_bridge_at', (t) => t.timestamp('meta_bridge_at').nullable()]
@@ -4639,6 +4668,7 @@ export const SCHEMA_TABLES = [
   ...TELEGRAM_CHAT_TABLES,
   ...TELEGRAM_NOTICE_TABLES,
   ...WA_META_EVENT_TABLES,
+  ...WA_META_CONTACT_TABLES,
   ...RESELLER_TABLES,
   ...RESELLER_REMINDER_TABLES
 ].map(([name]) => name);
@@ -9113,6 +9143,20 @@ export const migrations = [
       for (const [table, columns, name] of ATTENTION_INDEXES) {
         // eslint-disable-next-line no-await-in-loop -- poucas tabelas
         if (await db.schema.hasTable(table)) await createIndexOnline(db, table, columns, name);
+      }
+    }
+  },
+  {
+    /** A agenda do app do WhatsApp Business — ver `waMetaContactsTable`. */
+    id: '0167_wa_meta_contacts',
+    async isApplied(db) {
+      if (!(await db.schema.hasTable('whatsapp_accounts')) || !(await db.schema.hasTable('tenants'))) return true;
+      return db.schema.hasTable('wa_meta_contacts');
+    },
+    async up(db) {
+      if (!(await db.schema.hasTable('whatsapp_accounts')) || !(await db.schema.hasTable('tenants'))) return;
+      for (const [name, builder] of WA_META_CONTACT_TABLES) {
+        await createTableIfMissing(db, name, builder(db));
       }
     }
   }

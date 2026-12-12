@@ -1,5 +1,6 @@
 import { tdb, tinsertReturningId, isUniqueViolation } from '../config/database.js';
 import { variantesTelefoneBr } from '../utils/wa/waDestino.js';
+import WaMetaContact from './WaMetaContact.js';
 
 const PHONE_DOMAIN = '@s.whatsapp.net';
 
@@ -48,6 +49,16 @@ class WaConversation {
     const existing = (await this.getByThread(accountId, externalThreadId))
       || (await this.getByPhoneSpelling(accountId, externalThreadId));
     const now = new Date();
+    // Sem nome vindo do evento, a agenda do app (campo `smb_app_state_sync`) dá um:
+    // é assim que o contato que chegou DEPOIS da sincronização ganha o nome do
+    // provedor. Só consulta quando a conversa ainda não tem nome.
+    const fromAgenda = async () => {
+      if (pushName || existing?.push_name || isGroup) return '';
+      const thread = String(externalThreadId ?? '');
+      const phone = waPhone || (thread.endsWith(PHONE_DOMAIN) ? thread.slice(0, -PHONE_DOMAIN.length) : '');
+      return (await WaMetaContact.nameFor(accountId, phone)) || '';
+    };
+    pushName = pushName || (await fromAgenda());
     if (existing) {
       // Only fill gaps. A pushName the operator already corrected, or a phone
       // learned from a richer event, must not be overwritten by a later event
