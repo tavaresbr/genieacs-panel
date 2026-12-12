@@ -1,3 +1,4 @@
+import type { PortalReseller } from '@/lib/referrals'
 import type { ConversationBilling } from '@/lib/wa-billing-status'
 import type { NotificationItem } from '@/lib/wa-notify'
 import { getActiveLocale, translate } from '@/lib/i18n'
@@ -7636,6 +7637,10 @@ export const whatsappAPI = {
   /** Gera uma senha nova do portal (a antiga deixa de valer); a senha volta uma única vez. */
   resetResellerPassword: (id: number) =>
     apiClient.post<WhatsAppReseller & { login: WhatsAppResellerLogin }>(`/whatsapp/resellers/${id}/password`, {}),
+
+  /** O painel da revenda como ela o vê no portal (somente leitura; nenhuma sessão é emitida). */
+  resellerPortalPreview: (id: number) =>
+    apiClient.get<{ reseller: WhatsAppReseller; panel: PortalReseller }>(`/whatsapp/resellers/${id}/portal-preview`),
 
   updateReseller: (id: number, patch: { status?: WhatsAppResellerStatus; bonusCents?: number; commissionBp?: number; windowMonths?: number }) =>
     apiClient.patch<WhatsAppReseller>(`/whatsapp/resellers/${id}`, patch),

@@ -859,6 +859,8 @@ export default {
   'whatsapp.reseller.documentRequired': 'Este contrato no tiene un CPF/CNPJ válido en el ERP, así que el revendedor no podría iniciar sesión. Corrija el documento en el ERP primero.',
   'whatsapp.reseller.passwordReset': 'Nueva contraseña del portal generada',
   'whatsapp.reseller.passwordFailed': 'No se pudo generar la contraseña del portal',
+  'whatsapp.reseller.previewReady': 'Reseller panel loaded',
+  'whatsapp.reseller.previewFailed': 'Could not open the reseller panel',
   'whatsapp.reseller.alreadyEnded': 'Este revendedor fue finalizado. Reactívelo antes de generar una contraseña.',
   'whatsapp.reseller.invalidValue': 'Valor no válido: bono entero >= 0, comisión de 0 a 10000 puntos básicos, ventana de 1 a 60 meses',
   'whatsapp.reseller.invalidStatus': 'Estado del revendedor no válido',

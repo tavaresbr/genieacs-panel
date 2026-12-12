@@ -94,6 +94,7 @@ class AuditLog {
     WHATSAPP_RESELLER_ENDED: 'whatsapp.reseller_ended',
     WHATSAPP_RESELLER_CREDENTIAL_RESET: 'whatsapp.reseller_password_reset',
     WHATSAPP_RESELLER_PAID: 'whatsapp.reseller_paid',
+    WHATSAPP_RESELLER_PREVIEWED: 'whatsapp.reseller_previewed',
     WHATSAPP_RESELLER_DEFAULTS_SAVED: 'whatsapp.reseller_defaults_saved',
     // A equipe pôs um número no "não perturbe" ou mudou os tipos de comunicação
     // que ele bloqueia. O `detail` guarda os tipos, nunca o telefone.

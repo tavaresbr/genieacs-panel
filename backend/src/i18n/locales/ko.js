@@ -860,6 +860,8 @@ export default {
   'whatsapp.reseller.documentRequired': 'This contract has no valid CPF/CNPJ in the ERP, so the reseller would have no way to log in. Fix the document in the ERP first.',
   'whatsapp.reseller.passwordReset': 'New portal password generated',
   'whatsapp.reseller.passwordFailed': 'Could not generate the portal password',
+  'whatsapp.reseller.previewReady': 'Reseller panel loaded',
+  'whatsapp.reseller.previewFailed': 'Could not open the reseller panel',
   'whatsapp.reseller.alreadyEnded': 'This reseller has ended. Reactivate it before generating a password.',
   'whatsapp.reseller.invalidValue': '잘못된 값: 보너스는 0 이상의 정수, 수수료는 0~10000 베이시스 포인트, 기간은 1~60개월',
   'whatsapp.reseller.invalidStatus': '리셀러 상태가 올바르지 않습니다',

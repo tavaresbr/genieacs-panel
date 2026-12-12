@@ -68,9 +68,13 @@ export function shortName(full) {
  * vínculo da revenda (o servidor confere que é dela ao lembrar).
  */
 class ResellerPortalService {
-  static async panelFor(contract, now = new Date()) {
+  static async panelFor(contract, now = new Date(), { includeInactive = false } = {}) {
     const account = contract ? await Reseller.getByContract(contract) : null;
-    if (!account || account.status !== 'active') return { isReseller: false };
+    // `includeInactive` é só da visão do administrador ("Ver como revenda"): a
+    // suspensa ou encerrada também pode ser vista; o portal da revenda não.
+    if (!account || (account.status !== 'active' && !(includeInactive && ['suspended', 'ended'].includes(account.status)))) {
+      return { isReseller: false };
+    }
 
     // Mais recente primeiro; só os vínculos DESTA revenda.
     const links = (await Reseller.linksOf(account.id))

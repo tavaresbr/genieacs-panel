@@ -103,6 +103,7 @@ router.post('/resellers', ...gestao, ResellerController.create);
 router.patch('/resellers/:id', ...gestao, ResellerController.update);
 router.post('/resellers/:id/pay', ...gestao, ResellerController.pay);
 router.post('/resellers/:id/password', ...gestao, ResellerController.resetPassword);
+router.get('/resellers/:id/portal-preview', ...gestao, ResellerController.portalPreview);
 router.delete('/resellers/:id', ...gestao, ResellerController.end);
 
 export default router;

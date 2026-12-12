@@ -9,7 +9,8 @@ import { useTranslation } from '@/contexts/language-context'
 import { useAuth } from '@/contexts/auth-context'
 import { whatsappErrorMessage } from '@/components/whatsapp-connection'
 import { formatMoney } from '@/lib/money'
-import { percentFromBp, reaisFromCents, reminderTemplatePayload, reminderTemplateSelectValue, resellerPayOutcome, resellerRatesFromInput } from '@/lib/referrals'
+import { percentFromBp, type PortalReseller, reaisFromCents, reminderTemplatePayload, reminderTemplateSelectValue, resellerPayOutcome, resellerRatesFromInput } from '@/lib/referrals'
+import { ResellerPortalTab } from '@/components/reseller-portal-tab'
 import { ContactLink } from './contact-link'
 import { ResellerCredentialsDialog } from './reseller-credentials-dialog'
 import type { TranslationKey } from '@/lib/i18n'
@@ -203,6 +204,23 @@ export function ResellersPanel() {
   const [busyId, setBusyId] = useState<number | null>(null)
   const [editing, setEditing] = useState<WhatsAppReseller | null>(null)
   const [credentials, setCredentials] = useState<{ name: string; login: WhatsAppResellerLogin } | null>(null)
+  const [preview, setPreview] = useState<{ name: string; panel: PortalReseller } | null>(null)
+
+  // Painel da revenda como ela vê, só leitura: nada daqui envia mensagem nem altera dados.
+  const openPreview = async (reseller: WhatsAppReseller) => {
+    setBusyId(reseller.id)
+    try {
+      const res = await whatsappAPI.resellerPortalPreview(reseller.id)
+      const panel = res.data?.panel
+      if (!res.success || !panel || !panel.isReseller) {
+        toast.error(res.message || t('whatsapp.reseller.preview.loadFailed'))
+        return
+      }
+      setPreview({ name: reseller.name ?? reseller.contract, panel })
+    } finally {
+      setBusyId(null)
+    }
+  }
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -339,6 +357,11 @@ export function ResellersPanel() {
                       </button>
                     )}
                     {canManage && (
+                      <button type="button" className="modern-button-secondary" disabled={busyId === reseller.id} onClick={() => void openPreview(reseller)}>
+                        {t('whatsapp.reseller.preview.button')}
+                      </button>
+                    )}
+                    {canManage && (
                       <button type="button" className="modern-button-secondary" disabled={busyId === reseller.id} onClick={() => setEditing(reseller)}>
                         {t('whatsapp.reseller.edit')}
                       </button>
@@ -367,6 +390,17 @@ export function ResellersPanel() {
       )}
       {credentials && (
         <ResellerCredentialsDialog name={credentials.name} login={credentials.login} onClose={() => setCredentials(null)} />
+      )}
+      {preview && (
+        <div className="modal-backdrop" role="dialog" aria-modal="true" data-testid="reseller-preview">
+          <div className="modal-panel max-h-[90vh] w-full max-w-4xl overflow-y-auto">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-400 bg-amber-100 px-3 py-2 text-sm text-amber-900">
+              <span>{t('whatsapp.reseller.preview.banner', { name: preview.name })}</span>
+              <button type="button" className="modern-button-secondary" onClick={() => setPreview(null)}>{t('whatsapp.reseller.preview.back')}</button>
+            </div>
+            <ResellerPortalTab data={preview.panel} />
+          </div>
+        </div>
       )}
       {editing && (
         <ResellerEditDialog

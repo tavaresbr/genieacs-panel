@@ -861,6 +861,8 @@ export default {
   'whatsapp.reseller.documentRequired': 'This contract has no valid CPF/CNPJ in the ERP, so the reseller would have no way to log in. Fix the document in the ERP first.',
   'whatsapp.reseller.passwordReset': 'New portal password generated',
   'whatsapp.reseller.passwordFailed': 'Could not generate the portal password',
+  'whatsapp.reseller.previewReady': 'Reseller panel loaded',
+  'whatsapp.reseller.previewFailed': 'Could not open the reseller panel',
   'whatsapp.reseller.alreadyEnded': 'This reseller has ended. Reactivate it before generating a password.',
   'whatsapp.reseller.invalidValue': 'قيمة غير صالحة: المكافأة عدد صحيح >= 0، العمولة من 0 إلى 10000 نقطة أساس، المدة من 1 إلى 60 شهرًا',
   'whatsapp.reseller.invalidStatus': 'حالة الموزع غير صالحة',

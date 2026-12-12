@@ -863,6 +863,8 @@ export default {
   'whatsapp.reseller.documentRequired': 'Dieser Vertrag hat keine gültige CPF/CNPJ im ERP, daher könnte sich der Reseller nicht anmelden. Korrigieren Sie zuerst das Dokument im ERP.',
   'whatsapp.reseller.passwordReset': 'Neues Portal-Passwort erzeugt',
   'whatsapp.reseller.passwordFailed': 'Das Portal-Passwort konnte nicht erzeugt werden',
+  'whatsapp.reseller.previewReady': 'Reseller panel loaded',
+  'whatsapp.reseller.previewFailed': 'Could not open the reseller panel',
   'whatsapp.reseller.alreadyEnded': 'Dieser Reseller wurde beendet. Reaktivieren Sie ihn, bevor Sie ein Passwort erzeugen.',
   'whatsapp.reseller.invalidValue': 'Ungültiger Wert: Bonus ganzzahlig >= 0, Provision 0 bis 10000 Basispunkte, Zeitfenster 1 bis 60 Monate',
   'whatsapp.reseller.invalidStatus': 'Ungültiger Reseller-Status',
