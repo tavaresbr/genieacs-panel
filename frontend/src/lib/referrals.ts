@@ -313,14 +313,105 @@ export function csvCell(value: string | number): string {
   return /[";\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe
 }
 
+export type ResellerPeriod = 'all' | 'thisMonth' | 'lastMonth' | 'last3' | 'thisYear' | 'custom'
+
+/** Os filtros do relatório da revenda; `all` / vazio não filtra. */
+export type ResellerFilters = {
+  period: ResellerPeriod
+  /** `YYYY-MM-DD`, só com `period: 'custom'`. */
+  from: string
+  to: string
+  kind: 'all' | PortalResellerEntry['kind']
+  entryStatus: 'all' | PortalResellerEntry['status']
+  clientState: 'all' | PortalResellerLink['state']
+  query: string
+}
+
+export const EMPTY_RESELLER_FILTERS: ResellerFilters = {
+  period: 'all', from: '', to: '', kind: 'all', entryStatus: 'all', clientState: 'all', query: '',
+}
+
+export function hasResellerFilters(f: ResellerFilters): boolean {
+  return f.period !== 'all' || f.kind !== 'all' || f.entryStatus !== 'all' || f.clientState !== 'all' || f.query.trim() !== ''
+}
+
+/** Início (inclusive) e fim (exclusivo) do período, em milissegundos, no horário local; nulo = sem limite. */
+export function resellerPeriodRange(f: Pick<ResellerFilters, 'period' | 'from' | 'to'>, now: Date = new Date()): { start: number | null; end: number | null } {
+  const y = now.getFullYear()
+  const m = now.getMonth()
+  switch (f.period) {
+    case 'thisMonth': return { start: new Date(y, m, 1).getTime(), end: new Date(y, m + 1, 1).getTime() }
+    case 'lastMonth': return { start: new Date(y, m - 1, 1).getTime(), end: new Date(y, m, 1).getTime() }
+    case 'last3': return { start: new Date(y, m - 2, 1).getTime(), end: new Date(y, m + 1, 1).getTime() }
+    case 'thisYear': return { start: new Date(y, 0, 1).getTime(), end: new Date(y + 1, 0, 1).getTime() }
+    case 'custom': {
+      const parse = (v: string) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? new Date(`${v}T00:00:00`).getTime() : NaN)
+      const start = parse(f.from)
+      const end = parse(f.to)
+      return { start: Number.isFinite(start) ? start : null, end: Number.isFinite(end) ? end + DAY_MS : null }
+    }
+    default: return { start: null, end: null }
+  }
+}
+
+/** A data que conta para o período: quando foi pago, se foi; senão quando foi lançado. */
+function entryReferenceTime(entry: PortalResellerEntry): number {
+  return new Date(entry.status === 'paid' && entry.paidAt ? entry.paidAt : entry.createdAt).getTime()
+}
+
+const norm = (v: string) => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+
+/** O relatório da revenda já filtrado, com o resumo recalculado sobre o que sobrou. */
+export function filterResellerReport(data: PortalReseller, f: ResellerFilters, now: Date = new Date()): PortalReseller {
+  const { start, end } = resellerPeriodRange(f, now)
+  const query = norm(f.query.trim())
+  const matchesName = (name: string) => !query || norm(name).includes(query)
+  const statement = (data.statement ?? []).filter((e) => {
+    if (f.kind !== 'all' && e.kind !== f.kind) return false
+    if (f.entryStatus !== 'all' && e.status !== f.entryStatus) return false
+    if (!matchesName(e.client)) return false
+    if (start === null && end === null) return true
+    const at = entryReferenceTime(e)
+    if (!Number.isFinite(at)) return false
+    return (start === null || at >= start) && (end === null || at < end)
+  })
+  const links = data.links.filter((l) => (f.clientState === 'all' || l.state === f.clientState) && matchesName(l.displayName))
+  const sum = (status: string) => statement.filter((e) => e.status === status).reduce((t, e) => t + e.amountCents, 0)
+  return {
+    ...data,
+    statement,
+    links,
+    summary: {
+      linkCount: links.length,
+      lateCount: links.filter((l) => l.state === 'late').length,
+      dueCents: sum('accrued'),
+      paidCents: sum('paid'),
+    },
+  }
+}
+
 /** O CSV do relatório da revenda: os clientes vinculados e o extrato, com valores em reais (vírgula decimal). */
 export function resellerCsv(
   data: PortalReseller,
-  labels: { state: (state: string) => string; kind: (kind: string) => string; status: (status: string) => string; header: string[] },
+  labels: {
+    state: (state: string) => string
+    kind: (kind: string) => string
+    status: (status: string) => string
+    header: string[]
+    /** Cabeçalho da seção de clientes: cliente, situação, vencimento, dias em atraso. */
+    clientHeader: string[]
+  },
   formatDate: (iso: string) => string
 ): string {
   const reais = (cents: number) => (cents / 100).toFixed(2).replace('.', ',')
-  const lines: string[] = [labels.header.map(csvCell).join(';')]
+  const lines: string[] = [labels.clientHeader.map(csvCell).join(';')]
+  for (const link of data.links) {
+    lines.push([
+      link.displayName, labels.state(link.state), link.dueDate ? formatDate(link.dueDate) : '', link.daysLate || 0,
+    ].map(csvCell).join(';'))
+  }
+  lines.push('')
+  lines.push(labels.header.map(csvCell).join(';'))
   for (const entry of data.statement ?? []) {
     lines.push([
       entry.client, labels.kind(entry.kind), labels.status(entry.status), reais(entry.amountCents), formatDate(entry.createdAt),
