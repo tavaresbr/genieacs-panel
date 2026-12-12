@@ -1,10 +1,10 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from '@/contexts/language-context'
 import type { TranslationKey } from '@/lib/i18n'
 import { QrCode } from '@/components/qr-code'
 import { Icon } from '@/components/ui/icon'
 import { useToast } from '@/components/ui/toast'
-import { monthsLeftLabel, resellerCsv, nextRemindLabel, remindErrorKey, resellerStateLabelKey, type PortalReseller, type PortalResellerLink } from '@/lib/referrals'
+import { EMPTY_RESELLER_FILTERS, filterResellerReport, hasResellerFilters, type ResellerFilters, monthsLeftLabel, resellerCsv, nextRemindLabel, remindErrorKey, resellerStateLabelKey, type PortalReseller, type PortalResellerLink } from '@/lib/referrals'
 
 const BADGE: Record<string, string> = {
   late: 'modern-badge-error',
@@ -26,7 +26,11 @@ export function ResellerPortalTab({ data, onRemind, className = '' }: {
   const { t, formatDate, intlLocale } = useTranslation()
   const brl = (reais: number) => reais.toLocaleString(intlLocale, { style: 'currency', currency: 'BRL' })
   const fromCents = (cents: number) => brl((Number.isFinite(cents) ? cents : 0) / 100)
-  const { summary, links } = data
+  const [filters, setFilters] = useState<ResellerFilters>(EMPTY_RESELLER_FILTERS)
+  const view = useMemo(() => filterResellerReport(data, filters), [data, filters])
+  const { summary, links } = view
+  const filtered = hasResellerFilters(filters)
+  const setFilter = <K extends keyof ResellerFilters>(key: K, value: ResellerFilters[K]) => setFilters((current) => ({ ...current, [key]: value }))
   const toast = useToast()
   const [busyId, setBusyId] = useState<number | null>(null)
   const [printing, setPrinting] = useState(false)
@@ -73,7 +77,7 @@ export function ResellerPortalTab({ data, onRemind, className = '' }: {
 
   const kindLabel = (kind: string) => t(`portal.reseller.kind.${kind}` as TranslationKey)
   const statusLabel = (status: string) => t(`portal.reseller.status.${status}` as TranslationKey)
-  const statement = data.statement ?? []
+  const statement = view.statement ?? []
 
   const copyLink = async () => {
     if (!data.link) return
@@ -118,10 +122,11 @@ export function ResellerPortalTab({ data, onRemind, className = '' }: {
   }
 
   const downloadCsv = () => {
-    const csv = resellerCsv(data, {
+    const csv = resellerCsv(view, {
       state: (state) => t(resellerStateLabelKey(state)),
       kind: kindLabel,
       status: statusLabel,
+      clientHeader: [t('portal.reseller.col.client'), t('portal.reseller.col.clientState'), t('portal.reseller.col.due'), t('portal.reseller.col.daysLate')],
       header: [t('portal.reseller.col.client'), t('portal.reseller.col.kind'), t('portal.reseller.col.status'), t('portal.reseller.col.amount'), t('portal.reseller.col.date')],
     }, (iso) => formatDate(iso))
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
@@ -131,6 +136,21 @@ export function ResellerPortalTab({ data, onRemind, className = '' }: {
     a.click()
     URL.revokeObjectURL(url)
   }
+
+  const filterText = [
+    filters.period !== 'all' ? t(`portal.reseller.filter.period.${filters.period}` as TranslationKey) : '',
+    filters.kind !== 'all' ? kindLabel(filters.kind) : '',
+    filters.entryStatus !== 'all' ? statusLabel(filters.entryStatus) : '',
+    filters.clientState !== 'all' ? t(resellerStateLabelKey(filters.clientState)) : '',
+    filters.query.trim(),
+  ].filter(Boolean).join(' · ')
+  const presets: Array<{ key: string; label: string; patch: Partial<ResellerFilters>; active: boolean }> = [
+    { key: 'all', label: t('portal.reseller.filter.preset.all'), patch: {}, active: !filtered },
+    { key: 'toReceive', label: t('portal.reseller.filter.preset.toReceive'), patch: { entryStatus: 'accrued' }, active: filters.entryStatus === 'accrued' },
+    { key: 'received', label: t('portal.reseller.filter.preset.received'), patch: { entryStatus: 'paid' }, active: filters.entryStatus === 'paid' },
+    { key: 'late', label: t('portal.reseller.filter.preset.late'), patch: { clientState: 'late' }, active: filters.clientState === 'late' },
+  ]
+  const selectClass = 'modern-input h-9 py-1 text-xs'
 
   const tiles: Array<{ label: string; value: string; alert?: boolean }> = [
     { label: t('portal.reseller.tile.links'), value: String(summary.linkCount) },
@@ -165,6 +185,68 @@ export function ResellerPortalTab({ data, onRemind, className = '' }: {
         </div>
       </div>
       <p className="hidden text-xs text-muted-foreground print:block">{t('portal.reseller.report.generated', { date: formatDate(new Date().toISOString()) })}</p>
+      <div className="mt-4 rounded-xl border border-border bg-muted/30 p-3 print:hidden" data-testid="reseller-filters">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-sm font-semibold">{t('portal.reseller.filter.title')}</span>
+          {presets.map((preset) => (
+            <button
+              key={preset.key}
+              type="button"
+              aria-pressed={preset.active}
+              className={preset.active ? 'modern-button text-xs' : 'modern-button-secondary text-xs'}
+              onClick={() => setFilters({ ...EMPTY_RESELLER_FILTERS, ...preset.patch })}
+            >
+              {preset.label}
+            </button>
+          ))}
+        </div>
+        <div className="mt-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
+          <label className="text-xs text-muted-foreground">{t('portal.reseller.filter.period')}
+            <select className={selectClass} value={filters.period} onChange={(e) => setFilter('period', e.target.value as ResellerFilters['period'])}>
+              {(['all', 'thisMonth', 'lastMonth', 'last3', 'thisYear', 'custom'] as const).map((period) => (
+                <option key={period} value={period}>{t(`portal.reseller.filter.period.${period}` as TranslationKey)}</option>
+              ))}
+            </select>
+          </label>
+          <label className="text-xs text-muted-foreground">{t('portal.reseller.filter.kind')}
+            <select className={selectClass} value={filters.kind} onChange={(e) => setFilter('kind', e.target.value as ResellerFilters['kind'])}>
+              <option value="all">{t('portal.reseller.filter.kind.all')}</option>
+              {(['bonus', 'commission', 'clawback'] as const).map((kind) => <option key={kind} value={kind}>{kindLabel(kind)}</option>)}
+            </select>
+          </label>
+          <label className="text-xs text-muted-foreground">{t('portal.reseller.filter.entryStatus')}
+            <select className={selectClass} value={filters.entryStatus} onChange={(e) => setFilter('entryStatus', e.target.value as ResellerFilters['entryStatus'])}>
+              <option value="all">{t('portal.reseller.filter.entryStatus.all')}</option>
+              {(['accrued', 'held', 'paid', 'reversed'] as const).map((status) => <option key={status} value={status}>{statusLabel(status)}</option>)}
+            </select>
+          </label>
+          <label className="text-xs text-muted-foreground">{t('portal.reseller.filter.clientState')}
+            <select className={selectClass} value={filters.clientState} onChange={(e) => setFilter('clientState', e.target.value as ResellerFilters['clientState'])}>
+              <option value="all">{t('portal.reseller.filter.clientState.all')}</option>
+              {(['late', 'ok', 'ended', 'none'] as const).map((state) => <option key={state} value={state}>{t(resellerStateLabelKey(state))}</option>)}
+            </select>
+          </label>
+        </div>
+        {filters.period === 'custom' && (
+          <div className="mt-2 grid grid-cols-2 gap-2 lg:w-1/2">
+            <label className="text-xs text-muted-foreground">{t('portal.reseller.filter.from')}
+              <input type="date" className={selectClass} value={filters.from} onChange={(e) => setFilter('from', e.target.value)} />
+            </label>
+            <label className="text-xs text-muted-foreground">{t('portal.reseller.filter.to')}
+              <input type="date" className={selectClass} value={filters.to} onChange={(e) => setFilter('to', e.target.value)} />
+            </label>
+          </div>
+        )}
+        <div className="mt-2 flex flex-wrap items-end gap-2">
+          <label className="min-w-0 flex-1 text-xs text-muted-foreground">{t('portal.reseller.filter.search')}
+            <input type="search" className={selectClass} value={filters.query} onChange={(e) => setFilter('query', e.target.value)} />
+          </label>
+          {filtered && (
+            <button type="button" className="modern-button-secondary text-xs" onClick={() => setFilters(EMPTY_RESELLER_FILTERS)}>{t('portal.reseller.filter.clear')}</button>
+          )}
+        </div>
+      </div>
+      {filtered && <p className="mt-2 hidden text-xs text-muted-foreground print:block">{t('portal.reseller.filter.active', { text: filterText })}</p>}
       {data.link && (
         <div className="mt-4 rounded-xl border border-border bg-muted/30 p-3 print:hidden" data-testid="reseller-link">
           <p className="text-sm font-semibold">{t('portal.reseller.link.title')}</p>
@@ -190,7 +272,7 @@ export function ResellerPortalTab({ data, onRemind, className = '' }: {
         ))}
       </dl>
       {links.length === 0 ? (
-        <p className="mt-4 text-sm text-muted-foreground">{t('portal.reseller.empty')}</p>
+        <p className="mt-4 text-sm text-muted-foreground">{filtered ? t('portal.reseller.filter.noResults') : t('portal.reseller.empty')}</p>
       ) : (
         <ul className="mt-4 divide-y divide-border rounded-xl border border-border">
           {links.map((link, index) => {
@@ -222,7 +304,7 @@ export function ResellerPortalTab({ data, onRemind, className = '' }: {
       )}
       <h3 className="mt-6 text-sm font-bold">{t('portal.reseller.statement.title')}</h3>
       {statement.length === 0 ? (
-        <p className="mt-2 text-sm text-muted-foreground">{t('portal.reseller.statement.empty')}</p>
+        <p className="mt-2 text-sm text-muted-foreground">{filtered ? t('portal.reseller.filter.noResults') : t('portal.reseller.statement.empty')}</p>
       ) : (
         <div className="mt-2 overflow-x-auto rounded-xl border border-border">
           <table className="w-full text-left text-xs">
