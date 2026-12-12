@@ -44,6 +44,7 @@ export function CloseSurveyDialog({ busy, conversationId, survey, sale, onChoose
   const [reason, setReason] = useState<SaleLostReason | ''>('')
   const [closeReason, setCloseReason] = useState('')
   const [invite, setInvite] = useState(false)
+  const [inviteByDefault, setInviteByDefault] = useState(false)
   const [preview, setPreview] = useState<ReferralInvitePreview | null>(null)
   const [previewState, setPreviewState] = useState<'loading' | 'ready' | 'failed'>('loading')
   const [planId, setPlanId] = useState('')
@@ -80,7 +81,12 @@ export function CloseSurveyDialog({ busy, conversationId, survey, sale, onChoose
     void whatsappAPI.getReferralInvite(conversationId)
       .then((res) => {
         if (!vivo) return
-        if (res.success && res.data) { setPreview(res.data); setPreviewState('ready') } else setPreviewState('failed')
+        if (res.success && res.data) {
+          setPreview(res.data)
+          setPreviewState('ready')
+          // O ajuste do chatbot: a caixa ja vem marcada (o atendente desmarca se nao quiser).
+          if (res.data.available && res.data.defaultOn) { setInvite(true); setInviteByDefault(true) }
+        } else setPreviewState('failed')
       })
       .catch(() => { if (vivo) setPreviewState('failed') })
     return () => { vivo = false }
@@ -196,6 +202,7 @@ export function CloseSurveyDialog({ busy, conversationId, survey, sale, onChoose
               <p className="text-xs text-muted-foreground">{t('whatsapp.closeInvite.preview')}</p>
               <p className="mt-1 max-h-40 overflow-y-auto whitespace-pre-wrap rounded-md bg-muted/50 p-2 text-sm text-foreground">{preview.text}</p>
               <p className="mt-1 text-xs text-muted-foreground">{t('whatsapp.closeInvite.hint')}</p>
+              {inviteByDefault && <p className="mt-1 text-xs text-[hsl(var(--status-success))]">{t('whatsapp.closeInvite.byDefault')}</p>}
             </div>
           )}
         </fieldset>

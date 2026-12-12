@@ -2190,4 +2190,4 @@ com assinante vinculado vai o link pessoal ("uma mensalidade por cliente indicad
 **link geral** (`PUT /referrals/general-link` `{ generalLink }`, `gestao`) e a mensagem diz que a
 indicação é paga em dinheiro. O convite desliga a pesquisa. Se o convite falhar depois do encerramento, a
 resposta traz a conversa com `inviteError`. `GET /conversations/:id/referral-invite` (`whatsapp.send`, porque o texto leva o link assinado do cliente)
-devolve `{ available, reason, variant: 'linked'|'general', text }` para a prévia.
+devolve `{ available, reason, variant: 'linked'|'general', text, defaultOn }` para a prévia; `defaultOn` vem do ajuste `closeInvite.defaultOn` do chatbot (`PUT /bot-config`, padrão `false`) e diz se a caixa do convite já abre marcada.

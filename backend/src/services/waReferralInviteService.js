@@ -3,6 +3,7 @@ import SgpContact from '../models/SgpContact.js';
 import Tenant from '../models/Tenant.js';
 import WaMarketingOptOut from '../models/WaMarketingOptOut.js';
 import WaSendService from './waSendService.js';
+import WaBotConfigService from './waBotConfigService.js';
 import { currentTenantId } from '../config/tenantContext.js';
 import { DEFAULT_LOCALE, translatorFor } from '../i18n/index.js';
 
@@ -12,7 +13,7 @@ function firstName(name) {
   return first ? first.charAt(0).toLocaleUpperCase('pt-BR') + first.slice(1).toLocaleLowerCase('pt-BR') : '';
 }
 
-const unavailable = (reason) => ({ available: false, reason, variant: null, text: null });
+const unavailable = (reason) => ({ available: false, reason, variant: null, text: null, defaultOn: false });
 
 /**
  * O convite "Indique e Ganhe" que o atendente pode mandar ao encerrar uma
@@ -38,6 +39,8 @@ class WaReferralInviteService {
     // 24 h do número oficial): dizer agora, antes de encerrar.
     const refusal = await WaSendService.refusalFor(conversation);
     if (refusal) return unavailable(refusal);
+    // Se a caixa do convite ja vem marcada na janela de encerrar (Configuracoes > Chatbot).
+    const defaultOn = (await WaBotConfigService.getConfig()).closeInvite?.defaultOn === true;
     const provider = (await Tenant.findPortalContactById(currentTenantId()))?.name || '';
     const t = translatorFor(DEFAULT_LOCALE);
 
@@ -51,6 +54,7 @@ class WaReferralInviteService {
         available: true,
         reason: null,
         variant: 'linked',
+        defaultOn,
         text: t('whatsapp.referral.inviteLinked', { nome: nome ? `, ${nome}` : '', provedor: provider, link })
       };
     }
@@ -62,6 +66,7 @@ class WaReferralInviteService {
       available: true,
       reason: null,
       variant: 'general',
+      defaultOn,
       text: t('whatsapp.referral.inviteGeneral', { nome: nome ? `, ${nome}` : '', provedor: provider, link: general })
     };
   }

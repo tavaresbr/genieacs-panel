@@ -199,6 +199,7 @@ export function ChatbotTab() {
         messages: config.messages,
         hours: config.hours,
         satisfaction: config.satisfaction,
+        closeInvite: config.closeInvite,
         invoice: config.invoice,
         distribution: config.distribution,
         autoTags: config.autoTags,
@@ -677,6 +678,18 @@ export function ChatbotTab() {
                 hint={t('settings.chatbot.surveyEnabledHint')}
               />
               {SURVEY_KEYS.map((key) => campoDeTexto(key, !config.satisfaction.enabled))}
+            </div>
+          </section>
+          <section className="modern-card p-5 sm:p-6">
+            <h2 className="section-heading">{t('settings.chatbot.closeTitle')}</h2>
+            <p className="field-hint mt-1">{t('settings.chatbot.closeHint')}</p>
+            <div className="mt-4 grid gap-5">
+              <Caixa
+                checked={config.closeInvite.defaultOn}
+                onChange={(value) => patch({ closeInvite: { ...config.closeInvite, defaultOn: value } })}
+                title={t('settings.chatbot.closeInviteDefault')}
+                hint={t('settings.chatbot.closeInviteDefaultHint')}
+              />
             </div>
           </section>
         </div>

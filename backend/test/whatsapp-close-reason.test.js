@@ -7,6 +7,7 @@ const { default: WhatsAppAccount } = await import('../src/models/WhatsAppAccount
 const { default: WaConversation } = await import('../src/models/WaConversation.js');
 const { default: CustomerReferralService } = await import('../src/services/customerReferralService.js');
 const { default: WaMarketingOptOut } = await import('../src/models/WaMarketingOptOut.js');
+const { default: WaBotConfigService } = await import('../src/services/waBotConfigService.js');
 
 let panelUrl;
 let token;
@@ -174,5 +175,38 @@ describe('convite Indique e Ganhe ao encerrar', () => {
     const ok = await call(`${panelUrl}/api/whatsapp/referrals/general-link`, { method: 'PUT', headers: authHeaders(token), body: { generalLink: 'https://tavaresfibra.exemplo/indique' } });
     assert.equal(ok.status, 200, JSON.stringify(ok.body));
     assert.equal(ok.body.data.generalLink, 'https://tavaresfibra.exemplo/indique');
+  });
+});
+
+describe('o convite já vem marcado? (ajuste do chatbot)', () => {
+  it('padrão: não; ligado no chatbot, a prévia diz que a caixa já vem marcada', async () => {
+    await asTenant(() => CustomerReferralService.setGeneralLink('https://tavaresfibra.exemplo/indique'));
+    const c = await conversa();
+    assert.equal((await asTenant(() => WaBotConfigService.getConfig())).closeInvite.defaultOn, false);
+    assert.equal((await previa(c.id)).body.data.defaultOn, false);
+
+    await asTenant(() => WaBotConfigService.saveConfig({ closeInvite: { defaultOn: true } }));
+    try {
+      assert.equal((await asTenant(() => WaBotConfigService.getConfig())).closeInvite.defaultOn, true);
+      assert.equal((await previa(c.id)).body.data.defaultOn, true);
+    } finally {
+      await asTenant(() => WaBotConfigService.saveConfig({ closeInvite: { defaultOn: false } }));
+    }
+  });
+
+  it('indisponível (grupo) nunca vem marcado, e valor que não é objeto é recusado', async () => {
+    await asTenant(() => WaBotConfigService.saveConfig({ closeInvite: { defaultOn: true } }));
+    try {
+      const grupo = await conversa({ is_group: true });
+      const p = await previa(grupo.id);
+      assert.equal(p.body.data.available, false);
+      assert.equal(p.body.data.defaultOn, false);
+      await assert.rejects(
+        asTenant(() => WaBotConfigService.saveConfig({ closeInvite: 'sim' })),
+        (error) => error.code === 'invalid_bot_close_invite'
+      );
+    } finally {
+      await asTenant(() => WaBotConfigService.saveConfig({ closeInvite: { defaultOn: false } }));
+    }
   });
 });
