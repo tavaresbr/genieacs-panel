@@ -160,6 +160,7 @@ class WhatsAppController {
         messages: body.messages,
         hours: body.hours,
         satisfaction: body.satisfaction,
+        closeInvite: body.closeInvite,
         invoice: body.invoice,
         distribution: body.distribution,
         autoTags: body.autoTags,
