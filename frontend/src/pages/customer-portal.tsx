@@ -45,6 +45,8 @@ type PortalOverview = {
     name: string | null
     connection: 'wifi' | 'ethernet' | 'unknown'
     active: boolean | null
+    /** true/false só quando o roteador deu duas leituras recentes de tráfego; null = não se sabe. */
+    heavy?: boolean | null
   }>
   wifi: Array<{
     index: number
@@ -1401,6 +1403,11 @@ export default function CustomerPortal() {
                           <p className="text-xs text-muted-foreground">{client.connection === 'wifi' ? t('portal.devices.viaWifi') : t('portal.devices.viaCable')}</p>
                         )}
                       </div>
+                      {client.heavy === true && (
+                        <span className="rounded-full bg-[hsl(var(--status-warning))]/15 px-2 py-0.5 text-xs font-semibold text-[hsl(var(--status-warning))]">
+                          {t('portal.devices.heavy')}
+                        </span>
+                      )}
                       {client.active !== null && (
                         <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${client.active ? 'bg-[hsl(var(--status-success))]/15 text-[hsl(var(--status-success))]' : 'bg-secondary text-muted-foreground'}`}>
                           {client.active ? t('portal.devices.active') : t('portal.devices.idle')}

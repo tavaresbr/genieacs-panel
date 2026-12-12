@@ -1163,6 +1163,7 @@ const en = {
   'portal.devices.empty': 'Your router did not report any device right now.',
   'portal.devices.active': 'Connected',
   'portal.devices.idle': 'Idle',
+  'portal.devices.heavy': 'Heavy use',
   'portal.devices.viaWifi': 'Wi-Fi',
   'portal.devices.viaCable': 'Cable',
   'portal.devices.unnamed': 'Unnamed device',

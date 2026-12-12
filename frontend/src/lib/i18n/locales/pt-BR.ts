@@ -1161,6 +1161,7 @@ const ptBR: Dictionary = {
   'portal.devices.empty': 'O roteador não informou nenhum aparelho agora.',
   'portal.devices.active': 'Conectado',
   'portal.devices.idle': 'Parado',
+  'portal.devices.heavy': 'Usando muito',
   'portal.devices.viaWifi': 'Wi-Fi',
   'portal.devices.viaCable': 'Cabo',
   'portal.devices.unnamed': 'Aparelho sem nome',

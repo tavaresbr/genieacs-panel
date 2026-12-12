@@ -1161,6 +1161,7 @@ const ko: Dictionary = {
   'portal.devices.empty': '지금은 공유기가 보고한 기기가 없습니다.',
   'portal.devices.active': '연결됨',
   'portal.devices.idle': '대기 중',
+  'portal.devices.heavy': '사용량 많음',
   'portal.devices.viaWifi': 'Wi-Fi',
   'portal.devices.viaCable': '유선',
   'portal.devices.unnamed': '이름 없는 기기',

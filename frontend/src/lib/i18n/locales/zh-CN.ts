@@ -1161,6 +1161,7 @@ const zhCN: Dictionary = {
   'portal.devices.empty': '路由器目前没有报告任何设备。',
   'portal.devices.active': '已连接',
   'portal.devices.idle': '空闲',
+  'portal.devices.heavy': '流量较大',
   'portal.devices.viaWifi': 'Wi-Fi',
   'portal.devices.viaCable': '有线',
   'portal.devices.unnamed': '未命名设备',
