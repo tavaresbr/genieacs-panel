@@ -20,6 +20,7 @@ import { SubscriberLinker } from '@/components/whatsapp/subscriber-linker'
 import { useAuth } from '@/contexts/auth-context'
 import { useToast } from '@/components/ui/toast'
 import { copyToClipboard } from '@/lib/utils'
+import { nameToCopy } from '@/lib/conversation-name'
 import { isSafeExternalUrl } from '@/lib/sgp'
 import { showActionLabels } from '@/lib/wa-thread-actions'
 import { callHref } from '@/lib/wa-call'
@@ -116,6 +117,11 @@ export function ConversationThread({
     const number = conversation.waPhoneE164
     if (number && await copyToClipboard(number)) toast.success(t('common.copied'))
   }
+  // O nome do cliente, para colar em outro sistema (o telefone já tem o seu botão).
+  const nameForCopy = nameToCopy(conversation)
+  const copyName = async () => {
+    if (nameForCopy && await copyToClipboard(nameForCopy)) toast.success(t('common.copied'))
+  }
   const numero = accountTag(accounts, conversation)
   // The API hands the history back newest first; a conversation reads the other
   // way round.
@@ -210,8 +216,22 @@ export function ConversationThread({
           </button>
         )}
         <div className={compact ? 'min-w-0 flex-1' : 'min-w-0 max-lg:contents lg:order-0 lg:w-auto'}>
-          <h2 className="truncate text-base font-semibold text-foreground max-lg:order-1 max-lg:min-w-0 max-lg:flex-1">
-            <ContactLink contract={conversation.contract} name={conversationTitle(conversation)} className="" />
+          <h2 className="flex min-w-0 items-center gap-1.5 text-base font-semibold text-foreground max-lg:order-1 max-lg:flex-1">
+            <span className="min-w-0 truncate">
+              <ContactLink contract={conversation.contract} name={conversationTitle(conversation)} className="" />
+            </span>
+            {nameForCopy && (
+              <button
+                type="button"
+                className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+                aria-label={t('whatsapp.inbox.copyName')}
+                title={t('whatsapp.inbox.copyName')}
+                data-testid="copy-contact-name"
+                onClick={() => void copyName()}
+              >
+                <Icon name="copy" size={14} />
+              </button>
+            )}
           </h2>
           {!compact && address && (
             <p className="flex items-center gap-1.5 text-xs text-muted-foreground max-lg:hidden">

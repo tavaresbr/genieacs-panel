@@ -3164,6 +3164,7 @@ const ar: Dictionary = {
   'whatsapp.actions.disconnect': 'فكّ الارتباط',
   'whatsapp.actions.delete': 'حذف',
   'whatsapp.inbox.title': 'المحادثات',
+  'whatsapp.inbox.copyName': 'Copy customer name',
   'whatsapp.health.title': 'هل يعمل التكامل؟',
   'whatsapp.health.bellLabel': 'التنبيهات: {count}',
   'whatsapp.health.allGood': 'كل شيء على ما يرام',

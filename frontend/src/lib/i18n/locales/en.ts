@@ -3189,6 +3189,7 @@ const en = {
   'whatsapp.actions.disconnect': 'Disconnect',
   'whatsapp.actions.delete': 'Delete',
   'whatsapp.inbox.title': 'Conversations',
+  'whatsapp.inbox.copyName': 'Copy customer name',
   'whatsapp.health.title': 'Is it working?',
   'whatsapp.health.bellLabel': '{count} warning(s)',
   'whatsapp.health.allGood': 'All good',

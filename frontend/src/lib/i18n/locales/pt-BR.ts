@@ -3187,6 +3187,7 @@ const ptBR: Dictionary = {
   'whatsapp.actions.disconnect': 'Desconectar',
   'whatsapp.actions.delete': 'Excluir',
   'whatsapp.inbox.title': 'Conversas',
+  'whatsapp.inbox.copyName': 'Copiar nome do cliente',
   'whatsapp.health.title': 'Está funcionando?',
   'whatsapp.health.bellLabel': '{count} aviso(s)',
   'whatsapp.health.allGood': 'Tudo certo',

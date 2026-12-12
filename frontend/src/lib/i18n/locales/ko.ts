@@ -3192,6 +3192,7 @@ const ko: Dictionary = {
   'whatsapp.actions.disconnect': '연결 해제',
   'whatsapp.actions.delete': '삭제',
   'whatsapp.inbox.title': '대화',
+  'whatsapp.inbox.copyName': 'Copy customer name',
   'whatsapp.health.title': '작동 중인가요?',
   'whatsapp.health.bellLabel': '경고 {count}건',
   'whatsapp.health.allGood': '모두 정상',

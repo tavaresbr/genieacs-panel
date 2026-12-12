@@ -3187,6 +3187,7 @@ const es: Dictionary = {
   'whatsapp.actions.disconnect': 'Desconectar',
   'whatsapp.actions.delete': 'Eliminar',
   'whatsapp.inbox.title': 'Conversaciones',
+  'whatsapp.inbox.copyName': 'Copiar nombre del cliente',
   'whatsapp.health.title': '¿Está funcionando?',
   'whatsapp.health.bellLabel': '{count} aviso(s)',
   'whatsapp.health.allGood': 'Todo bien',

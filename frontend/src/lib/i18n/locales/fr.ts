@@ -3180,6 +3180,7 @@ const fr: Dictionary = {
   'whatsapp.actions.disconnect': 'Déconnecter',
   'whatsapp.actions.delete': 'Supprimer',
   'whatsapp.inbox.title': 'Conversations',
+  'whatsapp.inbox.copyName': 'Copy customer name',
   'whatsapp.health.title': 'Est-ce que ça marche ?',
   'whatsapp.health.bellLabel': '{count} alerte(s)',
   'whatsapp.health.allGood': 'Tout va bien',
