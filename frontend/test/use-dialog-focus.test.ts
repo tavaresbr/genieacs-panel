@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { escapeShouldClose, nextTabIndex } from './use-dialog-focus'
+import { escapeShouldClose, nextTabIndex } from '@/lib/use-dialog-focus'
 
 describe('foco das janelas', () => {
   it('Tab dá a volta nas pontas e deixa o meio ao navegador', () => {

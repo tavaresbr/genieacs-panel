@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { nameToCopy } from './conversation-name'
+import { nameToCopy } from '@/lib/conversation-name'
 
 describe('nome a copiar da conversa', () => {
   it('prefere o grupo, depois o cadastro, depois o nome do WhatsApp', () => {
