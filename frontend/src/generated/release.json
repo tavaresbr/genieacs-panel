@@ -1,16 +1,16 @@
 {
-  "version": "1.99.0",
-  "build": 2247,
-  "sourceCommit": "c02a7878acfc",
-  "releasedAt": "2026-12-12",
-  "basedOnTag": "v1.98.0",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/ad033e039fc0...c02a7878acfc",
+  "version": "1.99.1",
+  "build": 2250,
+  "sourceCommit": "6e6dc4cbe203",
+  "releasedAt": "2026-12-13",
+  "basedOnTag": "v1.99.0",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/10ca2e0587c1...6e6dc4cbe203",
   "changes": [
     {
-      "shortHash": "c7b6fedd",
+      "shortHash": "27eab192",
       "date": "2026-12-12",
-      "title": "Botao de copiar o nome do cliente no cabecalho da conversa",
-      "category": "New"
+      "title": "Ver como revenda: painel da revenda somente leitura para o administrador",
+      "category": "Maintenance"
     }
   ]
 }
