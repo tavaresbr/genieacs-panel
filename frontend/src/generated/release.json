@@ -1,16 +1,16 @@
 {
-  "version": "1.99.1",
-  "build": 2250,
-  "sourceCommit": "6e6dc4cbe203",
+  "version": "1.99.2",
+  "build": 2253,
+  "sourceCommit": "d86df317b94f",
   "releasedAt": "2026-12-13",
-  "basedOnTag": "v1.99.0",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/10ca2e0587c1...6e6dc4cbe203",
+  "basedOnTag": "v1.99.1",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/cf6a37ec6e79...d86df317b94f",
   "changes": [
     {
-      "shortHash": "27eab192",
-      "date": "2026-12-12",
-      "title": "Ver como revenda: painel da revenda somente leitura para o administrador",
-      "category": "Maintenance"
+      "shortHash": "fcfd44f9",
+      "date": "2026-12-13",
+      "title": "Um audio por vez no chat (o novo pausa o que tocava) e testes de rodadas anteriores movidos para onde o vitest os executa",
+      "category": "Fixed"
     }
   ]
 }

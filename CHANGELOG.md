@@ -7,6 +7,14 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.99.2] - 2026-12-13
+
+### Fixed
+
+- Um audio por vez no chat (o novo pausa o que tocava) e testes de rodadas anteriores movidos para onde o vitest os executa (`fcfd44f9`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/cf6a37ec6e79...d86df317b94f)
+
 ## [1.99.1] - 2026-12-13
 
 ### Maintenance
