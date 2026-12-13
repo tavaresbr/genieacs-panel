@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { healthSettingsPath, healthTargetPermission } from './wa-health-targets'
+import { healthSettingsPath, healthTargetPermission } from '@/lib/wa-health-targets'
 
 describe('destinos dos avisos do sino', () => {
   it('cada aba pede a permissão da própria tela', () => {

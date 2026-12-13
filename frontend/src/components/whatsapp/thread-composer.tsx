@@ -30,6 +30,7 @@ import {
 import { groupTemplates, type PickableTemplate } from '@/lib/template-picker'
 import type { MetaWindow } from '@/lib/wa-meta-window'
 import { isAudioType } from '@/lib/wa-audio'
+import { playExclusive, stoppedPlaying } from '@/lib/exclusive-audio'
 import { VoiceRecorder, canRecordAudio } from '@/components/whatsapp/voice-recorder'
 
 export interface ComposerAttachment {
@@ -596,7 +597,16 @@ export function ThreadComposer({ optedOut, sending, onSend, replyTo = null, onCa
                 className={`flex ${isAudioType(item.type) ? 'w-80' : 'w-60'} max-w-full items-center gap-2 rounded-md border border-border bg-background/50 p-1.5 text-xs text-foreground`}
               >
                 {item.preview && isAudioType(item.type) ? (
-                  <audio controls preload="metadata" src={item.preview} className="h-9 min-w-0 flex-1" aria-label={item.file.name} />
+                  <audio
+                    controls
+                    preload="metadata"
+                    src={item.preview}
+                    className="h-9 min-w-0 flex-1"
+                    aria-label={item.file.name}
+                    onPlay={(event) => playExclusive(event.currentTarget)}
+                    onPause={(event) => stoppedPlaying(event.currentTarget)}
+                    onEnded={(event) => stoppedPlaying(event.currentTarget)}
+                  />
                 ) : item.preview ? (
                   <img src={item.preview} alt="" className="size-10 shrink-0 rounded object-cover" />
                 ) : (
