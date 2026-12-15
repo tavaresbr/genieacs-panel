@@ -1,22 +1,214 @@
 {
-  "version": "1.101.0",
-  "build": 2262,
-  "sourceCommit": "9f91caad2643",
+  "version": "1.101.1",
+  "build": 2299,
+  "sourceCommit": "b7550ec277da",
   "releasedAt": "2026-12-15",
-  "basedOnTag": "v1.100.0",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/e7f4a69bc06f...9f91caad2643",
+  "basedOnTag": "v1.101.0",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/805f940adea5...b7550ec277da",
   "changes": [
     {
-      "shortHash": "356df434",
+      "shortHash": "8c2c5194",
+      "date": "2026-12-05",
+      "title": "Troca de aparelho: histórico do aparelho não vaza troca de outro provedor",
+      "category": "Maintenance"
+    },
+    {
+      "shortHash": "6ea8d2f5",
+      "date": "2026-12-05",
+      "title": "Exportação do provedor: omite toda credencial, inclusive em JSON aninhado",
+      "category": "Maintenance"
+    },
+    {
+      "shortHash": "381d6ad7",
+      "date": "2026-12-05",
+      "title": "Rotação da SECRET_BOX_KEY: inclui FocusChat, Página do Messenger e bot do Telegram dos assinantes",
+      "category": "Maintenance"
+    },
+    {
+      "shortHash": "817f0a70",
+      "date": "2026-12-05",
+      "title": "Troca e teste do banco: pedem a senha da própria pessoa, e a troca só o dono",
+      "category": "Maintenance"
+    },
+    {
+      "shortHash": "54b6dc0f",
+      "date": "2026-12-05",
+      "title": "Cadastro e troca de usuário: fecha duas brechas",
+      "category": "Maintenance"
+    },
+    {
+      "shortHash": "a8c3e4eb",
+      "date": "2026-12-05",
+      "title": "Embedded Signup: o code só volta ao painel do próprio provedor",
+      "category": "Maintenance"
+    },
+    {
+      "shortHash": "7d2e2acf",
+      "date": "2026-12-05",
+      "title": "Ponte da Meta: só número provado e ligado recebe a entrega",
+      "category": "Maintenance"
+    },
+    {
+      "shortHash": "24406e36",
+      "date": "2026-12-05",
+      "title": "HEIC só é decodificado se o ispe do contêiner couber no teto de pixels",
+      "category": "Maintenance"
+    },
+    {
+      "shortHash": "7eba508f",
+      "date": "2026-12-05",
+      "title": "Cobrança: token do webhook novo exige 32 caracteres; o antigo continua valendo com aviso",
+      "category": "Maintenance"
+    },
+    {
+      "shortHash": "bd7e9cd6",
+      "date": "2026-12-05",
+      "title": "Embedded Signup: o state fica preso a quem o pediu",
+      "category": "Maintenance"
+    },
+    {
+      "shortHash": "cf5bc8b2",
+      "date": "2026-12-05",
+      "title": "Segurança: 2FA da plataforma em qualquer sessão, módulos por provedor da sessão, trava por endereço",
+      "category": "Maintenance"
+    },
+    {
+      "shortHash": "fe11cb60",
+      "date": "2026-12-05",
+      "title": "Túnel do GenieACS: limita a rede privada por lista da plataforma e recusa o próprio servidor",
+      "category": "Maintenance"
+    },
+    {
+      "shortHash": "cad04611",
+      "date": "2026-12-05",
+      "title": "Hub do agente: fecha a conexão que abusa e não lê frame grande que ninguém pediu",
+      "category": "Maintenance"
+    },
+    {
+      "shortHash": "43bc2053",
+      "date": "2026-12-05",
+      "title": "Restore do backup: confina os caminhos do manifesto e roda o mysql sem comandos de cliente",
+      "category": "Maintenance"
+    },
+    {
+      "shortHash": "c0de093d",
+      "date": "2026-12-05",
+      "title": "Style-src só da própria origem e CSS externo nas páginas estáticas (SEC-07)",
+      "category": "Maintenance"
+    },
+    {
+      "shortHash": "aa3552b2",
+      "date": "2026-12-05",
+      "title": "Embedded Signup: declara a conferência pública do popup nos testes de guarda",
+      "category": "Maintenance"
+    },
+    {
+      "shortHash": "08139b7b",
       "date": "2026-12-15",
-      "title": "Ficha acha a ONT pelo login quando o numero do contrato no vinculo nao bate",
+      "title": "Filas de saída: provedores em paralelo e sem passadas empilhadas",
+      "category": "Maintenance"
+    },
+    {
+      "shortHash": "cc6ae847",
+      "date": "2026-12-15",
+      "title": "Install.sh: cria o .env já com permissão 600",
+      "category": "Maintenance"
+    },
+    {
+      "shortHash": "9fea5f4c",
+      "date": "2026-12-15",
+      "title": "Aprendizado da IA: mascara telefone, e-mail e CEP antes de enviar",
+      "category": "Maintenance"
+    },
+    {
+      "shortHash": "1fa5a472",
+      "date": "2026-12-15",
+      "title": "Aviso ao indicador não carrega texto de terceiros e o link não revela telefone",
       "category": "Fixed"
     },
     {
-      "shortHash": "d50f3cb7",
+      "shortHash": "e8c05ba0",
       "date": "2026-12-15",
-      "title": "Inclui páginas estáticas no sitemap e no robots.txt",
-      "category": "New"
+      "title": "Bônus acompanha a fatura estornada, padrão de fatura seguro e teto do bônus",
+      "category": "Fixed"
+    },
+    {
+      "shortHash": "d4d43b87",
+      "date": "2026-12-15",
+      "title": "Login busca pelo documento e ganha limite por endereço",
+      "category": "Fixed"
+    },
+    {
+      "shortHash": "71c33000",
+      "date": "2026-12-15",
+      "title": "Cabeçalho sem emenda de página, tráfego por provedor e permissão antes da logo",
+      "category": "Fixed"
+    },
+    {
+      "shortHash": "e7c15196",
+      "date": "2026-12-15",
+      "title": "Remove importação repetida do endereço do cliente",
+      "category": "Maintenance"
+    },
+    {
+      "shortHash": "f4eaf0fb",
+      "date": "2026-12-15",
+      "title": "Rotação da SECRET_BOX_KEY passa a cobrir o documento do indicado",
+      "category": "Maintenance"
+    },
+    {
+      "shortHash": "23099c49",
+      "date": "2026-12-15",
+      "title": "Trava por conta: toda confirmação com requisição informa o endereço, e o 429 do 2FA leva Retry-After",
+      "category": "Maintenance"
+    },
+    {
+      "shortHash": "ea5aece5",
+      "date": "2026-12-15",
+      "title": "Cadastro público aceita nomes de provedor comuns (Giga.net, Net+, 100%) e segue barrando links com caminho",
+      "category": "Maintenance"
+    },
+    {
+      "shortHash": "842378ce",
+      "date": "2026-12-15",
+      "title": "Console da plataforma: login novo sem @ e remoção de operador com a mesma limpeza do painel",
+      "category": "Maintenance"
+    },
+    {
+      "shortHash": "7b641675",
+      "date": "2026-12-15",
+      "title": "Teste da remoção de operador importa o RefreshToken depois do harness",
+      "category": "Maintenance"
+    },
+    {
+      "shortHash": "b1b1229e",
+      "date": "2026-12-15",
+      "title": "Cadastro incorporado do WhatsApp: self-hosted aceita o painel aberto pelo Host do próprio pedido",
+      "category": "Maintenance"
+    },
+    {
+      "shortHash": "7b316835",
+      "date": "2026-12-15",
+      "title": "Guarda de pixels do HEIC sobe para 210 MP (fotos de 108 e 200 MP passam)",
+      "category": "Maintenance"
+    },
+    {
+      "shortHash": "6719ef92",
+      "date": "2026-12-15",
+      "title": "Portal do assinante: confirmação de senha informa o endereço à trava de conta",
+      "category": "Maintenance"
+    },
+    {
+      "shortHash": "9b043889",
+      "date": "2026-12-15",
+      "title": "Indicação: reserva do aviso vale em Postgres e MySQL",
+      "category": "Maintenance"
+    },
+    {
+      "shortHash": "2cef2574",
+      "date": "2026-12-15",
+      "title": "Ajustes para a análise estática: campos do corpo conferidos como texto, nomes e leitura de tamanho",
+      "category": "Maintenance"
     }
   ]
 }

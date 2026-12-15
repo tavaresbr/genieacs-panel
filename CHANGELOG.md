@@ -7,6 +7,50 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.101.1] - 2026-12-15
+
+### Fixed
+
+- Aviso ao indicador não carrega texto de terceiros e o link não revela telefone (`1fa5a472`)
+- Bônus acompanha a fatura estornada, padrão de fatura seguro e teto do bônus (`e8c05ba0`)
+- Login busca pelo documento e ganha limite por endereço (`d4d43b87`)
+- Cabeçalho sem emenda de página, tráfego por provedor e permissão antes da logo (`71c33000`)
+
+### Maintenance
+
+- Troca de aparelho: histórico do aparelho não vaza troca de outro provedor (`8c2c5194`)
+- Exportação do provedor: omite toda credencial, inclusive em JSON aninhado (`6ea8d2f5`)
+- Rotação da SECRET_BOX_KEY: inclui FocusChat, Página do Messenger e bot do Telegram dos assinantes (`381d6ad7`)
+- Troca e teste do banco: pedem a senha da própria pessoa, e a troca só o dono (`817f0a70`)
+- Cadastro e troca de usuário: fecha duas brechas (`54b6dc0f`)
+- Embedded Signup: o code só volta ao painel do próprio provedor (`a8c3e4eb`)
+- Ponte da Meta: só número provado e ligado recebe a entrega (`7d2e2acf`)
+- HEIC só é decodificado se o ispe do contêiner couber no teto de pixels (`24406e36`)
+- Cobrança: token do webhook novo exige 32 caracteres; o antigo continua valendo com aviso (`7eba508f`)
+- Embedded Signup: o state fica preso a quem o pediu (`bd7e9cd6`)
+- Segurança: 2FA da plataforma em qualquer sessão, módulos por provedor da sessão, trava por endereço (`cf5bc8b2`)
+- Túnel do GenieACS: limita a rede privada por lista da plataforma e recusa o próprio servidor (`fe11cb60`)
+- Hub do agente: fecha a conexão que abusa e não lê frame grande que ninguém pediu (`cad04611`)
+- Restore do backup: confina os caminhos do manifesto e roda o mysql sem comandos de cliente (`43bc2053`)
+- Style-src só da própria origem e CSS externo nas páginas estáticas (SEC-07) (`c0de093d`)
+- Embedded Signup: declara a conferência pública do popup nos testes de guarda (`aa3552b2`)
+- Filas de saída: provedores em paralelo e sem passadas empilhadas (`08139b7b`)
+- Install.sh: cria o .env já com permissão 600 (`cc6ae847`)
+- Aprendizado da IA: mascara telefone, e-mail e CEP antes de enviar (`9fea5f4c`)
+- Remove importação repetida do endereço do cliente (`e7c15196`)
+- Rotação da SECRET_BOX_KEY passa a cobrir o documento do indicado (`f4eaf0fb`)
+- Trava por conta: toda confirmação com requisição informa o endereço, e o 429 do 2FA leva Retry-After (`23099c49`)
+- Cadastro público aceita nomes de provedor comuns (Giga.net, Net+, 100%) e segue barrando links com caminho (`ea5aece5`)
+- Console da plataforma: login novo sem @ e remoção de operador com a mesma limpeza do painel (`842378ce`)
+- Teste da remoção de operador importa o RefreshToken depois do harness (`7b641675`)
+- Cadastro incorporado do WhatsApp: self-hosted aceita o painel aberto pelo Host do próprio pedido (`b1b1229e`)
+- Guarda de pixels do HEIC sobe para 210 MP (fotos de 108 e 200 MP passam) (`7b316835`)
+- Portal do assinante: confirmação de senha informa o endereço à trava de conta (`6719ef92`)
+- Indicação: reserva do aviso vale em Postgres e MySQL (`9b043889`)
+- Ajustes para a análise estática: campos do corpo conferidos como texto, nomes e leitura de tamanho (`2cef2574`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/805f940adea5...b7550ec277da)
+
 ## [1.101.0] - 2026-12-15
 
 ### New
