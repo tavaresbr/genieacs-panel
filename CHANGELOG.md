@@ -7,6 +7,14 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.101.2] - 2026-12-15
+
+### Fixed
+
+- Equipamento sem contrato na consulta do SGP e ligado pelo login do cadastro sincronizado (`25235b94`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/c35fdf5f912b...987286e3689c)
+
 ## [1.101.1] - 2026-12-15
 
 ### Fixed
