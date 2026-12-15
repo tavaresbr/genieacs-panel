@@ -112,6 +112,25 @@ describe('editar um membro', () => {
     assert.equal(email.body.code, 'email_taken');
   });
 
+  it('recusa `@` no login NOVO, mas aceita o PATCH que repete um login que já o tinha', async () => {
+    const novo = await member(alfa, mariaId, '', { method: 'PATCH', body: { username: 'maria@squat' } });
+    assert.equal(novo.status, 400, JSON.stringify(novo.body));
+    // O login antigo com `@` (anterior à regra) segue valendo, e repeti-lo não é recusado.
+    await getDb()('users').where({ id: mariaId }).update({ username: 'antigo@login' });
+    const igual = await member(alfa, mariaId, '', {
+      method: 'PATCH', body: { username: 'antigo@login', phone: '' }
+    });
+    assert.equal(igual.status, 200, JSON.stringify(igual.body));
+    await getDb()('users').where({ id: mariaId }).update({ username: 'maria.silva' });
+  });
+
+  it('o console não cria operador com `@` no login', async () => {
+    const res = await api(`/platform/tenants/${alfa}/operators`, {
+      method: 'POST', body: { username: 'sq@uat', email: 'sq@exemplo.test', role: 'tech' }
+    });
+    assert.equal(res.status, 400, JSON.stringify(res.body));
+  });
+
   it('não deixa o provedor sem administrador', async () => {
     const { status } = await member(beta, joaoId, '', { method: 'PATCH', body: { role: 'viewer' } });
     assert.equal(status, 409);

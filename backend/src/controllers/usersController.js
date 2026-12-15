@@ -102,6 +102,29 @@ function present(member, profile = null) {
  * como está e só as sessões caem — as DESTE provedor (`tenantId`): as que a
  * pessoa tem em outro provedor não são deste para encerrar.
  */
+/**
+ * Tudo o que encerrar o vínculo de alguém com ESTE provedor leva junto. Roda no
+ * escopo de provedor em curso (a requisição do painel, ou o `runInTenant` do
+ * console da plataforma), e é a mesma lista nas duas portas: a pessoa fica, o
+ * que era do vínculo vai.
+ */
+export async function endMembership(tenantId, userId) {
+  await TenantUser.remove(tenantId, userId);
+  // O que ela escondeu do menu e as exceções de módulo acabam com o vínculo.
+  await ModuleService.forgetUser(userId);
+  // Sem vínculo, nenhum convite que ela cunhou aqui vale mais: sem isto um
+  // `admin` desligado guardaria um link de `admin` e voltaria com conta
+  // nova. O aceite também confere; aqui a lista deixa de mentir.
+  await TenantInvite.revokeUngrantableBy(userId, tenantId);
+  // O cadastro (CPF, endereço…) é deste provedor e acaba com o vínculo.
+  await OperatorProfile.remove(userId);
+  // Suas sessões abertas aqui acabam agora. Só aqui: a mesma pessoa pode
+  // trabalhar em outro provedor, e as sessões de lá não são deste. O vínculo é
+  // relido a cada requisição, então mesmo uma sessão sem família de refresh
+  // para na próxima chamada.
+  await RefreshToken.revokeForTenant(userId, tenantId);
+}
+
 export async function applyRoleSideEffects(userId, role, tenantId) {
   const memberships = await TenantUser.listForUser(userId);
   if (memberships.length <= 1) {
@@ -676,26 +699,13 @@ class UsersController {
         );
       }
 
-      await TenantUser.remove(tenantId, id);
-      // O que ela escondeu do menu e as exceções de módulo acabam com o vínculo.
-      await ModuleService.forgetUser(id);
-      // Sem vínculo, nenhum convite que ela cunhou aqui vale mais: sem isto um
-      // `admin` desligado guardaria um link de `admin` e voltaria com conta
-      // nova. O aceite também confere; aqui a lista deixa de mentir.
-      await TenantInvite.revokeUngrantableBy(id, tenantId);
-      // O cadastro (CPF, endereço…) é deste provedor e acaba com o vínculo.
-      await OperatorProfile.remove(id);
+      await endMembership(tenantId, id);
       await AuditLog.fromRequest(req, {
         action: AuditLog.ACTIONS.OPERATOR_REMOVED,
         subjectType: 'tenant_user',
         subjectId: id,
         detail: { role: presentRole(membership.role) }
       });
-      // Their open sessions here end now. Only here: the same person may work
-      // for another provider, and those sessions are not this provider's to
-      // end. The membership is re-read on every request, so even a session
-      // without a refresh family stops at its next call.
-      await RefreshToken.revokeForTenant(id, tenantId);
       return res.json(createResponse(req.t('users.deleted'), { id }));
     } catch (error) {
       console.error('Delete user error:', error);
