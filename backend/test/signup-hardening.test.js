@@ -169,7 +169,11 @@ describe('nome do provedor no cadastro', () => {
     'Veja https://golpe.example/x',
     'http://golpe.example',
     'visite www.golpe.com',
-    'golpe.com',
+    'evil.example/login',
+    'bit.ly/x',
+    'golpe.com?x=1',
+    'golpe.com:8080',
+    '10.0.0.1',
     'Linha um\nLinha dois',
     'Com\u0007controle',
     'Pague <b>agora</b>',
@@ -189,7 +193,18 @@ describe('nome do provedor no cadastro', () => {
     'Internet (Centro) EIRELI',
     'Conexão Ação 2000',
     'Провайдер Север',
-    '光纤网络'
+    '光纤网络',
+    'Giga.net Telecom',
+    'Vero.com',
+    'Norte.Net',
+    'golpe.com',
+    'Net+ Fibra',
+    'Wi_Fi Link',
+    'Alô Internet!',
+    'Fibra 100% Rápida',
+    'Telecom #1',
+    'Provedor "Top"',
+    'Net:Fibra'
   ];
   for (const nome of aceitos) {
     it(`aceita ${JSON.stringify(nome)}`, async () => {

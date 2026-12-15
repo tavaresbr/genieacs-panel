@@ -103,17 +103,23 @@ export function usernameProblem(username, lengthKey = 'auth.usernameLength') {
 
 /**
  * O nome do provedor no cadastro público, que é texto de um anônimo e acaba
- * em e-mail para a equipe, no console e na tela de cobrança. Letras de
- * qualquer alfabeto, dígitos, espaço e `. , & ' ’ - ( ) /` (para "Ltda.",
- * "S/A", "D'Ávila"). Nada que forme um endereço (`://`, `www.`, `nome.tld`),
- * quebra de linha ou caractere de controle. Devolve a chave do catálogo.
+ * em e-mail e na notificação da equipe, no console e na tela de cobrança. O que
+ * importa barrar é o nome virar um LINK ou texto de várias linhas: letras de
+ * qualquer alfabeto, dígitos, espaço e `. , & ' ’ " “ ” - _ + ! ? % # : * ( ) /`
+ * passam ("Giga.net Telecom", "Net+ Fibra", "Alô Internet!", "Telecom #1",
+ * "S/A"). Recusa quebra de linha e caractere de controle, `://`, `www.`, `@`,
+ * `<`/`>` e qualquer coisa em forma de endereço com caminho, consulta, porta ou
+ * IP (`evil.example/login`, `bit.ly/x`, `golpe.com?x`, `10.0.0.1`). Uma marca
+ * "Palavra.tld" sozinha, sem nada colado depois, é só um nome. Devolve a chave
+ * do catálogo.
  */
 export function providerNameProblem(name) {
   const text = String(name ?? '');
-  if (!/^[\p{L}\p{M}\p{N} .,&'’\-()/]+$/u.test(text)) return 'auth.signupProviderNameInvalid';
+  if (!/^[\p{L}\p{M}\p{N} .,&'’"“”\-_+!?%#:*()/]+$/u.test(text)) return 'auth.signupProviderNameInvalid';
   if (text.includes('://') || /www\./i.test(text)) return 'auth.signupProviderNameInvalid';
-  // `golpe.com`, `promo.xyz/abc`: dois ou mais caracteres, ponto, duas ou mais
-  // letras. "S.A." e "Ltda." (ponto no fim) passam.
-  if (/[\p{L}\p{N}-]{2,}\.\p{L}{2,}/u.test(text)) return 'auth.signupProviderNameInvalid';
+  // `domínio.tld` seguido de `/`, `?`, `#` ou `:porta`: um link com caminho.
+  if (/[\p{L}\p{N}-]\.\p{L}{2,}(?:[/?#]|:\d)/u.test(text)) return 'auth.signupProviderNameInvalid';
+  // Um IP solto ("10.0.0.1"): não é nome de ninguém.
+  if (/\d{1,3}(?:\.\d{1,3}){3}/.test(text)) return 'auth.signupProviderNameInvalid';
   return null;
 }
