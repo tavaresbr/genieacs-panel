@@ -3535,6 +3535,7 @@ const ko: Dictionary = {
   'whatsapp.sgp.unlockActiveHint': '계약이 활성 상태입니다. 해제 적용 여부는 SGP가 결정합니다.',
   'whatsapp.sgp.contractData': '계약 정보',
   'whatsapp.sgp.address': '주소',
+  'whatsapp.sgp.city': '도시',
   'whatsapp.sgp.login': 'PPPoE 로그인',
   'whatsapp.sgp.document': 'CPF/CNPJ',
   'whatsapp.sgp.highlight': '가장 오래된 미납 청구서',

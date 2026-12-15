@@ -3529,6 +3529,7 @@ const ja: Dictionary = {
   'whatsapp.sgp.unlockActiveHint': '契約は有効です。解除が適用されるかはSGPが判断します。',
   'whatsapp.sgp.contractData': '契約情報',
   'whatsapp.sgp.address': '住所',
+  'whatsapp.sgp.city': '市区町村',
   'whatsapp.sgp.login': 'PPPoEログイン',
   'whatsapp.sgp.document': 'CPF/CNPJ',
   'whatsapp.sgp.highlight': '最も古い未払い請求',

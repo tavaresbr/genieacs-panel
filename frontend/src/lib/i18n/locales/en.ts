@@ -3532,6 +3532,7 @@ const en = {
   'whatsapp.sgp.unlockActiveHint': 'The contract is active; SGP decides whether an unlock applies.',
   'whatsapp.sgp.contractData': 'Contract data',
   'whatsapp.sgp.address': 'Address',
+  'whatsapp.sgp.city': 'City',
   'whatsapp.sgp.login': 'PPPoE login',
   'whatsapp.sgp.document': 'CPF/CNPJ',
   'whatsapp.sgp.highlight': 'Oldest open invoice',

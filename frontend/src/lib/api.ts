@@ -6498,6 +6498,9 @@ export interface WaSubscriberContract {
   phone: string | null
   blocked: boolean | null
   state: SgpContractState
+  /** Cidade e UF do contrato (para identificar o cliente de relance); null sem endereco em partes. */
+  city?: string | null
+  uf?: string | null
 }
 
 /** A part of the panel that failed on its own, already in the reader's language. */

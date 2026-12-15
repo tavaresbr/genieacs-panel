@@ -3507,6 +3507,7 @@ const hi: Dictionary = {
   'whatsapp.sgp.unlockActiveHint': 'अनुबंध सक्रिय है; अनलॉक लागू होगा या नहीं, यह SGP तय करता है।',
   'whatsapp.sgp.contractData': 'अनुबंध विवरण',
   'whatsapp.sgp.address': 'पता',
+  'whatsapp.sgp.city': 'शहर',
   'whatsapp.sgp.login': 'PPPoE लॉगिन',
   'whatsapp.sgp.document': 'CPF/CNPJ',
   'whatsapp.sgp.highlight': 'सबसे पुराना खुला बिल',

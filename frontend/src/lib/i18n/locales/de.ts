@@ -3413,6 +3413,7 @@ const de: Dictionary = {
   'whatsapp.sgp.unlockActiveHint': 'Der Vertrag ist aktiv; SGP entscheidet, ob die Entsperrung gilt.',
   'whatsapp.sgp.contractData': 'Vertragsdaten',
   'whatsapp.sgp.address': 'Adresse',
+  'whatsapp.sgp.city': 'Stadt',
   'whatsapp.sgp.login': 'PPPoE-Login',
   'whatsapp.sgp.document': 'CPF/CNPJ',
   'whatsapp.sgp.highlight': 'Älteste offene Rechnung',

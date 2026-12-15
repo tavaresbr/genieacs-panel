@@ -4329,6 +4329,7 @@ const fr: Dictionary = {
   'whatsapp.sgp.unlockActiveHint': 'Le contrat est actif ; SGP décide si le déblocage s\'applique.',
   'whatsapp.sgp.contractData': 'Données du contrat',
   'whatsapp.sgp.address': 'Adresse',
+  'whatsapp.sgp.city': 'Ville',
   'whatsapp.sgp.login': 'Login PPPoE',
   'whatsapp.sgp.document': 'CPF/CNPJ',
   'whatsapp.sgp.highlight': 'Facture ouverte la plus ancienne',
