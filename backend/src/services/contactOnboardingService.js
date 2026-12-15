@@ -1,3 +1,4 @@
+import { logSafe } from '../utils/logger.js';
 import SgpService, { SgpError } from './sgpService.js';
 import SgpClient from '../models/SgpClient.js';
 import SgpContact from '../models/SgpContact.js';
@@ -233,7 +234,8 @@ class ContactOnboardingService {
           };
         }
       } catch (error) {
-        console.warn(`TeiaH document lookup failed: ${error.code || error.message}${error.details ? ` (${String(error.details).slice(0, 160)})` : ''}`);
+        // Texto que veio da TeiaH (`details`) entra no log já sem quebras de linha nem controle.
+        console.warn(`TeiaH document lookup failed: ${JSON.stringify(logSafe(error.code || error.message, 60))} ${JSON.stringify(logSafe(error.details ?? '', 160))}`);
         prefillError = true;
         if (error?.code === 'teiah_limit_reached') teiahLimitReached = true;
         else teiahError = teiahErrorOf(error);

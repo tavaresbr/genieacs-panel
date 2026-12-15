@@ -131,6 +131,7 @@ function fakeFetch() {
   };
 }
 
+const CPF_QUEBRA = '666.777.888-30';
 const lookup = (document) => call(`${panelUrl}/api/contacts/lookup/document?document=${document}`, auth());
 const criarNoSgp = (body) => call(`${panelUrl}/api/contacts/sgp`, { method: 'POST', ...auth(), body });
 
@@ -409,6 +410,7 @@ describe('preencher pela TeiaH', () => {
         }
         if (teiahModo === '402') return send(402, { statusCode: 402, message: 'Saldo insuficiente' });
         if (teiahModo === 'saldo400') return send(400, { statusCode: 400, message: 'Créditos esgotados para esta conta' });
+        if (teiahModo === 'quebra') return send(400, { message: 'falha\nWARN forjada\rlinha falsa' });
         if (teiahModo === '500') return send(500, { message: 'erro interno em https://interno.teiah.test/x' });
         if (req.url === '/api/whatsapp/consulta-cpf') return send(201, RESPOSTA);
         return send(404, {});
@@ -527,6 +529,23 @@ describe('preencher pela TeiaH', () => {
     teiahModo = 'ok';
     const bom = await lookup('111.444.777-35');
     assert.equal(bom.body.data.teiahError, null);
+  });
+
+  it('a mensagem da TeiaH vai ao log sem quebra de linha (não forja linha nova)', async () => {
+    teiahModo = 'quebra';
+    const avisos = [];
+    const original = console.warn;
+    console.warn = (...args) => { avisos.push(args.join(' ')); };
+    let res;
+    try {
+      res = await lookup(CPF_QUEBRA);
+    } finally {
+      console.warn = original;
+    }
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    const linha = avisos.find((texto) => texto.includes('TeiaH document lookup failed'));
+    assert.ok(linha, avisos.join(' | '));
+    assert.ok(!/[\r\n]/.test(linha), 'sem quebra de linha no registro');
   });
 
   it('a leitura aceita outros nomes e formatos', () => {
