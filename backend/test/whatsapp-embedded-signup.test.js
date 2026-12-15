@@ -242,6 +242,35 @@ describe('start', () => {
     );
   });
 
+  it('self-hosted: o painel aberto por outro endereço legítimo (IP da rede, outro nome) vale quando o Origin é o Host do próprio pedido', async () => {
+    const { default: svc } = await import('../src/services/whatsappEmbeddedSignupService.js');
+    const lan = await asTenant(() => svc.start({
+      userId: null,
+      returnOrigin: 'https://192.168.0.10:8443',
+      requestOrigin: 'https://192.168.0.10:8443',
+      requestHost: '192.168.0.10:8443'
+    }));
+    assert.equal(lan.returnOrigin, 'https://192.168.0.10:8443');
+    // Origin e Host de servidores diferentes: o corpo e o Origin vêm do mesmo
+    // cliente, e só o Host diz onde o pedido chegou.
+    await assert.rejects(
+      asTenant(() => svc.start({
+        userId: null,
+        returnOrigin: 'https://attacker.example',
+        requestOrigin: 'https://attacker.example',
+        requestHost: '192.168.0.10:8443'
+      })),
+      { code: 'signup_return_origin_invalid' }
+    );
+    // Sem Host, nada muda.
+    await assert.rejects(
+      asTenant(() => svc.start({
+        userId: null, returnOrigin: 'https://192.168.0.10:8443', requestOrigin: 'https://192.168.0.10:8443'
+      })),
+      { code: 'signup_return_origin_invalid' }
+    );
+  });
+
   it('tem teto por usuário: o 13º pedido no minuto é recusado', async () => {
     let ultimo;
     for (let i = 0; i < 13; i += 1) ultimo = await post('/accounts/embedded-signup/start', { returnOrigin: ORIGIN });

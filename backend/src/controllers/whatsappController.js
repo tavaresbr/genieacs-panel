@@ -332,7 +332,8 @@ class WhatsAppController {
       const data = await WhatsAppEmbeddedSignupService.start({
         userId: req.user?.userId ?? null,
         returnOrigin: req.body?.returnOrigin,
-        requestOrigin: req.get('origin')
+        requestOrigin: req.get('origin'),
+        requestHost: req.get('host')
       });
       return res.json(createResponse(req.t('whatsapp.embeddedSignupStarted'), { available: true, ...data }));
     } catch (error) {

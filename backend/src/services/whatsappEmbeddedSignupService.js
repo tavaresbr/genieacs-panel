@@ -7,6 +7,7 @@ import EvolutionInstanceService from './evolutionInstanceService.js';
 import WhatsAppConfigService, { WaError } from './whatsappConfigService.js';
 import { META_ID, graphRequest } from './metaGraphClient.js';
 import { panelUrlFor } from './mail/index.js';
+import { IS_SELF_HOSTED } from '../config/edition.js';
 
 /**
  * O cadastro guiado do número oficial (Embedded Signup da Meta).
@@ -139,9 +140,14 @@ function isLoopback(origin) {
  *  - `CORS_ORIGINS`: o que o operador já declarou como origem do painel;
  *  - sem nenhum dos dois (self-hosted por IP, desenvolvimento): a própria
  *    origem do pedido (`Origin`, que o navegador escreve e a página não forja),
- *    e só se for a mesma que o corpo pediu.
+ *    e só se for a mesma que o corpo pediu;
+ *  - self-hosted (um provedor só, a instalação é dele): com `PUBLIC_BASE_URL`
+ *    configurado, o painel pode ser aberto por outro endereço legítimo (IP da
+ *    rede local, outro nome). Vale a origem do pedido cujo host é o `Host` do
+ *    próprio pedido, ou seja, o mesmo servidor falando consigo. No SaaS isso
+ *    não vale: o endereço do provedor é o subdomínio dele, e só ele.
  */
-async function legitimatePanelOrigins(requestOrigin) {
+async function legitimatePanelOrigins(requestOrigin, requestHost = null) {
   const allowed = new Set();
   let slug = null;
   if (hasTenantContext()) {
@@ -156,6 +162,9 @@ async function legitimatePanelOrigins(requestOrigin) {
   }
   const own = originOf(requestOrigin);
   if (own && (isLoopback(own) || !panel)) allowed.add(own);
+  if (own && IS_SELF_HOSTED && requestHost && new URL(own).host.toLowerCase() === String(requestHost).trim().toLowerCase()) {
+    allowed.add(own);
+  }
   return allowed;
 }
 
@@ -179,14 +188,14 @@ function describeGraph(result) {
 
 class WhatsAppEmbeddedSignupService {
   /**
-   * @param {{ userId: number|string|null, returnOrigin: string, requestOrigin?: string }} p
+   * @param {{ userId: number|string|null, returnOrigin: string, requestOrigin?: string, requestHost?: string }} p
    */
-  static async start({ userId = null, returnOrigin, requestOrigin = null } = {}) {
+  static async start({ userId = null, returnOrigin, requestOrigin = null, requestHost = null } = {}) {
     if (!embeddedSignupAvailable()) throw fail('embeddedSignupUnconfigured', 'embedded_signup_unconfigured', 503);
     const origin = cleanReturnOrigin(returnOrigin);
     if (!origin) throw fail('signupReturnOriginInvalid', 'signup_return_origin_invalid');
     // Além do formato: tem de ser o painel deste provedor, não "qualquer https".
-    if (!(await legitimatePanelOrigins(requestOrigin)).has(origin)) {
+    if (!(await legitimatePanelOrigins(requestOrigin, requestHost)).has(origin)) {
       throw fail('signupReturnOriginInvalid', 'signup_return_origin_invalid');
     }
 
