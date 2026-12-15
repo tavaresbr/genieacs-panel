@@ -9130,19 +9130,6 @@ export const migrations = [
     }
   },
   {
-    /** Senha inicial do CPF no portal — ver `CUSTOMER_INITIAL_PASSWORD_COLUMNS`. */
-    id: '0167_portal_initial_password',
-    async isApplied(db) {
-      if (!(await db.schema.hasTable('customer_accounts'))) return true;
-      return (await missingColumns(db, 'customer_accounts', CUSTOMER_INITIAL_PASSWORD_COLUMNS)).length === 0;
-    },
-    async up(db) {
-      if (!(await db.schema.hasTable('customer_accounts'))) return;
-      const falta = await missingColumns(db, 'customer_accounts', CUSTOMER_INITIAL_PASSWORD_COLUMNS);
-      if (falta.length) await db.schema.alterTable('customer_accounts', (t) => { for (const add of falta) add(t); });
-    }
-  },
-  {
     /**
      * Índices do sino de avisos (`WaHealthService.attention`): ele conta, a cada
      * minuto, indicações novas, SAIR recentes e notas baixas, e essas tabelas só
@@ -9195,6 +9182,19 @@ export const migrations = [
       if (!(await db.schema.hasTable('tenants'))) return;
       if (await db.schema.hasColumn('tenants', 'signup_welcome_phone')) return;
       await db.schema.alterTable('tenants', (t) => { t.string('signup_welcome_phone', 32); });
+    }
+  },
+  {
+    /** Senha inicial do CPF no portal — ver `CUSTOMER_INITIAL_PASSWORD_COLUMNS`. */
+    id: '0169_portal_initial_password',
+    async isApplied(db) {
+      if (!(await db.schema.hasTable('customer_accounts'))) return true;
+      return (await missingColumns(db, 'customer_accounts', CUSTOMER_INITIAL_PASSWORD_COLUMNS)).length === 0;
+    },
+    async up(db) {
+      if (!(await db.schema.hasTable('customer_accounts'))) return;
+      const falta = await missingColumns(db, 'customer_accounts', CUSTOMER_INITIAL_PASSWORD_COLUMNS);
+      if (falta.length) await db.schema.alterTable('customer_accounts', (t) => { for (const add of falta) add(t); });
     }
   }
 ];
