@@ -412,6 +412,8 @@ export default {
   'portal.invalidCredentials': '顧客 ID またはパスワードが正しくありません',
   'portal.loginSuccess': '顧客がログインしました',
   'portal.loginFailed': '顧客ポータルでログインを処理できませんでした',
+  "portal.chooseContract": "Choose the contract",
+  "portal.ownPasswordRequired": "Create your own portal password before viewing or changing the Wi-Fi",
   'portal.overviewReady': 'ONT の情報を利用できます',
   'portal.ontNotFound': 'ONT が見つかりません',
   'portal.ontNotRegistered': 'ONT が見つかりません。機器の登録状況について、ご契約先にお問い合わせください。',

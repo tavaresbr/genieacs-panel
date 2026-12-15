@@ -20,6 +20,7 @@ const router = express.Router();
 // by customer account instead of by source address, which is shared by the
 // whole customer base behind a reverse proxy or Cloudflare Tunnel.
 router.post('/login', CustomerPortalController.login);
+router.post('/login/choose', CustomerPortalController.loginChoose);
 router.post('/reseller/login', CustomerPortalController.resellerLogin);
 // A marca do provedor do host, para a tela de login mostrar antes de haver sessão.
 router.get('/brand', PortalBrandController.publicView);

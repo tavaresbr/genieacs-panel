@@ -414,6 +414,8 @@ export default {
   'portal.invalidCredentials': '고객 ID 또는 비밀번호가 올바르지 않습니다',
   'portal.loginSuccess': '고객 로그인에 성공했습니다',
   'portal.loginFailed': '고객 포털에서 로그인을 처리하지 못했습니다',
+  "portal.chooseContract": "Choose the contract",
+  "portal.ownPasswordRequired": "Create your own portal password before viewing or changing the Wi-Fi",
   'portal.overviewReady': 'ONT 정보를 사용할 수 있습니다',
   'portal.ontNotFound': 'ONT를 찾을 수 없습니다',
   'portal.ontNotRegistered': 'ONT를 찾을 수 없습니다. 장비 등록 상태를 사업자에게 문의하십시오.',

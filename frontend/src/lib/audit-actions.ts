@@ -29,6 +29,7 @@ export const AUDIT_ACTION_LABEL_KEYS: Record<string, TranslationKey> = {
   'portal_customer.wifi_updated': 'audit.action.portalCustomerWifiUpdated',
   'portal_customer.wifi_revealed': 'audit.action.portalCustomerWifiRevealed',
   'portal_customer.password_changed': 'audit.action.portalCustomerPasswordChanged',
+  'portal_customer.initial_login': 'audit.action.portalCustomerInitialLogin',
   'portal_customer.twofactor_sent': 'audit.action.portalCustomer2faSent',
   'portal_customer.twofactor_failed': 'audit.action.portalCustomer2faFailed',
   'portal_customer.twofactor_skipped': 'audit.action.portalCustomer2faSkipped',
