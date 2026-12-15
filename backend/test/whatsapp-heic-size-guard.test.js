@@ -37,10 +37,12 @@ describe('guarda de pixels do HEIC', () => {
   });
 
   it('aceita uma foto de celular e recusa o que passa do teto', () => {
-    assert.equal(MAX_HEIC_PIXELS, 50_000_000);
+    assert.equal(MAX_HEIC_PIXELS, 210_000_000);
     assert.equal(heicWithinPixelLimit(heicWith(ispe(4032, 3024))), true);
     assert.equal(heicWithinPixelLimit(heicWith(ispe(8000, 6000))), true, '48 MP cabe');
-    assert.equal(heicWithinPixelLimit(heicWith(ispe(8000, 6251))), false, 'logo acima do teto');
+    assert.equal(heicWithinPixelLimit(heicWith(ispe(12000, 9000))), true, '108 MP cabe');
+    assert.equal(heicWithinPixelLimit(heicWith(ispe(16320, 12240))), true, '200 MP cabe');
+    assert.equal(heicWithinPixelLimit(heicWith(ispe(15000, 14001))), false, 'logo acima do teto');
     assert.equal(heicWithinPixelLimit(heicWith(ispe(65535, 65535))), false, 'poucos bytes, bilhões de pixels');
     assert.equal(heicWithinPixelLimit(heicWith(ispe(0xffffffff, 0xffffffff))), false);
   });

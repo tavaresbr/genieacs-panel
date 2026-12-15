@@ -12,8 +12,8 @@
  * ler", que quem chama trata como recusa.
  */
 
-/** Um celular de 48 MP chega a ~48 milhões de pixels; acima de 50 MP não é foto de operador. */
-export const MAX_HEIC_PIXELS = 50_000_000;
+/** Celulares de 108 MP e 200 MP (16320x12240) existem; acima de 210 MP não é foto de operador. */
+export const MAX_HEIC_PIXELS = 210_000_000;
 /** Teto de caixas visitadas: um contêiner de milhões de caixas vazias não pode prender o laço. */
 const MAX_BOXES = 4096;
 const MAX_DEPTH = 6;
