@@ -1,10 +1,10 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { AI_CRAWLERS, PUBLIC_PATHS, SITEMAP_PATHS, robotsFor, sitemapFor } from '../src/services/seoFiles.js';
+import { AI_CRAWLERS, PUBLIC_PATHS, SITEMAP_PATHS, STATIC_PAGES, robotsFor, sitemapFor } from '../src/services/seoFiles.js';
 
 /**
  * O que estes dois arquivos dizem a um buscador.
@@ -71,7 +71,7 @@ describe('o robots.txt', () => {
     // As exceções do grupo `*`: o primeiro bloco, até a linha em branco.
     const grupo = texto.split('\n\n')[0];
     const liberadas = [...grupo.matchAll(/^Allow: (.+)$/gm)].map((m) => m[1]);
-    assert.equal(liberadas.length, PUBLIC_PATHS.length);
+    assert.equal(liberadas.length, PUBLIC_PATHS.length + STATIC_PAGES.length);
   });
 
   /**
@@ -90,7 +90,7 @@ describe('o robots.txt', () => {
     assert.match(grupo, /^Disallow: \/$/m);
     assert.deepEqual(
       [...grupo.matchAll(/^Allow: (.+)$/gm)].map((m) => m[1]),
-      PUBLIC_PATHS.map((caminho) => (caminho === '/' ? '/$' : caminho))
+      [...PUBLIC_PATHS, ...STATIC_PAGES].map((caminho) => (caminho === '/' ? '/$' : caminho))
     );
   });
 
@@ -132,6 +132,14 @@ describe('o sitemap.xml', () => {
     assert.match(xml, /<loc>https:\/\/tr69\.com\.br\/<\/loc>/);
     assert.match(xml, /<loc>https:\/\/tr69\.com\.br\/signup<\/loc>/);
     assert.match(xml, /<loc>https:\/\/tr69\.com\.br\/privacidade<\/loc>/);
+  });
+
+  it('e lista as páginas estáticas, que existem em frontend/public', () => {
+    const xml = sitemapFor({ platformHost: true, host: 'tr69.com.br' });
+    for (const pagina of STATIC_PAGES) {
+      assert.ok(xml.includes(`<loc>https://tr69.com.br${pagina}</loc>`), pagina);
+      assert.ok(existsSync(path.join(AQUI, '..', '..', 'frontend', 'public', pagina)), `${pagina} sumiu de frontend/public`);
+    }
   });
 
   /**

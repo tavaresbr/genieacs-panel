@@ -35,6 +35,16 @@ export const PUBLIC_PATHS = Object.freeze(['/', '/signup', '/login', '/privacida
 export const SITEMAP_PATHS = Object.freeze(['/', '/signup', '/privacidade', '/status']);
 
 /**
+ * As páginas estáticas de `frontend/public/` (servidas pelo `express.static`,
+ * fora da SPA): termos, privacidade e exclusão de dados. São públicas e
+ * liberadas no `robots.txt` — senão o mapa anunciaria o que o robô não pode ler
+ * — e anunciadas no mapa. `messenger-connect`, `whatsapp-signup` e `offline`
+ * ficam de fora de propósito: são ferramentas e fallback, não páginas.
+ * Um teste confere que cada arquivo existe.
+ */
+export const STATIC_PAGES = Object.freeze(['/termos-de-servico.html', '/politica-de-privacidade.html', '/exclusao-de-dados.html']);
+
+/**
  * O `robots.txt` deste host.
  *
  * Fora do ápice é `Disallow: /` e **nenhuma linha `Sitemap:`** — um painel de
@@ -53,7 +63,7 @@ export function robotsFor({ platformHost, host }) {
     return ['User-agent: *', 'Disallow: /', ''].join('\n');
   }
 
-  const regras = ['Disallow: /', ...PUBLIC_PATHS.map((caminho) => `Allow: ${caminho === '/' ? '/$' : caminho}`)];
+  const regras = ['Disallow: /', ...[...PUBLIC_PATHS, ...STATIC_PAGES].map((caminho) => `Allow: ${caminho === '/' ? '/$' : caminho}`)];
   const linhas = ['User-agent: *', ...regras];
   // Os robôs de IA ganham grupo próprio, com as mesmas regras repetidas: um
   // rastreador que acha o seu nome lê SÓ o grupo dele e ignora o `*`, então um
@@ -132,6 +142,8 @@ export function llmsFor({ platformHost, host, plans = [] }) {
     `- [Início](${base}/)`,
     `- [Criar conta](${base}/signup)`,
     `- [Política de privacidade](${base}/privacidade)`,
+    `- [Termos de serviço](${base}/termos-de-servico.html)`,
+    `- [Exclusão de dados](${base}/exclusao-de-dados.html)`,
     ''
   );
   return linhas.join('\n');
@@ -151,7 +163,7 @@ export function sitemapFor({ platformHost, host }) {
   const base = origemPublica(host);
   if (!base) return null;
 
-  const urls = SITEMAP_PATHS.map((caminho) => {
+  const urls = [...SITEMAP_PATHS, ...STATIC_PAGES].map((caminho) => {
     const absoluto = `${base}${caminho === '/' ? '/' : caminho}`;
     return `  <url><loc>${escaparXml(absoluto)}</loc></url>`;
   });
