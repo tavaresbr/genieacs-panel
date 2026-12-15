@@ -816,6 +816,7 @@ export default {
   'whatsapp.campaign.previewFailed': 'Не удалось построить предпросмотр',
   'whatsapp.campaign.created': 'Рассылка создана, получателей: {count}',
   'whatsapp.referral.notify': 'Здравствуйте, {nome}! {indicado} только что зарегистрировался(-ась) по вашей реферальной ссылке {provedor}. Спасибо за рекомендацию!',
+  'whatsapp.referral.notifyNoName': 'Здравствуйте, {nome}! Кто-то только что зарегистрировался по вашей реферальной ссылке {provedor}. Спасибо за рекомендацию!',
   'whatsapp.referral.invalidLink': 'Эта реферальная ссылка недействительна',
   'whatsapp.referral.invalidName': 'Укажите имя человека, которого вы рекомендуете',
   'whatsapp.referral.invalidPhone': 'Укажите действительный номер WhatsApp с кодом региона',

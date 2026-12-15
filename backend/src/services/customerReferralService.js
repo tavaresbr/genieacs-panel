@@ -108,6 +108,27 @@ const firstName = (name) => {
   return first ? first.charAt(0).toLocaleUpperCase('pt-BR') + first.slice(1).toLocaleLowerCase('pt-BR') : null;
 };
 
+/**
+ * O nome do indicado como entra na mensagem de aviso: só o primeiro nome, com
+ * letras (de qualquer alfabeto), apóstrofo e hífen, em até 20 caracteres. Texto
+ * que não é nome (endereço, número, símbolo) vira `null`: a mensagem sai sem
+ * nome, nunca com texto de quem tem o link.
+ */
+const MAX_NOTICE_NAME = 20;
+export const noticeName = (name) => {
+  const word = String(name ?? '').trim().split(/\s+/)[0];
+  if (!word || !/^[\p{L}][\p{L}\p{M}'’-]*$/u.test(word)) return null;
+  const cut = Array.from(word).slice(0, MAX_NOTICE_NAME).join('');
+  // Tudo em caixa alta ou baixa (o cadastro vem assim) ganha só a inicial maiúscula;
+  // o que já tem caixa mista ("d'Ávila") fica como foi escrito.
+  const mixed = cut !== cut.toLocaleUpperCase('pt-BR') && cut !== cut.toLocaleLowerCase('pt-BR');
+  const shown = mixed ? cut : cut.charAt(0).toLocaleUpperCase('pt-BR') + cut.slice(1).toLocaleLowerCase('pt-BR');
+  return Array.from(shown).length >= 2 ? shown : null;
+};
+
+/** Nome que parece endereço, e-mail ou domínio: não é nome, e vai parar em mensagem do provedor. */
+const looksLikeLink = (name) => /:\/\/|www\.|@/i.test(name) || /[\p{L}\p{N}-]\.[\p{L}]{2,}/u.test(name);
+
 /** `referrer_contract` das indicações de quem não é cliente (formulário geral). */
 export const EXTERNAL_REFERRER = ''
 
@@ -116,6 +137,9 @@ const MANUAL_NOTE = 'Lançada manualmente por'
 /** O teto de indicações por link de cliente em 24 h, e do formulário geral por dia (contra spam). */
 const MAX_PER_LINK_DAY = 5;
 const MAX_GENERAL_DAY = 200;
+/** No formulário geral: por telefone de quem indica, e por telefone indicado (de qualquer indicador), em 24 h. */
+const MAX_PER_PHONE_DAY = 5;
+const MAX_PER_REFERRED_DAY = 3;
 const NOTICE_INTERVAL_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;;
 
@@ -291,7 +315,7 @@ class CustomerReferralService {
 
     const clean = (value, max) => (typeof value === 'string' ? value.trim().replace(/\s+/g, ' ').slice(0, max) : '');
     const name = clean(input.name, 120);
-    if (name.length < 2) throw invalid('whatsapp.referral.invalidName', 'invalid_name');
+    if (name.length < 2 || looksLikeLink(name)) throw invalid('whatsapp.referral.invalidName', 'invalid_name');
     const phone = normalizarTelefoneBr(typeof input.phone === 'string' ? input.phone : '');
     if (!phone) throw invalid('whatsapp.referral.invalidPhone', 'invalid_phone');
     const neighborhood = clean(input.neighborhood, 120) || null;
@@ -303,7 +327,9 @@ class CustomerReferralService {
     const links = await SgpLink.getByContracts([contract]);
     const own = whatsappPhoneOf(links[0] ?? null, row).phone;
     if (own && variantesTelefoneBr(own).some((spelling) => variants.includes(spelling))) {
-      throw invalid('whatsapp.referral.selfReferral', 'self_referral');
+      // Responde como um cadastro aceito (sem criar nada nem avisar ninguém): quem
+      // tem o link não descobre, por um erro diferente, o telefone do dono dele.
+      return { referral: null, created: true };
     }
 
     // O mesmo indicado de novo (a pessoa tocou duas vezes, ou digitou sem o 9
@@ -353,7 +379,7 @@ class CustomerReferralService {
     const referrerPhone = normalizarTelefoneBr(typeof input.referrerPhone === 'string' ? input.referrerPhone : '');
     if (!referrerPhone) throw invalid('whatsapp.referral.invalidReferrerPhone', 'invalid_referrer_phone');
     const name = clean(input.name, 120);
-    if (name.length < 2) throw invalid('whatsapp.referral.invalidName', 'invalid_name');
+    if (name.length < 2 || looksLikeLink(name)) throw invalid('whatsapp.referral.invalidName', 'invalid_name');
     const phone = normalizarTelefoneBr(typeof input.phone === 'string' ? input.phone : '');
     if (!phone) throw invalid('whatsapp.referral.invalidPhone', 'invalid_phone');
     const neighborhood = clean(input.neighborhood, 120) || null;
@@ -364,7 +390,14 @@ class CustomerReferralService {
     }
     const again = await CustomerReferral.findDuplicate(EXTERNAL_REFERRER, variants);
     if (again) return { referral: publicRow(again), created: false };
-    if (await CustomerReferral.countSince(EXTERNAL_REFERRER, new Date(Date.now() - DAY_MS)) >= MAX_GENERAL_DAY) {
+    // Teto por telefone, bem abaixo do global: um número só não se cadastra (nem é
+    // cadastrado) repetidamente por quem troca de IP. O global fica de reserva.
+    const since = new Date(Date.now() - DAY_MS);
+    if (await CustomerReferral.countByPhoneSince('referrer_phone_e164', variantesTelefoneBr(referrerPhone), since) >= MAX_PER_PHONE_DAY
+      || await CustomerReferral.countByPhoneSince('phone_e164', variants, since, { anyReferrer: true }) >= MAX_PER_REFERRED_DAY) {
+      throw invalid('whatsapp.referral.rateLimited', 'referral_rate_limited', 429);
+    }
+    if (await CustomerReferral.countSince(EXTERNAL_REFERRER, since) >= MAX_GENERAL_DAY) {
       throw invalid('whatsapp.referral.rateLimited', 'referral_rate_limited', 429);
     }
 
@@ -382,10 +415,8 @@ class CustomerReferralService {
     return { referral: publicRow(referral), created: true };
   }
 
-  /** "Fulano se cadastrou pelo seu link": mensagem a quem indicou, uma vez. */
+  /** "Fulano se cadastrou pelo seu link": mensagem a quem indicou, uma vez por hora. */
   static async notifyReferrer(referral, contactRow) {
-    // Um aviso por hora por indicador: dez indicados seguidos não viram dez mensagens.
-    if (await CustomerReferral.notifiedSince(referral.referrer_contract, new Date(Date.now() - NOTICE_INTERVAL_MS))) return false;
     const links = await SgpLink.getByContracts([referral.referrer_contract]);
     const to = normalizarTelefoneBr(whatsappPhoneOf(links[0] ?? null, contactRow).phone);
     if (!to) return false;
@@ -393,21 +424,31 @@ class CustomerReferralService {
     const account = await WhatsAppAccount.getForPurpose('billing');
     if (!account) return false;
 
-    const provider = await Tenant.findPortalContactById(currentTenantId());
-    const t = translatorFor(DEFAULT_LOCALE);
-    const body = t('whatsapp.referral.notify', {
-      nome: firstName(contactRow.client_name) || '',
-      indicado: firstName(referral.name) || referral.name,
-      provedor: provider?.name || ''
-    });
-    const conversation = await WaConversation.ensure({
-      accountId: account.id,
-      externalThreadId: `${to}@s.whatsapp.net`,
-      waPhone: to,
-      pushName: contactRow.client_name || null
-    });
-    await WaSendService.enqueue({ conversationId: conversation.id, body, source: 'campaign' });
-    await CustomerReferral.update(referral.id, { referrer_notified_at: new Date() });
+    // Um aviso por hora por indicador: dez indicados seguidos não viram dez mensagens.
+    // A vaga é reservada antes de enviar, numa instrução só, para que envios
+    // simultâneos não passem todos pela conferência.
+    if (!await CustomerReferral.claimNotice(referral.id, referral.referrer_contract, new Date(Date.now() - NOTICE_INTERVAL_MS))) return false;
+    try {
+      const provider = await Tenant.findPortalContactById(currentTenantId());
+      const t = translatorFor(DEFAULT_LOCALE);
+      // O nome do indicado é texto de quem tem o link: só entra se for um nome.
+      const guest = noticeName(referral.name);
+      const params = { nome: firstName(contactRow.client_name) || '', provedor: provider?.name || '' };
+      const body = guest
+        ? t('whatsapp.referral.notify', { ...params, indicado: guest })
+        : t('whatsapp.referral.notifyNoName', params);
+      const conversation = await WaConversation.ensure({
+        accountId: account.id,
+        externalThreadId: `${to}@s.whatsapp.net`,
+        waPhone: to,
+        pushName: contactRow.client_name || null
+      });
+      await WaSendService.enqueue({ conversationId: conversation.id, body, source: 'campaign' });
+    } catch (error) {
+      // Não saiu: devolve a vaga para a próxima indicação tentar.
+      await CustomerReferral.releaseNotice(referral.id).catch(() => {});
+      throw error;
+    }
     return true;
   }
 

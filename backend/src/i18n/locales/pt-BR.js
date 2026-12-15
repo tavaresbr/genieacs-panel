@@ -812,6 +812,7 @@ export default {
   'whatsapp.campaign.previewFailed': 'Não foi possível montar a prévia',
   'whatsapp.campaign.created': 'Campanha criada com {count} destinatário(s)',
   'whatsapp.referral.notify': 'Olá, {nome}! {indicado} acabou de se cadastrar pelo seu link de indicação da {provedor}. Obrigado por indicar!',
+  'whatsapp.referral.notifyNoName': 'Olá, {nome}! Alguém acabou de se cadastrar pelo seu link de indicação da {provedor}. Obrigado por indicar!',
   'whatsapp.referral.invalidLink': 'Este link de indicação não é válido',
   'whatsapp.referral.invalidName': 'Informe o nome de quem você está indicando',
   'whatsapp.referral.invalidPhone': 'Informe um WhatsApp válido, com DDD',

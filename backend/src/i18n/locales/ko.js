@@ -813,6 +813,7 @@ export default {
   'whatsapp.campaign.previewFailed': '미리보기를 만들 수 없습니다',
   'whatsapp.campaign.created': '수신자 {count}명으로 캠페인을 만들었습니다',
   'whatsapp.referral.notify': '안녕하세요, {nome}님! {indicado}님이 {provedor}의 추천 링크로 방금 가입했습니다. 추천해 주셔서 감사합니다!',
+  'whatsapp.referral.notifyNoName': '안녕하세요, {nome}님! 누군가 {provedor}의 추천 링크로 방금 가입했습니다. 추천해 주셔서 감사합니다!',
   'whatsapp.referral.invalidLink': '이 추천 링크는 유효하지 않습니다',
   'whatsapp.referral.invalidName': '추천하는 분의 이름을 입력하세요',
   'whatsapp.referral.invalidPhone': '지역 번호가 포함된 올바른 WhatsApp 번호를 입력하세요',

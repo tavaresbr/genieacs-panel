@@ -813,6 +813,7 @@ export default {
   'whatsapp.campaign.previewFailed': 'Impossibile generare l’anteprima',
   'whatsapp.campaign.created': 'Campagna creata con {count} destinatario/i',
   'whatsapp.referral.notify': 'Ciao {nome}! {indicado} si è appena registrato tramite il tuo link di segnalazione di {provedor}. Grazie per la segnalazione!',
+  'whatsapp.referral.notifyNoName': 'Ciao {nome}! Qualcuno si è appena registrato tramite il tuo link di segnalazione di {provedor}. Grazie per la segnalazione!',
   'whatsapp.referral.invalidLink': 'Questo link di segnalazione non è valido',
   'whatsapp.referral.invalidName': 'Inserisci il nome della persona che segnali',
   'whatsapp.referral.invalidPhone': 'Inserisci un numero WhatsApp valido con prefisso',

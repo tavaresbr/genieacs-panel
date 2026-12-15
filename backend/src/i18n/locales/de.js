@@ -816,6 +816,7 @@ export default {
   'whatsapp.campaign.previewFailed': 'Vorschau konnte nicht erstellt werden',
   'whatsapp.campaign.created': 'Kampagne mit {count} Empfänger(n) erstellt',
   'whatsapp.referral.notify': 'Hallo, {nome}! {indicado} hat sich gerade über Ihren Empfehlungslink von {provedor} angemeldet. Danke für die Empfehlung!',
+  'whatsapp.referral.notifyNoName': 'Hallo, {nome}! Jemand hat sich gerade über Ihren Empfehlungslink von {provedor} angemeldet. Danke für die Empfehlung!',
   'whatsapp.referral.invalidLink': 'Dieser Empfehlungslink ist ungültig',
   'whatsapp.referral.invalidName': 'Geben Sie den Namen der empfohlenen Person ein',
   'whatsapp.referral.invalidPhone': 'Geben Sie eine gültige WhatsApp-Nummer mit Vorwahl ein',

@@ -834,6 +834,7 @@ export default {
   'whatsapp.campaign.previewFailed': 'Impossible de générer l\'aperçu',
   'whatsapp.campaign.created': 'Campagne créée avec {count} destinataire(s)',
   'whatsapp.referral.notify': 'Bonjour {nome} ! {indicado} vient de s’inscrire via votre lien de parrainage {provedor}. Merci de recommander !',
+  'whatsapp.referral.notifyNoName': 'Bonjour {nome} ! Quelqu’un vient de s’inscrire via votre lien de parrainage {provedor}. Merci de recommander !',
   'whatsapp.referral.invalidLink': 'Ce lien de parrainage n’est pas valide',
   'whatsapp.referral.invalidName': 'Indiquez le nom de la personne que vous recommandez',
   'whatsapp.referral.invalidPhone': 'Indiquez un numéro WhatsApp valide avec l’indicatif',

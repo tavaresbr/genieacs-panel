@@ -810,6 +810,7 @@ export default {
   'whatsapp.campaign.previewFailed': 'プレビューを作成できませんでした',
   'whatsapp.campaign.created': '{count} 件の宛先でキャンペーンを作成しました',
   'whatsapp.referral.notify': '{nome}さん、こんにちは！{indicado}さんが{provedor}のご紹介リンクから登録しました。ご紹介ありがとうございます！',
+  'whatsapp.referral.notifyNoName': '{nome}さん、こんにちは！{provedor}のご紹介リンクから新しく登録がありました。ご紹介ありがとうございます！',
   'whatsapp.referral.invalidLink': 'この紹介リンクは無効です',
   'whatsapp.referral.invalidName': '紹介する方のお名前を入力してください',
   'whatsapp.referral.invalidPhone': '市外局番付きの有効なWhatsApp番号を入力してください',

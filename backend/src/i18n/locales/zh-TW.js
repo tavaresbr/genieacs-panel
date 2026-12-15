@@ -814,6 +814,7 @@ export default {
   'whatsapp.campaign.previewFailed': '無法產生預覽',
   'whatsapp.campaign.created': '已建立群發，收件人 {count} 位',
   'whatsapp.referral.notify': '您好，{nome}！{indicado} 剛剛透過您的 {provedor} 推薦連結註冊。感謝您的推薦！',
+  'whatsapp.referral.notifyNoName': '您好，{nome}！剛剛有人透過您的 {provedor} 推薦連結註冊。感謝您的推薦！',
   'whatsapp.referral.invalidLink': '此推薦連結無效',
   'whatsapp.referral.invalidName': '請輸入被推薦人的姓名',
   'whatsapp.referral.invalidPhone': '請輸入含區碼的有效 WhatsApp 號碼',

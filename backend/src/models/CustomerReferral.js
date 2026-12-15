@@ -1,4 +1,4 @@
-import { tdb, tinsertReturningId } from '../config/database.js';
+import { getDb, tdb, tinsertReturningId } from '../config/database.js';
 
 export const REFERRAL_STATUSES = Object.freeze(['new', 'contacted', 'won', 'rewarded', 'lost']);
 
@@ -63,13 +63,42 @@ class CustomerReferral {
     return Number(row?.total ?? 0);
   }
 
-  /** O indicador já foi avisado desde `since`? (um aviso por hora, não um por indicação) */
-  static async notifiedSince(referrerContract, since) {
-    const row = await tdb('customer_referrals')
+  /**
+   * Quantas indicações do formulário geral nasceram desde `since` com algum
+   * destes telefones na `column` (`referrer_phone_e164` ou `phone_e164`).
+   * `anyReferrer` conta de qualquer indicador (o mesmo indicado vindo por vários).
+   */
+  static async countByPhoneSince(column, phones, since, { anyReferrer = false } = {}) {
+    const query = tdb('customer_referrals').whereIn(column, phones).where('created_at', '>=', since);
+    if (!anyReferrer) query.where({ referrer_contract: '' });
+    const row = await query.count({ total: '*' }).first();
+    return Number(row?.total ?? 0);
+  }
+
+  /**
+   * Reserva o aviso a quem indicou: uma única chamada ganha. A marca entra na
+   * mesma instrução que confere que ninguém deste indicador foi avisado desde
+   * `since`, então envios simultâneos não avisam duas vezes. Devolve `true` a
+   * quem reservou. (A conferência vai numa tabela derivada: o MySQL não deixa o
+   * UPDATE ler a própria tabela direto.)
+   */
+  static async claimNotice(id, referrerContract, since) {
+    const recent = tdb('customer_referrals')
+      .select('id')
       .where({ referrer_contract: String(referrerContract) })
       .where('referrer_notified_at', '>=', since)
-      .first();
-    return Boolean(row);
+      .as('recent');
+    const changed = await tdb('customer_referrals')
+      .where({ id })
+      .whereNull('referrer_notified_at')
+      .whereNotExists(getDb().select(getDb().raw('1')).from(recent))
+      .update({ referrer_notified_at: new Date() });
+    return changed > 0;
+  }
+
+  /** Devolve a reserva quando o aviso não chegou a entrar na fila. */
+  static async releaseNotice(id) {
+    await tdb('customer_referrals').where({ id }).update({ referrer_notified_at: null });
   }
 
   static async counts() {

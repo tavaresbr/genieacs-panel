@@ -108,16 +108,18 @@ describe('a página pública', () => {
     assert.equal(rows[0].status, 'new');
   });
 
-  it('recusa nome curto, telefone inválido e o telefone do próprio cliente', async () => {
+  it('recusa nome curto e telefone inválido, e não grava o telefone do próprio cliente', async () => {
     assert.equal((await enviar({ t: t(), name: 'A', phone: '93991113333' })).status, 400);
     assert.equal((await enviar({ t: t(), name: 'Pedro Lima', phone: '123' })).status, 400);
+    // O telefone do próprio cliente responde como um cadastro aceito, mas nada é gravado
+    // (quem tem o link não descobre o telefone do dono por uma resposta diferente).
+    const antes = (await getDb()('customer_referrals')).length;
     const propria = await enviar({ t: t(), name: 'Eu mesmo', phone: '5593991110555' });
-    assert.equal(propria.status, 400);
-    assert.equal(propria.body.code, 'self_referral');
+    assert.equal(propria.status, 201);
     // O cadastro tem o 9; o cliente digitou sem. É o mesmo celular.
     const semNove = await enviar({ t: t(), name: 'Eu mesmo', phone: '(93) 9111-0555' });
-    assert.equal(semNove.status, 400);
-    assert.equal(semNove.body.code, 'self_referral');
+    assert.equal(semNove.status, 201);
+    assert.equal((await getDb()('customer_referrals')).length, antes);
   });
 
   it('o mesmo indicado digitado sem o nono dígito não duplica', async () => {

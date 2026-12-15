@@ -812,6 +812,7 @@ export default {
   'whatsapp.campaign.previewFailed': 'No se pudo generar la vista previa',
   'whatsapp.campaign.created': 'Campaña creada con {count} destinatario(s)',
   'whatsapp.referral.notify': '¡Hola, {nome}! {indicado} acaba de registrarse con su enlace de recomendación de {provedor}. ¡Gracias por recomendar!',
+  'whatsapp.referral.notifyNoName': '¡Hola, {nome}! Alguien acaba de registrarse con su enlace de recomendación de {provedor}. ¡Gracias por recomendar!',
   'whatsapp.referral.invalidLink': 'Este enlace de recomendación no es válido',
   'whatsapp.referral.invalidName': 'Indique el nombre de la persona que recomienda',
   'whatsapp.referral.invalidPhone': 'Indique un WhatsApp válido con código de área',

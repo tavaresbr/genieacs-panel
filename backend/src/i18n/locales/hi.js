@@ -815,6 +815,7 @@ export default {
   'whatsapp.campaign.previewFailed': 'पूर्वावलोकन नहीं बन सका',
   'whatsapp.campaign.created': '{count} प्राप्तकर्ताओं के साथ अभियान बनाया गया',
   'whatsapp.referral.notify': 'नमस्ते {nome}! {indicado} ने अभी आपके {provedor} रेफ़रल लिंक से रजिस्टर किया है। रेफ़र करने के लिए धन्यवाद!',
+  'whatsapp.referral.notifyNoName': 'नमस्ते {nome}! किसी ने अभी आपके {provedor} रेफ़रल लिंक से रजिस्टर किया है। रेफ़र करने के लिए धन्यवाद!',
   'whatsapp.referral.invalidLink': 'यह रेफ़रल लिंक मान्य नहीं है',
   'whatsapp.referral.invalidName': 'जिसे आप रेफ़र कर रहे हैं उसका नाम दर्ज करें',
   'whatsapp.referral.invalidPhone': 'एरिया कोड के साथ मान्य WhatsApp नंबर दर्ज करें',

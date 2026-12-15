@@ -815,6 +815,7 @@ export default {
   'whatsapp.campaign.previewFailed': 'Could not build the preview',
   'whatsapp.campaign.created': 'Campaign created with {count} recipient(s)',
   'whatsapp.referral.notify': 'Hi, {nome}! {indicado} just signed up through your {provedor} referral link. Thanks for the referral!',
+  'whatsapp.referral.notifyNoName': 'Hi, {nome}! Someone just signed up through your {provedor} referral link. Thanks for the referral!',
   'whatsapp.referral.invalidLink': 'This referral link is not valid',
   'whatsapp.referral.invalidName': 'Enter the name of the person you are referring',
   'whatsapp.referral.invalidPhone': 'Enter a valid WhatsApp number with area code',

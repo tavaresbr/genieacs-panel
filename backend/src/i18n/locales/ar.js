@@ -814,6 +814,7 @@ export default {
   'whatsapp.campaign.previewFailed': 'تعذّر إنشاء المعاينة',
   'whatsapp.campaign.created': 'تم إنشاء الحملة مع {count} مستلم',
   'whatsapp.referral.notify': 'مرحبًا {nome}! سجّل {indicado} للتو عبر رابط الإحالة الخاص بك من {provedor}. شكرًا على الإحالة!',
+  'whatsapp.referral.notifyNoName': 'مرحبًا {nome}! سجّل شخص ما للتو عبر رابط الإحالة الخاص بك من {provedor}. شكرًا على الإحالة!',
   'whatsapp.referral.invalidLink': 'رابط الإحالة هذا غير صالح',
   'whatsapp.referral.invalidName': 'أدخل اسم الشخص الذي تحيله',
   'whatsapp.referral.invalidPhone': 'أدخل رقم واتساب صالحًا مع رمز المنطقة',

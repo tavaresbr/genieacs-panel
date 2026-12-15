@@ -815,6 +815,7 @@ export default {
   'whatsapp.campaign.previewFailed': '无法生成预览',
   'whatsapp.campaign.created': '已创建群发，收件人 {count} 位',
   'whatsapp.referral.notify': '您好，{nome}！{indicado} 刚刚通过您的 {provedor} 推荐链接注册。感谢您的推荐！',
+  'whatsapp.referral.notifyNoName': '您好，{nome}！刚刚有人通过您的 {provedor} 推荐链接注册。感谢您的推荐！',
   'whatsapp.referral.invalidLink': '此推荐链接无效',
   'whatsapp.referral.invalidName': '请输入被推荐人的姓名',
   'whatsapp.referral.invalidPhone': '请输入带区号的有效 WhatsApp 号码',
