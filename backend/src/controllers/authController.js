@@ -425,6 +425,9 @@ async function lerCorpoDoCadastro(req) {
     return { body, slug, name, username, password, email, chosenPlan, fiscal, taxId, phone };
 }
 
+/** Campo do corpo que chegou como texto e não está vazio. */
+const textoPreenchido = (valor) => typeof valor === 'string' && valor !== '';
+
 class AuthController {
   /**
    * `POST /api/auth/signup` — um ISP se cadastra sozinho. Só na edição SaaS,
@@ -1749,7 +1752,7 @@ class AuthController {
       const userId = req.user.userId;
       const { currentUsername, newUsername, currentPassword } = req.body ?? {};
       
-      if (!currentUsername || !newUsername || !currentPassword) {
+      if (![currentUsername, newUsername, currentPassword].every(textoPreenchido)) {
         return res.status(400).json(
           createErrorResponse(req.t('auth.usernameChangeRequired'))
         );

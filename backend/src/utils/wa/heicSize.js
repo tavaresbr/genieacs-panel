@@ -63,7 +63,7 @@ export function readHeicExtents(buffer) {
     return true;
   };
 
-  return walk(0, buffer.length, 0) && extents.length ? extents : null;
+  return walk(0, buffer.byteLength, 0) && extents.length ? extents : null;
 }
 
 /**

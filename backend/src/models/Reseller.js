@@ -51,7 +51,7 @@ class Reseller {
   }
 
   /** As revendas ATIVAS, já com senha do portal, entre estes contratos (ou chaves `c:<id>`). */
-  static async activeWithPasswordByContracts(contracts) {
+  static async activePortalLoginsByContracts(contracts) {
     if (!contracts.length) return [];
     return tdb('reseller_accounts')
       .whereIn('contract', contracts.map(String))

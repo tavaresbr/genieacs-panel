@@ -101,7 +101,7 @@ class ResellerLoginService {
     }
     if (!keys.size) return null;
 
-    const rows = await Reseller.activeWithPasswordByContracts([...keys]);
+    const rows = await Reseller.activePortalLoginsByContracts([...keys]);
     if (!rows.length) return null;
     // A ficha vale mais que a linha da lista: confere o documento já com as edições.
     const contacts = await contactsOfKeys(rows.map((r) => r.contract));
