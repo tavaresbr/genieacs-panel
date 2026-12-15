@@ -19,6 +19,21 @@ class SgpContact {
     return (await tdb('sgp_contacts').where({ contract: String(contract) }).first()) || null;
   }
 
+  /** Contratos pelo número ou pelo nome, para o seletor da confirmação. */
+  static async searchContracts(term, limit = 20) {
+    const text = String(term ?? '').trim().toLowerCase();
+    const query = tdb('sgp_contacts').whereNotNull('contract').select('contract', 'client_name')
+      .orderBy('client_name').limit(limit);
+    if (text) {
+      const like = `%${WaConversation.likeTerm(text)}%`;
+      query.where((match) => {
+        match.whereRaw(`lower(contract) like ? ${WaConversation.LIKE_ESCAPE}`, [like])
+          .orWhereRaw(`lower(client_name) like ? ${WaConversation.LIKE_ESCAPE}`, [like]);
+      });
+    }
+    return query;
+  }
+
   static async getByContracts(contracts) {
     if (!Array.isArray(contracts) || contracts.length === 0) return [];
     return tdb('sgp_contacts').whereIn('contract', contracts.map(String));

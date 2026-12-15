@@ -266,15 +266,18 @@ mesmo enviou ainda baixa o arquivo antes de a linha ser adotada; é desperdício
 
 ## Como ficou a B5
 
-`services/metaContactsService.js` (+ `WaConversation.fillNameFromContact`). Segue D8 à risca: só preenche o nome de uma conversa
-que já existe e não tem nome; não cria conversa nem contato e **não guarda a agenda**.
+`services/metaContactsService.js` (+ `WaConversation.fillNameFromContact`, `models/WaMetaContact.js`). Preenche o nome de uma
+conversa que **já existe** e não tem nome; não cria conversa.
 
-**O limite que isto deixa aberto, e a decisão que é sua:** a Meta manda a agenda (`smb_app_state_sync`) **antes** do histórico, e
-quase nenhuma conversa existe ainda nesse momento. Na prática o nome só chega às conversas que já estavam no painel. Para o nome
-chegar também às conversas que nascem depois (pelo histórico ou por uma mensagem nova) seria preciso **guardar** a agenda do
-provedor — nome e telefone de cada contato — numa tabela nova (migração, retenção, inventário LGPD, exclusão). É coletar mais
-dado pessoal do que o necessário para o resto da ponte, e por isso não foi feito sem a sua decisão. Se quiser, a tabela é um PR
-pequeno e isolado (`wa_meta_contacts`: provedor, conta, telefone, nome; aplicada quando a conversa é criada).
+**A agenda é guardada (decisão tomada depois).** A Meta manda a agenda (`smb_app_state_sync`) **antes** do histórico, e quase nenhuma
+conversa existe ainda nesse momento. Por isso o par telefone → nome entra em `wa_meta_contacts` (migração `0167`): provedor,
+número conectado, telefone, nome; única por número e telefone. `WaConversation.ensure` consulta a tabela quando a conversa não
+tem nome e o evento não trouxe um (em qualquer grafia brasileira do telefone), então o contato que chega depois também ganha o
+nome. O nome que vem no evento vence; um nome já posto nunca é trocado.
+
+Dado pessoal novo, então com tudo escrito: tabela em `SCOPED_TABLES`; retenção em `SEM_PRAZO` (sai quando a Meta avisa que o
+contato saiu da agenda — `action: remove` —, em cascata ao remover o número ou o provedor, e pela exclusão do art. 18); dossiê e
+exclusão leem e apagam por telefone; inventário LGPD regerado. Sem rotina de idade: é a agenda **viva** do provedor.
 
 ## Decisões que precisam de você
 

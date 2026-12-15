@@ -159,9 +159,17 @@ export function portalBaseDomain() {
   return PORTAL_BASE_DOMAIN;
 }
 
-/** Whether this deployment reaches providers by subdomain at all. */
+/**
+ * Whether this deployment reaches PANELS by subdomain.
+ *
+ * É só o domínio-base do painel que conta. O do portal do assinante dá endereço
+ * ao portal (`<slug>.portal…`) e a mais nada: ligá-lo sozinho, num painel de
+ * endereço único, não pode transformar o endereço do painel em "host que não diz
+ * quem é" — foi o que fez o login de quem só configurou `PORTAL_BASE_DOMAIN`
+ * responder 404 em tudo. O portal tem a sua própria régua (`resolvePortalTenant`).
+ */
 export function usesTenantSubdomains() {
-  return Boolean(PANEL_BASE_DOMAIN || PORTAL_BASE_DOMAIN);
+  return Boolean(PANEL_BASE_DOMAIN);
 }
 
 /**
@@ -378,6 +386,22 @@ export async function resolveTenantIdBySlug(slug) {
  * confirm which slugs exist, and the slug list is the customer list.
  */
 export function resolveTenant(req, res, next) {
+  return resolveTenantFor(req, res, next, usesTenantSubdomains());
+}
+
+/**
+ * O mesmo resolvedor, para o app do portal do assinante (porta 5891).
+ *
+ * O portal é estrito assim que QUALQUER domínio-base existe: ali o host é como
+ * um provedor é nomeado, e cair no primeiro provedor serviria dado de um para
+ * um pedido que não disse de quem é. Já o painel só é estrito com o domínio do
+ * PAINEL (`resolveTenant`).
+ */
+export function resolvePortalTenant(req, res, next) {
+  return resolveTenantFor(req, res, next, Boolean(PANEL_BASE_DOMAIN || PORTAL_BASE_DOMAIN));
+}
+
+function resolveTenantFor(req, res, next, strict) {
   const host = hostOf(req);
   const slug = tenantSlugFromHost(host);
 
@@ -402,7 +426,7 @@ export function resolveTenant(req, res, next) {
   // à vitrine o painel inteiro do primeiro provedor.
   const resolved = slug
     ? resolveTenantIdBySlug(slug).then((id) => ({ id, named: true }))
-    : usesTenantSubdomains() || isPlatformHost(host)
+    : strict || isPlatformHost(host)
       ? Promise.resolve({ id: null, named: true })
       : resolveDefaultTenantId().then((id) => ({ id, named: false }));
 

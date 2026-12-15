@@ -1,5 +1,6 @@
 'use client'
 
+import { PortalBrandCard } from '@/components/settings/portal-brand-card'
 import { bulkPerHour } from '@/lib/wa-pace'
 import { Fragment, useCallback, useState, useEffect, useRef } from 'react'
 import {
@@ -78,6 +79,7 @@ import { MessengerTab } from '@/components/settings/messenger-tab'
 import { SectionTabs } from '@/components/settings/section-tabs'
 import { ModulesTab } from '@/components/settings/modules-tab'
 import { ModuleHeader } from '@/components/settings/module-header'
+import { moduleCodeForTab } from '@/lib/module-tabs'
 import { useModules } from '@/contexts/modules-context'
 import { MfaPolicyCard } from '@/components/mfa-policy-card'
 import { canOfferMfaReset, canOfferPasswordReset } from '@/lib/mfa-enrollment'
@@ -266,7 +268,8 @@ export default function Settings() {
   // Aba de um módulo desligado (ou bloqueado): a tela vai para a lista de módulos,
   // onde o provedor vê por que e pode ligar de novo.
   useEffect(() => {
-    const parado = panelModules.find((m) => m.settingsTab === activeTab && !(m.enabled && m.allowed))
+    const dono = moduleCodeForTab(panelModules, activeTab)
+    const parado = dono ? panelModules.find((m) => m.code === dono && !(m.enabled && m.allowed)) : null
     if (parado) setActiveTab('modules')
   }, [panelModules, activeTab])
   const tabRailRef = useRef<HTMLDivElement>(null)
@@ -1855,6 +1858,7 @@ export default function Settings() {
 
         <div className="mb-6">
           <div ref={tabRailRef} className="tab-rail" role="tablist" aria-label={t('settings.sectionsAria')}>
+            <span className="tab-group-label" role="presentation" data-group="connections">{t('settings.group.connections')}</span>
             {/* As integrações (SGP, TeiaH, WhatsApp, chatbot) moram numa aba
                 só, em cards; é a primeira da trilha e a que a tela abre. A trilha
                 a acende enquanto uma delas está aberta. */}
@@ -1878,19 +1882,6 @@ export default function Settings() {
                 {t('settings.tab.provider')}
               </button>
             )}
-            {/* Na SaaS o ACS costuma ser da plataforma: "Painel e ACS" o mostra
-                só para leitura, e os parâmetros TR-069 só existem para quem os
-                configura — a self-hosted, a caixa da plataforma e o provedor
-                que o console marcou como dono do próprio servidor. */}
-            <button
-              onClick={() => setActiveTab('general')}
-              className="tab-button"
-              data-active={activeTab === 'general'}
-              role="tab"
-              aria-selected={activeTab === 'general'}
-            >
-              {t('settings.tab.general')}
-            </button>
             {!genieAcsManaged && (
               <button
                 onClick={() => setActiveTab('virtual-params')}
@@ -1902,15 +1893,7 @@ export default function Settings() {
                 {t('settings.tab.virtualParams')}
               </button>
             )}
-            <button
-              onClick={() => setActiveTab('customer-portal')}
-              className="tab-button"
-              data-active={activeTab === 'customer-portal'}
-              role="tab"
-              aria-selected={activeTab === 'customer-portal'}
-            >
-              {t('settings.tab.customerPortal')}
-            </button>
+            <span className="tab-group-label" role="presentation" data-group="devices">{t('settings.group.devices')}</span>
             {isModuleUsable('provisioning') && (
               <button
                 onClick={() => setActiveTab('provisioning')}
@@ -1922,24 +1905,6 @@ export default function Settings() {
                 {t('settings.tab.provisioning')}
               </button>
             )}
-            <button
-              onClick={() => setActiveTab('modules')}
-              className="tab-button"
-              data-active={activeTab === 'modules' || moduleView !== null}
-              role="tab"
-              aria-selected={activeTab === 'modules' || moduleView !== null}
-            >
-              {t('settings.tab.modules')}
-            </button>
-            <button
-              onClick={() => setActiveTab('security')}
-              className="tab-button"
-              data-active={activeTab === 'security'}
-              role="tab"
-              aria-selected={activeTab === 'security'}
-            >
-              {t('settings.tab.security')}
-            </button>
             <button
               onClick={() => setActiveTab('vendors')}
               className="tab-button"
@@ -1958,6 +1923,49 @@ export default function Settings() {
             >
               {t('settings.tab.wifiSecurity')}
             </button>
+            <span className="tab-group-label" role="presentation" data-group="support">{t('settings.group.support')}</span>
+            <button
+              onClick={() => setActiveTab('customer-portal')}
+              className="tab-button"
+              data-active={activeTab === 'customer-portal'}
+              role="tab"
+              aria-selected={activeTab === 'customer-portal'}
+            >
+              {t('settings.tab.customerPortal')}
+            </button>
+            <span className="tab-group-label" role="presentation" data-group="account">{t('settings.group.account')}</span>
+            {/* Na SaaS o ACS costuma ser da plataforma: "Painel e ACS" o mostra
+                só para leitura, e os parâmetros TR-069 só existem para quem os
+                configura — a self-hosted, a caixa da plataforma e o provedor
+                que o console marcou como dono do próprio servidor. */}
+            <button
+              onClick={() => setActiveTab('general')}
+              className="tab-button"
+              data-active={activeTab === 'general'}
+              role="tab"
+              aria-selected={activeTab === 'general'}
+            >
+              {t('settings.tab.general')}
+            </button>
+            <button
+              onClick={() => setActiveTab('security')}
+              className="tab-button"
+              data-active={activeTab === 'security'}
+              role="tab"
+              aria-selected={activeTab === 'security'}
+            >
+              {t('settings.tab.security')}
+            </button>
+            <button
+              onClick={() => setActiveTab('modules')}
+              className="tab-button"
+              data-active={activeTab === 'modules' || moduleView !== null}
+              role="tab"
+              aria-selected={activeTab === 'modules' || moduleView !== null}
+            >
+              {t('settings.tab.modules')}
+            </button>
+            <span className="tab-group-label" role="presentation" data-group="system">{t('settings.group.system')}</span>
             {/* Switching databases wipes the target; the SaaS edition does not
                 mount the route, so it does not show the tab either. */}
             {!isSaas && (
@@ -2370,6 +2378,8 @@ export default function Settings() {
             <div className="mt-5 rounded-md border border-[hsl(var(--status-warning))]/40 bg-[hsl(var(--status-warning))]/10 p-4 text-sm leading-6">
               {t('settings.portal.disabledNotice')}
             </div>
+
+            <PortalBrandCard />
 
             <div className="mt-5 rounded-md border border-border p-4">
               <label className="flex cursor-pointer items-start gap-3">

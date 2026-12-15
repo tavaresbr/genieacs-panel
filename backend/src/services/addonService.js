@@ -1,7 +1,7 @@
 import Addon, { ADDON_KINDS, ADDON_LIMIT_RESOURCES, normalizeAddonCode } from '../models/Addon.js';
 import TenantAddon from '../models/TenantAddon.js';
 import PlanModule from '../models/PlanModule.js';
-import { modulesForFeature } from '../config/modules.js';
+import { primaryModuleOf } from '../config/modules.js';
 import Subscription from '../models/Subscription.js';
 import Plan from '../models/Plan.js';
 import Tenant from '../models/Tenant.js';
@@ -273,19 +273,23 @@ class AddonService {
     }
   }
 
-  /** Se o plano inclui algum módulo vendido pelo add-on de recurso `feature`. */
-  static async planIncludes(planId, feature) {
+  /**
+   * Se o plano inclui o MÓDULO que usa o recurso `feature`. A inclusão é por
+   * módulo — marcar o Telegram num plano não libera o WhatsApp, mesmo os dois
+   * sendo vendidos pelo mesmo add-on. Sem `module`, vale o principal do recurso.
+   */
+  static async planIncludes(planId, feature, module = null) {
     if (!planId) return false;
-    const codigos = new Set(modulesForFeature(feature));
-    if (!codigos.size) return false;
-    return (await PlanModule.listForPlan(planId)).some((code) => codigos.has(code));
+    const alvo = module ?? primaryModuleOf(feature);
+    if (!alvo) return false;
+    return (await PlanModule.listForPlan(planId)).includes(alvo);
   }
 
   /**
    * Por que o provedor em escopo NÃO pode usar o recurso `feature` — ou nulo.
    * Ver o topo do arquivo: sem add-on `gated` no catálogo, nunca recusa.
    */
-  static async refusalFor(feature, { now = new Date() } = {}) {
+  static async refusalFor(feature, { now = new Date(), module = null } = {}) {
     const portas = await this.gatesFor(feature);
     if (!portas.length) return null;
     const tenantId = currentTenantId();
@@ -298,7 +302,7 @@ class AddonService {
     // onde o add-on entraria, então a porta não o cobra dele.
     if (subscription?.billing_exempt_at) return null;
     // O plano que INCLUI o módulo daquele recurso (0157) dá o recurso sem o add-on.
-    if (await this.planIncludes(subscription?.plan_id, feature)) return null;
+    if (await this.planIncludes(subscription?.plan_id, feature, module)) return null;
     if (portas.some((addon) => addon.trial_access)) {
       if (subscription && SubscriptionService.effectiveStatus(subscription, now).status === 'trial') return null;
     }
@@ -394,8 +398,11 @@ class AddonService {
    * O catálogo público e o que o provedor em escopo tem: cada cartão com o
    * preço dos dois ciclos, o estado dele aqui e a prévia da pró-rata.
    */
-  static async listForTenant({ now = new Date() } = {}) {
-    await TenantAddon.finalizeDue(now);
+  static async listForTenant({ now = new Date(), finalize = true } = {}) {
+    // `finalize: false` é para a leitura da lista de módulos, que roda a cada
+    // sessão: o direito já ignora o add-on vencido (`isLive`), então não precisa
+    // gravar nada numa leitura.
+    if (finalize) await TenantAddon.finalizeDue(now);
     const subscription = await Subscription.forTenant(currentTenantId());
     const plan = subscription?.plan_id ? await Plan.findById(subscription.plan_id) : null;
     const ciclo = SubscriptionService.cycleOf(subscription, plan);

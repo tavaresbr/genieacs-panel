@@ -1,3 +1,4 @@
+import { logSafe } from '../utils/logger.js';
 import SgpService, { SgpError } from './sgpService.js';
 import SgpClient from '../models/SgpClient.js';
 import SgpContact from '../models/SgpContact.js';
@@ -59,6 +60,18 @@ function dayOf(value) {
 /** The login a PPPoE account would get from what the operator typed. */
 function loginBase(value) {
   return String(value ?? '').trim().toLowerCase();
+}
+
+/**
+ * O motivo de a TeiaH não ter respondido, para a tela: um código curto e, quando a
+ * própria TeiaH explicou, a frase dela (texto simples, cortado; nunca endereço nem chave).
+ */
+export function teiahErrorOf(error) {
+  const known = { no_credit: 'no_credit', unauthorized: 'unauthorized', unreachable: 'unreachable', timeout: 'timeout' };
+  const code = known[error?.code] ?? 'other';
+  const raw = typeof error?.details === 'string' ? error.details : '';
+  const detail = raw.replace(/https?:\/\/\S+/gi, '').replace(/\s+/g, ' ').trim().slice(0, 160);
+  return { code, detail: detail || null };
 }
 
 class ContactOnboardingService {
@@ -179,6 +192,9 @@ class ContactOnboardingService {
     let teiahCached = false;
     // The month's TeiaH limit stopped the consultation: the form says so.
     let teiahLimitReached = false;
+    // Por que a TeiaH não respondeu (sem crédito, chave recusada, fora do ar): a tela diz,
+    // em vez de parecer que consultou e não achou.
+    let teiahError = null;
     let teiahConsultedAt = null;
     let deceased = false;
     const known = inSgp.length > 0 || Boolean(inPanel);
@@ -218,9 +234,11 @@ class ContactOnboardingService {
           };
         }
       } catch (error) {
-        console.warn(`TeiaH document lookup failed: ${error.code || error.message}`);
+        // Texto que veio da TeiaH (`details`) entra no log já sem quebras de linha nem controle.
+        console.warn(`TeiaH document lookup failed: ${JSON.stringify(logSafe(error.code || error.message, 60))} ${JSON.stringify(logSafe(error.details ?? '', 160))}`);
         prefillError = true;
         if (error?.code === 'teiah_limit_reached') teiahLimitReached = true;
+        else teiahError = teiahErrorOf(error);
       }
     }
 
@@ -315,6 +333,7 @@ class ContactOnboardingService {
       teiahReady,
       teiahCached,
       teiahLimitReached,
+      teiahError,
       teiahConsultedAt,
       teiahScore,
       deceased
@@ -544,6 +563,23 @@ class ContactOnboardingService {
   }
 
   /**
+   * The PPPoE login must not be in use. Checked again at creation: two
+   * operators may type the same login at once. An empty login is allowed (the
+   * SGP then makes its own), so there is nothing to check.
+   */
+  static async assertLoginFree(login) {
+    if (!login) return;
+    const check = await this.checkLogin(login);
+    if (check.taken) {
+      throw new ContactProfileError('contacts.error.loginTaken', {
+        code: 'login_taken',
+        status: 409,
+        vars: { suggestion: check.suggestion || '' }
+      });
+    }
+  }
+
+  /**
    * The client WITH a contract, through the SGP's pre-registration: plan and
    * due day picked from the lists the admin keeps in Settings → SGP, POP,
    * carrier and seller from the same place, and the PPPoE login typed here.
@@ -554,7 +590,7 @@ class ContactOnboardingService {
    * document, and failing that the client is kept here with a note — the next
    * contacts sync joins it to what the SGP made of it.
    */
-  static async createPreRegistration(body) {
+  static async createPreRegistration(body, { adopt = null } = {}) {
     const newContract = body?.newContract === true;
     const prepared = await this.prepareSgpClient(body, { newContract });
     const {
@@ -586,17 +622,7 @@ class ContactOnboardingService {
         throw invalid('splitterPort');
       }
     }
-    if (login) {
-      // Checked again here: two operators may type the same login at once.
-      const check = await this.checkLogin(login);
-      if (check.taken) {
-        throw new ContactProfileError('contacts.error.loginTaken', {
-          code: 'login_taken',
-          status: 409,
-          vars: { suggestion: check.suggestion || '' }
-        });
-      }
-    }
+    await this.assertLoginFree(login);
     const password = String(input.password ?? '').trim().slice(0, 64);
 
     const sent = await SgpService.createPreRegistration({
@@ -637,6 +663,8 @@ class ContactOnboardingService {
       return { profile: await ContactProfileService.get(key), sent, filed: 'sgp', newContract: true };
     }
 
+    if (adopt) return this.adoptSent({ adopt, sent });
+
     let row = null;
     if (sent.clientId) {
       row = await this.fileSgpClient({
@@ -674,6 +702,77 @@ class ContactOnboardingService {
         + `${plan ? ` — plano ${plan.name}` : ''}${sent.preRegistrationId ? ` (#${sent.preRegistrationId})` : ''}.`
     }, null);
     return { profile, sent, filed: 'panel' };
+  }
+
+  /**
+   * What the "Cadastrar no SGP" button does with the SGP's answer: the panel's
+   * own record becomes the SGP client (same row, same `c:<id>` key, so the
+   * conversations, notes and edits stay where they are) instead of a second
+   * record filed beside it. Without an id from the SGP nothing is touched:
+   * the next contacts sync joins the two by document.
+   */
+  static async adoptSent({ adopt, sent }) {
+    const { clientRow, contactRow } = adopt;
+    const clientId = sent.clientId ? String(sent.clientId).slice(0, 64) : null;
+    if (!clientId || (await SgpClient.getBySgpId(clientId))) {
+      return {
+        profile: await ContactProfileService.get(`c:${contactRow.id}`), sent, filed: 'panel'
+      };
+    }
+    await SgpClient.adoptPanelClient(clientRow, clientId);
+    return {
+      profile: await ContactProfileService.get(`c:${contactRow.id}`), sent, filed: 'sgp'
+    };
+  }
+
+  /**
+   * "Cadastrar no SGP" on the sheet of a client typed only in the panel. The
+   * client's data is the sheet's own (what the operator typed, edits
+   * included); the body brings only what the contract needs. What is missing
+   * from the sheet is answered as a list, for the dialog to ask for.
+   */
+  static async promotePanelClient(key, body) {
+    const profile = await ContactProfileService.get(key);
+    if (!profile) throw new ContactProfileError('contacts.error.notFound', { code: 'not_found', status: 404 });
+    if (profile.source !== 'panel') {
+      throw new ContactProfileError('contacts.error.notPanelClient', { code: 'not_panel_client', status: 409 });
+    }
+    const row = await ContactProfileService.rowFor(key);
+    const clientRow = await ContactProfileService.clientFor(row);
+    if (!row?.id || !clientRow) {
+      throw new ContactProfileError('contacts.error.notFound', { code: 'not_found', status: 404 });
+    }
+
+    const value = (field) => profile.fields[field]?.value;
+    const address = value('address') && typeof value('address') === 'object' ? value('address') : {};
+    const missing = [];
+    const document = String(value('document') ?? '').replace(/\D/g, '');
+    if (!personTypeOf(document)) missing.push('document');
+    for (const part of ['street', 'district', 'city']) if (!clean(address[part])) missing.push(`address.${part}`);
+    if (String(address.zip ?? '').replace(/\D/g, '').length !== 8) missing.push('address.zip');
+    if (!/^[A-Za-z]{2}$/.test(clean(address.state, 2))) missing.push('address.state');
+    if (missing.length > 0) {
+      throw new ContactProfileError('contacts.error.missingForSgp', {
+        code: 'missing_fields', status: 400, vars: { fields: missing.join(', ') }, extra: { missing }
+      });
+    }
+
+    const phones = Array.isArray(value('phones')) ? value('phones') : [];
+    const emails = Array.isArray(value('emails')) ? value('emails') : [];
+    const input = body && typeof body === 'object' ? body : {};
+    // Here the login is always asked for (the dialog fills one in), so the
+    // duplicate-login check below can never be skipped by leaving it out.
+    if (!clean(input.login, 64)) throw invalid('login');
+    return this.createPreRegistration({
+      ...input,
+      newContract: false,
+      name: value('name'),
+      document,
+      birthDate: value('birthDate') || undefined,
+      email: emails[0] || undefined,
+      whatsappPhone: profile.whatsappPhone || phones[0] || undefined,
+      address
+    }, { adopt: { clientRow, contactRow: row } });
   }
 }
 

@@ -2346,6 +2346,174 @@ const CUSTOMER_REFERRAL_TABLES = [
   ['customer_referrals', customerReferralsTable]
 ];
 
+/**
+ * A confirmação da indicação (0161): quando o indicado vira cliente (`contract`),
+ * quem confirmou e quando, e a recompensa (`reward_status`: none|due|granted).
+ * `reseller_id` marca a indicação feita por uma revenda.
+ */
+/**
+ * Quem indica sem ser cliente (formulário geral do portal): o contrato fica
+ * vazio e o telefone de quem indicou vem aqui, para a recompensa em dinheiro
+ * ter para quem ir.
+ */
+const CUSTOMER_REFERRAL_EXTERNAL_COLUMNS = [
+  ['referrer_phone_e164', (t) => t.string('referrer_phone_e164', 24).nullable()]
+];
+
+/**
+ * O cadastro completo do indicado (0165): quem recebe o link preenche CPF/CNPJ,
+ * endereço, plano e vencimento e dá o aceite; o pedido espera a conferência do
+ * atendimento (`signup_at` marca os pedidos desse tipo). O documento fica
+ * cifrado; `marketing_consent` é um segundo aceite, separado, só para ofertas.
+ */
+const CUSTOMER_REFERRAL_SIGNUP_COLUMNS = [
+  ['signup_at', (t) => t.timestamp('signup_at').nullable()],
+  ['document_ciphertext', (t) => t.text('document_ciphertext').nullable()],
+  ['document_iv', (t) => t.string('document_iv', 64).nullable()],
+  ['document_tag', (t) => t.string('document_tag', 64).nullable()],
+  ['document_key_version', (t) => t.integer('document_key_version').nullable()],
+  ['document_last4', (t) => t.string('document_last4', 4).nullable()],
+  ['zip', (t) => t.string('zip', 9).nullable()],
+  ['street', (t) => t.string('street', 160).nullable()],
+  ['address_number', (t) => t.string('address_number', 20).nullable()],
+  ['complement', (t) => t.string('complement', 120).nullable()],
+  ['city', (t) => t.string('city', 120).nullable()],
+  ['state', (t) => t.string('state', 2).nullable()],
+  ['plan_id', (t) => t.string('plan_id', 64).nullable()],
+  ['plan_name', (t) => t.string('plan_name', 120).nullable()],
+  ['due_day_id', (t) => t.string('due_day_id', 64).nullable()],
+  ['due_day_label', (t) => t.string('due_day_label', 32).nullable()],
+  ['consent_at', (t) => t.timestamp('consent_at').nullable()],
+  ['marketing_consent', (t) => t.boolean('marketing_consent').notNullable().defaultTo(false)],
+  ['existing_contract', (t) => t.string('existing_contract', 64).nullable()]
+];
+
+const CUSTOMER_REFERRAL_CONFIRM_COLUMNS = [
+  ['contract', (t) => t.string('contract', 64).nullable()],
+  ['confirmed_at', (t) => t.timestamp('confirmed_at').nullable()],
+  ['confirmed_by', (t) => t.string('confirmed_by', 120).nullable()],
+  ['reward_status', (t) => t.string('reward_status', 16).notNullable().defaultTo('none')],
+  ['granted_at', (t) => t.timestamp('granted_at').nullable()],
+  ['reseller_id', (t) => t.integer('reseller_id').unsigned().nullable()]
+];
+
+/**
+ * As revendas (0161): um contrato que indica clientes e ganha bônus e comissão.
+ * `commission_bp` em pontos-base; `window_months` é por quanto tempo a comissão
+ * corre depois do vínculo.
+ */
+const resellerAccountsTable = (db) => (t) => {
+  t.increments('id').primary();
+  t.integer('tenant_id').unsigned().notNullable()
+    .references('id').inTable('tenants').onDelete('CASCADE');
+  t.string('contract', 64).notNullable();
+  t.string('status', 16).notNullable().defaultTo('active');
+  t.integer('bonus_cents').notNullable().defaultTo(0);
+  t.integer('commission_bp').notNullable().defaultTo(0);
+  t.integer('window_months').notNullable().defaultTo(12);
+  // Login da revenda no portal (0163): só o hash da senha; ver RESELLER_LOGIN_COLUMNS.
+  t.string('password_hash', 255).nullable();
+  t.timestamp('password_updated_at').nullable();
+  t.integer('session_version').notNullable().defaultTo(0);
+  t.timestamp('created_at').notNullable().defaultTo(db.fn.now());
+  t.timestamp('updated_at').notNullable().defaultTo(db.fn.now());
+  t.unique(['tenant_id', 'contract'], { indexName: 'reseller_accounts_contract_uq' });
+};
+
+/** O vínculo de um cliente a uma revenda; um cliente tem no máximo uma. */
+const resellerLinksTable = (db) => (t) => {
+  t.increments('id').primary();
+  t.integer('tenant_id').unsigned().notNullable()
+    .references('id').inTable('tenants').onDelete('CASCADE');
+  t.integer('reseller_id').unsigned().notNullable()
+    .references('id').inTable('reseller_accounts').onDelete('CASCADE');
+  t.string('client_contract', 64).notNullable();
+  t.integer('referral_id').unsigned().nullable();
+  t.timestamp('started_at').notNullable().defaultTo(db.fn.now());
+  t.timestamp('ends_at').nullable();
+  t.integer('commission_bp').notNullable().defaultTo(0);
+  t.integer('bonus_cents').notNullable().defaultTo(0);
+  t.integer('window_months').notNullable().defaultTo(12);
+  t.unique(['tenant_id', 'client_contract'], { indexName: 'reseller_links_client_uq' });
+  t.index(['tenant_id', 'reseller_id'], 'reseller_links_reseller_idx');
+};
+
+/**
+ * O livro da revenda: bônus, comissão por fatura paga e estorno. O bônus usa
+ * `invoice_key = 'bonus'` (NULL é distinto em índice único e deixaria pagar
+ * duas vezes). `amount_cents` é negativo em `clawback`.
+ */
+const resellerLedgerTable = (db) => (t) => {
+  t.increments('id').primary();
+  t.integer('tenant_id').unsigned().notNullable()
+    .references('id').inTable('tenants').onDelete('CASCADE');
+  // Registro financeiro: apagar a revenda ou o vínculo NÃO leva o livro junto
+  // (RESTRICT nos dois; o vínculo cascateia da revenda, então só um não bastaria).
+  // A exclusão do provedor apaga o livro antes, na ordem inversa do schema.
+  t.integer('reseller_id').unsigned().notNullable()
+    .references('id').inTable('reseller_accounts').onDelete('RESTRICT');
+  t.integer('link_id').unsigned().notNullable()
+    .references('id').inTable('reseller_links').onDelete('RESTRICT');
+  t.string('kind', 16).notNullable();
+  t.string('invoice_key', 64).notNullable();
+  t.integer('amount_cents').notNullable();
+  t.string('status', 16).notNullable().defaultTo('accrued');
+  t.timestamp('paid_at').nullable();
+  t.string('paid_by', 120).nullable();
+  t.timestamp('created_at').notNullable().defaultTo(db.fn.now());
+  t.unique(['tenant_id', 'link_id', 'kind', 'invoice_key'], { indexName: 'reseller_ledger_key_uq' });
+  t.index(['tenant_id', 'reseller_id', 'status'], 'reseller_ledger_reseller_idx');
+};
+
+const RESELLER_TABLES = [
+  ['reseller_accounts', resellerAccountsTable],
+  ['reseller_links', resellerLinksTable],
+  ['reseller_ledger', resellerLedgerTable]
+];
+
+/**
+ * Os lembretes que a revenda pediu ao cliente atrasado (0162). A linha é gravada
+ * ANTES de a mensagem entrar na fila: o único `(tenant, link, invoice_key, seq)`
+ * com `seq` = quantos lembretes a fatura já teve decide a corrida de dois toques.
+ * `status`: queued | skipped. Fica depois do vínculo no schema, então a exclusão
+ * do provedor (ordem inversa) apaga os lembretes antes dele.
+ */
+const resellerRemindersTable = (db) => (t) => {
+  t.increments('id').primary();
+  t.integer('tenant_id').unsigned().notNullable()
+    .references('id').inTable('tenants').onDelete('CASCADE');
+  t.integer('reseller_id').unsigned().notNullable()
+    .references('id').inTable('reseller_accounts').onDelete('RESTRICT');
+  t.integer('link_id').unsigned().notNullable()
+    .references('id').inTable('reseller_links').onDelete('RESTRICT');
+  t.string('contract', 64).notNullable();
+  t.string('invoice_key', 128).notNullable();
+  t.integer('seq').notNullable().defaultTo(0);
+  t.integer('template_id').unsigned().nullable();
+  t.integer('message_id').unsigned().nullable();
+  t.string('status', 16).notNullable().defaultTo('queued');
+  t.string('reason', 32).nullable();
+  t.timestamp('created_at').notNullable().defaultTo(db.fn.now());
+  t.unique(['tenant_id', 'link_id', 'invoice_key', 'seq'], { indexName: 'reseller_reminders_key_uq' });
+  t.index(['tenant_id', 'link_id', 'created_at'], 'reseller_reminders_link_idx');
+};
+
+const RESELLER_REMINDER_TABLES = [
+  ['reseller_reminders', resellerRemindersTable]
+];
+
+/**
+ * O login da revenda no portal (0163): a revenda entra pelo CPF/CNPJ do cadastro
+ * no SGP e uma senha gerada, sem precisar de ONT. Só o hash é guardado — o
+ * operador vê a senha uma vez, ao criar ou redefinir. `session_version` encerra
+ * as sessões abertas ao sair ou ao redefinir.
+ */
+const RESELLER_LOGIN_COLUMNS = [
+  ['password_hash', (t) => t.string('password_hash', 255).nullable()],
+  ['password_updated_at', (t) => t.timestamp('password_updated_at').nullable()],
+  ['session_version', (t) => t.integer('session_version').notNullable().defaultTo(0)]
+];
+
 const DUNNING_PAUSE_TABLES = [
   ['wa_dunning_pauses', waDunningPausesTable]
 ];
@@ -4292,6 +4460,35 @@ const waMetaEventsTable = (db) => (t) => {
 
 const WA_META_EVENT_TABLES = [['wa_meta_events', waMetaEventsTable]];
 
+/**
+ * A agenda do app do WhatsApp Business (0167) — o que o campo `smb_app_state_sync`
+ * traz: nome e telefone de cada contato que o provedor salvou no celular.
+ *
+ * É dado de assinante (um nome ligado a um telefone) e por isso tem dono, prazo e
+ * saída escritos (retenção, dossiê e exclusão do art. 18). Uma linha por contato
+ * de cada número; some em cascata com o número ou com o provedor, quando a Meta
+ * avisa que o contato saiu da agenda, e pela exclusão do art. 18.
+ *
+ * Serve a UMA coisa: dar nome à conversa que ainda não tem — a que já existe e a
+ * que nasce depois (histórico importado, primeira mensagem). Nunca cria conversa
+ * nem contato por conta própria.
+ */
+const waMetaContactsTable = (db) => (t) => {
+  t.increments('id').primary();
+  t.integer('tenant_id').unsigned().notNullable()
+    .references('id').inTable('tenants').onDelete('CASCADE');
+  t.integer('account_id').unsigned().notNullable()
+    .references('id').inTable('whatsapp_accounts').onDelete('CASCADE');
+  t.string('phone_e164', 32).notNullable();
+  t.string('name', 120).notNullable();
+  t.timestamp('created_at').notNullable().defaultTo(db.fn.now());
+  t.timestamp('updated_at').notNullable().defaultTo(db.fn.now());
+  t.unique(['account_id', 'phone_e164'], 'wa_meta_contacts_phone_uq');
+  t.index(['tenant_id', 'phone_e164'], 'wa_meta_contacts_tenant_phone_idx');
+};
+
+const WA_META_CONTACT_TABLES = [['wa_meta_contacts', waMetaContactsTable]];
+
 const WA_ACCOUNT_BRIDGE_COLUMNS = [
   ['meta_bridge', (t) => t.boolean('meta_bridge').notNullable().defaultTo(false)],
   ['meta_bridge_at', (t) => t.timestamp('meta_bridge_at').nullable()]
@@ -4470,7 +4667,10 @@ export const SCHEMA_TABLES = [
   ...MESSENGER_LINK_TOKEN_TABLES,
   ...TELEGRAM_CHAT_TABLES,
   ...TELEGRAM_NOTICE_TABLES,
-  ...WA_META_EVENT_TABLES
+  ...WA_META_EVENT_TABLES,
+  ...WA_META_CONTACT_TABLES,
+  ...RESELLER_TABLES,
+  ...RESELLER_REMINDER_TABLES
 ].map(([name]) => name);
 
 /**
@@ -4636,6 +4836,13 @@ async function createIndexOnline(db, table, columns, name) {
  * older than that read has no index for.
  */
 const WA_CONVERSATION_HEALTH_INDEXES = ['last_inbound_at', 'closed_at', 'unread_count'];
+
+/** Tabela, colunas e nome dos índices da migração 0166. */
+const ATTENTION_INDEXES = [
+  ['wa_satisfaction', ['tenant_id', 'answered_at'], 'wa_satisfaction_answered_idx'],
+  ['customer_referrals', ['tenant_id', 'status'], 'customer_referrals_status_idx'],
+  ['wa_opt_outs', ['tenant_id', 'origin', 'created_at'], 'wa_opt_outs_origin_idx']
+];
 
 /** The ordered list. Ids are stable and are never renumbered or reused. */
 export const migrations = [
@@ -8835,12 +9042,131 @@ export const migrations = [
     }
   },
   {
+    /** Confirmação das indicações e revendas — ver `RESELLER_TABLES`. */
+    id: '0161_resellers',
+    async isApplied(db) {
+      if (!(await db.schema.hasTable('tenants')) || !(await db.schema.hasTable('customer_referrals'))) return true;
+      for (const [name] of RESELLER_TABLES) {
+        if (!(await db.schema.hasTable(name))) return false;
+      }
+      if ((await missingColumns(db, 'customer_referrals', CUSTOMER_REFERRAL_CONFIRM_COLUMNS)).length > 0) return false;
+      return hasIndex(db, 'customer_referrals', 'customer_referrals_contract_uq');
+    },
+    async up(db) {
+      if (!(await db.schema.hasTable('tenants')) || !(await db.schema.hasTable('customer_referrals'))) return;
+      const falta = await missingColumns(db, 'customer_referrals', CUSTOMER_REFERRAL_CONFIRM_COLUMNS);
+      if (falta.length) await db.schema.alterTable('customer_referrals', (t) => { for (const add of falta) add(t); });
+      // Um contrato confirmado vale uma indicação só (NULL não colide: as não confirmadas passam).
+      if (!(await hasIndex(db, 'customer_referrals', 'customer_referrals_contract_uq'))) {
+        await db.schema.alterTable('customer_referrals', (t) => {
+          t.unique(['tenant_id', 'contract'], { indexName: 'customer_referrals_contract_uq' });
+        });
+      }
+      for (const [name, builder] of RESELLER_TABLES) {
+        // eslint-disable-next-line no-await-in-loop
+        await createTableIfMissing(db, name, builder(db));
+      }
+    }
+  },
+  {
+    /** Os lembretes da revenda ao cliente atrasado — ver `RESELLER_REMINDER_TABLES`. */
+    id: '0162_reseller_reminders',
+    async isApplied(db) {
+      if (!(await db.schema.hasTable('reseller_links'))) return true;
+      return db.schema.hasTable('reseller_reminders');
+    },
+    async up(db) {
+      if (!(await db.schema.hasTable('reseller_links'))) return;
+      for (const [name, builder] of RESELLER_REMINDER_TABLES) {
+        // eslint-disable-next-line no-await-in-loop
+        await createTableIfMissing(db, name, builder(db));
+      }
+    }
+  },
+  {
+    /** A senha da revenda no portal — ver `RESELLER_LOGIN_COLUMNS`. */
+    id: '0163_reseller_login',
+    async isApplied(db) {
+      if (!(await db.schema.hasTable('reseller_accounts'))) return true;
+      return (await missingColumns(db, 'reseller_accounts', RESELLER_LOGIN_COLUMNS)).length === 0;
+    },
+    async up(db) {
+      if (!(await db.schema.hasTable('reseller_accounts'))) return;
+      const falta = await missingColumns(db, 'reseller_accounts', RESELLER_LOGIN_COLUMNS);
+      if (falta.length) await db.schema.alterTable('reseller_accounts', (t) => { for (const add of falta) add(t); });
+    }
+  },
+  {
+    /** Indicação de quem não é cliente — ver `CUSTOMER_REFERRAL_EXTERNAL_COLUMNS`. */
+    id: '0164_referral_external',
+    async isApplied(db) {
+      if (!(await db.schema.hasTable('customer_referrals'))) return true;
+      return (await missingColumns(db, 'customer_referrals', CUSTOMER_REFERRAL_EXTERNAL_COLUMNS)).length === 0;
+    },
+    async up(db) {
+      if (!(await db.schema.hasTable('customer_referrals'))) return;
+      const falta = await missingColumns(db, 'customer_referrals', CUSTOMER_REFERRAL_EXTERNAL_COLUMNS);
+      if (falta.length) await db.schema.alterTable('customer_referrals', (t) => { for (const add of falta) add(t); });
+    }
+  },
+  {
+    /** O cadastro completo do indicado — ver `CUSTOMER_REFERRAL_SIGNUP_COLUMNS`. */
+    id: '0165_referral_signup',
+    async isApplied(db) {
+      if (!(await db.schema.hasTable('customer_referrals'))) return true;
+      return (await missingColumns(db, 'customer_referrals', CUSTOMER_REFERRAL_SIGNUP_COLUMNS)).length === 0;
+    },
+    async up(db) {
+      if (!(await db.schema.hasTable('customer_referrals'))) return;
+      const falta = await missingColumns(db, 'customer_referrals', CUSTOMER_REFERRAL_SIGNUP_COLUMNS);
+      if (falta.length) await db.schema.alterTable('customer_referrals', (t) => { for (const add of falta) add(t); });
+    }
+  },
+  {
+    /**
+     * Índices do sino de avisos (`WaHealthService.attention`): ele conta, a cada
+     * minuto, indicações novas, SAIR recentes e notas baixas, e essas tabelas só
+     * tinham índice por provedor e data de criação.
+     */
+    id: '0166_attention_indexes',
+    async isApplied(db) {
+      const ok = [];
+      for (const [table, name] of ATTENTION_INDEXES.map(([t, , n]) => [t, n])) {
+        // eslint-disable-next-line no-await-in-loop -- poucas tabelas
+        if (!(await db.schema.hasTable(table))) { ok.push(true); continue; }
+        // eslint-disable-next-line no-await-in-loop
+        ok.push(await hasIndex(db, table, name));
+      }
+      return ok.every(Boolean);
+    },
+    async up(db) {
+      for (const [table, columns, name] of ATTENTION_INDEXES) {
+        // eslint-disable-next-line no-await-in-loop -- poucas tabelas
+        if (await db.schema.hasTable(table)) await createIndexOnline(db, table, columns, name);
+      }
+    }
+  },
+  {
+    /** A agenda do app do WhatsApp Business — ver `waMetaContactsTable`. */
+    id: '0167_wa_meta_contacts',
+    async isApplied(db) {
+      if (!(await db.schema.hasTable('whatsapp_accounts')) || !(await db.schema.hasTable('tenants'))) return true;
+      return db.schema.hasTable('wa_meta_contacts');
+    },
+    async up(db) {
+      if (!(await db.schema.hasTable('whatsapp_accounts')) || !(await db.schema.hasTable('tenants'))) return;
+      for (const [name, builder] of WA_META_CONTACT_TABLES) {
+        await createTableIfMissing(db, name, builder(db));
+      }
+    }
+  },
+  {
     /**
      * O WhatsApp do cadastro público, guardado até a prova do e-mail do dono.
      * A boas-vindas sai do número da plataforma, e `signup` é anônima: o envio
      * espera `confirmEmailVerification` e consome a marca (uma vez só).
      */
-    id: '0161_tenant_signup_welcome_phone',
+    id: '0168_tenant_signup_welcome_phone',
     async isApplied(db) {
       if (!(await db.schema.hasTable('tenants'))) return true;
       return db.schema.hasColumn('tenants', 'signup_welcome_phone');

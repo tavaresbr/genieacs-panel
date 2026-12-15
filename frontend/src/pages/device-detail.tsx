@@ -13,6 +13,8 @@ import { Icon } from '@/components/ui/icon'
 import { ProvisioningCard } from '@/components/provisioning-card'
 import { SgpContractPicker } from '@/components/sgp-contract-picker'
 import { informedRecently, serialMatches, summonDeferredMessage } from '@/lib/device-actions'
+import { DeviceDiagnosisCard } from '@/components/device-diagnosis-card'
+import { SignalMeter } from '@/components/ui/signal-meter'
 import { DeviceHistoryCard } from '@/components/device-history-card'
 import { DeviceSwapsCard } from '@/components/device-swaps-card'
 import { DeviceDiagnosticsCard } from '@/components/device-diagnostics-card'
@@ -1765,6 +1767,7 @@ export default function DeviceDetailPage() {
         {/* Tab Overview */}
         {activeTab === 'overview' && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <DeviceDiagnosisCard input={{ lastInform: device._lastInform, rxPower: vp.rxpower?.value, temperature: vp.temperature?.value, wanStatus: primaryWAN ? (primaryWAN.status || 'Disconnected') : null }} />
             <div className="modern-card p-5 sm:p-6">
               <h2 className="text-lg font-semibold mb-4 text-gray-900 dark:text-gray-100">{t('detail.info.title')}</h2>
               <div className="space-y-3">
@@ -2143,9 +2146,7 @@ export default function DeviceDetailPage() {
               <div className="space-y-3">
                  <div className={KV_ROW}>
                     <span className="text-gray-600 dark:text-gray-400">{t('detail.signalInfo.rxPower')}:</span>
-                    <span className={`font-medium ${signalInfo.color}`}>
-                      {vp.rxpower?.value !== null && vp.rxpower?.value !== undefined ? `${vp.rxpower.value} dBm` : t('common.na')}
-                    </span>
+                    <SignalMeter value={vp.rxpower?.value} noReading={t('common.na')} />
                   </div>
                   <div className={KV_ROW}>
                     <span className="text-gray-600 dark:text-gray-400">{t('detail.signalInfo.temperature')}:</span>

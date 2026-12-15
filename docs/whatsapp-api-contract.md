@@ -53,6 +53,10 @@ webhook de entrada, que é público e tem credencial própria.
 | `invalid_webhook_url` | URL do webhook inválida | `whatsapp.error.invalidWebhookUrl` |
 | `invalid_portal_url` | URL do portal do cliente inválida | `whatsapp.error.invalidPortalUrl` |
 | `invalid_conversation_status` | conversa só é `open` ou `closed` | `whatsapp.error.invalidConversationStatus` |
+| `close_reason_required` | encerrar conversa aberta exige `reason` com 15 a 1000 caracteres úteis | `whatsapp.error.closeReasonRequired` |
+| `referral_invite_conflict` | `referral: true` não combina com `noContact` nem `survey: true` | `whatsapp.error.referralInviteConflict` |
+| `referral_invite_unavailable` | convite sem condição de sair (`reason`: `not_found`, `is_group`, `already_closed`, `marketing_opt_out`, `no_base_url`, `no_general_link`) | `whatsapp.error.referralInviteUnavailable` |
+| `invalid_general_link` | link geral de indicação não é http/https | `whatsapp.referral.invalidGeneralLink` |
 | `subscriber_not_found` | contrato inexistente em `sgp_links` | `whatsapp.error.subscriberNotFound` |
 | `template_mirrors` | modelo cita os dois espelhos de dias | `whatsapp.error.templateMirrors` |
 | `invalid_base_url` | URL do Evolution inválida | `whatsapp.error.invalidBaseUrl` |
@@ -359,13 +363,15 @@ Evolution ignora (B2): o eco do celular e a desconexão/reconexão do número. O
     identificador (sem telefone) é pulado (`no_phone`). Prazo de 25 s por entrega (`META_WA_HISTORY_BUDGET_MS`, 0–120000): passou,
     responde **500** e a Meta reenvia o resto (o que já entrou é pulado). Resumo: `stored`, `duplicate`, `skipped{}`, `threads`,
     `progress`, `phase`.
-  - `smb_app_state_sync` (B5, agenda do app): cada `state_sync[]` de `type: contact` e `action: add` com `phone_number` preenche o
-    **nome de exibição** (`push_name`) de uma conversa que **já existe** e ainda não tem nome (`full_name`, senão `first_name`;
-    sem controle, aparado, até 120 caracteres, e nunca o próprio número). **Não cria conversa, não cria contato, não guarda a
-    agenda** e nunca troca um nome que já esteja lá. `remove` não apaga nada. Resumo: `named`, `has_name`, `no_conversation`,
-    `skipped{}` (`removed`, `no_phone`, `no_name`, `unknown_action`, `not_contact`). Mesmo prazo do histórico: passou, **500** e a
-    Meta reenvia. **Limite assumido:** um contato cuja conversa ainda não existe quando o evento chega não deixa rastro — a agenda
-    costuma chegar antes do histórico, então o nome só alcança as conversas que já estavam no painel.
+  - `smb_app_state_sync` (B5, agenda do app): cada `state_sync[]` de `type: contact` com `phone_number`. `add` **guarda** o par
+    telefone → nome em `wa_meta_contacts` (um por número conectado; `full_name`, senão `first_name`; sem controle, aparado, até
+    120 caracteres, e nunca o próprio número) e preenche o **nome de exibição** (`push_name`) da conversa que **já existe** e ainda
+    não tem nome. A conversa que nasce **depois** (histórico, primeira mensagem) ganha o nome da agenda em `WaConversation.ensure`,
+    quando o evento não trouxe um — o nome que vem no próprio evento vence. **Não cria conversa** e nunca troca um nome que já
+    esteja lá. `remove` apaga o contato guardado (não o nome já posto na conversa, que é do painel). `wa_meta_contacts` é dado de
+    assinante: some em cascata com o número, no dossiê e na exclusão do art. 18, sem rotina de idade. Resumo: `saved`, `removed`,
+    `named`, `has_name`, `no_conversation`, `skipped{}` (`no_phone`, `no_name`, `unknown_action`, `not_contact`, `not_saved`).
+    Mesmo prazo do histórico: passou, **500** e a Meta reenvia.
   - Falha ao tratar → `500` (a Meta reenvia; a duplicata é absorvida). **Formato baseado na documentação da Meta,
     ainda sem payload real** (a B0 captura): o que não se reconhece é pulado, nunca adivinhado.
 - **Medida:** `wa_meta_events` (uma linha por entrega encaminhada: quando, `fields`, `changes`, `bytes`, resultado e um
@@ -1790,8 +1796,18 @@ reclamando.
   retention: { mediaDays, messageDays }
   webhook: { broken, unchecked, unverifiable, unreachable, refusedAt }
   metaBridge: { enabled, ok24h, failed24h, lastEventAt, accounts: [{ id, lastEventAt, ok, failed }] }
+  attention: {
+    waiting: { count, oldestMinutes, thresholdMinutes } // esperando resposta de atendente além do limite do alerta de espera (o mesmo da tela)
+    ai: { errorCode, errorAt }                   // falha da IA na última hora (crédito, chave, instável)
+    campaigns: { heldByDailyLimit, queued, failed24h }
+    receipts                                     // régua pausada à espera de conferir comprovante
+    referralsNew, optOut24h, lowScores7d         // indicações novas, SAIR em 24 h, notas ≤ 2 em 7 dias
+  }
 }
 ```
+
+`attention` só traz contagens e instantes, nunca texto de conversa; cada bloco que não carrega vira zero (com uma linha de log por bloco a cada 10 min) e a leitura fica guardada 30 s por provedor.
+O sino leva cada aviso à tela onde ele se resolve (a página decide a aba pelo destino de cada linha).
 
 `metaBridge` mede a ponte de eventos da Meta (ver acima): quantas entregas o Evolution aceitou ou recusou nas últimas
 24 horas, por número que a liga.
@@ -2165,3 +2181,15 @@ dentro da janela**. Cada passada:
 | `POST /dunning/run` | `campaigns.manage` | Uma passada agora, em segundo plano (202). Recusa com a régua desligada, fora da janela ou com outra passada em curso. |
 | `GET /dunning/sends` | `campaigns.read` | Histórico paginado, filtros `contract`, `status`, `kind`. Um pulo por `template_incomplete` traz `missing: ['pix', …]` — as variáveis que faltaram (coluna `reason_detail`); a prévia traz o mesmo `missing` em cada item. |
 | `GET /dunning/stats?days=30` | `campaigns.read` | Mensagens, faturas pagas após cobrança, valor recuperado, por etapa. "Recuperado" é correlação, não prova. |
+
+
+## Encerrar com motivo e convite Indique e Ganhe
+
+`POST /conversations/:id/status` com `status: 'closed'` numa conversa **aberta** exige `reason` (texto).
+O motivo vira **nota interna** da conversa ("Motivo do encerramento: ..."), gravada antes de encerrar.
+`referral: true` enfileira, depois do encerramento, o convite Indique e Ganhe (texto fixo, `marketing`):
+com assinante vinculado vai o link pessoal ("uma mensalidade por cliente indicado"); sem vínculo vai o
+**link geral** (`PUT /referrals/general-link` `{ generalLink }`, `gestao`) e a mensagem diz que a
+indicação é paga em dinheiro. O convite desliga a pesquisa. Se o convite falhar depois do encerramento, a
+resposta traz a conversa com `inviteError`. `GET /conversations/:id/referral-invite` (`whatsapp.send`, porque o texto leva o link assinado do cliente)
+devolve `{ available, reason, variant: 'linked'|'general', text, defaultOn }` para a prévia; `defaultOn` vem do ajuste `closeInvite.defaultOn` do chatbot (`PUT /bot-config`, padrão `false`) e diz se a caixa do convite já abre marcada.

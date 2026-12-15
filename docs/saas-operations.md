@@ -25,7 +25,8 @@ Todas estão em `deploy/saas.env.example`, com comentário. As que não podem fa
 - `TENANT_BASE_DOMAIN` e `PORTAL_BASE_DOMAIN`: `alfa.painel.exemplo.com` é o painel do
   provedor `alfa`; `alfa.portal.exemplo.com` é o portal do assinante dele. Ligar só o
   do painel é legítimo — sem `PORTAL_BASE_DOMAIN` a 5891 apenas deixa de ter endereço,
-  e o painel não é afetado. O console mostra as duas em **Saúde do deploy**, e um
+  e o painel não é afetado. O contrário também vale: ligar só `PORTAL_BASE_DOMAIN`, com o
+  painel num endereço único, dá endereço ao portal e deixa o painel como está. O console mostra as duas em **Saúde do deploy**, e um
   travessão ali é estado, não falha.
 - `DATABASE_URL`: `postgres://user:pass@host:5432/db?schema=painel&sslmode=require`.
   Vence o `db-config.json` quando os dois existem, para uma imagem nunca ser apontada
@@ -365,6 +366,52 @@ não enxerga o domínio-base (variável não aplicada, ou processo não reinicia
 **Voltar atrás** é tirar `TENANT_BASE_DOMAIN` e `PORTAL_BASE_DOMAIN` e reiniciar: o
 apex volta a servir o painel do primeiro provedor, como antes. Nenhum dado muda de
 lugar em nenhuma das duas direções — o que muda é só por qual nome cada um atende.
+
+### A entrada da revenda (`exemplo.com/revenda`) e o portal de cada provedor
+
+O portal descobre o provedor pelo **nome do endereço** (`<slug>.portal.exemplo.com`), então
+um caminho no domínio raiz não diz de qual provedor é a revenda. A entrada única resolve
+isso sem redirecionar para um provedor fixo: `exemplo.com/revenda` é uma tela do endereço
+da plataforma com **um campo, o código do provedor** (o slug). A revenda digita
+`alfa`, o servidor devolve `https://alfa.portal.exemplo.com/?revenda=1`, e o login (CPF/CNPJ
+e senha) acontece lá, dentro do provedor. Nenhum nginx especial: `/revenda` é rota do
+próprio painel da plataforma. `?p=alfa` deixa o código preenchido (para o provedor mandar o
+link pronto). Todo código que não é um provedor ativo responde igual — não existe, suspenso
+e inválido não se distinguem de fora.
+
+**Provedor novo, sem certificado curinga** (DNS sem API, como o Registro.br). Uma vez só,
+no DNS, um curinga de nomes — `*.portal` tipo `A` apontando para o servidor —, e para cada
+provedor, no dia em que ele é criado no console:
+
+```bash
+sudo ./deploy/novo-provedor.sh alfa --tudo      # painel + portal: DNS conferido, certificado, nginx
+sudo ./deploy/novo-provedor.sh alfa --portal    # só o portal
+sudo ./deploy/novo-provedor.sh alfa --tudo --dry-run   # ensaio contra o staging, não instala nada
+```
+
+O certificado é um por provedor (HTTP-01) e renova sozinho. O `--portal` lê
+`PORTAL_BASE_DOMAIN` do mesmo arquivo de ambiente e instala
+`/etc/nginx/sites-available/skygenpanel-portal-<slug>.conf` a partir de
+`deploy/proxy/nginx-portal.conf.template`. Com certificado curinga, o bloco `*.portal…` do
+`nginx-saas.conf.example` já atende todos e o script não é necessário.
+
+Conferir, por provedor:
+
+```bash
+curl -sI https://alfa.portal.exemplo.com/ | head -1                      # 200: o portal de pé
+curl -s  'https://exemplo.com/api/public/portal-address?slug=alfa'        # {"data":{"url":"https://alfa.portal.exemplo.com/?revenda=1"}}
+curl -so /dev/null -w '%{http_code}\n' 'https://exemplo.com/api/public/portal-address?slug=naoexiste'   # 404
+```
+
+Pré-requisitos do portal (uma vez): `PORTAL_BASE_DOMAIN=portal.exemplo.com`,
+`TRUST_PROXY=1`, `PORTAL_JWT_SECRET` e o processo reiniciado. **Não use o domínio raiz**
+como `PORTAL_BASE_DOMAIN`: qualquer `x.exemplo.com` passaria a ser lido como provedor,
+inclusive o `painel.exemplo.com`.
+
+O painel mostra o endereço do portal **junto das credenciais** da revenda (Tornar revenda
+e Gerar/Redefinir senha). Ele vem de `<slug>.PORTAL_BASE_DOMAIN`, ou do endereço salvo em
+WhatsApp › Indicações › Configurações; sem nenhum dos dois o diálogo avisa que falta
+configurar, em vez de inventar um link.
 
 ## 2. Ver: logs
 

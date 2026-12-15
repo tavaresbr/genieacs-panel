@@ -64,7 +64,7 @@ describe('a paleta', () => {
 
   it('nenhuma fica perto do verde das respostas do provedor, em nenhum tema', () => {
     // A mensagem RECEBIDA é pintada na cor do número, e a resposta do provedor
-    // fica logo abaixo no verde do painel. Uma cor a vinte graus dele faria o
+    // fica logo abaixo no verde de `--reply` (o primário do painel é azul e não serve de referência). Uma cor a vinte graus dele faria o
     // que chegou parecer o que saiu — foi assim que o verde-azulado saiu.
     const css = readFileSync(join(__dirname, '..', 'src', 'styles', 'globals.css'), 'utf8')
     const temas = css.split('.dark {')
@@ -76,7 +76,7 @@ describe('a paleta', () => {
     }
     const distancia = (a: number, b: number) => Math.min(Math.abs(a - b), 360 - Math.abs(a - b))
     for (const bloco of temas) {
-      const verde = matiz(bloco, 'primary')
+      const verde = matiz(bloco, 'reply')
       for (const cor of WA_ACCOUNT_COLORS) {
         expect(distancia(matiz(bloco, `wa-${cor}`), verde), cor).toBeGreaterThanOrEqual(30)
       }

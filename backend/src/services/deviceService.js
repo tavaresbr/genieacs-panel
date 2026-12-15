@@ -1,3 +1,4 @@
+import { createTrafficTracker, HEAVY_BYTES_PER_SECOND, normalizeMac, readWifiCounters } from './portalTraffic.js';
 import Setting from '../models/Setting.js';
 import CustomerAccount from '../models/CustomerAccount.js';
 import SgpLink from '../models/SgpLink.js';
@@ -2280,6 +2281,60 @@ class DeviceService {
   }
 
   /**
+   * A visão enxuta da ONT para o módulo SGP ao lado da conversa: situação, último
+   * contato, identificação, sinal óptico e quantos aparelhos estão ligados.
+   *
+   * `getCustomerPortalOverview` pede também as 8 redes Wi-Fi e a lista inteira de
+   * aparelhos da casa (`Hosts.Host`), que o módulo nunca mostra e que numa ONT
+   * cheia pesam muito na resposta do GenieACS. Cada conversa aberta pagava isso.
+   * Mesma forma de resposta nos campos que o painel lê.
+   */
+  static async getPanelOverview(deviceId) {
+    if (!deviceId) throw new Error('Device ID is required');
+    const virtualParams = await this.getVirtualParameters();
+    const learnedRxPaths = (await this.readRxPowerState())?.paths ?? [];
+    const projection = [
+      '_id',
+      '_deviceId._ProductClass',
+      '_deviceId._SerialNumber',
+      '_deviceId._Manufacturer',
+      'InternetGatewayDevice.DeviceInfo.HardwareVersion',
+      'InternetGatewayDevice.DeviceInfo.SoftwareVersion',
+      'InternetGatewayDevice.DeviceInfo.UpTime',
+      virtualParams.vpRxPower,
+      virtualParams.vpActiveDevices,
+      ...RX_POWER_FALLBACK_PATHS,
+      ...learnedRxPaths,
+      '_lastInform'
+    ];
+    const data = await this.fetchFromGenieAcs('', {
+      query: JSON.stringify({ _id: deviceId }),
+      projection: projection.filter(Boolean).join(',')
+    });
+    if (!Array.isArray(data) || data.length === 0) {
+      throw new TranslatableError('device.notFound', null, { status: 404 });
+    }
+    const item = data[0];
+    const getValue = (parameterPath) => this.getParameterValue(item, parameterPath);
+    const lastInform = item._lastInform || null;
+    const ageMs = lastInform ? Date.now() - new Date(lastInform).getTime() : Number.NaN;
+    return {
+      status: Number.isFinite(ageMs) && ageMs >= 0 && ageMs < 10 * 60 * 1000 ? 'online' : 'offline',
+      lastInform,
+      ont: {
+        manufacturer: item._deviceId?._Manufacturer || null,
+        model: item._deviceId?._ProductClass || null,
+        serialNumber: item._deviceId?._SerialNumber || null,
+        hardwareVersion: getValue('InternetGatewayDevice.DeviceInfo.HardwareVersion'),
+        softwareVersion: getValue('InternetGatewayDevice.DeviceInfo.SoftwareVersion'),
+        uptimeSeconds: getValue('InternetGatewayDevice.DeviceInfo.UpTime')
+      },
+      optical: { rxPower: this.resolveRxPower(item, virtualParams, learnedRxPaths).value },
+      connectedDevices: getValue(virtualParams.vpActiveDevices)
+    };
+  }
+
+  /**
    * The WAN addresses one ONT reports, for the operator's "router access".
    *
    * The ERP never had this: SGP knows the contract and the login, not the
@@ -2378,6 +2433,8 @@ class DeviceService {
         `InternetGatewayDevice.LANDevice.1.WLANConfiguration.${index}.TotalAssociations`
       );
     }
+    // Os aparelhos ligados à rede da casa (a tela "Aparelhos conectados").
+    projection.push('InternetGatewayDevice.LANDevice.1.Hosts.Host', 'Device.Hosts.Host', 'Device.WiFi.AccessPoint');
 
     const data = await this.fetchFromGenieAcs('', {
       query: JSON.stringify({ _id: deviceId }),
@@ -2429,8 +2486,56 @@ class DeviceService {
       },
       connectedDevices: getValue(virtualParams.vpActiveDevices),
       wifi,
+      clients: this.portalClients(item, this.portalTraffic.observe(deviceId, readWifiCounters(item))),
       generatedAt: new Date().toISOString()
     };
+  }
+
+  /**
+   * Os aparelhos da casa para o assinante: só o nome, como se ligam (Wi-Fi ou
+   * cabo) e se estão ligados agora. Sem MAC e sem IP de propósito — o assinante
+   * reconhece o aparelho pelo nome, e o resto é do painel do operador.
+   */
+  static portalTraffic = createTrafficTracker();
+
+  static portalClients(item, rates = new Map()) {
+    const valueOf = (host, key) => {
+      const node = host?.[key];
+      const raw = node && typeof node === 'object' && '_value' in node ? node._value : node;
+      return this.normalizeParameterValue(raw);
+    };
+    const kindOf = (host) => {
+      const text = `${valueOf(host, 'InterfaceType') ?? ''} ${valueOf(host, 'Layer2Interface') ?? ''}`.toLowerCase();
+      if (/802\.11|wi-?fi|wlan/.test(text)) return 'wifi';
+      if (/ethernet|lan|usb/.test(text)) return 'ethernet';
+      return 'unknown';
+    };
+    const seen = new Set();
+    const clients = [];
+    const collect = (collection) => {
+      if (!collection || typeof collection !== 'object') return;
+      for (const [instance, host] of Object.entries(collection)) {
+        if (instance.startsWith('_') || !host || typeof host !== 'object') continue;
+        const mac = valueOf(host, 'MACAddress') || valueOf(host, 'PhysAddress');
+        const identity = String(mac || `${instance}:${valueOf(host, 'IPAddress') ?? ''}`).toUpperCase();
+        if (seen.has(identity)) continue;
+        seen.add(identity);
+        const name = valueOf(host, 'HostName');
+        const active = valueOf(host, 'Active');
+        clients.push({
+          name: typeof name === 'string' && name.trim() ? name.trim().slice(0, 64) : null,
+          connection: kindOf(host),
+          active: active === null || active === undefined ? null : this.isEnabledValue(active),
+          // null = o roteador não deu como saber; só true/false quando há taxa.
+          heavy: rates.has(normalizeMac(mac)) ? rates.get(normalizeMac(mac)) >= HEAVY_BYTES_PER_SECOND : null
+        });
+      }
+    };
+    collect(item?.InternetGatewayDevice?.LANDevice?.['1']?.Hosts?.Host);
+    collect(item?.Device?.Hosts?.Host);
+    // Ligados primeiro; dentro do grupo, pelo nome.
+    clients.sort((a, b) => Number(b.active === true) - Number(a.active === true) || String(a.name ?? '').localeCompare(String(b.name ?? '')));
+    return clients;
   }
 
   /**

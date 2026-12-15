@@ -91,7 +91,11 @@ async function seedMessage(conversationId, patch, tenantId = alfa) {
 }
 
 /** The health read as the panel itself performs it, for the default provider. */
-const health = () => asTenant(() => WaHealthService.read());
+const health = () => {
+  // O bloco `attention` fica guardado por 30 s: cada leitura destes testes quer o banco de agora.
+  WaHealthService.forgetAttention();
+  return asTenant(() => WaHealthService.read());
+};
 
 /**
  * Back to a panel that has never done anything.
@@ -718,8 +722,12 @@ describe('the route', () => {
 
     const data = body.data;
     assert.deepEqual(Object.keys(data).sort(), [
-      'accounts', 'inbox', 'lastInboundAt', 'lastOutboundAt', 'media', 'metaBridge', 'outbox', 'retention', 'webhook'
+      'accounts', 'attention', 'inbox', 'lastInboundAt', 'lastOutboundAt', 'media', 'metaBridge', 'outbox', 'retention', 'webhook'
     ]);
+    assert.deepEqual(
+      Object.keys(data.attention).sort(),
+      ['ai', 'campaigns', 'lowScores7d', 'optOut24h', 'receipts', 'referralsNew', 'waiting']
+    );
     assert.deepEqual(Object.keys(data.metaBridge).sort(), ['accounts', 'enabled', 'failed24h', 'lastEventAt', 'ok24h']);
     assert.deepEqual(Object.keys(data.accounts).sort(), ['connected', 'disconnected', 'total']);
     assert.deepEqual(Object.keys(data.outbox).sort(), ['failed24h', 'oldestQueuedAt', 'queued', 'retrying', 'sending']);
@@ -737,3 +745,90 @@ describe('the route', () => {
     assert.equal(status, 401);
   });
 });
+
+describe('attention: o que pede uma pessoa', () => {
+  beforeEach(async () => { await wipeMessages(); });
+
+  it('sem nada pendente, tudo zerado', async () => {
+    const { attention } = await health();
+    assert.equal(attention.waiting.count, 0);
+    assert.equal(attention.ai.errorCode, null);
+    assert.equal(attention.campaigns.heldByDailyLimit, false);
+    assert.equal(attention.receipts, 0);
+    assert.equal(attention.referralsNew, 0);
+    assert.equal(attention.optOut24h, 0);
+    assert.equal(attention.lowScores7d, 0);
+  });
+
+  it('conta indicação nova, SAIR do cliente nas 24 h e nota baixa na semana', async () => {
+    const db = getDb();
+    const conv = await newConversation();
+    await db('wa_opt_outs').insert({
+      tenant_id: alfa, wa_phone_e164: '5593999990001', origin: 'customer', created_at: new Date()
+    });
+    await db('wa_satisfaction').insert({
+      tenant_id: alfa, conversation_id: conv.id, status: 'answered', score: 1, asked_at: new Date(), answered_at: new Date()
+    });
+    const { attention } = await health();
+    assert.equal(attention.optOut24h, 1);
+    assert.equal(attention.lowScores7d, 1);
+    await db('wa_opt_outs').where({ wa_phone_e164: '5593999990001' }).del();
+    await db('wa_satisfaction').where({ conversation_id: conv.id }).del();
+  });
+
+  it('a falha da IA só vale na última hora e só nos códigos que pedem gente', async () => {
+    const { default: AppState } = await import('../src/models/AppState.js');
+    await asTenant(() => AppState.upsert('wa_ai_last_error', JSON.stringify({ at: new Date().toISOString(), code: 'ai_no_balance' })));
+    assert.equal((await health()).attention.ai.errorCode, 'ai_no_balance');
+    await asTenant(() => AppState.upsert('wa_ai_last_error', JSON.stringify({ at: new Date(Date.now() - 3 * HOUR).toISOString(), code: 'ai_no_balance' })));
+    assert.equal((await health()).attention.ai.errorCode, null);
+    await asTenant(() => AppState.upsert('wa_ai_last_error', JSON.stringify(null)));
+  });
+});
+
+describe('attention: cache e rastro', () => {
+  it('guarda a leitura por 30 s por provedor e esquece ao pedir', async () => {
+    const db = getDb();
+    WaHealthService.forgetAttention();
+    const antes = (await asTenant(() => WaHealthService.read())).attention.referralsNew;
+    await db('customer_referrals').insert({
+      tenant_id: alfa, referrer_contract: '10', referrer_name: 'X', name: 'Cache Teste', phone_e164: '5593991116666',
+      status: 'new', created_at: new Date(), updated_at: new Date()
+    });
+    // Dentro dos 30 s a leitura guardada continua valendo...
+    assert.equal((await asTenant(() => WaHealthService.read())).attention.referralsNew, antes);
+    // ...e esquecida mostra o que mudou.
+    WaHealthService.forgetAttention();
+    assert.equal((await asTenant(() => WaHealthService.read())).attention.referralsNew, antes + 1);
+    await db('customer_referrals').where({ name: 'Cache Teste' }).del();
+    WaHealthService.forgetAttention();
+  });
+
+  it('o limite de espera é o mesmo da tela (alerta de espera) e vem no bloco', async () => {
+    const { attention } = await health();
+    assert.ok(Number.isInteger(attention.waiting.thresholdMinutes) && attention.waiting.thresholdMinutes >= 1);
+  });
+
+  it('um bloco que não carrega vira zero e deixa uma linha no log (uma por bloco)', async () => {
+    const db = getDb();
+    WaHealthService.forgetAttention({ warnings: true });
+    const avisos = [];
+    const original = console.warn;
+    console.warn = (...args) => { avisos.push(args.join(' ')); };
+    try {
+      await db.schema.renameTable('wa_satisfaction', 'wa_satisfaction_off');
+      try {
+        const primeira = await health();
+        assert.equal(primeira.attention.lowScores7d, 0);
+        await health();
+      } finally {
+        await db.schema.renameTable('wa_satisfaction_off', 'wa_satisfaction');
+      }
+    } finally {
+      console.warn = original;
+    }
+    const meus = avisos.filter((linha) => linha.includes('bloco "lowScores7d"'));
+    assert.equal(meus.length, 1, avisos.join('\n'));
+  });
+});
+

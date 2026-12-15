@@ -30,6 +30,11 @@ test('desliga e liga a Topologia da rede', async ({ page }) => {
   })
   expect([401, 403]).toContain(recusada)
 
+  // A tela do módulo desligado não abre: a rota leva ao painel.
+  await page.goto('/network-map')
+  await expect(page).toHaveURL(/\/dashboard/)
+  await page.goto('/settings?tab=modules')
+
   await interruptor.click()
   await expect(page.getByText('Topologia da rede ligado').first()).toBeVisible()
   await expect(interruptor).toHaveAttribute('aria-checked', 'true')

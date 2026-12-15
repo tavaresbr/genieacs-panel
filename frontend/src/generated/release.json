@@ -1,16 +1,22 @@
 {
-  "version": "1.77.2",
-  "build": 2037,
-  "sourceCommit": "a1c1220f0797",
-  "releasedAt": "2026-12-02",
-  "basedOnTag": "v1.77.1",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/def984c24980...a1c1220f0797",
+  "version": "1.100.0",
+  "build": 2257,
+  "sourceCommit": "3a6f1a169608",
+  "releasedAt": "2026-12-15",
+  "basedOnTag": "v1.99.2",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/7eaa9189c399...3a6f1a169608",
   "changes": [
     {
-      "shortHash": "2b827439",
-      "date": "2026-12-02",
-      "title": "Módulos por pessoa: Quem pode usar (administrador) e Meu menu (cada pessoa)",
-      "category": "Maintenance"
+      "shortHash": "a9cf4367",
+      "date": "2026-12-15",
+      "title": "Novo cliente avisa quando a TeiaH esta sem credito, recusou a chave ou nao respondeu",
+      "category": "New"
+    },
+    {
+      "shortHash": "e74b8160",
+      "date": "2026-12-15",
+      "title": "Mensagem da TeiaH vai ao log sem quebra de linha (CodeQL log injection)",
+      "category": "Fixed"
     }
   ]
 }

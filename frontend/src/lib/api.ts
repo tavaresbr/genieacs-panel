@@ -1,3 +1,4 @@
+import type { PortalReseller } from '@/lib/referrals'
 import type { ConversationBilling } from '@/lib/wa-billing-status'
 import type { NotificationItem } from '@/lib/wa-notify'
 import { getActiveLocale, translate } from '@/lib/i18n'
@@ -163,6 +164,8 @@ export interface ApiResponse<T = any> {
    */
   expectedCents?: number
   paidCents?: number
+  /** Só no 409 `amount_changed` do acerto da revenda: o devido de agora, em centavos. */
+  dueCents?: number | null
   /**
    * Só no 409 `over_limit` da troca de plano: qual recurso não cabe no plano
    * escolhido, quanto o provedor usa e quanto o plano novo permite. `limit`
@@ -557,6 +560,10 @@ class ApiClient {
           // seria a segunda cópia de "quanto foi pedido", que é a que diverge.
           ...(typeof data.expectedCents === 'number'
             ? { expectedCents: data.expectedCents, paidCents: data.paidCents }
+            : {}),
+          // O 409 `amount_changed` do acerto da revenda: o devido de agora.
+          ...(data.code === 'amount_changed' && (typeof data.dueCents === 'number' || data.dueCents === null)
+            ? { dueCents: data.dueCents }
             : {}),
           // O 409 do login, pelo mesmo desenho: a tela precisa da LISTA para
           // perguntar em qual provedor entrar, e ela só existe no servidor.
@@ -1218,6 +1225,29 @@ export interface SignupResult {
    * caixa de entrada ou não prometer o que não vai chegar.
    */
   emailed: boolean
+}
+
+export interface PortalBrandSettings {
+  name: string
+  color: string
+  hasLogo: boolean
+  logoVersion: string | null
+}
+
+/** A marca do provedor no portal do assinante (nome, cor e logo), editada em Configurações. */
+export const portalBrandAPI = {
+  get: () => apiClient.get<PortalBrandSettings>('/settings/portal-brand'),
+  save: (payload: { name?: string; color?: string }) =>
+    apiClient.put<PortalBrandSettings>('/settings/portal-brand', payload),
+  /** O corpo é a imagem crua (PNG, JPEG ou WebP até 256 KB); o servidor confere os bytes. */
+  uploadLogo: (file: File) =>
+    apiClient.sendBlob<PortalBrandSettings>(
+      '/settings/portal-brand/logo',
+      file,
+      { 'Content-Type': 'application/octet-stream' },
+      'PUT'
+    ),
+  removeLogo: () => apiClient.delete<PortalBrandSettings>('/settings/portal-brand/logo'),
 }
 
 /**
@@ -4342,6 +4372,8 @@ export interface ContactDocumentLookup {
   teiahCached?: boolean
   /** The month's TeiaH spending limit stopped the consultation. */
   teiahLimitReached?: boolean
+  /** Por que a TeiaH nao respondeu (sem credito, chave recusada, fora do ar), ou null. */
+  teiahError?: { code: 'no_credit' | 'unauthorized' | 'unreachable' | 'timeout' | 'other'; detail: string | null } | null
   teiahConsultedAt?: string | null
   teiahScore: {
     score: number | null
@@ -4519,6 +4551,18 @@ export const contactsAPI = {
     newContract?: boolean
   }) =>
     apiClient.post<ContactProfile & { filed: 'sgp' | 'panel'; newContract?: boolean }>('/contacts/sgp/precadastro', data),
+
+  /** A client typed only in the panel, registered in the SGP with a contract (same record, now with the SGP's id). */
+  promoteToSgp: (key: string, data: {
+    planId: number
+    dueDayId: number
+    login?: string
+    password?: string
+    sellerId?: number
+    technicianId?: number
+    riskAcknowledged?: boolean
+  }) =>
+    apiClient.post<ContactProfile & { filed: 'sgp' | 'panel' }>(`/contacts/${encodeURIComponent(key)}/sgp`, data),
 
   /** The pre-registration lists (plans, due days) the "Novo cliente" form offers. */
   preRegistrationOptions: () =>
@@ -6038,19 +6082,109 @@ export interface WhatsAppReferral {
   id: number
   referrerContract: string
   referrerName: string | null
+  /** Telefone de quem indicou sem ser cliente (formulário geral). */
+  referrerPhone?: string | null
+  /** Verdadeiro quando quem indicou não é cliente: não há contrato. */
+  externalReferrer?: boolean
   name: string
   phone: string
   neighborhood: string | null
   note: string | null
   status: WhatsAppReferralStatus
   createdAt: string | null
+  /** Contrato do indicado, preenchido ao confirmar a indicação. */
+  contract?: string | null
+  confirmedAt?: string | null
+  rewardStatus?: 'none' | 'due' | 'granted'
+  grantedAt?: string | null
+  /** Preenchido quando quem indicou é uma revenda (sem mensalidade grátis). */
+  resellerId?: number | null
+  /** O indicado preencheu o cadastro completo (aguarda conferência enquanto o status é "new"). */
+  signup?: boolean
+  /** CPF/CNPJ mascarado; o completo só sai por `referralDocument`. */
+  documentMasked?: string | null
+  address?: { zip: string | null; street: string | null; number: string | null; complement: string | null; city: string | null; state: string | null } | null
+  planId?: string | null
+  dueDayId?: string | null
+  planName?: string | null
+  dueDayLabel?: string | null
+  /** Aceitou receber ofertas (aceite separado do cadastro). */
+  marketingConsent?: boolean
+  /** Contrato de um cliente que já tem esse CPF ou telefone, para a conferência. */
+  existingContract?: string | null
+}
+
+/** Quem indicou um cliente (a ficha do contato), com a recompensa dela. */
+export interface WhatsAppReferredBy {
+  contract: string
+  referrerContract: string
+  referrerName: string | null
+  referrerType: 'reseller' | 'client'
+  rewardStatus: 'none' | 'due' | 'granted'
+  confirmedAt: string | null
+  confirmedBy: string | null
+  /** Lançada à mão pelo operador, não pelo link. */
+  manual: boolean
+}
+
+export type WhatsAppResellerStatus = 'active' | 'suspended' | 'ended'
+
+export interface WhatsAppReseller {
+  id: number
+  contract: string
+  name: string | null
+  status: WhatsAppResellerStatus
+  bonusCents: number
+  commissionBp: number
+  windowMonths: number
+  linkCount: number
+  dueCents: number
+  paidCents: number
+  /** Já tem senha do portal; a senha em si nunca volta numa listagem. */
+  hasLogin?: boolean
+}
+
+/** O acesso da revenda ao portal: o usuário é o CPF/CNPJ e a senha só existe nesta resposta. */
+export interface WhatsAppResellerLogin {
+  document: string
+  password: string
+  /** Onde a revenda entra; null se o endereço do portal ainda não foi configurado. */
+  portalUrl?: string | null
+}
+
+export interface WhatsAppResellerDefaults {
+  bonusCents: number
+  commissionBp: number
+  windowMonths: number
+  /** O modelo do "Lembrar cliente" da revenda; nulo desliga o botão. */
+  reminderTemplateId?: number | null
+}
+
+export interface WhatsAppResellerList {
+  resellers: WhatsAppReseller[]
+  defaults: WhatsAppResellerDefaults
+  totals: { resellers: number; linkCount: number; dueCents: number; paidCents: number }
+}
+
+/** O convite Indique e Ganhe: se dá para mandar e a prévia do texto. */
+export interface ReferralInvitePreview {
+  available: boolean
+  reason: string | null
+  variant: 'linked' | 'general' | null
+  text: string | null
+  /** A caixa do convite ja vem marcada (ajuste do chatbot). */
+  defaultOn?: boolean
 }
 
 export interface WhatsAppReferralList {
   referrals: WhatsAppReferral[]
-  counts: Record<WhatsAppReferralStatus, number>
+  counts: Record<WhatsAppReferralStatus, number> & { awaiting?: number }
   /** De onde o link abre; nulo enquanto ninguém informou e não há como derivar. */
   baseUrl: string | null
+  /** O link geral da empresa (para quem ainda não é cliente); nulo enquanto ninguém informou. */
+  generalLink?: string | null
+  /** O formulário geral do portal, usado quando nenhum link geral foi salvo. */
+  generalLinkDefault?: string | null
   /** Falso quando o servidor não tem segredo para assinar links. */
   linksReady: boolean
 }
@@ -6135,6 +6269,16 @@ export interface WhatsAppHealth {
     oldestQueuedAt: string | null
   }
   inbox: { unread: number; openConversations: number }
+  /** O que pede uma pessoa agora (ausente em servidor antigo). */
+  attention?: {
+    waiting: { count: number; oldestMinutes: number; thresholdMinutes: number }
+    ai: { errorCode: string | null; errorAt: string | null }
+    campaigns: { heldByDailyLimit: boolean; queued: number; failed24h: number }
+    receipts: number
+    referralsNew: number
+    optOut24h: number
+    lowScores7d: number
+  }
   /** Nothing has come in or gone out since these, whatever the queue says. */
   lastInboundAt: string | null
   lastOutboundAt: string | null
@@ -6592,6 +6736,8 @@ export interface BotConfig {
   hours: { enabled: boolean; timezone: string; week: BotHoursDay[] }
   /** A pesquisa de satisfação ao encerrar uma conversa com atendente. */
   satisfaction: { enabled: boolean }
+  /** A caixa do convite Indique e Ganhe ja vem marcada na janela de encerrar. */
+  closeInvite: { defaultOn: boolean }
   /** Dias antes do vencimento em que quem pede a fatura já a recebe (0 a 30). */
   invoice: { leadDays: number }
   /** A distribuição automática das conversas entre quem está disponível. */
@@ -7459,11 +7605,63 @@ export const whatsappAPI = {
   listReferrals: (status?: WhatsAppReferralStatus | '') =>
     apiClient.get<WhatsAppReferralList>(`/whatsapp/referrals${status ? `?status=${status}` : ''}`),
 
+  referralDocument: (id: number) =>
+    apiClient.get<{ document: string; referral: WhatsAppReferral }>(`/whatsapp/referrals/${id}/document`),
+
   updateReferral: (id: number, patch: { status?: WhatsAppReferralStatus; note?: string }) =>
     apiClient.patch<WhatsAppReferral>(`/whatsapp/referrals/${id}`, patch),
 
+  searchReferralContracts: (q: string) =>
+    apiClient.get<{ contracts: { contract: string; name: string | null }[] }>(`/whatsapp/referrals/contracts?q=${encodeURIComponent(q)}`),
+
+  confirmReferral: (id: number, contract: string) =>
+    apiClient.post<WhatsAppReferral>(`/whatsapp/referrals/${id}/confirm`, { contract }),
+
+  searchReferrers: (q: string) =>
+    apiClient.get<{ referrers: { contract: string; name: string | null; reseller: boolean }[] }>(`/whatsapp/referrals/referrers?q=${encodeURIComponent(q)}`),
+
+  referredBy: (contracts: string[]) =>
+    apiClient.get<{ referredBy: WhatsAppReferredBy[] }>(`/whatsapp/referrals/by-contract?contracts=${encodeURIComponent(contracts.join(','))}`),
+
+  createManualReferral: (contract: string, referrerContract: string) =>
+    apiClient.post<WhatsAppReferral>('/whatsapp/referrals/manual', { contract, referrerContract }),
+
+  grantReferral: (id: number) =>
+    apiClient.post<WhatsAppReferral>(`/whatsapp/referrals/${id}/grant`, {}),
+
+  listResellers: () =>
+    apiClient.get<WhatsAppResellerList>('/whatsapp/resellers'),
+
+  saveResellerDefaults: (defaults: WhatsAppResellerDefaults) =>
+    apiClient.put<{ defaults: WhatsAppResellerDefaults }>('/whatsapp/resellers/defaults', defaults),
+
+  makeReseller: (contract: string) =>
+    apiClient.post<WhatsAppReseller & { login?: WhatsAppResellerLogin }>('/whatsapp/resellers', { contract }),
+
+  /** Gera uma senha nova do portal (a antiga deixa de valer); a senha volta uma única vez. */
+  resetResellerPassword: (id: number) =>
+    apiClient.post<WhatsAppReseller & { login: WhatsAppResellerLogin }>(`/whatsapp/resellers/${id}/password`, {}),
+
+  /** O painel da revenda como ela o vê no portal (somente leitura; nenhuma sessão é emitida). */
+  resellerPortalPreview: (id: number) =>
+    apiClient.get<{ reseller: WhatsAppReseller; panel: PortalReseller }>(`/whatsapp/resellers/${id}/portal-preview`),
+
+  updateReseller: (id: number, patch: { status?: WhatsAppResellerStatus; bonusCents?: number; commissionBp?: number; windowMonths?: number }) =>
+    apiClient.patch<WhatsAppReseller>(`/whatsapp/resellers/${id}`, patch),
+
+  /** `expectedCents` é o devido que a tela mostrou; o servidor recusa (409) se mudou. */
+  payReseller: (id: number, expectedCents: number) =>
+    apiClient.post<{ paidCents: number; count: number }>(`/whatsapp/resellers/${id}/pay`, { expectedCents }),
+
   setReferralBaseUrl: (baseUrl: string) =>
     apiClient.put<{ baseUrl: string | null }>('/whatsapp/referrals/base-url', { baseUrl }),
+
+  setReferralGeneralLink: (generalLink: string) =>
+    apiClient.put<{ generalLink: string | null }>('/whatsapp/referrals/general-link', { generalLink }),
+
+  /** A prévia do convite Indique e Ganhe da janela de encerrar. */
+  getReferralInvite: (conversationId: number) =>
+    apiClient.get<ReferralInvitePreview>(`/whatsapp/conversations/${conversationId}/referral-invite`),
 
   updateCampaign: (id: number, input: WhatsAppCampaignInput) =>
     apiClient.put<{ broadcast: WhatsAppBroadcast; recipients: number }>(`/whatsapp/broadcasts/${id}`, input),
@@ -7554,9 +7752,12 @@ export const whatsappAPI = {
   // Closing is a filing decision, not a deletion: the thread and its history
   // stay, and an inbound message reopens it — a customer who writes again is
   // not answered by an archive.
-  setConversationStatus: (conversationId: number, status: 'open' | 'closed', options: { survey?: boolean; lead?: SaleResult; noContact?: boolean } = {}) =>
-    apiClient.post<WhatsAppConversation>(`/whatsapp/conversations/${conversationId}/status`, {
+  setConversationStatus: (conversationId: number, status: 'open' | 'closed', options: { survey?: boolean; lead?: SaleResult; noContact?: boolean; reason?: string; referral?: boolean } = {}) =>
+    apiClient.post<WhatsAppConversation & { inviteError?: string; noteError?: string }>(`/whatsapp/conversations/${conversationId}/status`, {
       status,
+      // O motivo do encerramento (vira nota interna) e o convite Indique e Ganhe.
+      ...(options.reason ? { reason: options.reason } : {}),
+      ...(options.referral ? { referral: true } : {}),
       // Só `false` dispensa a pesquisa de satisfação ao encerrar.
       ...(options.survey === false ? { survey: false } : {}),
       ...(options.lead ? { lead: options.lead } : {}),
@@ -7924,6 +8125,9 @@ export const publicAPI = {
     apiClient.get<{ slug: string; available: boolean; problem: 'invalid' | 'taken' | null }>(
       `/public/slug-available?slug=${encodeURIComponent(slug)}`
     ),
+  /** O endereço do portal de um provedor, pelo código dele (a entrada única da revenda). */
+  portalAddress: (slug: string) =>
+    apiClient.get<{ url: string }>(`/public/portal-address?slug=${encodeURIComponent(slug)}`),
   cnpj: (cnpj: string) => apiClient.get<CnpjData>(`/public/cnpj?cnpj=${encodeURIComponent(cnpj)}`),
   createLead: (payload: {
     name: string; company?: string; email?: string; phone?: string; city?: string

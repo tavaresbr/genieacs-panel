@@ -1,10 +1,12 @@
+import PortalBrandController from '../controllers/portalBrandController.js';
 import express from 'express';
 import CustomerPortalController from '../controllers/customerPortalController.js';
-import { authenticatePortalCustomer } from '../middleware/portalAuth.js';
+import { authenticatePortalCustomer, authenticatePortalCustomerOrReseller } from '../middleware/portalAuth.js';
 import {
   portalAccountLimiter,
   portalBillingLimiter,
   portalMutationLimiter,
+  portalRemindLimiter,
   portalOtpLimiter,
   portalRevealLimiter,
   portalUnlockLimiter,
@@ -18,6 +20,10 @@ const router = express.Router();
 // by customer account instead of by source address, which is shared by the
 // whole customer base behind a reverse proxy or Cloudflare Tunnel.
 router.post('/login', CustomerPortalController.login);
+router.post('/reseller/login', CustomerPortalController.resellerLogin);
+// A marca do provedor do host, para a tela de login mostrar antes de haver sessão.
+router.get('/brand', PortalBrandController.publicView);
+router.get('/brand/logo', PortalBrandController.publicLogo);
 // A página de indicação: sem sessão, porque quem a abre é um amigo do cliente.
 // O token vai na query (leitura) e no corpo (cadastro) e não no caminho, que o
 // log do servidor grava inteiro; é ele que nomeia o provedor e o contrato.
@@ -25,7 +31,7 @@ router.get('/referral', ReferralController.publicInfo);
 router.post('/referral', referralSubmitLimiter, ReferralController.publicSubmit);
 router.get(
   '/session',
-  authenticatePortalCustomer,
+  authenticatePortalCustomerOrReseller,
   portalAccountLimiter,
   CustomerPortalController.session
 );
@@ -69,6 +75,36 @@ router.get(
   portalBillingLimiter,
   CustomerPortalController.billing
 );
+// O histórico do que já foi pago, para o comprovante (só os campos do comprovante).
+router.get(
+  '/billing/paid',
+  authenticatePortalCustomer,
+  portalAccountLimiter,
+  portalBillingLimiter,
+  CustomerPortalController.billingPaid
+);
+// O link de indicação do assinante e quem ele indicou. Só a sessão de assinante:
+// a revenda sem ONT não tem contrato de cliente aqui.
+router.get(
+  '/referral/mine',
+  authenticatePortalCustomer,
+  portalAccountLimiter,
+  CustomerPortalController.myReferrals
+);
+router.get(
+  '/reseller',
+  authenticatePortalCustomerOrReseller,
+  portalAccountLimiter,
+  portalBillingLimiter,
+  CustomerPortalController.reseller
+);
+router.post(
+  '/reseller/remind',
+  authenticatePortalCustomerOrReseller,
+  portalAccountLimiter,
+  portalRemindLimiter,
+  CustomerPortalController.remindReseller
+);
 router.post(
   '/billing/trust-unlock',
   authenticatePortalCustomer,
@@ -92,7 +128,7 @@ router.post(
 );
 router.post(
   '/logout',
-  authenticatePortalCustomer,
+  authenticatePortalCustomerOrReseller,
   portalAccountLimiter,
   CustomerPortalController.logout
 );

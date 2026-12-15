@@ -80,7 +80,7 @@ const enfileira = (conversation, extra = {}) => asTenant(() => WaSendService.enq
 }));
 const linha = (id) => asTenant(() => WaMessage.getById(id));
 const encerra = (conversation, body = {}) => api(`/conversations/${conversation.id}/status`, {
-  method: 'POST', body: { status: 'closed', ...body }
+  method: 'POST', body: { status: 'closed', reason: 'Motivo de teste do encerramento', ...body }
 });
 
 describe('encerrar sem enviar nada', () => {

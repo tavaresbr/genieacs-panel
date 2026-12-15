@@ -72,6 +72,13 @@ const ERROR_KEYS: Record<string, TranslationKey> = {
   // A API oficial da Meta.
   meta_window_closed: 'whatsapp.error.metaWindowClosed',
   marketing_opt_out: 'whatsapp.marketingOptOut.blocked',
+  close_reason_required: 'whatsapp.closeReason.required',
+  referral_invite_unavailable: 'whatsapp.closeInvite.unavailable',
+  referral_invite_conflict: 'whatsapp.closeInvite.conflict',
+  invalid_general_link: 'whatsapp.referral.invalidGeneralLink',
+  referral_rate_limited: 'whatsapp.referral.rateLimited',
+  referral_locked: 'whatsapp.referral.locked',
+  invalid_note: 'whatsapp.referral.invalidNote',
   cloud_requires_v2: 'whatsapp.error.cloudRequiresV2',
   invalid_meta_credentials: 'whatsapp.error.invalidMetaCredentials',
   not_applicable_cloud: 'whatsapp.error.notApplicableCloud',

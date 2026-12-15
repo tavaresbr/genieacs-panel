@@ -266,6 +266,16 @@ router.post(
 );
 // One client refreshed from the SGP, its ONTs asked to report: it writes, and
 // it asks the SGP and the ACS, so the editor's capability and the SGP limiter.
+// A client typed only in the panel, registered in the SGP with a contract:
+// writes to the ERP, so the contact permission AND the SGP one.
+router.post(
+  '/:key/sgp',
+  authenticateToken,
+  requirePermission('contacts.edit'),
+  requirePermission('sgp.act'),
+  sgpAdminLimiter,
+  ContactController.promoteToSgp
+);
 router.post('/:key/sync', authenticateToken, requirePermission('contacts.edit'), sgpAdminLimiter, ContactController.sync);
 router.patch('/:key', authenticateToken, requirePermission('contacts.edit'), ContactController.update);
 

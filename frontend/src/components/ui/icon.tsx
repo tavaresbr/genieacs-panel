@@ -1,6 +1,8 @@
 import React from 'react'
 import {
   Squares2X2Icon,
+  GiftIcon,
+  ShareIcon,
   ServerStackIcon,
   MapIcon,
   Cog6ToothIcon,
@@ -108,6 +110,8 @@ const ICONS: Record<string, React.ComponentType<React.SVGProps<SVGSVGElement>>> 
   eye: EyeIcon,
   chat: ChatBubbleLeftRightIcon,
   contacts: UsersIcon,
+  gift: GiftIcon,
+  share: ShareIcon,
   'eye-off': EyeSlashIcon,
   document: DocumentIcon,
   paperclip: PaperClipIcon,

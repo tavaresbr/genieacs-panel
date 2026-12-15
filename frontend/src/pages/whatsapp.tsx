@@ -44,6 +44,7 @@ import { ContactsPanel } from '@/components/whatsapp/contacts-panel'
 import { HealthBell } from '@/components/whatsapp/health-strip'
 import { AvailabilityToggle } from '@/components/whatsapp/assignment'
 import { NotifyToggle } from '@/components/whatsapp/message-notifier'
+import { healthSettingsPath } from '@/lib/wa-health-targets'
 import { focusedConversation } from '@/lib/wa-notify'
 import { useWaiting } from '@/components/whatsapp/waiting-banner'
 import { CloseSurveyDialog } from '@/components/whatsapp/close-survey-dialog'
@@ -175,6 +176,12 @@ function readPanelPreference(): boolean {
 
 interface InboxTabProps {
   /**
+   * A pilha que um aviso do sino pediu. Aplicada uma vez (e consumida), sem
+   * remontar a caixa de entrada: a conversa aberta, o rascunho e a busca ficam.
+   */
+  pileRequest?: { status: ConversationStatus; seq: number } | null
+  onPileConsumed?: () => void
+  /**
    * Muda a cada pedido de "voltar para a lista" (a aba Conversas clicada de
    * novo, ou WhatsApp no menu lateral): a conversa aberta fecha. Num notebook
    * com o Módulo SGP aberto a lista some, e não havia outro jeito de voltar.
@@ -187,7 +194,7 @@ interface InboxTabProps {
   initialConversation?: WhatsAppConversation | null
 }
 
-function InboxTab({ initialConversation = null, backToList = 0 }: InboxTabProps) {
+function InboxTab({ initialConversation = null, backToList = 0, pileRequest = null, onPileConsumed }: InboxTabProps) {
   const { t } = useTranslation()
   const toast = useToast()
   const { can, user } = useAuth()
@@ -258,8 +265,19 @@ function InboxTab({ initialConversation = null, backToList = 0 }: InboxTabProps)
 
   const [search, setSearch] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
-  const [status, setStatus] = useState<ConversationStatus>('open')
+  const [status, setStatus] = useState<ConversationStatus>(pileRequest?.status ?? 'open')
   const [assignee, setAssignee] = useState<AssigneeFilter>('all')
+  // O pedido do sino: troca só a pilha da lista e se dá por consumido.
+  const pileSeen = useRef(pileRequest?.seq ?? 0)
+  useEffect(() => {
+    if (!pileRequest || pileRequest.seq === pileSeen.current) {
+      if (pileRequest) onPileConsumed?.()
+      return
+    }
+    pileSeen.current = pileRequest.seq
+    setStatus(pileRequest.status)
+    onPileConsumed?.()
+  }, [pileRequest, onPileConsumed])
   const [tagFilter, setTagFilter] = useState<number | null>(null)
   // "Ver" na faixa de quem espera: só as conversas que passaram do limite, as mais antigas primeiro.
   // A mensagem que a próxima resposta cita, e a que está sendo encaminhada.
@@ -689,21 +707,28 @@ function InboxTab({ initialConversation = null, backToList = 0 }: InboxTabProps)
    * the list is asked again rather than patched, since only the server knows
    * whether the row still belongs under the filter on screen.
    */
-  const file = useCallback(async (next: 'open' | 'closed', survey?: boolean, lead?: SaleResult, noContact?: boolean) => {
-    const id = selectedIdRef.current
-    if (id === null) return
+  const file = useCallback(async (next: 'open' | 'closed', survey?: boolean, lead?: SaleResult, noContact?: boolean, reason?: string, referral?: boolean, conversationId?: number): Promise<boolean> => {
+    // A conversa da janela que pediu, não a que estiver selecionada quando a
+    // resposta chegar: trocar de conversa no meio não pode encerrar a errada.
+    const id = conversationId ?? selectedIdRef.current
+    if (id === null) return false
     setFiling(true)
     try {
-      const res = await whatsappAPI.setConversationStatus(id, next, { survey, lead, noContact })
-      if (!alive.current) return
+      const res = await whatsappAPI.setConversationStatus(id, next, { survey, lead, noContact, reason, referral })
+      if (!alive.current) return false
       if (!res.success || !res.data) {
         toast.error(res.message || whatsappErrorMessage(t, res.code))
-        return
+        return false
       }
       if (selectedIdRef.current === id) setConversation(res.data)
+      // O convite Indique e Ganhe não entrou na fila: a conversa já foi encerrada.
+      if (res.data.inviteError) toast.error(t('whatsapp.closeInvite.sendFailed'))
+      if (res.data.noteError) toast.error(t('whatsapp.closeReason.noteFailed'))
       void loadListRef.current?.(false)
+      return true
     } catch {
       if (alive.current) toast.error(t('api.requestFailed'))
+      return false
     } finally {
       if (alive.current) setFiling(false)
     }
@@ -711,7 +736,7 @@ function InboxTab({ initialConversation = null, backToList = 0 }: InboxTabProps)
 
   // Encerrar: pergunta antes, a cada vez, se a pesquisa de satisfação sairia e/ou se a
   // conversa era uma venda da IA ainda sem resultado; sem nenhuma das duas, encerra direto.
-  const [askClose, setAskClose] = useState<{ survey: boolean; sale: boolean } | null>(null)
+  const [askClose, setAskClose] = useState<{ survey: boolean; sale: boolean; id: number } | null>(null)
   const requestFile = useCallback(async (next: 'open' | 'closed') => {
     if (next !== 'closed') { void file(next); return }
     const id = selectedIdRef.current
@@ -723,13 +748,14 @@ function InboxTab({ initialConversation = null, backToList = 0 }: InboxTabProps)
       // A janela abre em todo encerramento: é nela que se diz se o cliente
       // ainda recebe mensagem do painel.
       if (alive.current && selectedIdRef.current === id && res.success) {
-        setAskClose({ survey, sale })
+        setAskClose({ survey, sale, id })
         return
       }
     } catch {
       // sem a resposta, a janela abre mesmo assim, sem pesquisa nem venda
     }
-    if (alive.current) setAskClose({ survey: false, sale: false })
+    // Trocou de conversa enquanto a resposta vinha: a janela não abre para a outra.
+    if (alive.current && selectedIdRef.current === id) setAskClose({ survey: false, sale: false, id })
   }, [file])
 
   // ── Sending ────────────────────────────────────────────────────────────────
@@ -1222,7 +1248,7 @@ function InboxTab({ initialConversation = null, backToList = 0 }: InboxTabProps)
                         role="tab"
                         aria-selected={status === id}
                         aria-label={t(labelKey)}
-                        title={t(labelKey)}
+                        title={id === 'unread' ? t('whatsapp.inbox.filterUnreadHint') : t(labelKey)}
                       >
                         <span className="relative inline-flex shrink-0 @min-[26rem]:hidden">
                           <InboxFilterIcon name={icon} size={18} />
@@ -1378,10 +1404,16 @@ function InboxTab({ initialConversation = null, backToList = 0 }: InboxTabProps)
       {askClose && (
         <CloseSurveyDialog
           busy={filing}
+          conversationId={askClose.id}
           survey={askClose.survey}
           sale={askClose.sale}
           onCancel={() => setAskClose(null)}
-          onChoose={(survey, lead, noContact) => { setAskClose(null); void file('closed', askClose.survey ? survey : undefined, lead, noContact) }}
+          onChoose={async (survey, lead, noContact, reason, referral) => {
+            // A janela só fecha quando o servidor aceitou: em erro, o motivo digitado fica.
+            const ok = await file('closed', askClose.survey ? survey : undefined, lead, noContact, reason, referral, askClose.id)
+            if (ok) setAskClose(null)
+            return ok
+          }}
         />
       )}
       {forwarding && (
@@ -1635,6 +1667,14 @@ export default function WhatsAppPage() {
   const navigate = useNavigate()
   const mounted = useRef(true)
   const [backToList, setBackToList] = useState(0)
+  // O aviso do sino que pediu uma pilha da caixa de entrada: a pilha e um contador
+  // que remonta a caixa de entrada a cada pedido, mesmo já estando nela.
+  const [inboxPile, setInboxPile] = useState<{ status: ConversationStatus; seq: number } | null>(null)
+  const pileSeq = useRef(0)
+  // O filtro de indicações pedido pelo sino; vale para a aba na próxima abertura.
+  const [referralPile, setReferralPile] = useState<{ status: 'new'; seq: number } | null>(null)
+  const referralSeq = useRef(0)
+  const consumePile = useCallback(() => setInboxPile(null), [])
   // "WhatsApp" no menu lateral com a página já aberta: o mesmo endereço de
   // novo, só um `location.key` novo. Volta para a lista de conversas. O
   // primeiro endereço (a chegada) e os que trazem conversa (notificação,
@@ -1712,6 +1752,21 @@ export default function WhatsAppPage() {
           {tab === 'inbox' && <NotifyToggle />}
           {tab === 'inbox' && <AvailabilityToggle />}
           <HealthBell
+            canOpen={(permission) => can(permission)}
+            onNavigate={(target) => {
+              if (target.kind === 'settings') {
+                navigate(healthSettingsPath(target))
+                return
+              }
+              if (target.tab === 'inbox') {
+                { pileSeq.current += 1; setInboxPile({ status: target.inboxFilter ?? 'open', seq: pileSeq.current }) }
+              }
+              if (target.tab === 'referrals') {
+                referralSeq.current += 1
+                setReferralPile(target.referralStatus ? { status: target.referralStatus, seq: referralSeq.current } : null)
+              }
+              setTab(target.tab)
+            }}
             actions={(disponivel) => (
               <>
                 {/* Na ordem em que os avisos se leem: as falhas primeiro, o
@@ -1724,7 +1779,7 @@ export default function WhatsAppPage() {
         </div>
 
         {tab === 'inbox' && (
-          <InboxTab key={handOver?.seq ?? 0} initialConversation={handOver?.conversation ?? null} backToList={backToList} />
+          <InboxTab key={handOver?.seq ?? 0} initialConversation={handOver?.conversation ?? null} backToList={backToList} pileRequest={inboxPile} onPileConsumed={consumePile} />
         )}
         {tab === 'contacts' && (
           <ContactsPanel
@@ -1736,7 +1791,7 @@ export default function WhatsAppPage() {
         )}
         {tab === 'billing' && <DunningSection />}
         {tab === 'campaigns' && <CampaignsPanel />}
-        {tab === 'referrals' && <ReferralsPanel />}
+        {tab === 'referrals' && <ReferralsPanel key={referralPile?.seq ?? 0} initialStatus={referralPile?.status ?? ''} />}
         {tab === 'templates' && <TemplatesPanel />}
         {tab === 'optOut' && <OptOutPanel />}
         {tab === 'botReport' && (

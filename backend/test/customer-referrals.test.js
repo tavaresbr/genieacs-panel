@@ -65,6 +65,19 @@ describe('o token do link', () => {
     assert.equal(readReferralToken('lixo'), null);
     assert.ok(payload);
   });
+
+  it('é curto para contrato simples e os links antigos (v1) continuam valendo', () => {
+    const t = signReferralToken(1, '555');
+    assert.match(t, /^2\.1\.555\.[A-Za-z0-9_-]{12}$/);
+    assert.ok(t.length < 30);
+    const [, , , sig] = t.split('.');
+    assert.equal(readReferralToken(`2.1.556.${sig}`), null, 'a assinatura é do contrato 555');
+    assert.equal(readReferralToken(`2.2.555.${sig}`), null, 'e do provedor 1');
+    assert.equal(readReferralToken(`2.1.555.${sig}.x`), null);
+    const exotic = signReferralToken(1, 'AB 12/3');
+    assert.ok(exotic.startsWith('v1.'));
+    assert.deepEqual(readReferralToken(exotic), { tenantId: 1, contract: 'AB 12/3' });
+  });
 });
 
 describe('a página pública', () => {
@@ -125,6 +138,8 @@ describe('a página pública', () => {
 
 describe('o aviso a quem indicou', () => {
   it('entra na fila do WhatsApp do cliente que indicou, uma vez', async () => {
+    // Indicações de testes anteriores já avisaram este indicador (um aviso por hora).
+    await getDb()('customer_referrals').where({ referrer_contract: '555' }).update({ referrer_notified_at: null });
     const t = signReferralToken(1, '555');
     const r = await enviar({ t, name: 'Carlos Rocha', phone: '93991115555' });
     assert.equal(r.status, 201, JSON.stringify(r.body));
@@ -138,7 +153,15 @@ describe('o aviso a quem indicou', () => {
     }
     assert.ok(mensagem, 'a mensagem de aviso foi enfileirada');
     assert.match(mensagem.body, /^Olá, João! Carlos /);
-    const row = await getDb()('customer_referrals').where({ phone_e164: '5593991115555' }).first();
+    // A marca vem DEPOIS de a mensagem entrar na fila: espera por ela também.
+    let row = null;
+    for (let i = 0; i < 40; i += 1) {
+      // eslint-disable-next-line no-await-in-loop
+      row = await getDb()('customer_referrals').where({ phone_e164: '5593991115555' }).first();
+      if (row?.referrer_notified_at) break;
+      // eslint-disable-next-line no-await-in-loop
+      await new Promise((resolve) => { setTimeout(resolve, 50); });
+    }
     assert.ok(row.referrer_notified_at, 'o aviso fica marcado');
   });
 });
@@ -153,10 +176,10 @@ describe('a lista de indicações', () => {
     assert.equal(counts.new, 2);
 
     const alvo = referrals.find((r) => r.name === 'Maria Souza');
-    const mudou = await api(`/referrals/${alvo.id}`, { method: 'PATCH', body: { status: 'won', note: 'Instalado' } });
+    const mudou = await api(`/referrals/${alvo.id}`, { method: 'PATCH', body: { status: 'contacted', note: 'Instalado' } });
     assert.equal(mudou.status, 200, JSON.stringify(mudou.body));
-    assert.equal(mudou.body.data.status, 'won');
-    assert.equal((await api('/referrals')).body.data.counts.won, 1);
+    assert.equal(mudou.body.data.status, 'contacted');
+    assert.equal((await api('/referrals')).body.data.counts.contacted, 1);
 
     const invalido = await api(`/referrals/${alvo.id}`, { method: 'PATCH', body: { status: 'xyz' } });
     assert.equal(invalido.status, 400);
@@ -182,7 +205,7 @@ describe('a variável {{link_indicacao}} da campanha', () => {
     });
     assert.equal(com.body.data.counts.reachable, 1);
     const texto = com.body.data.sample[0].body;
-    assert.match(texto, /^Indique: https:\/\/portal\.provedor\.test\/indique\?t=v1\./);
+    assert.match(texto, /^Indique: https:\/\/portal\.provedor\.test\/indique\?t=2\.1\.555\./);
     const link = texto.replace('Indique: ', '');
     const lido = readReferralToken(new URL(link).searchParams.get('t'));
     assert.deepEqual(lido, { tenantId: 1, contract: '555' });
@@ -191,5 +214,34 @@ describe('a variável {{link_indicacao}} da campanha', () => {
   it('recusa um endereço que não é http(s)', async () => {
     const r = await api('/referrals/base-url', { method: 'PUT', body: { baseUrl: 'javascript:alert(1)' } });
     assert.equal(r.status, 400);
+  });
+});
+
+describe('teto contra spam no link', () => {
+  // Pelo serviço: o limite por IP da rota pública (10 por hora) é outra camada.
+  it('depois de 5 indicações em 24 h o link recusa com 429 e não grava mais', async () => {
+    const { default: CustomerReferralService } = await import('../src/services/customerReferralService.js');
+    await getDb()('customer_referrals').where({ referrer_contract: '555' }).del();
+    for (let i = 0; i < 5; i += 1) {
+      // eslint-disable-next-line no-await-in-loop
+      const r = await asTenant(() => CustomerReferralService.submit('555', { name: `Amigo Numero ${i}`, phone: `9399111${String(7000 + i)}` }));
+      assert.equal(r.created, true);
+    }
+    await assert.rejects(
+      asTenant(() => CustomerReferralService.submit('555', { name: 'Amigo Sexto', phone: '93991118000' })),
+      (error) => error.code === 'referral_rate_limited' && error.status === 429
+    );
+    assert.equal((await getDb()('customer_referrals').where({ referrer_contract: '555' })).length, 5);
+    // O mesmo indicado de novo é só "já existe", sem estourar o teto.
+    const repetido = await asTenant(() => CustomerReferralService.submit('555', { name: 'Amigo Numero 0', phone: '93991117000' }));
+    assert.equal(repetido.created, false);
+  });
+
+  it('nome e bairro que não são texto são recusados em vez de virarem "[object Object]"', async () => {
+    const { default: CustomerReferralService } = await import('../src/services/customerReferralService.js');
+    await assert.rejects(
+      asTenant(() => CustomerReferralService.submit('555', { name: { a: 1 }, phone: '93991119999' })),
+      (error) => error.code === 'invalid_name'
+    );
   });
 });

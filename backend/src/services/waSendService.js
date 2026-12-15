@@ -266,6 +266,22 @@ class WaSendService {
   }
 
   /**
+   * Ensaio do envio: o que `enqueue` recusaria para uma mensagem comum (não nota,
+   * sem modelo) nesta conversa, sem gravar nada. Devolve o código da recusa ou
+   * `null` quando daria para enviar. Serve para dizer "não dá" ANTES de uma ação
+   * que depende do envio (o convite ao encerrar), em vez de depois.
+   *
+   * @returns {Promise<'no_destination'|'no_account'|'window_closed'|null>}
+   */
+  static async refusalFor(conversation) {
+    if (!destinationFor(conversation)) return 'no_destination';
+    const account = await this.resolveAccount(conversation);
+    if (!account) return 'no_account';
+    if (cloudDecision(account, conversation, null) === 'refuse') return 'window_closed';
+    return null;
+  }
+
+  /**
    * Which connected number carries this thread.
    *
    * The conversation's own account comes first: a customer who wrote to the

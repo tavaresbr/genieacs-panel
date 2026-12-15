@@ -34,7 +34,7 @@ import { authenticateToken } from './auth.js';
  */
 export const WHATSAPP_ADDON_EXEMPT_PATHS = Object.freeze(['/alerts', '/outages', '/maintenances', '/referrals']);
 
-export function requireAddon(feature, { except = [] } = {}) {
+export function requireAddon(feature, { except = [], module = null } = {}) {
   // Os caminhos (relativos ao ponto de montagem) que a porta deixa passar:
   // num prefixo que mistura recursos (`/api/whatsapp` leva também o alerta
   // do Telegram, as quedas e o indique e ganhe), só o que é do add-on fecha.
@@ -50,7 +50,7 @@ export function requireAddon(feature, { except = [] } = {}) {
           // A sessão do console não usa recurso de provedor; quem a recusa é
           // `requirePermission`, logo adiante.
           if (req.user?.platform) return next();
-          const recusa = await AddonService.refusalFor(feature);
+          const recusa = await AddonService.refusalFor(feature, { module });
           if (!recusa) return next();
           return res.status(402).json({
             success: false,

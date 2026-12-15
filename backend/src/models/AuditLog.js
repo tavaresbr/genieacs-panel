@@ -82,6 +82,20 @@ class AuditLog {
     WHATSAPP_CAMPAIGN_CREATED: 'whatsapp.campaign_created',
     WHATSAPP_CAMPAIGN_UPDATED: 'whatsapp.campaign_updated',
     WHATSAPP_REFERRAL_UPDATED: 'whatsapp.referral_updated',
+    WHATSAPP_REFERRAL_CONFIRMED: 'whatsapp.referral_confirmed',
+    WHATSAPP_REFERRAL_GRANTED: 'whatsapp.referral_granted',
+    WHATSAPP_REFERRAL_MANUAL: 'whatsapp.referral_manual',
+    WHATSAPP_REFERRAL_DOCUMENT_VIEWED: 'whatsapp.referral_document_viewed',
+    WHATSAPP_REFERRAL_LINK_CONFIG: 'whatsapp.referral_link_config',
+    PORTAL_BRAND_UPDATED: 'portal_brand.updated',
+    // Revendas: tornar revenda, ajustar, padrões, acerto, encerramento e senha do portal; `detail` nunca guarda telefone.
+    WHATSAPP_RESELLER_CREATED: 'whatsapp.reseller_created',
+    WHATSAPP_RESELLER_UPDATED: 'whatsapp.reseller_updated',
+    WHATSAPP_RESELLER_ENDED: 'whatsapp.reseller_ended',
+    WHATSAPP_RESELLER_CREDENTIAL_RESET: 'whatsapp.reseller_password_reset',
+    WHATSAPP_RESELLER_PAID: 'whatsapp.reseller_paid',
+    WHATSAPP_RESELLER_PREVIEWED: 'whatsapp.reseller_previewed',
+    WHATSAPP_RESELLER_DEFAULTS_SAVED: 'whatsapp.reseller_defaults_saved',
     // A equipe pôs um número no "não perturbe" ou mudou os tipos de comunicação
     // que ele bloqueia. O `detail` guarda os tipos, nunca o telefone.
     WHATSAPP_OPT_OUT_CHANGED: 'whatsapp.opt_out_changed',
@@ -118,6 +132,7 @@ class AuditLog {
     WHATSAPP_LEAD_OUTCOME: 'whatsapp.lead_outcome',
     WHATSAPP_MESSAGES_REQUEUED: 'whatsapp.messages_requeued',
     WHATSAPP_CONVERSATION_NO_CONTACT: 'whatsapp.conversation_no_contact',
+    WHATSAPP_CONVERSATION_REFERRAL_INVITE: 'whatsapp.conversation_referral_invite',
     WHATSAPP_CONVERSATION_ALLOW_CONTACT: 'whatsapp.conversation_allow_contact',
     WHATSAPP_META_SETTINGS_SAVED: 'whatsapp.meta_settings_saved',
     WHATSAPP_CONFIG_SAVED: 'whatsapp.config_saved',
@@ -172,6 +187,7 @@ class AuditLog {
     // mesmo motivo de `tenant.billing_changed`.
     CONTACT_UPDATED: 'contact.updated',
     CONTACT_CREATED: 'contact.created',
+    CONTACT_SGP_CREATED: 'contact.sgp_created',
     // O CPF/CNPJ de quem ia ser cadastrado foi consultado na TeiaH Valid — um
     // birô de dados pessoais. O `detail` diz se achou, nunca o documento nem
     // o que veio.

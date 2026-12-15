@@ -559,6 +559,10 @@ class CustomerDataExportService {
         if (conversaIds.length) q.orWhereIn('conversation_id', conversaIds);
       }).orderBy('id')
       : []);
+    // O nome que o provedor deu a este telefone na agenda do app do WhatsApp Business.
+    guardar('wa_meta_contacts', todosTelefones.length
+      ? await tdb('wa_meta_contacts').whereIn('phone_e164', todosTelefones).orderBy('id')
+      : []);
     guardar('wa_broadcast_recipients', (todosTelefones.length || contratos.length)
       ? await tdb('wa_broadcast_recipients').where((q) => {
         if (todosTelefones.length) q.whereIn('phone_e164', todosTelefones);
@@ -590,6 +594,39 @@ class CustomerDataExportService {
         if (todosTelefones.length) q.whereIn('phone_e164', todosTelefones);
         if (contratos.length) q.orWhereIn('referrer_contract', contratos);
       }).orderBy('id')
+      : []);
+
+    // As revendas. Do assinante entram: a conta de revenda dele e o livro do
+    // que ele ganhou, e o vínculo em que ELE é o cliente (só o id da revenda,
+    // sem identificá-la mais). Se ele é revendedor, dos clientes dele vai só a
+    // contagem: o contrato de cada um é dado de outra pessoa.
+    const revendas = contratos.length
+      ? await tdb('reseller_accounts').whereIn('contract', contratos).orderBy('id')
+      : [];
+    const clientesDaRevenda = revendas.length
+      ? await tdb('reseller_links').whereIn('reseller_id', revendas.map((r) => r.id))
+        .select('reseller_id').count({ total: '*' }).groupBy('reseller_id')
+      : [];
+    // Sem o hash da senha do portal nem a versão da sessão: segredo de acesso não é dado do titular.
+    guardar('reseller_accounts', revendas.map(({ password_hash: _hash, session_version: _sv, ...r }) => ({
+      ...r,
+      linked_clients: Number(clientesDaRevenda.find((c) => c.reseller_id === r.id)?.total ?? 0)
+    })));
+    guardar('reseller_links', contratos.length
+      ? (await tdb('reseller_links').whereIn('client_contract', contratos).orderBy('id'))
+        .map(({ id, reseller_id: resellerId, client_contract: clientContract, started_at: startedAt, ends_at: endsAt }) => ({
+          id, reseller_id: resellerId, client_contract: clientContract, started_at: startedAt, ends_at: endsAt
+        }))
+      : []);
+    // Os lembretes que uma revenda pediu a ELE (o contrato é o dele): quando e com
+    // que resultado. Sem a fatura nem a revenda; os lembretes que ELE pediu como
+    // revendedor citam o contrato de outra pessoa e ficam de fora.
+    guardar('reseller_reminders', contratos.length
+      ? (await tdb('reseller_reminders').whereIn('contract', contratos).orderBy('id'))
+        .map(({ id, contract, status, reason, created_at: createdAt }) => ({ id, contract, status, reason, created_at: createdAt }))
+      : []);
+    guardar('reseller_ledger', revendas.length
+      ? await tdb('reseller_ledger').whereIn('reseller_id', revendas.map((r) => r.id)).orderBy('id')
       : []);
 
     guardar('mapping_nodes', nos);

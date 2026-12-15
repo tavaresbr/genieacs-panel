@@ -3,6 +3,8 @@ import ReactDOM from 'react-dom/client'
 import CustomerPortal from './pages/customer-portal'
 import ReferralPage from './pages/referral'
 import { LanguageProvider } from './contexts/language-context'
+import { ToastProvider } from './components/ui/toast'
+import { ErrorBoundary } from './components/error-boundary'
 import './styles/globals.css'
 import { detectLocale, loadDictionary } from './lib/i18n'
 import { loadBrand } from './lib/brand'
@@ -18,8 +20,13 @@ document.documentElement.classList.toggle('dark', Boolean(prefersDark))
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <LanguageProvider>
-      {window.location.pathname.replace(/\/+$/, '') === '/indique' ? <ReferralPage /> : <CustomerPortal />}
-    </LanguageProvider>
+    <ErrorBoundary>
+      <LanguageProvider>
+        {/* O portal usa `useToast` (revenda, Indique, faturas pagas): sem o provedor a tela inteira caía em branco. */}
+        <ToastProvider>
+          {window.location.pathname.replace(/\/+$/, '') === '/indique' ? <ReferralPage /> : <CustomerPortal />}
+        </ToastProvider>
+      </LanguageProvider>
+    </ErrorBoundary>
   </React.StrictMode>,
 )

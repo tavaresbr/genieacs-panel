@@ -1,0 +1,42 @@
+#
+# O bloco do PORTAL de UM provedor. Renderizado por `deploy/novo-provedor.sh
+# <slug> --portal`, que troca o marcador de host (duplo sublinhado, HOST, duplo sublinhado)
+# por `<slug>.<PORTAL_BASE_DOMAIN>` e instala o resultado em /etc/nginx/sites-available/skygenpanel-portal-<slug>.conf.
+#
+# Irmão de `nginx-tenant.conf.template`, e existe pelo mesmo motivo: onde não há
+# certificado curinga (DNS sem API, como o Registro.br), cada provedor tem o seu
+# certificado e, portanto, o seu `server`. Onde há curinga, o bloco `*.portal…`
+# de `nginx-saas.conf.example` atende todos e este arquivo não é usado.
+#
+# O portal é OUTRA aplicação, na porta 5891 (`PORTAL_HOST`/`PORTAL_PORT`), e o
+# `Host` repassado é o que diz a ele de qual provedor é a revenda ou o assinante:
+# um proxy que o reescreve entrega todo mundo no mesmo lugar.
+#
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name __HOST__;
+
+    ssl_certificate     /etc/letsencrypt/live/__HOST__/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/__HOST__/privkey.pem;
+    ssl_protocols       TLSv1.2 TLSv1.3;
+    ssl_prefer_server_ciphers off;
+
+    # O portal aceita 16 KB de corpo; o teto generoso aqui é só para o erro vir
+    # do portal, e não de uma página do nginx.
+    client_max_body_size 1m;
+    server_tokens off;
+
+    location / {
+        proxy_pass http://127.0.0.1:5891;
+
+        proxy_set_header Host              $host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_read_timeout 120s;
+    }
+}

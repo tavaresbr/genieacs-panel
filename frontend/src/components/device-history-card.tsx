@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { devicesAPI, type DeviceHistory } from '@/lib/api'
 import { SeriesChart } from '@/components/charts/series-chart'
 import { useTranslation } from '@/contexts/language-context'
+import { analyzeRxTrend } from '@/lib/rx-trend'
 
 type Range = '24h' | '7d' | '30d' | '90d'
 type Metric = 'rx' | 'tc' | 'up'
@@ -50,6 +51,12 @@ export function DeviceHistoryCard({ deviceId }: { deviceId: string }) {
 
   const points = useMemo(
     () => (history?.points ?? []).map((point) => ({ t: point.t, value: point[metric] ?? null })),
+    [history, metric]
+  )
+
+  // Só para o sinal, e só quando a janela é longa o bastante para dizer algo.
+  const trend = useMemo(
+    () => (metric === 'rx' ? analyzeRxTrend(history?.points ?? []) : null),
     [history, metric]
   )
 
@@ -113,6 +120,25 @@ export function DeviceHistoryCard({ deviceId }: { deviceId: string }) {
           />
         )}
       </div>
+
+      {trend && trend.state !== 'insufficient' && (
+        <p
+          role="status"
+          data-testid="rx-trend"
+          className={`mt-3 rounded-md border px-3 py-2.5 text-sm ${
+            trend.state === 'declining'
+              ? 'border-[hsl(var(--status-warning))]/40 bg-[hsl(var(--status-warning))]/10'
+              : trend.state === 'improving'
+                ? 'border-[hsl(var(--status-success))]/40 bg-[hsl(var(--status-success))]/10'
+                : 'border-border bg-muted/40 text-muted-foreground'
+          }`}
+        >
+          {t(`detail.history.trend.${trend.state}` as 'detail.history.trend.stable', {
+            delta: Math.abs(trend.deltaDb).toFixed(1),
+            days: trend.days
+          })}
+        </p>
+      )}
 
       {history && history.points.length > 0 && (
         <p className="mt-2 text-xs text-muted-foreground">

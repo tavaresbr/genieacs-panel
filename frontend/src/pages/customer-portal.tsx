@@ -1,15 +1,26 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react'
-import { BrandMark } from '@/components/brand-mark'
+import { PortalBrandMark } from '@/components/portal-brand-mark'
+import type { PaidInvoice } from '@/lib/portal-receipt'
+import { PortalPaidInvoices } from '@/components/portal-paid-invoices'
+import { PortalInstallCard } from '@/components/portal-install-card'
+import { usePortalBrand } from '@/lib/portal-brand'
 import { hasContact, mailtoHref, messengerHref, telHref, whatsappHref, type ProviderContact } from '@/lib/portal-contact'
 import { Icon } from '@/components/ui/icon'
 import { QrCode } from '@/components/qr-code'
 import { useWifiStatusFilter, WifiStatusFilterControl } from '@/components/wifi-status-filter'
 import { filterWifiByStatus } from '@/lib/wifi-filter'
 import { looksLikeBrCode } from '@/lib/qr/encode'
+import { ResellerPortalTab, type RemindOutcome } from '@/components/reseller-portal-tab'
+import { PortalReferralTab, type PortalReferral } from '@/components/portal-referral-tab'
+import { applyReminderSent, type PortalReseller } from '@/lib/referrals'
+import { PortalTabBar } from '@/components/portal-tab-bar'
+import { portalTabs, resolvePortalTab, type PortalTab } from '@/lib/portal-tabs'
+import { PortalVerdictCard } from '@/components/portal-verdict'
 import { LanguageSwitcher } from '@/components/language-switcher'
 import { useTranslation } from '@/contexts/language-context'
 import { getActiveLocale, isCustomerSessionCode, translate } from '@/lib/i18n'
 import { billingFailure } from '@/lib/portal-billing'
+import { wifiPasswordStrength } from '@/lib/wifi-password-strength'
 import { setActiveDateFormat } from '@/lib/date-format'
 import { useVisibleInterval } from '@/lib/visible-interval'
 import { confirmDialog } from '@/components/ui/confirm-dialog'
@@ -30,6 +41,13 @@ type PortalOverview = {
   }
   optical: { rxPower: unknown; temperature: unknown }
   connectedDevices: unknown
+  clients?: Array<{
+    name: string | null
+    connection: 'wifi' | 'ethernet' | 'unknown'
+    active: boolean | null
+    /** true/false só quando o roteador deu duas leituras recentes de tráfego; null = não se sabe. */
+    heavy?: boolean | null
+  }>
   wifi: Array<{
     index: number
     ssid: unknown
@@ -67,7 +85,7 @@ type PortalBilling = {
   generatedAt: string
 }
 
-type ApiResult<T> = { success: boolean; message?: string; data?: T; code?: string }
+type ApiResult<T> = { success: boolean; message?: string; data?: T; code?: string; nextRemindAt?: string }
 
 type WifiEditor = { index: number; ssid: string; password: string }
 
@@ -135,8 +153,15 @@ function MetricCard({
 export default function CustomerPortal() {
   const { t, formatDate, formatDateTime, intlLocale } = useTranslation()
   const [checkingSession, setCheckingSession] = useState(true)
+  const [wantedTab, setWantedTab] = useState<PortalTab>('home')
+  const brand = usePortalBrand()
+  const brandName = brand.name ?? 'TR69 Controle'
   const [authenticated, setAuthenticated] = useState(false)
   const [customerId, setCustomerId] = useState('')
+  // A revenda sem ONT entra pelo CPF/CNPJ e só vê "Minha revenda".
+  const [loginAs, setLoginAs] = useState<'customer' | 'reseller'>(() => (new URLSearchParams(window.location.search).has('revenda') ? 'reseller' : 'customer'))
+  const [docNumber, setDocNumber] = useState('')
+  const [resellerOnly, setResellerOnly] = useState(false)
   const [password, setPassword] = useState('')
   const [showLoginPassword, setShowLoginPassword] = useState(false)
   const [overview, setOverview] = useState<PortalOverview | null>(null)
@@ -163,9 +188,12 @@ export default function CustomerPortal() {
   const [pwSaving, setPwSaving] = useState(false)
   const [pwFeedback, setPwFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null)
   const [billing, setBilling] = useState<PortalBilling | null>(null)
+  const [reseller, setReseller] = useState<PortalReseller | null>(null)
+  const [referral, setReferral] = useState<PortalReferral | null>(null)
   const [providerContact, setProviderContact] = useState<ProviderContact | null>(null)
   const [messengerBusy, setMessengerBusy] = useState(false)
   const [messengerFailed, setMessengerFailed] = useState(false)
+  const [billingView, setBillingView] = useState<'open' | 'paid'>('open')
   const [billingLoading, setBillingLoading] = useState(false)
   const [billingError, setBillingError] = useState('')
   const [unlockPending, setUnlockPending] = useState(false)
@@ -247,6 +275,47 @@ export default function CustomerPortal() {
     }
   }, [])
 
+  // Só quem é revenda tem a aba; qualquer falha aqui deixa o portal como era.
+  const loadReseller = useCallback(async () => {
+    try {
+      const result = await portalRequest<PortalReseller>('/reseller')
+      setReseller(result.success && result.data?.isReseller ? result.data : null)
+    } catch {
+      setReseller(null)
+    }
+  }, [])
+
+  // O programa de indicação: sem link (sem endereço do portal), a aba não aparece.
+  const loadReferral = useCallback(async () => {
+    try {
+      const result = await portalRequest<PortalReferral>('/referral/mine')
+      setReferral(result.success && result.data?.enabled ? result.data : null)
+    } catch {
+      setReferral(null)
+    }
+  }, [])
+
+  // "Lembrar cliente": o servidor confere tudo; aqui só se atualiza a linha.
+  const remindClient = useCallback(async (linkId: number): Promise<RemindOutcome> => {
+    const result = await portalRequest<{ nextRemindAt: string }>('/reseller/remind', {
+      method: 'POST',
+      body: JSON.stringify({ linkId }),
+    })
+    if (result.success && result.data) {
+      setReseller((current) => applyReminderSent(current, linkId, result.data?.nextRemindAt ?? null))
+      return { ok: true }
+    }
+    if (isCustomerSessionCode(result.code)) setAuthenticated(false)
+    if (result.code === 'too_soon' && result.nextRemindAt) {
+      setReseller((current) => applyReminderSent(current, linkId, result.nextRemindAt ?? null))
+    } else if (result.code === 'not_late' || result.code === 'no_template') {
+      void loadReseller()
+    }
+    return { ok: false, code: result.code, nextRemindAt: result.nextRemindAt }
+  }, [loadReseller])
+
+  const loadPaid = useCallback(() => portalRequest<{ contract: { contract: string }; invoices: PaidInvoice[] }>('/billing/paid'), [])
+
   const loadBilling = useCallback(async () => {
     setBillingLoading(true)
     try {
@@ -305,15 +374,23 @@ export default function CustomerPortal() {
 
   useEffect(() => {
     let cancelled = false
-    void portalRequest<{ customerId: string; dateFormat?: string }>('/session')
+    void portalRequest<{ customerId: string | null; kind?: 'customer' | 'reseller'; dateFormat?: string }>('/session')
       .then((result) => {
         if (cancelled) return
         setAuthenticated(result.success)
         if (result.success) {
           // As datas do portal saem no formato que o provedor escolheu.
           setActiveDateFormat(result.data?.dateFormat)
+          if (result.data?.kind === 'reseller') {
+            // Sessão de revenda sem ONT: só o painel da revenda existe para ela.
+            setResellerOnly(true)
+            void loadReseller()
+            return
+          }
           void loadOverview()
           void loadBilling()
+          void loadReseller()
+          void loadReferral()
           void loadProvider()
         }
       })
@@ -321,15 +398,18 @@ export default function CustomerPortal() {
         if (!cancelled) setCheckingSession(false)
       })
     return () => { cancelled = true }
-  }, [loadOverview, loadBilling, loadProvider])
+  }, [loadOverview, loadBilling, loadReseller, loadReferral, loadProvider])
 
   // A visão geral consulta o ACS do equipamento do cliente: o portal esquecido
   // numa aba de fundo não deve repetir isso a cada minuto. Ao voltar à aba,
   // lê na hora para o cliente não ver um estado antigo.
-  useVisibleInterval(() => void loadOverview(), 60_000, authenticated)
+  // Sessão de revenda sem ONT não tem visão geral: `/overview` responde 401 e o
+  // portal tomaria isso por sessão vencida, deslogando a revenda a cada minuto.
+  useVisibleInterval(() => void loadOverview(), 60_000, authenticated && !resellerOnly)
 
   useEffect(() => {
     if (authenticated) return
+    setResellerOnly(false)
     setOverview(null)
     setWifiEditor(null)
     setShowWifiPassword(false)
@@ -349,6 +429,24 @@ export default function CustomerPortal() {
     setLoading(true)
     setError('')
     try {
+      if (loginAs === 'reseller') {
+        const entrou = await portalRequest<{ kind: 'reseller' }>('/reseller/login', {
+          method: 'POST',
+          body: JSON.stringify({ document: docNumber, password }),
+        })
+        if (!entrou.success) {
+          setError(entrou.message || t('portal.login.invalidCredentials'))
+          return
+        }
+        setResellerOnly(true)
+        setAuthenticated(true)
+        setPassword('')
+        setShowLoginPassword(false)
+        void portalRequest<{ dateFormat?: string }>('/session')
+          .then((session) => { if (session.success) setActiveDateFormat(session.data?.dateFormat) })
+        await loadReseller()
+        return
+      }
       const result = await portalRequest<{ customerId: string }>('/login', {
         method: 'POST',
         body: JSON.stringify({ customerId, password }),
@@ -364,6 +462,8 @@ export default function CustomerPortal() {
         .then((session) => { if (session.success) setActiveDateFormat(session.data?.dateFormat) })
       await loadOverview()
       void loadBilling()
+      void loadReseller()
+      void loadReferral()
       void loadProvider()
     } catch {
       setError(t('portal.error.retry'))
@@ -448,7 +548,12 @@ export default function CustomerPortal() {
     await portalRequest('/logout', { method: 'POST' })
     setAuthenticated(false)
     setOverview(null)
+    setReseller(null)
+    setReferral(null)
     setCustomerId('')
+    setDocNumber('')
+    setLoginAs('customer')
+    setResellerOnly(false)
     setPassword('')
     setShowLoginPassword(false)
   }
@@ -578,11 +683,16 @@ export default function CustomerPortal() {
     (network) => network.enabled
   )
 
+  const tabs = portalTabs({ billing: Boolean(billing), contact: hasContact(providerContact), devices: Boolean(overview?.clients), isReseller: Boolean(reseller?.isReseller), referral: Boolean(referral) })
+  const tab = resolvePortalTab(wantedTab, tabs)
+  // No celular cada aba é uma tela; de `sm` para cima a página mostra tudo.
+  const show = (name: PortalTab) => (tab === name ? '' : 'hidden sm:block')
+
   if (checkingSession) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-background p-5">
         <div className="text-center" aria-live="polite">
-          <BrandMark className="mx-auto h-12 w-12" title="TR69 Controle" />
+          <PortalBrandMark brand={brand} className="mx-auto h-12 w-12" fallbackTitle={brandName} />
           <Icon name="refresh" className="mx-auto mt-5 animate-spin text-primary" />
           <p className="mt-2 text-sm text-muted-foreground">{t('portal.checkingSession')}</p>
         </div>
@@ -595,9 +705,9 @@ export default function CustomerPortal() {
       <main className="min-h-screen bg-background px-4 py-8 sm:flex sm:items-center sm:justify-center">
         <div className="mx-auto w-full max-w-md">
           <header className="mb-8 flex items-center gap-3">
-            <BrandMark className="h-12 w-12 shrink-0" title="TR69 Controle" />
+            <PortalBrandMark brand={brand} className="h-12 w-12 shrink-0" fallbackTitle={brandName} />
             <div className="min-w-0">
-              <p className="text-lg font-bold">TR69 Controle</p>
+              <p className="text-lg font-bold">{brandName}</p>
               <p className="text-sm text-muted-foreground">{t('portal.name')}</p>
             </div>
             <LanguageSwitcher collapseOnMobile className="ms-auto shrink-0" />
@@ -609,19 +719,36 @@ export default function CustomerPortal() {
               {t('portal.login.subtitle')}
             </p>
             <form className="space-y-4" onSubmit={login}>
-              <div>
-                <label className="field-label" htmlFor="customer-id">{t('portal.login.customerId')}</label>
-                <input
-                  id="customer-id"
-                  className="modern-input font-mono uppercase"
-                  value={customerId}
-                  onChange={(event) => setCustomerId(event.target.value.toUpperCase())}
-                  autoComplete="username"
-                  maxLength={19}
-                  placeholder="CSG-XXXXXXX-XXXXXX"
-                  required
-                />
-              </div>
+              {loginAs === 'reseller' ? (
+                <div>
+                  <label className="field-label" htmlFor="reseller-document">{t('portal.login.document')}</label>
+                  <input
+                    id="reseller-document"
+                    className="modern-input font-mono"
+                    value={docNumber}
+                    onChange={(event) => setDocNumber(event.target.value.replace(/[^\d.\-/]/g, '').slice(0, 18))}
+                    inputMode="numeric"
+                    autoComplete="username"
+                    maxLength={18}
+                    placeholder={t('portal.login.documentPlaceholder')}
+                    required
+                  />
+                </div>
+              ) : (
+                <div>
+                  <label className="field-label" htmlFor="customer-id">{t('portal.login.customerId')}</label>
+                  <input
+                    id="customer-id"
+                    className="modern-input font-mono uppercase"
+                    value={customerId}
+                    onChange={(event) => setCustomerId(event.target.value.toUpperCase())}
+                    autoComplete="username"
+                    maxLength={19}
+                    placeholder="CSG-XXXXXXX-XXXXXX"
+                    required
+                  />
+                </div>
+              )}
               <div>
                 <label className="field-label" htmlFor="customer-password">{t('portal.login.password')}</label>
                 <div className="relative">
@@ -659,6 +786,13 @@ export default function CustomerPortal() {
                 {loading ? t('portal.login.submitting') : t('portal.login.submit')}
               </button>
             </form>
+            <button
+              type="button"
+              className="mt-4 inline-flex min-h-10 w-full items-center justify-center text-sm text-primary underline-offset-2 hover:underline"
+              onClick={() => { setLoginAs((mode) => (mode === 'customer' ? 'reseller' : 'customer')); setError(''); setPassword('') }}
+            >
+              {loginAs === 'customer' ? t('portal.login.asReseller') : t('portal.login.asCustomer')}
+            </button>
           </section>
           <p className="mt-5 text-center text-xs leading-5 text-muted-foreground">
             {t('portal.login.footer')}
@@ -666,6 +800,33 @@ export default function CustomerPortal() {
           <p className="mt-2 text-center text-xs leading-5 text-muted-foreground">
             <a href="/termos-de-servico.html" target="_blank" rel="noopener" className="inline-flex min-h-10 items-center underline lg:min-h-0">{t('login.termsLink')}</a>
           </p>
+        </div>
+      </main>
+    )
+  }
+
+  if (resellerOnly) {
+    return (
+      <main className="min-h-screen bg-background">
+        <header className="border-b border-border bg-card">
+          <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-4 sm:px-6">
+            <div className="flex min-w-0 items-center gap-3">
+              <PortalBrandMark brand={brand} className="h-10 w-10 shrink-0" fallbackTitle={brandName} />
+              <p className="line-clamp-2 wrap-break-word font-bold leading-tight">{brand.name ?? t('portal.name')}</p>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <LanguageSwitcher compact className="w-11 sm:hidden" />
+              <LanguageSwitcher className="hidden sm:flex" />
+              <button type="button" className="modern-button-secondary shrink-0 px-3" onClick={logout}>
+                <Icon name="logout" size={17} /> <span className="hidden sm:inline">{t('portal.signOut')}</span>
+              </button>
+            </div>
+          </div>
+        </header>
+        <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
+          {reseller
+            ? <ResellerPortalTab data={reseller} onRemind={remindClient} />
+            : <p className="text-sm text-muted-foreground" aria-live="polite">{t('portal.checkingSession')}</p>}
         </div>
       </main>
     )
@@ -701,7 +862,7 @@ export default function CustomerPortal() {
       <header className="border-b border-border bg-card">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-4 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
-            <BrandMark className="h-10 w-10 shrink-0" title="TR69 Controle" />
+            <PortalBrandMark brand={brand} className="h-10 w-10 shrink-0" fallbackTitle={brandName} />
             <div className="min-w-0">
               <p className="line-clamp-2 wrap-break-word font-bold leading-tight">{providerContact?.enabled && providerContact.name ? providerContact.name : t('portal.name')}</p>
               <p className="truncate font-mono text-xs text-muted-foreground">{overview?.customerId || customerId}</p>
@@ -718,14 +879,14 @@ export default function CustomerPortal() {
         </div>
       </header>
 
-      <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
-        <div className="mb-6 flex flex-col gap-4 border-b border-border pb-5 sm:flex-row sm:items-end sm:justify-between">
+      <div className="mx-auto max-w-6xl px-4 py-6 pb-24 sm:px-6 sm:py-8 sm:pb-8">
+        <div className={`mb-5 flex-row items-end justify-between gap-4 border-b border-border pb-4 sm:mb-6 sm:flex sm:pb-5 ${tab === 'home' ? 'flex' : 'hidden'}`}>
           <div>
             <p className="page-kicker">{t('portal.overview.kicker')}</p>
             <h1 className="page-title">{t('portal.overview.title')}</h1>
-            <p className="page-description">{t('portal.overview.description')}</p>
+            <p className="page-description hidden sm:block">{t('portal.overview.description')}</p>
           </div>
-          <button type="button" className="modern-button-secondary" onClick={() => void loadOverview()} disabled={loading}>
+          <button type="button" className="modern-button-secondary self-start" onClick={() => void loadOverview()} disabled={loading}>
             <Icon name="refresh" size={17} className={loading ? 'animate-spin' : ''} />
             {t('portal.overview.refresh')}
           </button>
@@ -757,7 +918,9 @@ export default function CustomerPortal() {
                 {t('portal.overview.offlineWarning')}
               </div>
             )}
-            <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label={t('portal.overview.metricsAria')}>
+            <PortalInstallCard className={show('home')} />
+            <div className={show('home')}><PortalVerdictCard status={overview.status} rxPower={overview.optical.rxPower} hasContact={hasContact(providerContact)} onContact={() => setWantedTab('help')} /></div>
+            <section className={`grid gap-3 sm:grid-cols-2 lg:grid-cols-4 ${tab === 'home' ? '' : 'max-sm:hidden'}`} aria-label={t('portal.overview.metricsAria')}>
               <MetricCard
                 icon="power"
                 label={t('portal.metric.status')}
@@ -771,7 +934,7 @@ export default function CustomerPortal() {
 
             {/* min-w-0: sem ele o item da grade cresce até o número de série e a página rola de lado no celular */}
             <div className="mt-5 grid gap-5 lg:grid-cols-[1.05fr_.95fr]">
-              <section className="modern-card min-w-0 p-5 sm:p-6">
+              <section className={`modern-card min-w-0 p-5 sm:p-6 ${show('home')}`}>
                 <h2 className="section-heading">{t('portal.ont.title')}</h2>
                 <p className="section-description mb-5">{t('portal.ont.description')}</p>
                 <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
@@ -793,7 +956,7 @@ export default function CustomerPortal() {
                 </dl>
               </section>
 
-              <section className="modern-card min-w-0 p-5 sm:p-6">
+              <section className={`modern-card min-w-0 p-5 sm:p-6 ${show('wifi')}`}>
                 <h2 className="section-heading">{t('portal.wifi.title')}</h2>
                 <p className="section-description mb-5">{t('portal.wifi.description')}</p>
                 {overview.wifi.length > 0 && (
@@ -959,6 +1122,20 @@ export default function CustomerPortal() {
                                   <Icon name={showWifiPassword ? 'eye-off' : 'eye'} size={18} />
                                 </button>
                               </div>
+                              {wifiEditor.password && (() => {
+                                const strength = wifiPasswordStrength(wifiEditor.password)
+                                const tone = ['', 'bg-destructive', 'bg-[hsl(var(--status-warning))]', 'bg-[hsl(var(--status-success))]', 'bg-[hsl(var(--status-success))]'][strength.level]
+                                return (
+                                  <div className="mt-2" role="status" aria-live="polite">
+                                    <div className="flex gap-1" aria-hidden="true">
+                                      {[1, 2, 3, 4].map((step) => (
+                                        <span key={step} className={`h-1.5 flex-1 rounded-full ${step <= strength.level ? tone : 'bg-secondary'}`} />
+                                      ))}
+                                    </div>
+                                    <p className="mt-1 text-xs font-semibold">{t(`portal.wifi.strength.${strength.label as 'short'}`)}</p>
+                                  </div>
+                                )
+                              })()}
                               <p className="field-hint">{t('portal.wifi.passwordHint')}</p>
                             </div>
                             <div className="rounded-md border border-[hsl(var(--status-warning))]/35 bg-[hsl(var(--status-warning))]/10 p-3 text-xs leading-5">
@@ -1017,7 +1194,7 @@ export default function CustomerPortal() {
         ) : null}
 
           {billing && (
-            <section className="modern-card mt-5 p-5 sm:p-6" aria-label={t('portal.billing.title', { plan: billing.contract.plan || t('portal.billing.yourPlan') })}>
+            <section className={`modern-card mt-5 p-5 sm:p-6 ${show('billing')}`} aria-label={t('portal.billing.title', { plan: billing.contract.plan || t('portal.billing.yourPlan') })}>
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div>
                   <h2 className="section-heading">
@@ -1071,7 +1248,24 @@ export default function CustomerPortal() {
                 </div>
               )}
 
-              {billing.invoices.length === 0 ? (
+              <div className="mt-4 inline-flex rounded-md border border-border p-0.5" role="tablist" aria-label={t('portal.billing.viewAria')}>
+                {(['open', 'paid'] as const).map((view) => (
+                  <button
+                    key={view}
+                    type="button"
+                    role="tab"
+                    aria-selected={billingView === view}
+                    className={`rounded px-3 py-1.5 text-sm font-medium ${billingView === view ? 'bg-primary text-primary-foreground' : 'text-muted-foreground'}`}
+                    onClick={() => setBillingView(view)}
+                  >
+                    {t(view === 'open' ? 'portal.billing.tab.open' : 'portal.billing.tab.paid')}
+                  </button>
+                ))}
+              </div>
+
+              {billingView === 'paid' ? (
+                <PortalPaidInvoices load={loadPaid} provider={brandName} />
+              ) : billing.invoices.length === 0 ? (
                 <div className="mt-5 rounded-md border border-dashed border-border p-6 text-center">
                   <Icon name="check" className="mx-auto text-[hsl(var(--status-success))]" />
                   <p className="mt-2 text-sm font-semibold">{t('portal.billing.none')}</p>
@@ -1170,8 +1364,11 @@ export default function CustomerPortal() {
             </section>
           )}
 
+          {reseller?.isReseller && <ResellerPortalTab data={reseller} onRemind={remindClient} className={show('reseller')} />}
+          {referral && <PortalReferralTab data={referral} className={show('referral')} />}
+
           {!billing && billingError && (
-            <section className="modern-card mt-5 border-destructive/40 p-4" role="alert">
+            <section className={`modern-card mt-5 border-destructive/40 p-4 ${show('home')}`} role="alert">
               <div className="flex items-start gap-3">
                 <Icon name="warning" className="mt-0.5 shrink-0 text-destructive" />
                 <div>
@@ -1189,7 +1386,41 @@ export default function CustomerPortal() {
             </section>
           )}
 
-          <section className="modern-card mt-5 p-4 sm:p-5" aria-labelledby="portal-password-title">
+          {overview?.clients && (
+            <section className={`modern-card mt-5 p-4 sm:p-5 ${show('devices')}`} aria-labelledby="portal-devices-title">
+              <h2 id="portal-devices-title" className="section-heading">{t('portal.devices.title')} ({overview.clients.length})</h2>
+              <p className="section-description mb-4">{t('portal.devices.description')}</p>
+              {overview.clients.length === 0 ? (
+                <p className="rounded-md border border-dashed border-border p-6 text-center text-sm text-muted-foreground">{t('portal.devices.empty')}</p>
+              ) : (
+                <ul className="divide-y divide-border">
+                  {overview.clients.map((client, index) => (
+                    <li key={`${client.name ?? 'x'}-${index}`} className="flex items-center gap-3 py-3">
+                      <Icon name={client.connection === 'ethernet' ? 'server' : 'wifi'} size={20} className="text-muted-foreground" />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-semibold">{client.name ?? t('portal.devices.unnamed')}</p>
+                        {client.connection !== 'unknown' && (
+                          <p className="text-xs text-muted-foreground">{client.connection === 'wifi' ? t('portal.devices.viaWifi') : t('portal.devices.viaCable')}</p>
+                        )}
+                      </div>
+                      {client.heavy === true && (
+                        <span className="rounded-full bg-[hsl(var(--status-warning))]/15 px-2 py-0.5 text-xs font-semibold text-[hsl(var(--status-warning))]">
+                          {t('portal.devices.heavy')}
+                        </span>
+                      )}
+                      {client.active !== null && (
+                        <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${client.active ? 'bg-[hsl(var(--status-success))]/15 text-[hsl(var(--status-success))]' : 'bg-secondary text-muted-foreground'}`}>
+                          {client.active ? t('portal.devices.active') : t('portal.devices.idle')}
+                        </span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
+
+          <section className={`modern-card mt-5 p-4 sm:p-5 ${show('wifi')}`} aria-labelledby="portal-password-title">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 id="portal-password-title" className="section-heading">{t('portal.password.title')}</h2>
               {!pwOpen && (
@@ -1242,7 +1473,7 @@ export default function CustomerPortal() {
           </section>
 
           {hasContact(providerContact) && (
-            <section className="modern-card mt-5 p-4 sm:p-5" aria-labelledby="portal-contact-title">
+            <section className={`modern-card mt-5 p-4 sm:p-5 ${show('help')}`} aria-labelledby="portal-contact-title">
               <p className="page-kicker">{t('portal.contact.kicker')}</p>
               <h2 id="portal-contact-title" className="section-heading">
                 {providerContact.name ? t('portal.contact.titleNamed', { name: providerContact.name }) : t('portal.contact.title')}
@@ -1282,6 +1513,7 @@ export default function CustomerPortal() {
           )}
 
       </div>
+      <PortalTabBar tabs={tabs} active={tab} onChange={setWantedTab} />
     </main>
   )
 }

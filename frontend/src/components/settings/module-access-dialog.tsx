@@ -75,11 +75,16 @@ export function ModuleAccessDialog({
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
 
-  const payload = useMemo<ModuleAccessRule>(() => ({
-    roles,
-    allow: Object.entries(modes).filter(([, mode]) => mode === 'allow').map(([id]) => Number(id)),
-    deny: Object.entries(modes).filter(([, mode]) => mode === 'deny').map(([id]) => Number(id))
-  }), [roles, modes])
+  const payload = useMemo<ModuleAccessRule>(() => {
+    // Só quem ainda é da equipe: quem saiu não aparece na lista e não deve voltar na regra.
+    const current = new Set((people ?? []).map((person) => person.id))
+    const keep = ([id]: [string, PersonMode]) => !people || current.has(Number(id))
+    return {
+      roles,
+      allow: Object.entries(modes).filter(keep).filter(([, mode]) => mode === 'allow').map(([id]) => Number(id)),
+      deny: Object.entries(modes).filter(keep).filter(([, mode]) => mode === 'deny').map(([id]) => Number(id))
+    }
+  }, [roles, modes, people])
 
   const toggleRole = (role: string) =>
     setRoles((current) => (current.includes(role) ? current.filter((r) => r !== role) : [...current, role]))

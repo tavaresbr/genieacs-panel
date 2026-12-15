@@ -30,12 +30,19 @@ async function withLink(req, token, fn) {
   return runInTenant(link.tenantId, () => fn(link));
 }
 
+/** Sem token nenhum (ausente ou vazio): o formulário geral. */
+const isGeneral = (token) => token === undefined || token === null || token === '';
+
 class ReferralController {
   // ── Pública: a página que o link abre ────────────────────────────────────
 
   static async publicInfo(req, res) {
     try {
-      const info = await withLink(req, req.query?.t, (link) => CustomerReferralService.publicInfo(link.contract));
+      // Sem `t` é o formulário geral (quem indica não é cliente); com `t` que
+      // não é texto, o link é inválido — nunca cai no formulário geral.
+      const info = isGeneral(req.query?.t)
+        ? await CustomerReferralService.publicInfoGeneral()
+        : await withLink(req, req.query?.t, (link) => CustomerReferralService.publicInfo(link.contract));
       return res.json(createResponse(req.t('whatsapp.referral.linkReady'), info));
     } catch (error) {
       return handleError(req, res, error, 'whatsapp.referral.linkFailed');
@@ -45,7 +52,9 @@ class ReferralController {
   static async publicSubmit(req, res) {
     try {
       const body = req.body ?? {};
-      const result = await withLink(req, body.t, (link) => CustomerReferralService.submit(link.contract, body));
+      const result = isGeneral(body.t)
+        ? await CustomerReferralService.submitGeneral(body)
+        : await withLink(req, body.t, (link) => CustomerReferralService.submit(link.contract, body));
       return res.status(result.created ? 201 : 200).json(createResponse(req.t('whatsapp.referral.received'), { created: result.created }));
     } catch (error) {
       return handleError(req, res, error, 'whatsapp.referral.submitFailed');
@@ -85,12 +94,136 @@ class ReferralController {
     }
   }
 
+  static async contracts(req, res) {
+    try {
+      const contracts = await CustomerReferralService.searchContracts(req.query?.q);
+      return res.json(createResponse(req.t('whatsapp.referral.contractsReady'), { contracts }));
+    } catch (error) {
+      return handleError(req, res, error, 'whatsapp.referral.contractsFailed');
+    }
+  }
+
+  static async referrers(req, res) {
+    try {
+      const q = typeof req.query?.q === 'string' ? req.query.q : '';
+      const referrers = await CustomerReferralService.searchReferrers(q);
+      return res.json(createResponse(req.t('whatsapp.referral.referrersReady'), { referrers }));
+    } catch (error) {
+      return handleError(req, res, error, 'whatsapp.referral.referrersFailed');
+    }
+  }
+
+  static async byContract(req, res) {
+    try {
+      const raw = typeof req.query?.contracts === 'string' ? req.query.contracts : '';
+      const referredBy = await CustomerReferralService.referredBy(raw.split(','));
+      return res.json(createResponse(req.t('whatsapp.referral.referredByReady'), { referredBy }));
+    } catch (error) {
+      return handleError(req, res, error, 'whatsapp.referral.referredByFailed');
+    }
+  }
+
+  static async manual(req, res) {
+    try {
+      const referral = await CustomerReferralService.createManual({
+        contract: req.body?.contract,
+        referrerContract: req.body?.referrerContract,
+        actor: req.user?.username ?? null
+      });
+      await AuditLog.fromRequest(req, {
+        action: AuditLog.ACTIONS.WHATSAPP_REFERRAL_MANUAL,
+        subjectType: 'referral',
+        subjectId: String(referral.id),
+        detail: {
+          contract: referral.contract,
+          referrerContract: referral.referrerContract,
+          rewardStatus: referral.rewardStatus,
+          resellerId: referral.resellerId
+        }
+      });
+      return res.status(201).json(createResponse(req.t('whatsapp.referral.manualCreated'), referral));
+    } catch (error) {
+      return handleError(req, res, error, 'whatsapp.referral.manualFailed');
+    }
+  }
+
+  static async document(req, res) {
+    try {
+      const { document, referral } = await CustomerReferralService.revealDocument(req.params.id);
+      await AuditLog.fromRequest(req, {
+        action: AuditLog.ACTIONS.WHATSAPP_REFERRAL_DOCUMENT_VIEWED,
+        subjectType: 'referral',
+        subjectId: String(referral.id),
+        detail: {}
+      });
+      return res.json(createResponse(req.t('whatsapp.referral.documentReady'), { document }));
+    } catch (error) {
+      return handleError(req, res, error, 'whatsapp.referral.documentFailed');
+    }
+  }
+
+  static async confirm(req, res) {
+    try {
+      const referral = await CustomerReferralService.confirm(req.params.id, {
+        contract: req.body?.contract,
+        actor: req.user?.username ?? null
+      });
+      await AuditLog.fromRequest(req, {
+        action: AuditLog.ACTIONS.WHATSAPP_REFERRAL_CONFIRMED,
+        subjectType: 'referral',
+        subjectId: String(referral.id),
+        detail: { contract: referral.contract, rewardStatus: referral.rewardStatus, resellerId: referral.resellerId }
+      });
+      return res.json(createResponse(req.t('whatsapp.referral.confirmed'), referral));
+    } catch (error) {
+      return handleError(req, res, error, 'whatsapp.referral.confirmFailed');
+    }
+  }
+
+  static async grant(req, res) {
+    try {
+      const referral = await CustomerReferralService.grant(req.params.id);
+      await AuditLog.fromRequest(req, {
+        action: AuditLog.ACTIONS.WHATSAPP_REFERRAL_GRANTED,
+        subjectType: 'referral',
+        subjectId: String(referral.id),
+        detail: { contract: referral.contract }
+      });
+      return res.json(createResponse(req.t('whatsapp.referral.granted'), referral));
+    } catch (error) {
+      return handleError(req, res, error, 'whatsapp.referral.grantFailed');
+    }
+  }
+
   static async setBaseUrl(req, res) {
     try {
       const baseUrl = await CustomerReferralService.setBaseUrl(req.body?.baseUrl);
+      // O endereço vai em toda mensagem de indicação: trocá-lo deixa rastro (o valor
+      // é um endereço, sem token).
+      await AuditLog.fromRequest(req, {
+        action: AuditLog.ACTIONS.WHATSAPP_REFERRAL_LINK_CONFIG,
+        subjectType: 'referral_link',
+        subjectId: 'base_url',
+        detail: { which: 'base_url', value: baseUrl }
+      });
       return res.json(createResponse(req.t('whatsapp.referral.baseUrlSaved'), { baseUrl }));
     } catch (error) {
       return handleError(req, res, error, 'whatsapp.referral.baseUrlFailed');
+    }
+  }
+
+  static async setGeneralLink(req, res) {
+    try {
+      const generalLink = await CustomerReferralService.setGeneralLink(req.body?.generalLink);
+      await AuditLog.fromRequest(req, {
+        action: AuditLog.ACTIONS.WHATSAPP_REFERRAL_LINK_CONFIG,
+        subjectType: 'referral_link',
+        subjectId: 'general_link',
+        detail: { which: 'general_link', value: generalLink }
+      });
+      return res.json(createResponse(req.t('whatsapp.referral.generalLinkSaved'), { generalLink }));
+    } catch (error) {
+      return handleError(req, res, error, 'whatsapp.referral.generalLinkFailed');
     }
   }
 }

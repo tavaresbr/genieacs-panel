@@ -31,6 +31,8 @@ const RAIZ = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const GUARDAS_DE_SESSAO = new Set([
   'authenticateToken',
   'authenticatePortalCustomer',
+  // A mesma sessão do portal, aceitando também a da revenda sem ONT (só /reseller*, /session, /logout).
+  'authenticatePortalCustomerOrReseller',
   // O coletor de métricas: sem sessão, mas com segredo próprio conferido em
   // tempo constante, e ele mesmo cai no guarda do console quando não há token.
   'allowMetricsScraper',
@@ -78,6 +80,9 @@ const PUBLICAS = new Map([
   ['GET /api/whatsapp-signup/verify', 'a conferência da página do popup do Embedded Signup, montada antes do resolvedor (a página roda no ápice); o state de 256 bits É a credencial, a resposta é só sim ou não, não consome o state e tem limitador próprio; prova em whatsapp-embedded-signup.test.js'],
   ['POST /api/auth/impersonate/redeem', 'o bilhete do console É a credencial: uso único, um minuto de vida, conferido por hash e contra o provedor do host'],
   ['POST /api/customer/login', 'a porta de entrada do assinante, no listener do portal'],
+  ['GET /api/customer/brand', 'o nome, a cor e o endereço da logo do provedor DO HOST, para a tela de login do portal antes de haver sessão; atrás do resolvedor, não lê dado de assinante; prova em portal-brand.test.js'],
+  ['GET /api/customer/brand/logo', 'os bytes da logo do provedor do host (PNG, JPEG ou WebP até 256 KB, tipo conferido nos bytes); prova em portal-brand.test.js'],
+  ['POST /api/customer/reseller/login', 'a porta de entrada da revenda sem ONT (CPF/CNPJ + senha gerada), com a mesma trava por conta e limite do login do assinante; prova em reseller-login.test.js'],
   ['GET /api/customer/referral', 'a página de indicação: o token assinado na query É a credencial e nomeia provedor e contrato; prova em customer-referrals.test.js'],
   ['POST /api/customer/referral', 'o cadastro do indicado: idem, token no corpo; só escreve em `customer_referrals` do provedor do token, e só se o host pode agir por ele'],
   ['POST /api/auth/password-reset', 'quem perdeu a senha não tem sessão; responde a MESMA coisa exista a conta ou não, e a prova está em password-reset.test.js'],
@@ -96,6 +101,7 @@ const PUBLICAS = new Map([
   ['GET /api/public/info', 'o nome do produto e o WhatsApp de contato, do ambiente'],
   ['GET /api/public/plans', 'o catálogo à venda: só planos ativos e marcados como públicos, sem id nem contagem'],
   ['GET /api/public/slug-available', 'a mesma pergunta que o cadastro faz ao gravar, feita antes; responde só livre/ocupado'],
+  ['GET /api/public/portal-address', 'o endereço do portal de um provedor, a partir do código dele; 404 idêntico para qualquer slug que não seja um provedor ativo; prova em public-portal-address.test.js'],
   ['GET /api/public/cnpj', 'o cadastro da Receita, que é público; limite apertado porque sai para uma API de fora'],
   ['GET /api/messenger-webhook', 'a verificação do webhook da Meta: devolve o desafio NUMÉRICO se o verify token da plataforma bater, e nada mais; não lê dado de provedor; prova em messenger.test.js'],
   ['POST /api/messenger-webhook/deauthorize', 'aviso da Meta de que o usuário do Facebook removeu o app: a assinatura do signed_request É a credencial (falha fechada sem o segredo); só marca como "requer atenção" as Páginas que aquele usuário conectou; prova em messenger-facebook-notices.test.js'],
@@ -371,6 +377,9 @@ describe('toda rota sem sessão', () => {
       // `customer_referrals` do provedor que o token assinado nomeia — o
       // token é conferido por HMAC e pelo host antes de abrir o escopo.
       'POST /api/customer/referral',
+      // O login da revenda sem ONT: só LÊ `reseller_accounts` do provedor do host e
+      // emite o cookie; a única escrita é a trava por conta (`AccountLockout`).
+      'POST /api/customer/reseller/login',
       'POST /api/invites/token/accept',
       'POST /api/invites/token/join',
       // A prévia do convite NÃO escreve nada: ela é POST só porque o token

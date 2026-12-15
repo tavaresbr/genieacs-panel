@@ -1,12 +1,14 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { teiahLookupErrorKey } from '@/lib/teiah-lookup-error'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
-import { contactsAPI, type ContactDocumentLookup, type PreRegistrationOptions } from '@/lib/api'
+import { contractToConfirm } from '@/lib/referrals'
+import { contactsAPI, whatsappAPI, type ContactDocumentLookup, type PreRegistrationOptions } from '@/lib/api'
 import { TeiahAddressCheck, type TeiahAddressOutcome } from '@/components/contacts/teiah-address-check'
 import { teiahRiskWarnings } from '@/lib/teiah'
 import { formatMoney } from '@/lib/money'
-import { formatDistance, sortSplitters } from '@/lib/pre-registration'
+import { formatDistance, sortSplitters, suggestLogin, suggestPassword } from '@/lib/pre-registration'
 import { Icon } from '@/components/ui/icon'
 import { useToast } from '@/components/ui/toast'
 import { useTranslation } from '@/contexts/language-context'
@@ -98,7 +100,22 @@ function maskDocument(value: string) {
 /** What the caller already knows (the WhatsApp lead: phone, name, the address checked). */
 export type NewContactInitial = Partial<Pick<Form, 'name' | 'whatsappPhone' | 'zip' | 'street' | 'number' | 'complement' | 'district' | 'city' | 'state'>>
 
-export function NewContactModal({ onClose, initial }: { onClose: () => void; initial?: NewContactInitial }) {
+/** A request from the referral queue: its data pre-fills the form, and creating the client confirms it. */
+export interface NewContactReferral {
+  id: number
+  document?: string
+  planId?: string
+  dueDayId?: string
+}
+
+export function NewContactModal({ onClose, initial, referral, variant = 'modal' }: {
+  onClose: () => void
+  initial?: NewContactInitial
+  /** The queue request this registration answers (confirmed on creating the client). */
+  referral?: NewContactReferral
+  /** `page`: the same form as a page of its own (a stable address), not a window over another one. */
+  variant?: 'modal' | 'page'
+}) {
   const { t, formatDateTime } = useTranslation()
   const toast = useToast()
   const navigate = useNavigate()
@@ -161,26 +178,18 @@ export function NewContactModal({ onClose, initial }: { onClose: () => void; ini
       setContract((current) => ({
         ...current,
         installOs: options.installOs !== false,
-        planId: current.planId || (options.suggestedPlanId ? String(options.suggestedPlanId) : ''),
-        dueDayId: current.dueDayId || (options.suggestedDueDayId ? String(options.suggestedDueDayId) : ''),
+        planId: current.planId
+          || (referral?.planId && options.plans.some((plan) => String(plan.id) === referral.planId) ? referral.planId : '')
+          || (options.suggestedPlanId ? String(options.suggestedPlanId) : ''),
+        dueDayId: current.dueDayId
+          || (referral?.dueDayId && options.dueDays.some((day) => String(day.id) === referral.dueDayId) ? referral.dueDayId : '')
+          || (options.suggestedDueDayId ? String(options.suggestedDueDayId) : ''),
         sellerId: current.sellerId || (options.defaultSellerId ? String(options.defaultSellerId) : '')
       }))
     })
-  }, [canCreateInSgp, preRegOptions])
+  }, [canCreateInSgp, preRegOptions, referral?.planId, referral?.dueDayId])
 
-  // A login out of the name ("maria.silva") and a password to change, so the
-  // operator rarely has to invent either.
-  const suggestLogin = (name = form.name) => {
-    const parts = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-      .replace(/[^a-z\s]/g, '').split(/\s+/).filter(Boolean)
-    return parts.length ? [parts[0], parts.at(-1)].filter((part, index, all) => all.indexOf(part) === index).join('.') : ''
-  }
-  const suggestPassword = () => {
-    const alphabet = 'abcdefghjkmnpqrstuvwxyz23456789'
-    const bytes = new Uint8Array(10)
-    crypto.getRandomValues(bytes)
-    return Array.from(bytes, (byte) => alphabet[byte % alphabet.length]).join('')
-  }
+  // A login out of the name and a password to change, so the operator rarely has to invent either.
   const loginTyped = contract.login.trim().toLowerCase()
   useEffect(() => {
     if (!toPreRegister || !loginTyped) return
@@ -199,6 +208,20 @@ export function NewContactModal({ onClose, initial }: { onClose: () => void; ini
   )
   const chosenSplitter = splitters.find((splitter) => String(splitter.id) === contract.splitterId)
   const missingContract = toPreRegister && (!contract.planId || !contract.dueDayId || loginTaken)
+
+  // The request came from the queue: the new contract confirms it (the reseller's link or
+  // the free month). A failure never undoes the registration; the request stays in the queue.
+  const confirmQueuedReferral = async (contracts: { contract: string }[] | undefined) => {
+    if (!referral) return
+    const created = contractToConfirm(contracts)
+    if (!created) {
+      toast.warning(t('contacts.new.referralNoContract'))
+      return
+    }
+    const confirmed = await whatsappAPI.confirmReferral(referral.id, created)
+    if (confirmed.success) toast.success(t('contacts.new.referralConfirmed'))
+    else toast.warning(t('contacts.new.referralConfirmFailed', { reason: confirmed.message || '' }))
+  }
 
   const open = (key: string) => navigate(`/contacts/${encodeURIComponent(key)}`)
 
@@ -248,6 +271,20 @@ export function NewContactModal({ onClose, initial }: { onClose: () => void; ini
       setLooking(false)
     }
   }
+
+  // A queue request brings the tax ID: the lookup runs once, as if it had been typed.
+  const autoLookedUp = useRef(false)
+  useEffect(() => {
+    if (autoLookedUp.current || !referral?.document) return
+    autoLookedUp.current = true
+    setDocument(maskDocument(referral.document))
+  }, [referral?.document])
+  useEffect(() => {
+    if (!referral?.document || document !== maskDocument(referral.document) || lookup || looking || lookupError) return
+    void runLookup()
+    // runLookup reads the state above; it runs once, right after the tax ID is filled.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [document])
 
   const fillFromCep = async () => {
     const digits = form.zip.replace(/\D/g, '')
@@ -376,15 +413,25 @@ export function NewContactModal({ onClose, initial }: { onClose: () => void; ini
     }
     setSaving(false)
     toast.success(t(newContract ? 'contacts.new.newContractSent' : toPreRegister ? 'contacts.new.preRegistered' : toSgp ? 'contacts.new.createdInSgp' : 'contacts.profile.created'))
+    if (referral) await confirmQueuedReferral(res.data.contracts)
     open(res.data.key)
   }
 
   const documentDigits = document.replace(/\D/g, '')
 
   return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="new-contact-title">
-      <div className="modal-panel modern-card max-h-[92vh] w-full max-w-2xl overflow-y-auto p-5 sm:p-6" data-testid="new-contact-modal">
-        <h2 id="new-contact-title" className="section-heading mb-1">{t('contacts.profile.new')}</h2>
+    <div
+      className={variant === 'page' ? 'mx-auto w-full max-w-3xl' : 'modal-backdrop'}
+      {...(variant === 'page' ? {} : { role: 'dialog', 'aria-modal': true })}
+      aria-labelledby="new-contact-title"
+    >
+      <div
+        className={variant === 'page' ? 'modern-card p-5 sm:p-7' : 'modal-panel modern-card max-h-[92vh] w-full max-w-2xl overflow-y-auto p-5 sm:p-6'}
+        data-testid={variant === 'page' ? 'new-contact-page' : 'new-contact-modal'}
+      >
+        {variant === 'page'
+          ? <h1 id="new-contact-title" className="section-heading mb-1 text-2xl">{t('contacts.profile.new')}</h1>
+          : <h2 id="new-contact-title" className="section-heading mb-1">{t('contacts.profile.new')}</h2>}
         <p className="section-description mb-5">{t('contacts.new.documentHint')}</p>
 
         <form
@@ -497,7 +544,18 @@ export function NewContactModal({ onClose, initial }: { onClose: () => void; ini
                       ? t('contacts.new.teiahPrefilled')
                       : isCompany
                         ? t(lookup.prefill ? 'contacts.new.cnpjPrefilled' : 'contacts.new.cnpjFailed')
-                        : t(lookup.teiahConsulted ? 'contacts.new.teiahNotFound' : 'contacts.new.cpfNoSource')}
+                        : t(lookup.teiahError ? 'contacts.new.notInSgp' : lookup.teiahConsulted ? 'contacts.new.teiahNotFound' : 'contacts.new.cpfNoSource')}
+                </span>
+              </p>
+            )}
+            {lookup?.teiahError && (
+              <p className="mt-3 flex items-start gap-2 rounded-md border border-[hsl(var(--status-warning))] p-3 text-sm" role="alert" data-testid="new-contact-teiah-error">
+                <Icon name="warning" size={16} />
+                <span>
+                  {t(teiahLookupErrorKey(lookup.teiahError.code))}
+                  {lookup.teiahError.detail && (
+                    <span className="mt-1 block text-xs text-muted-foreground">{t('contacts.new.teiahAnswer', { text: lookup.teiahError.detail })}</span>
+                  )}
                 </span>
               </p>
             )}
@@ -663,7 +721,7 @@ export function NewContactModal({ onClose, initial }: { onClose: () => void; ini
                         setWithContract(true)
                         setContract((current) => ({
                           ...current,
-                          login: current.login || suggestLogin(),
+                          login: current.login || suggestLogin(form.name),
                           password: current.password || suggestPassword()
                         }))
                       }}

@@ -57,7 +57,7 @@ export function ReleaseNotesModal({ open, onClose }: { open: boolean; onClose: (
       role="dialog" aria-modal="true" aria-labelledby="release-notes-title">
       <button type="button" className="absolute inset-0 cursor-default" onClick={onClose} aria-label={t('release.close')} />
       <section className="modern-card relative flex max-h-[92vh] w-full supports-[height:100dvh]:max-h-[92dvh] max-w-2xl flex-col overflow-hidden rounded-b-none shadow-2xl sm:rounded-(--radius)">
-        <header className="relative shrink-0 overflow-hidden border-b border-border bg-[#173f35] px-5 py-6 text-[#f4f3ed] sm:px-7">
+        <header className="relative shrink-0 overflow-hidden border-b border-border bg-[#0B1D2C] px-5 py-6 text-[#EEF3F8] sm:px-7">
           <div className="absolute -inset-e-16 -top-24 size-64 rounded-full border-42 border-white/5" aria-hidden="true" />
           <div className="relative flex items-start justify-between gap-5">
             <div className="flex min-w-0 items-start gap-4">

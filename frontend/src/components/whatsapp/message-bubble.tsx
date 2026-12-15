@@ -9,6 +9,7 @@ import { whatsappAPI, type WhatsAppMessage } from '@/lib/api'
 import type { TranslationKey } from '@/lib/i18n'
 import { formatDayMonth, getActiveDateFormat, toDate } from '@/lib/date-format'
 import { isAudioType } from '@/lib/wa-audio'
+import { playExclusive, stoppedPlaying } from '@/lib/exclusive-audio'
 
 type DeliveryStatus = NonNullable<WhatsAppMessage['deliveryStatus']>
 
@@ -179,7 +180,17 @@ function Attachment({ message }: { message: WhatsAppMessage }) {
     return (
       <span className="mt-2 flex max-w-full flex-wrap items-center gap-2">
         {audioUrl ? (
-          <audio controls autoPlay src={audioUrl} className="h-10 w-72 max-w-full" aria-label={label} />
+          <audio
+            controls
+            autoPlay
+            src={audioUrl}
+            className="h-10 w-72 max-w-full"
+            aria-label={label}
+            // Um áudio por vez: este começou, o que tocava antes pausa.
+            onPlay={(event) => playExclusive(event.currentTarget)}
+            onPause={(event) => stoppedPlaying(event.currentTarget)}
+            onEnded={(event) => stoppedPlaying(event.currentTarget)}
+          />
         ) : (
           <button
             type="button"
@@ -384,7 +395,7 @@ export function MessageBubble({ message, onResend, resending, onReply, onForward
               : 'border-border bg-card text-card-foreground'
             : failed
               ? 'border-[hsl(var(--status-danger))]/45 bg-[hsl(var(--status-danger))]/[0.07] text-foreground'
-              : 'border-primary/30 bg-primary/10 text-foreground'
+              : 'border-[hsl(var(--reply))]/30 bg-[hsl(var(--reply))]/10 text-foreground'
         }`}
       >
         {inbound && (message.senderName || message.senderPhone) && (

@@ -9,7 +9,8 @@ import { testConnection } from './config/database.js';
 import { IS_SAAS, IS_SELF_HOSTED } from './config/edition.js';
 import { TRUST_PROXY } from './config/proxy.js';
 import { attachLocale } from './middleware/locale.js';
-import { isPlatformHost, platformHostOnly, resolveTenant } from './middleware/tenantResolver.js';
+import { providerNameForHost, renderPortalHtml } from './services/portalHead.js';
+import { isPlatformHost, platformHostOnly, resolvePortalTenant, resolveTenant } from './middleware/tenantResolver.js';
 import { llmsFor, robotsFor, sitemapFor } from './services/seoFiles.js';
 import { loadPublicPlans, renderSeo } from './services/seoHead.js';
 import { buildManifest } from './services/pwaManifest.js';
@@ -90,6 +91,7 @@ import telegramWebhookRoutes from './routes/telegramWebhook.js';
 import whatsappMediaRoutes from './routes/whatsappMedia.js';
 import { ATTACHMENT_PATH, attachmentRawBody } from './services/waAttachmentService.js';
 import { BRANDING_UPLOAD_PATHS, brandingRawBody } from './services/platformBrandingService.js';
+import { PORTAL_BRAND_LOGO_PATH, portalBrandRawBody } from './services/portalBrandService.js';
 import { FIRMWARE_REASSIGN_PATH, FIRMWARE_UPLOAD_PATH, firmwareRawBody } from './services/firmwareStore.js';
 import provisioningRoutes from './routes/provisioning.js';
 import genieacsAgentFileRoutes from './routes/genieacsAgentFiles.js';
@@ -316,6 +318,13 @@ app.put(
   requirePlatformAdmin,
   brandingRawBody
 );
+// A logo do portal de cada provedor: o corpo é a imagem (até 256 KB), do operador logado.
+app.put(
+  PORTAL_BRAND_LOGO_PATH,
+  firmwareUploadLimiter,
+  authenticateToken,
+  portalBrandRawBody
+);
 // O webhook do Evolution pode trazer mídia em base64 maior que 1 MB: o limite
 // grande só vale com um `?t=` que confere com o token de alguma conta, e vem
 // ANTES do parser global (que, vendo o corpo já lido, não o lê de novo).
@@ -496,12 +505,16 @@ app.use('/api/invites', inviteRoutes);
 app.use('/api/audit', auditRoutes);
 // O webhook do SGP chega de fora, sem sessão: fica aberto com o módulo desligado.
 app.use('/api/sgp', requireModule('sgp', { except: ['/events/webhook'] }));
+app.use('/api/sgp', requireAddon('sgp', { except: ['/events/webhook'] }));
 app.use('/api/sgp', sgpRoutes);
 app.use('/api/asaas', requireModule('asaas'));
+app.use('/api/asaas', requireAddon('asaas'));
 app.use('/api/asaas', asaasProviderRoutes);
 app.use('/api/teiah', requireModule('teiah'));
+app.use('/api/teiah', requireAddon('teiah'));
 app.use('/api/teiah', teiahRoutes);
 app.use('/api/focuschat', requireModule('focuschat'));
+app.use('/api/focuschat', requireAddon('focuschat'));
 app.use('/api/focuschat', focusChatRoutes);
 app.use('/api/contacts', contactRoutes);
 // O add-on de WhatsApp (0127), na frente dos quatro roteadores do prefixo.
@@ -515,11 +528,11 @@ app.use('/api/whatsapp', requireAddon('whatsapp', { except: WHATSAPP_ADDON_EXEMP
 app.use('/api/whatsapp', whatsappRoutes);
 // O Messenger vive sob o mesmo add-on do WhatsApp (o atendimento é um só).
 app.use('/api/messenger', requireModule('messenger'));
-app.use('/api/messenger', requireAddon('whatsapp'));
+app.use('/api/messenger', requireAddon('whatsapp', { module: 'messenger' }));
 app.use('/api/messenger', messengerRoutes);
 // O Telegram dos clientes vive sob o mesmo add-on (o atendimento é um só).
 app.use('/api/telegram-chat', requireModule('telegram'));
-app.use('/api/telegram-chat', requireAddon('whatsapp'));
+app.use('/api/telegram-chat', requireAddon('whatsapp', { module: 'telegram' }));
 app.use('/api/telegram-chat', telegramChatRoutes);
 app.use('/api/whatsapp', whatsappMessageRoutes);
 app.use('/api/whatsapp', whatsappAlertRoutes);
@@ -654,6 +667,16 @@ function serveFrontend(target, htmlFile) {
       return res.status(503).json({ success: false, message: req.t('common.buildUnavailable'), code: 'build_unavailable' });
     }
     res.setHeader('Cache-Control', 'no-cache');
+    if (htmlFile === 'portal.html') {
+      // A pré-visualização do link lê só este HTML: título e descrição saem por requisição.
+      return fs.promises.readFile(htmlPath, 'utf8')
+        .then(async (html) => {
+          const revenda = req.query.revenda !== undefined || /^\/revenda\/?$/.test(req.path);
+          const body = renderPortalHtml({ html, revenda, providerName: await providerNameForHost(req.hostname) });
+          res.type('html').send(req.method === 'HEAD' ? undefined : body);
+        })
+        .catch(next);
+    }
     // Com `root`, e não com um caminho absoluto.
     //
     // `send` aplica a regra de dotfiles ao caminho que ele RESOLVE. Passando o
@@ -786,6 +809,7 @@ portalApp.use(portalOriginGuard);
 portalApp.use(express.json({ limit: '16kb' }));
 // The login limiter keys on the submitted customer ID, so it must see a parsed body.
 portalApp.use('/api/customer/login', portalLoginLimiter);
+portalApp.use('/api/customer/reseller/login', portalLoginLimiter);
 portalApp.use('/api', portalIpLimiter);
 // Ahead of the resolver for the same reason as the panel's.
 portalApp.get('/api/health', (req, res) => {
@@ -793,7 +817,7 @@ portalApp.get('/api/health', (req, res) => {
 });
 portalApp.use('/api', requestLogger());
 portalApp.use('/api', httpMetrics());
-portalApp.use('/api', resolveTenant);
+portalApp.use('/api', resolvePortalTenant);
 // Nada do portal (senha da rede, faturas, dados da conexão) pode ficar em cache
 // de navegador compartilhado ou de proxy.
 portalApp.use('/api/customer', (req, res, next) => {

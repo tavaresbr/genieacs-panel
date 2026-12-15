@@ -25,6 +25,7 @@ import { loginsDiffer } from '@/lib/sgp'
 import { useTranslation } from '@/contexts/language-context'
 import { formatDate } from '@/lib/utils'
 import { RX_BAND_STYLE, rxBand } from '@/lib/rx-signal'
+import { SignalMeter } from '@/components/ui/signal-meter'
 import { useAuth } from '@/contexts/auth-context'
 import { DeviceBatchBar } from '@/components/device-batch-bar'
 import {
@@ -690,9 +691,7 @@ export default function DevicesPage() {
                               <td className="hidden font-mono text-xs font-semibold 3xl:table-cell">{device.customerId || t('devices.notGenerated')}</td>
                               {sgpAvailable && <td className="hidden max-w-56 3xl:table-cell">{renderSgpCell(device)}</td>}
                               <td>
-                                <span className={`font-mono text-sm font-semibold ${signalInfo.color}`}>
-                                  {device.rxpower !== null && device.rxpower !== undefined ? `${device.rxpower} dBm` : t('common.na')}
-                                </span>
+                                <SignalMeter value={device.rxpower} noReading={t('common.na')} />
                                 <span className="mt-0.5 block text-[0.68rem] text-muted-foreground">{signalInfo.label}</span>
                               </td>
                               <td className="hidden whitespace-nowrap text-xs text-muted-foreground 3xl:table-cell">{formatDate(device._lastInform)}</td>

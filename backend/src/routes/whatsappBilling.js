@@ -1,5 +1,6 @@
 import express from 'express';
 import ReferralController from '../controllers/referralController.js';
+import ResellerController from '../controllers/resellerController.js';
 import WhatsAppBillingController from '../controllers/whatsappBillingController.js';
 import { authenticateToken, requirePermission } from '../middleware/auth.js';
 import { sgpAdminLimiter, whatsappSendLimiter } from '../middleware/rateLimit.js';
@@ -84,6 +85,25 @@ router.post('/broadcasts/:id/status', ...gestao, WhatsAppBillingController.setBr
 // onde o link abre. A página pública do link mora no portal do assinante.
 router.get('/referrals', ...leitura, ReferralController.list);
 router.put('/referrals/base-url', ...gestao, ReferralController.setBaseUrl);
+router.get('/referrals/contracts', ...leitura, ReferralController.contracts);
+router.get('/referrals/referrers', ...leitura, ReferralController.referrers);
+router.get('/referrals/by-contract', ...leitura, ReferralController.byContract);
+router.post('/referrals/manual', ...gestao, ReferralController.manual);
+router.get('/referrals/:id/document', ...gestao, ReferralController.document);
+router.post('/referrals/:id/confirm', ...gestao, ReferralController.confirm);
+router.post('/referrals/:id/grant', ...gestao, ReferralController.grant);
+router.put('/referrals/general-link', ...gestao, ReferralController.setGeneralLink);
 router.patch('/referrals/:id', ...gestao, ReferralController.update);
+
+// ── Revendas ───────────────────────────────────────────────────────────
+// Tornar revenda, padrões, ajustes e o acerto das comissões.
+router.get('/resellers', ...leitura, ResellerController.list);
+router.put('/resellers/defaults', ...gestao, ResellerController.saveDefaults);
+router.post('/resellers', ...gestao, ResellerController.create);
+router.patch('/resellers/:id', ...gestao, ResellerController.update);
+router.post('/resellers/:id/pay', ...gestao, ResellerController.pay);
+router.post('/resellers/:id/password', ...gestao, ResellerController.resetPassword);
+router.get('/resellers/:id/portal-preview', ...gestao, ResellerController.portalPreview);
+router.delete('/resellers/:id', ...gestao, ResellerController.end);
 
 export default router;

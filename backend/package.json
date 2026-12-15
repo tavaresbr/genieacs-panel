@@ -1,6 +1,6 @@
 {
   "name": "genieacs-panel-api",
-  "version": "1.77.2",
+  "version": "1.100.0",
   "description": "API for TR69 Controle",
   "main": "src/server.js",
   "type": "module",
@@ -38,6 +38,7 @@
     "node": ">=22.22.0"
   },
   "overrides": {
-    "uuid": "^11.1.1"
+    "uuid": "^11.1.1",
+    "unzipper": "^0.12.4"
   }
 }

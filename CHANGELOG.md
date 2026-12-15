@@ -7,6 +7,454 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.100.0] - 2026-12-15
+
+### New
+
+- Novo cliente avisa quando a TeiaH esta sem credito, recusou a chave ou nao respondeu (`a9cf4367`)
+
+### Fixed
+
+- Mensagem da TeiaH vai ao log sem quebra de linha (CodeQL log injection) (`e74b8160`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/7eaa9189c399...3a6f1a169608)
+
+## [1.99.2] - 2026-12-13
+
+### Fixed
+
+- Um audio por vez no chat (o novo pausa o que tocava) e testes de rodadas anteriores movidos para onde o vitest os executa (`fcfd44f9`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/cf6a37ec6e79...d86df317b94f)
+
+## [1.99.1] - 2026-12-13
+
+### Maintenance
+
+- Ver como revenda: painel da revenda somente leitura para o administrador (`27eab192`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/10ca2e0587c1...6e6dc4cbe203)
+
+## [1.99.0] - 2026-12-12
+
+### New
+
+- Botao de copiar o nome do cliente no cabecalho da conversa (`c7b6fedd`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/ad033e039fc0...c02a7878acfc)
+
+## [1.98.0] - 2026-12-12
+
+### New
+
+- Selo "Usando muito" nos aparelhos conectados (`50533b33`)
+- Guarda a agenda do app do WhatsApp Business (wa_meta_contacts) (`e02d06e1`)
+
+### Fixed
+
+- Salvar 'deixar marcado o convite Indique e Ganhe' pela rota (`83d9afd3`)
+
+### Maintenance
+
+- Módulos: correções da análise de erros (`6242b18b`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/d317ffd3928b...aa45d451827c)
+
+## [1.97.0] - 2026-12-12
+
+### New
+
+- Filtros no relatorio da revenda e CSV com clientes (`05372391`)
+- Opcao de deixar marcado o convite Indique e Ganhe na janela de encerrar (`d8a3a3f5`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/f7e8b52e0496...65e35efd9a11)
+
+## [1.96.2] - 2026-12-12
+
+### Improved
+
+- Modulo SGP da conversa abre mais rapido (etapas em paralelo, cache de 60 s, roteador enxuto e tempos por etapa) (`4ae69dcd`)
+
+### Fixed
+
+- PDF do relatorio da revenda saia em branco no tema escuro (`f4fe128b`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/4baac0b09b79...6aa93d7ee000)
+
+## [1.96.1] - 2026-12-11
+
+### Fixed
+
+- Revenda sem ONT nao e deslogada pela visao geral (`c55575c7`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/2533310ad718...a987f00e4188)
+
+## [1.96.0] - 2026-12-11
+
+### New
+
+- Título e Open Graph do link da revenda (Portal da Revenda) (`bee609c6`)
+
+### Fixed
+
+- ToastProvider na raiz do portal (tela em branco na revenda) (`77b4b405`)
+
+### Maintenance
+
+- Pré-visualização do link da revenda (`ccd94301`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/b75df4c0b075...b8e167adecdd)
+
+## [1.95.0] - 2026-12-11
+
+### New
+
+- Link, extrato e relatório na área da revenda (`9d7682ec`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/3391604d1b64...401d70320e8c)
+
+## [1.94.0] - 2026-12-11
+
+### New
+
+- Tornar revenda cliente criado só no painel (sem contrato) (`0f18546c`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/30ccd8c0af4e...419b5d7b79ff)
+
+## [1.93.4] - 2026-12-10
+
+### Maintenance
+
+- Faturas pagas com comprovante e cartão Instalar como app (`86214626`)
+- Portal faturas pagas: log do erro sem o valor cru (`32083d7f`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/55a26616fb3e...42a5cf69f762)
+
+## [1.93.3] - 2026-12-10
+
+### Improved
+
+- Sino com cache de 30 s, espera calculada uma vez, indices das contagens e rastro dos blocos que falham; previa do convite exige whatsapp.send (`e8784010`)
+
+### Fixed
+
+- Foco e teclado nas janelas de encerrar e confirmar indicação, sino sem perder o foco e busca de indicações sem corrida (`4b0f74e0`)
+
+### Maintenance
+
+- Botão Cadastrar no SGP para cliente criado só no painel (`a66dddd4`)
+- Cadastrar no SGP: login obrigatório, para a checagem de login repetido nunca ser pulada (`1e936b3c`)
+- Pré-cadastro: checagem de login repetido em método próprio (`f732a7ab`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/ff0446f4b645...e72beffd30fb)
+
+## [1.93.2] - 2026-12-10
+
+### Fixed
+
+- Teto contra spam no link, status travado depois de confirmar, auditoria dos links e da marca do portal (`f0b1e8b9`)
+
+### Maintenance
+
+- Cartão Indicação aparece também sem contrato, com explicação (`48411706`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/7d0f981b20cb...5c8d6e8d619d)
+
+## [1.93.1] - 2026-12-10
+
+### Fixed
+
+- Encerrar uma vez só, janela de encerrar mantém o motivo em erro e o sino não remonta a caixa de entrada (`b54cbb61`)
+
+### Maintenance
+
+- Renovação da assinatura de teste em data futura (a fixa passou a contar como em atraso) (`19ffd577`)
+- Renovação em 2037 (o TIMESTAMP do MySQL não passa de 2038) (`d1ba4be8`)
+- Indicação: "Conferir e cadastrar" abre Novo cliente preenchido e confirma ao criar (`80551399`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/4b97ad861992...6152be78b492)
+
+## [1.93.0] - 2026-12-10
+
+### New
+
+- "Novo cliente" como página (/contacts/new) (`4847aa82`)
+
+### Maintenance
+
+- Cadastro completo do indicado e fila "Aguardando conferência" (`f593fdd0`)
+- Documento sem cadastro completo responde 409, não 404 (`1d766820`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/607633df17b8...01726c50f496)
+
+## [1.92.0] - 2026-12-10
+
+### New
+
+- Link de indicação curto e limite para o link geral (`233a2199`)
+
+### Maintenance
+
+- Teste do bot do dono: vencimento relativo a hoje, não data fixa (`daf76a1d`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/0d5bef260ee0...6372003968f5)
+
+## [1.91.0] - 2026-12-10
+
+### New
+
+- Formulário geral de indicação e link padrão do WhatsApp (`ea0508ee`)
+- Registrar à mão quem indicou o cliente, na ficha do contato (`46f9f847`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/b78d8121144d...6d989efdfdd8)
+
+## [1.90.1] - 2026-12-09
+
+### Fixed
+
+- PORTAL_BASE_DOMAIN sozinho não pode tirar o painel de endereço único do ar (`df295fce`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/689bf93cbfec...90865233b247)
+
+## [1.90.0] - 2026-12-09
+
+### New
+
+- Entrada única da revenda e portal pronto para vários provedores (`52e8a458`)
+
+### Fixed
+
+- Classificar /revenda no SEO e tirar host de exemplo do código (`d8a8dc91`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/25e187883040...0ec8a6c3e3db)
+
+## [1.89.0] - 2026-12-09
+
+### New
+
+- Marca do provedor no backend (nome, cor e logo) (`bcb8c339`)
+- Marca do provedor no portal (nome, cor e logo) e a tela em Configurações (`745fbddc`)
+- Aba Indique e ganhe do assinante (`777654bc`)
+
+### Fixed
+
+- Recusa corpo que não é buffer antes de olhar o tipo da imagem (`4a4d5588`)
+
+### Maintenance
+
+- Usa o dia de Brasília, como o servidor, para contar o atraso (`d7a6cc6e`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/d802d12fe065...2f5fea38bf3b)
+
+## [1.88.0] - 2026-12-09
+
+### New
+
+- Mostra o endereço do portal nas credenciais da revenda e abre o login em modo revenda (`b68cf0f9`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/698047ed76ac...4dec42cfc434)
+
+## [1.87.0] - 2026-12-08
+
+### New
+
+- Sino de avisos com atendimento, IA, campanhas, cobrança e descadastro, tudo clicável (`15baf92d`)
+- Login da revenda no portal por CPF/CNPJ, sem depender de ONT (`5bfad83b`)
+
+### Fixed
+
+- Guarda da revenda decide pelo que o banco confirma, e cookies em Map (`0d4b1fa1`)
+- Devolve o parser de cookies ao original e preserva as linhas do guarda (`1cc32277`)
+- Lê só o cookie da sessão, sem montar objeto com os nomes do navegador (`df20ff3f`)
+
+### Changed
+
+- Uma só guarda de sessão, com a revenda como opção (`eced3e61`)
+
+### Maintenance
+
+- Sobe unzipper para 0.12.5 (GHSA-2756-j7rr-9464, via exceljs) (`01d203e9`)
+- Mantém o log de falha da trilha na mesma linha (`e9566990`)
+- Renomeia a chave da ação de redefinir credencial da revenda (`d82914ca`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/19a7f8d5c32c...ab83987e30bc)
+
+## [1.86.0] - 2026-12-08
+
+### New
+
+- Aba Configurações em Indicações, com botão Editar (`bb7d2584`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/e41e523db19b...a570b01e643c)
+
+## [1.85.1] - 2026-12-08
+
+### Fixed
+
+- Unzipper corrigido (GHSA-2756-j7rr-9464) via override (`24cd4d98`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/787ce4fd5dd1...f343abfe6705)
+
+## [1.85.0] - 2026-12-07
+
+### New
+
+- Lembrete ao cliente atrasado (backend) (`aa6e56ee`)
+- Botão Lembrar cliente no portal e modelo do lembrete nos padrões (`aacc2996`)
+
+### Fixed
+
+- Lembrete só marca skipped se a fila falhou; too_soon antes do SGP (`109242cd`)
+- Modelo de lembrete inativo não trava o salvar; aviso acessível (`ebc31498`)
+- Lembrete respeita a pausa da régua, deixa nota interna, limiter próprio e botão só com envio possível (`69521f8f`)
+- Estado de carga dos modelos no cartão de padrões e docs do lembrete (`cd723c09`)
+- Nota interna do lembrete não conta como atendimento humano (`251d1269`)
+
+### Maintenance
+
+- Desenho e plano da fase 2 (lembrete ao cliente atrasado) (`5bd21510`)
+- Corrida do aviso de indicação e data sem frações no MySQL (`8cc90bdb`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/a7381e4da4b2...719813e9f545)
+
+## [1.84.0] - 2026-12-07
+
+### New
+
+- Esquema das indicações com confirmação e das revendas (`883efbbd`)
+- Regras puras de comissão e janela (`d21135d8`)
+- Confirmar indicado e conceder mensalidade grátis (`bc9f6ebe`)
+- Comissão por fatura paga (evento e conferência diária) (`d89b772f`)
+- Gestão de revendas e acerto de comissões (`571a8c7e`)
+- API do painel da revenda no portal (`9ff7dbfa`)
+- Telas do operador (confirmar, conceder, revendas) (`166bec7b`)
+- Aba Minha revenda no portal e documentação (`fc77b5d9`)
+
+### Fixed
+
+- Dossiê sem contratos dos clientes da revenda e retenção das tabelas de revenda (`9c758c60`)
+- Um contrato confirma uma indicação só (índice único) (`0608f7af`)
+- Comissão paga de novo após estorno, clawback retido e aviso de lista cortada (`aaeded52`)
+- Leitura do valor no SGP com concorrência, prazo e prioridade aos atrasados (`6b2ef660`)
+- Revenda por qualquer contrato, tiles sem filtro, validacoes (`76219d43`)
+- Rótulo de prazo sem número fixo e ordem da aba de revenda (`c0e3d333`)
+- Acerto da revenda confere o valor mostrado e edicao das taxas de uma revenda (`3fb73e8c`)
+- Mesma pessoa, revenda suspensa e status won/rewarded fora do PATCH (`62dbff81`)
+- Dia de Brasilia nas regras da revenda e padrao de fatura sem multa/juros (`70ef6edb`)
+- Exclusao do cliente tambem apaga a indicacao pelo contrato confirmado (`e552096f`)
+- Livro da revenda nao some em cascata e varredura de tenant cobre vinculo e livro (`6fd668d3`)
+- Higieniza valores nos logs (CodeQL log injection) (`1d2b44f2`)
+- Mais logs higienizados (CodeQL) (`41f2eda7`)
+
+### Maintenance
+
+- Id do insert portável entre bancos (`632015e2`)
+- Data de fim dentro do limite do TIMESTAMP do MySQL (`e6210618`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/f41778526a93...f2efdf0de812)
+
+## [1.83.0] - 2026-12-07
+
+### New
+
+- Encerrar exige motivo (nota interna) e permite enviar convite Indique e Ganhe (`88229b7f`)
+
+### Maintenance
+
+- Ajusta testes do inbox ao motivo de encerramento e placeholder de exemplo (`357d299d`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/41877d82d4d5...2ebf83f8fa36)
+
+## [1.82.0] - 2026-12-07
+
+### New
+
+- Símbolo padrão e ícones do app passam a ser a logo C1 (`2fc31ab9`)
+
+### Maintenance
+
+- Programa de indicação (cliente e revenda), rascunho (`4882df07`)
+- Decisões de comissão, janela de 24 meses e fases (`5548fe39`)
+- Plano de implementação do programa de indicação (`70dff657`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/c60b4e115201...45bb0c212c94)
+
+## [1.81.2] - 2026-12-07
+
+### Fixed
+
+- Usa a logo enviada no topo e no rodapé da página inicial (`57ff6945`)
+
+### Maintenance
+
+- Pacote da logo escolhida (C1) (`87f18550`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/c0b331ac9e15...5d7d43fd0bd2)
+
+## [1.81.1] - 2026-12-07
+
+### Maintenance
+
+- Opções de logo para o novo padrão (`664ca629`)
+- Logo sem .com.br nas opções (`2a195c7b`)
+- Opção C com as cores da D (duas versões) (`ad477b65`)
+- Artes da logo TR69 (C1 e C2): ícones, logos, favicons, PWA, OG e avatar (`1933b5e9`)
+- Aba Não lidas também lista o cliente esperando resposta de atendente (`e28e651b`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/caab6eb2fbde...96c7bd88dc4a)
+
+## [1.81.0] - 2026-12-06
+
+### New
+
+- Telas Meu Wi-Fi (força da senha) e Aparelhos conectados (`8aa4a422`)
+
+### Fixed
+
+- Erro de faturas aparece só na aba Início no celular (`2fd4cdf3`)
+
+### Maintenance
+
+- Instalador não trava mais em ambientes com rm-guard no PATH (`eaf911f1`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/078b95bfa811...8561d8a56da5)
+
+## [1.80.0] - 2026-12-06
+
+### New
+
+- Diagnóstico automático no detalhe do equipamento e régua de sinal (`4b5a9cd5`)
+- Portal do assinante em abas no celular — Início, Wi-Fi, Faturas e Ajuda (`e7bf1501`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/6b263b872b48...09e115c9d9e8)
+
+## [1.79.0] - 2026-12-06
+
+### New
+
+- Portal do assinante — veredito da conexão no topo, em linguagem leve, com régua de sinal (`d2c22bbb`)
+- Portal do assinante — veredito da conexão no topo, em linguagem leve, com régua de sinal (`be3fe350`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/f3b14be4262d...134e32a6109a)
+
+## [1.78.0] - 2026-12-06
+
+### New
+
+- Redesenho fase 1 — tema cobalto/tinta, fontes, menu em grupos, busca Ctrl K, régua de sinal (`46defe02`)
+- Redesenho fase 2 — faixa de atenção, tapete de ONTs por caixa, tendência de sinal (`f58a9b7b`)
+- Configuração em 5 grupos na fileira de abas (`4f5db1be`)
+- Redesenho fase 3 — etapas nomeadas no primeiro acesso, vitrine em tinta/cobalto, rótulos sem caixa alta (`165fe95a`)
+- Redesenho fase 3 — etapas nomeadas no primeiro acesso, vitrine em tinta/cobalto, rótulos sem caixa alta (`0c43fcac`)
+- Vitrine em layout claro — hero com tapete de ONTs, faixas em tinta, planos sobre névoa (`0c268630`)
+
+### Maintenance
+
+- Proposta visual de redesenho (mockups de todas as telas) (`cb750147`)
+- Espera o link de senha de fato copiado em vez de um aviso genérico (`f78d7ca4`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/360a778a5694...30e03fc7601d)
+
 ## [1.77.2] - 2026-12-02
 
 ### Maintenance

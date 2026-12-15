@@ -290,6 +290,7 @@ export const SEM_PRAZO = Object.freeze({
   telegram_conversations: 'a conversa e o id do chat da pessoa no Telegram; nenhuma rotina a apaga por idade — sai pela exclusão do art. 18 ou junto com o provedor',
   telegram_notices: 'o registro de que um aviso (fatura, queda, manutenção, campanha) já foi mandado àquela conversa; nenhuma rotina o apaga por idade — sai junto com a conversa',
   telegram_messages: 'o texto trocado no Telegram; nenhuma rotina o apaga por idade — sai junto com a conversa',
+  wa_meta_contacts: 'nome e telefone dos contatos da agenda do app do WhatsApp Business; saem quando a Meta avisa que o contato saiu da agenda, ao remover o número (em cascata) ou pela exclusão do art. 18',
   wa_opt_outs: 'quem pediu para não receber mensagens; nenhuma rotina o apaga',
   wa_marketing_opt_outs: 'quem pediu para não receber promoções, e quando voltou; nenhuma rotina o apaga — apagar seria desfazer o pedido',
   wa_satisfaction: 'a avaliação do atendimento dada pelo assinante; sai só pela exclusão do art. 18',
@@ -300,6 +301,10 @@ export const SEM_PRAZO = Object.freeze({
   wa_dunning_pauses: 'as pausas de cobrança pedidas para um contrato; saem quando a pausa é desfeita ou pela exclusão do art. 18',
   // Indicações e situação financeira
   customer_referrals: 'nome e telefone de quem foi indicado (que ainda não é cliente) e o nome de quem indicou; sai só pela exclusão do art. 18',
+  reseller_accounts: 'o contrato de quem revende e as condições dele; mantido como registro de comissão (obrigação legal, LGPD art. 16, I): a exclusão do cliente não o apaga',
+  reseller_links: 'o vínculo de cada cliente a uma revenda; mantido como registro de comissão (obrigação legal, LGPD art. 16, I): a exclusão do cliente não o apaga',
+  reseller_ledger: 'o livro de bônus e comissões da revenda, registro financeiro mantido por obrigação legal (LGPD art. 16, I); a exclusão do cliente não o apaga',
+  reseller_reminders: 'o registro de cada lembrete que a revenda pediu ao cliente atrasado (contrato, fatura e quando); trilha operacional que também impede reenvio, mantida junto do vínculo da revenda (LGPD art. 16, I): a exclusão do cliente não o apaga',
   sgp_billing_status: 'a data da fatura em aberto mais antiga de cada contrato, sobrescrita a cada consulta ao SGP; sai só pela exclusão do art. 18',
   // Operação
   outage_incident_devices: 'que aparelhos foram atingidos por uma queda; nenhuma rotina o apaga',

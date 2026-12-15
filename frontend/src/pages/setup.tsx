@@ -72,20 +72,20 @@ export default function Setup() {
 
   return (
     <div className="grid min-h-screen bg-background lg:grid-cols-[minmax(22rem,0.8fr)_minmax(32rem,1.2fr)]">
-      <section className="hidden flex-col justify-between bg-[#18211d] p-10 text-[#f4f3ed] lg:flex xl:p-14" aria-label={t('setup.information')}>
+      <section className="hidden flex-col justify-between bg-[#0B1D2C] p-10 text-[#EEF3F8] lg:flex xl:p-14" aria-label={t('setup.information')}>
         <div className="flex items-center gap-3">
           <BrandMark className="size-11" />
           <div>
             <div className="text-lg font-bold">{name}</div>
-            <div className="text-xs font-bold uppercase tracking-[0.14em] text-[#9aa9a2]">{t('setup.firstRun')}</div>
+            <div className="text-xs font-bold uppercase tracking-[0.14em] text-[#8FA5BA]">{t('setup.firstRun')}</div>
           </div>
         </div>
         <div className="max-w-lg">
-          <div className="mb-5 h-px w-16 bg-[#d97706]" />
+          <div className="mb-5 h-px w-16 bg-[#2447E8]" />
           <h1 className="text-4xl font-semibold leading-[1.12] tracking-[-0.035em] text-white">
             {t('setup.hero.title')}
           </h1>
-          <p className="mt-5 max-w-md text-base leading-7 text-[#b8c4bd]">
+          <p className="mt-5 max-w-md text-base leading-7 text-[#B4C4D4]">
             {t('setup.hero.description')}
           </p>
         </div>

@@ -720,7 +720,7 @@ export default function NetworkMap() {
   // Ícone e dica de um ponto a partir do estado ao vivo. Separado da
   // reconstrução para que a leitura de cada minuto só troque o que mudou.
   const nodeAppearance = useCallback((node: MapNode, state: LiveItem | undefined, outage: LiveOutage | undefined) => {
-    const iconColor = isDarkMode ? '#f4f3ed' : '#173f35'
+    const iconColor = isDarkMode ? '#EEF3F8' : '#0B1D2C'
     // O estado ao vivo é uma bolinha no canto e a borda na mesma cor.
     const border = state ? LIVE_COLORS[state.state] : (isDarkMode ? '#53615a' : '#bdc9c2')
     const dot = state ? `<span style="position:absolute;top:-4px;right:-4px;width:11px;height:11px;border-radius:50%;background:${LIVE_COLORS[state.state]};border:2px solid ${isDarkMode ? '#17211c' : '#fff'}"></span>` : ''

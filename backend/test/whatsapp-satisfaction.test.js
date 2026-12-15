@@ -20,7 +20,7 @@ let seq = 0;
 
 const hook = (body) => call(`${panelUrl}/api/whatsapp-webhook?t=${WEBHOOK_TOKEN}`, { method: 'POST', body });
 const encerrar = (id, status = 'closed') => call(`${panelUrl}/api/whatsapp/conversations/${id}/status`, {
-  method: 'POST', headers: authHeaders(token), body: { status }
+  method: 'POST', headers: authHeaders(token), body: { status, reason: 'Motivo de teste do encerramento' }
 });
 const linhaDe = (id) => getDb()('wa_conversations').where({ id }).first();
 const pesquisaDe = (id) => getDb()('wa_satisfaction').where({ conversation_id: id }).orderBy('id', 'desc').first();
@@ -176,7 +176,7 @@ describe('a pesquisa de satisfação', () => {
     const id = await atendida('5593981120020');
     const antes = (await saidasDoBot(id)).length;
     const res = await call(`${panelUrl}/api/whatsapp/conversations/${id}/status`, {
-      method: 'POST', headers: authHeaders(token), body: { status: 'closed', survey: false }
+      method: 'POST', headers: authHeaders(token), body: { status: 'closed', survey: false, reason: 'Motivo de teste do encerramento' }
     });
     assert.equal(res.status, 200, JSON.stringify(res.body));
     assert.ok((await linhaDe(id)).closed_at, 'a conversa foi encerrada');

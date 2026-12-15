@@ -34,7 +34,8 @@ set -euo pipefail
 
 readonly PROGRAMA="${0##*/}"
 readonly AQUI="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-readonly MODELO="$AQUI/proxy/nginx-tenant.conf.template"
+ALVO="painel"
+TUDO=0
 
 BASE=""
 ENV_FILE=""
@@ -57,9 +58,14 @@ ajuda() {
 Uso: sudo $PROGRAMA <slug> [opções]
 
 Emite o certificado de <slug>.<base> e instala o bloco do nginx que o serve.
+Por padrão é o PAINEL do provedor (<slug>.TENANT_BASE_DOMAIN); com --portal é o
+PORTAL do assinante e da revenda (<slug>.PORTAL_BASE_DOMAIN); com --tudo, os dois.
 
 Opções:
-  --base <domínio>    Domínio-base. Padrão: TENANT_BASE_DOMAIN do arquivo de ambiente.
+  --portal            O portal do assinante/revenda, e não o painel.
+  --tudo              O painel e o portal, em sequência (provedor novo: um comando só).
+  --base <domínio>    Domínio-base. Padrão: TENANT_BASE_DOMAIN (ou PORTAL_BASE_DOMAIN
+                      com --portal) do arquivo de ambiente.
   --env-file <path>   De onde ler TENANT_BASE_DOMAIN. Padrão: o primeiro que existir
                       entre ${ENV_CANDIDATOS[0]} e ${ENV_CANDIDATOS[1]}
   --webroot <path>    Raiz do desafio ACME. Padrão: $WEBROOT
@@ -69,6 +75,8 @@ Opções:
 
 Exemplo:
   sudo $PROGRAMA inove
+  sudo $PROGRAMA inove --portal
+  sudo $PROGRAMA inove --tudo
   sudo $PROGRAMA inove --dry-run
 AJUDA
 }
@@ -81,6 +89,8 @@ while [ $# -gt 0 ]; do
     --webroot)  WEBROOT="${2-}";  shift 2 || { erro "--webroot exige um caminho"; exit 1; } ;;
     --email)    EMAIL="${2-}";    shift 2 || { erro "--email exige um endereço"; exit 1; } ;;
     --dry-run)  ENSAIO=1; shift ;;
+    --portal)   ALVO="portal"; shift ;;
+    --tudo)     TUDO=1; shift ;;
     -*) erro "opção desconhecida: $1"; ajuda >&2; exit 1 ;;
     *)
       [ -z "$SLUG" ] || { erro "informe um slug por vez"; exit 1; }
@@ -119,6 +129,33 @@ if problema="$(problema_no_slug "$SLUG")" && [ -n "$problema" ]; then
   exit 1
 fi
 
+# --- --tudo: o painel e o portal, cada um por sua própria execução ----------
+#
+# Duas execuções em vez de um laço dentro desta: cada alvo tem o seu domínio-base,
+# o seu certificado e o seu bloco, e uma falha no segundo não pode deixar o
+# primeiro pela metade. O painel vai primeiro, porque é ele que o provedor usa.
+if [ "$TUDO" -eq 1 ]; then
+  repassa=()
+  [ -z "$BASE" ]     || { erro "--tudo não combina com --base: cada alvo tem o seu domínio-base"; exit 1; }
+  [ -z "$ENV_FILE" ] || repassa+=(--env-file "$ENV_FILE")
+  repassa+=(--webroot "$WEBROOT")
+  [ -z "$EMAIL" ]    || repassa+=(--email "$EMAIL")
+  [ "$ENSAIO" -eq 0 ] || repassa+=(--dry-run)
+  "${BASH_SOURCE[0]}" "$SLUG" "${repassa[@]}"
+  "${BASH_SOURCE[0]}" "$SLUG" --portal "${repassa[@]}"
+  exit 0
+fi
+
+if [ "$ALVO" = "portal" ]; then
+  readonly VARIAVEL_BASE="PORTAL_BASE_DOMAIN"
+  readonly MODELO="$AQUI/proxy/nginx-portal.conf.template"
+  readonly PREFIXO_CONF="skygenpanel-portal"
+else
+  readonly VARIAVEL_BASE="TENANT_BASE_DOMAIN"
+  readonly MODELO="$AQUI/proxy/nginx-tenant.conf.template"
+  readonly PREFIXO_CONF="skygenpanel"
+fi
+
 # --- O domínio-base vem do deploy, não de dentro do script ------------------
 if [ -z "$BASE" ]; then
   if [ -z "$ENV_FILE" ]; then
@@ -132,22 +169,22 @@ if [ -z "$BASE" ]; then
     erro "Use --base <domínio> ou --env-file <path>."
     exit 1
   fi
-  BASE="$(grep -E '^[[:space:]]*TENANT_BASE_DOMAIN[[:space:]]*=' "$ENV_FILE" \
+  BASE="$(grep -E "^[[:space:]]*${VARIAVEL_BASE}[[:space:]]*=" "$ENV_FILE" \
           | tail -1 | cut -d= -f2- | tr -d '"'"'"' \t\r')"
 fi
 BASE="$(printf '%s' "$BASE" | tr 'A-Z' 'a-z' | sed -e 's/^\.*//' -e 's/\.*$//')"
 
 if [ -z "$BASE" ]; then
-  erro "TENANT_BASE_DOMAIN está vazio em $ENV_FILE — sem domínio-base não há endereço de provedor"
+  erro "$VARIAVEL_BASE está vazio em ${ENV_FILE:-o ambiente} — sem domínio-base não há endereço de provedor"
   exit 1
 fi
 
 readonly HOST="$SLUG.$BASE"
-readonly CONF="/etc/nginx/sites-available/skygenpanel-$SLUG.conf"
-readonly LINK="/etc/nginx/sites-enabled/skygenpanel-$SLUG.conf"
+readonly CONF="/etc/nginx/sites-available/$PREFIXO_CONF-$SLUG.conf"
+readonly LINK="/etc/nginx/sites-enabled/$PREFIXO_CONF-$SLUG.conf"
 readonly VIVO="/etc/letsencrypt/live/$HOST"
 
-printf 'Provedor: %s\nEndereço: https://%s\n' "$SLUG" "$HOST"
+printf 'Provedor: %s (%s)\nEndereço: https://%s\n' "$SLUG" "$ALVO" "$HOST"
 
 # --- Pré-requisitos, todos antes de mexer em qualquer coisa -----------------
 [ "$(id -u)" -eq 0 ] || { erro "rode com sudo: o certbot e o nginx pedem root"; exit 1; }

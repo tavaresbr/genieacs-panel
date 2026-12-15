@@ -153,7 +153,7 @@ export default function Signup() {
             <BrandMark className="size-10 shrink-0" title={hostName} />
             <div className="min-w-0">
               <div className="font-bold wrap-anywhere">{hostName}</div>
-              <div className="text-[0.65rem] font-bold uppercase tracking-[0.13em] text-muted-foreground">{t('app.genieacsOperations')}</div>
+              <div className="text-xs font-semibold text-muted-foreground">{t('app.genieacsOperations')}</div>
             </div>
           </div>
           <LanguageSwitcher collapseOnMobile className="ml-auto shrink-0" />

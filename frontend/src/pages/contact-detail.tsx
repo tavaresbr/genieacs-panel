@@ -15,7 +15,9 @@ import {
   type ContactProfilePatch,
   type ContactInvoiceMessage,
   type ContactInvoiceSettled,
-  type SgpInvoice
+  type SgpInvoice,
+  type WhatsAppReseller,
+  type WhatsAppResellerLogin
 } from '@/lib/api'
 import { Icon } from '@/components/ui/icon'
 import { useToast } from '@/components/ui/toast'
@@ -29,8 +31,11 @@ import { ServiceStatusCard } from '@/components/contacts/service-status-card'
 import { AsaasCard } from '@/components/contacts/asaas-card'
 import { SendInvoiceModal } from '@/components/contacts/send-invoice-modal'
 import { TeiahCard } from '@/components/contacts/teiah-card'
+import { ReferralSection } from '@/components/contacts/referral-card'
+import { PromoteSgpDialog } from '@/components/contacts/promote-sgp-dialog'
 import { LinkDeviceModal } from '@/components/contacts/link-device-modal'
 import { parseAmountToCents } from '@/lib/utils'
+import { resellerForContracts } from '@/lib/referrals'
 import {
   ADDRESS_FORM_PARTS as ADDRESS_PARTS,
   addressFormFrom,
@@ -45,6 +50,7 @@ import {
 import { MessengerLinkButton } from '@/components/contacts/messenger-link'
 import { TelegramLinkButton } from '@/components/contacts/telegram-link'
 import { confirmDialog } from '@/components/ui/confirm-dialog'
+import { ResellerCredentialsDialog } from '@/components/whatsapp/reseller-credentials-dialog'
 
 
 /** An address on one line, from its parts or as the SGP sent it. */
@@ -102,11 +108,59 @@ export default function ContactDetailPage() {
   const [loading, setLoading] = useState(true)
   const [notFound, setNotFound] = useState(false)
   const [editing, setEditing] = useState(false)
+  const [promoting, setPromoting] = useState(false)
   const [linking, setLinking] = useState<{ contract: ContactProfileContract; replaceDeviceId?: string } | null>(null)
   const [opening, setOpening] = useState(false)
   const [syncing, setSyncing] = useState(false)
   const canEdit = can('contacts.edit')
+  const canReseller = can('campaigns.manage')
+  const canSeeReferral = can('campaigns.read')
+  const [referralVersion, setReferralVersion] = useState(0)
+  const [reseller, setReseller] = useState<WhatsAppReseller | null>(null)
+  const [makingReseller, setMakingReseller] = useState(false)
+  const [credentials, setCredentials] = useState<{ name: string; login: WhatsAppResellerLogin } | null>(null)
+  const contractNumbers = (profile?.contracts ?? []).map((c) => c.contract)
+  const contractsKey = contractNumbers.join('|')
+  const [pickedContract, setPickedContract] = useState('')
+  // Sem contrato (cliente criado só no painel), a revenda usa a chave da ficha.
+  const resellerKeys = contractNumbers.length ? contractNumbers : (profile?.key ? [profile.key] : [])
+  const resellerContract = pickedContract && contractNumbers.includes(pickedContract) ? pickedContract : resellerKeys[0] ?? null
   const canLink = can('sgp.act')
+  const canPromote = canEdit && canLink
+
+  useEffect(() => {
+    if (!canReseller || !resellerContract) return
+    let alive = true
+    void whatsappAPI.listResellers().then((res) => {
+      if (!alive) return
+      setReseller(res.success && res.data ? resellerForContracts(resellerKeys, res.data.resellers) : null)
+    })
+    return () => { alive = false }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `resellerKeys` muda só com estas duas
+  }, [canReseller, resellerContract, contractsKey])
+
+  const makeReseller = async () => {
+    if (!resellerContract) return
+    if (!reseller && contractNumbers.length > 1 &&
+      !await confirmDialog(t('contacts.profile.makeResellerConfirm', { contract: resellerContract }))) return
+    setMakingReseller(true)
+    try {
+      const res = reseller
+        ? await whatsappAPI.updateReseller(reseller.id, { status: 'active' })
+        : await whatsappAPI.makeReseller(resellerContract)
+      if (!res.success || !res.data) {
+        toast.error(res.message || t('whatsapp.reseller.updated'))
+        return
+      }
+      toast.success(res.message || t('contacts.profile.makeResellerDone'))
+      const { login, ...created } = res.data as WhatsAppReseller & { login?: WhatsAppResellerLogin }
+      setReseller(created)
+      // A senha só existe nesta resposta: mostrada uma vez, com botão de copiar.
+      if (login) setCredentials({ name: created.name || resellerContract, login })
+    } finally {
+      setMakingReseller(false)
+    }
+  }
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -290,6 +344,17 @@ export default function ContactDetailPage() {
 
   return (
     <div className="page-shell">
+      {credentials && (
+        <ResellerCredentialsDialog name={credentials.name} login={credentials.login} onClose={() => setCredentials(null)} />
+      )}
+      {promoting && (
+        <PromoteSgpDialog
+          profile={profile}
+          onClose={() => setPromoting(false)}
+          onEdit={() => { setPromoting(false); setEditing(true) }}
+          onDone={() => { setPromoting(false); void load() }}
+        />
+      )}
       <div className="page-frame" data-testid="contact-detail">
         <header className="page-header">
           <div className="min-w-0">
@@ -311,6 +376,11 @@ export default function ContactDetailPage() {
               <a className="modern-button-secondary" href={profile.sgpUrl} target="_blank" rel="noreferrer">
                 <Icon name="external" size={16} /> {t('contacts.profile.openInSgp')}
               </a>
+            )}
+            {profile.source === 'panel' && canPromote && (
+              <button type="button" className="modern-button" data-testid="promote-sgp-button" onClick={() => setPromoting(true)}>
+                <Icon name="external" size={16} /> {t('contacts.promote.button')}
+              </button>
             )}
             {canEdit && (
               <button
@@ -343,6 +413,30 @@ export default function ContactDetailPage() {
                 )}
               </ChatNumberMenu>
             )}
+            {canReseller && resellerContract && (reseller && reseller.status !== 'ended' ? (
+              <span className="modern-badge-info">
+                {t('contacts.profile.resellerStatus', {
+                  status: t(reseller.status === 'active' ? 'whatsapp.reseller.sActive' : 'whatsapp.reseller.sSuspended')
+                })}
+              </span>
+            ) : (
+              <span className="inline-flex flex-col items-start">
+                {!reseller && contractNumbers.length > 1 && (
+                  <select
+                    className="modern-input mb-1"
+                    aria-label={t('contacts.profile.contract')}
+                    value={resellerContract ?? ''}
+                    onChange={(event) => setPickedContract(event.target.value)}
+                  >
+                    {contractNumbers.map((number) => <option key={number} value={number}>{number}</option>)}
+                  </select>
+                )}
+                <button type="button" className="modern-button" disabled={makingReseller} onClick={() => void makeReseller()}>
+                  {t('contacts.profile.makeReseller')}
+                </button>
+                <span className="text-xs text-muted-foreground">{t('contacts.profile.makeResellerHint')}</span>
+              </span>
+            ))}
             {canEdit && (
               <button type="button" className="modern-button" onClick={() => setEditing(true)}>
                 <Icon name="edit" size={16} /> {t('contacts.profile.edit')}
@@ -467,6 +561,16 @@ export default function ContactDetailPage() {
           </Card>
         </div>
 
+        {canSeeReferral && (
+          <ReferralSection
+            contracts={contractNumbers}
+            canManage={canReseller}
+            version={referralVersion}
+            onChanged={() => setReferralVersion((v) => v + 1)}
+            onRegisterSgp={profile.source === 'panel' && canPromote ? () => setPromoting(true) : undefined}
+          />
+        )}
+
         {can('devices.inspect') && <ServiceStatusCard contactKey={profile.key} hasContracts={profile.contracts.length > 0} />}
         {can('teiah.act') && canEdit && profile.teiahReady && (
           <TeiahCard profile={profile} onProfile={setProfile} onReload={load} />
@@ -552,6 +656,15 @@ export default function ContactDetailPage() {
         {editing && (
           <EditModal
             profile={profile}
+            referralSlot={canSeeReferral && (
+              <ReferralSection
+                bare
+                contracts={contractNumbers}
+                canManage={canReseller}
+                version={referralVersion}
+                onChanged={() => setReferralVersion((v) => v + 1)}
+              />
+            )}
             onClose={() => setEditing(false)}
             onSave={async (patch) => {
               if (Object.keys(patch).length === 0) {
@@ -1014,8 +1127,9 @@ function patchFrom(before: EditForm, after: EditForm): ContactProfilePatch {
   return patch
 }
 
-function EditModal({ profile, onClose, onSave }: {
+function EditModal({ profile, referralSlot, onClose, onSave }: {
   profile: ContactProfile
+  referralSlot?: ReactNode
   onClose: () => void
   onSave: (patch: ContactProfilePatch) => Promise<void>
 }) {
@@ -1168,6 +1282,7 @@ function EditModal({ profile, onClose, onSave }: {
             <label className="field-label" htmlFor="contact-notes">{t('contacts.profile.notes')}</label>
             <textarea id="contact-notes" className="modern-input min-h-24" value={form.notes} onChange={set('notes')} />
           </div>
+          {referralSlot ? <div className="sm:col-span-2">{referralSlot}</div> : null}
         </div>
 
         <div className="mt-6 flex flex-wrap justify-end gap-2">

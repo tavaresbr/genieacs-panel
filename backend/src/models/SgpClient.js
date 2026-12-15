@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { tdb, tinsert } from '../config/database.js';
+import { getDb, tdb, tinsert } from '../config/database.js';
 
 /** The columns that hold JSON as text — see `sgpClientsTable` in `config/migrations.js`. */
 const JSON_COLUMNS = ['address', 'phones', 'emails', 'overrides', 'teiah'];
@@ -104,6 +104,25 @@ class SgpClient {
       updated_at: now
     });
     return this.getBySgpId(key);
+  }
+
+  /**
+   * A panel client the SGP just registered: the same rows take the SGP's id
+   * (overrides and notes stay), so nothing that points at them is lost.
+   */
+  static async adoptPanelClient(clientRow, clientId) {
+    const oldKey = clientRow.sgp_client_id;
+    const now = new Date();
+    await getDb().transaction(async (trx) => {
+      await tdb('sgp_clients', trx).where({ id: clientRow.id }).update({
+        sgp_client_id: clientId, source: 'sgp', updated_at: now
+      });
+      await tdb('sgp_contacts', trx).where({ sgp_client_id: oldKey }).update({
+        sgp_client_id: clientId, client_ref: clientId, updated_at: now
+      });
+      await tdb('sgp_contacts', trx).where({ client_ref: oldKey }).update({ client_ref: clientId, updated_at: now });
+    });
+    return this.getById(clientRow.id);
   }
 
   static async update(id, { overrides, notes } = {}) {

@@ -165,6 +165,9 @@ class CustomerErasureService {
       wa_conversation_tags: conversaIds.length
         ? await contar('wa_conversation_tags', (q) => q.whereIn('conversation_id', conversaIds))
         : 0,
+      wa_meta_contacts: telefones.length
+        ? await contar('wa_meta_contacts', (q) => q.whereIn('phone_e164', telefones))
+        : 0,
       wa_broadcast_recipients: (telefones.length || contratos.length)
         ? await contar('wa_broadcast_recipients', (q) => q.where((w) => {
           if (telefones.length) w.whereIn('phone_e164', telefones);
@@ -361,6 +364,12 @@ class CustomerErasureService {
         }).update({ phone_e164: '', client_name: null, rendered_body: '', meta_template: null });
       }
 
+      // O nome do assinante na agenda do app do WhatsApp Business do provedor. Sai
+      // inteiro: é nome e telefone, e nada nele é do provedor além do vínculo.
+      if (telefones.length) {
+        await tdb('wa_meta_contacts', trx).whereIn('phone_e164', telefones).del();
+      }
+
       // O histórico da régua automática sai inteiro: é quem foi cobrado,
       // quanto e em que número — e nada nele é do provedor. A trava contra
       // cobrança repetida vai junto, e é o certo: um contrato apagado não
@@ -372,12 +381,26 @@ class CustomerErasureService {
         }).del();
       }
 
-      // As indicações: as que ele fez e a dele como indicado.
+      // As indicações: as que ele fez, a dele como indicado (telefone) e a que
+      // virou o contrato dele (`contract`, o da confirmação). O livro da revenda
+      // (`reseller_ledger`, `reseller_links`) fica: é registro financeiro, de
+      // guarda por obrigação legal (LGPD art. 16, I).
       if (telefones.length || contratos.length) {
         await tdb('customer_referrals', trx).where((q) => {
           if (telefones.length) q.whereIn('phone_e164', telefones);
-          if (contratos.length) q.orWhereIn('referrer_contract', contratos);
+          if (contratos.length) {
+            q.orWhereIn('referrer_contract', contratos).orWhereIn('contract', contratos);
+          }
         }).del();
+      }
+
+      // A revenda que pediu para sair perde o ACESSO ao portal: sem hash a senha
+      // não confere e a versão sobe, o que derruba a sessão aberta. A linha em si
+      // fica, pelo mesmo motivo do livro acima.
+      if (contratos.length) {
+        await tdb('reseller_accounts', trx).whereIn('contract', contratos)
+          .update({ password_hash: null, password_updated_at: null })
+          .then(() => tdb('reseller_accounts', trx).whereIn('contract', contratos).increment('session_version', 1));
       }
 
       if (contratos.length) {

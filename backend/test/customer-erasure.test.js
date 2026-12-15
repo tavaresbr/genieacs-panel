@@ -79,11 +79,11 @@ async function semear() {
   const db = getDb();
   for (const tabela of [
     'telegram_notices', 'telegram_messages', 'telegram_link_tokens', 'telegram_conversations', 'telegram_customer_bots',
-    'wa_messages', 'wa_conversations', 'wa_opt_outs', 'wa_broadcast_recipients',
+    'wa_messages', 'wa_conversations', 'wa_meta_contacts', 'wa_opt_outs', 'wa_broadcast_recipients',
     'wa_broadcasts', 'whatsapp_accounts', 'sgp_events', 'sgp_links',
     'device_samples', 'device_sample_hours', 'device_swaps',
     'customer_wifi_credentials', 'mapping_edges', 'mapping_nodes',
-    'asaas_charges', 'asaas_customers', 'wa_dunning_sends',
+    'asaas_charges', 'asaas_customers', 'wa_dunning_sends', 'customer_referrals', 'reseller_accounts',
     'audit_log', 'customer_accounts'
   ]) {
     await db(tabela).del();
@@ -127,6 +127,16 @@ async function semear() {
     await tinsertReturningId('wa_dunning_sends', {
       kind: 'step', step_offset: 1, contract: `asaas:cus_${slug}`, invoice_key: `pay_${slug}`,
       due_date: '2026-10-01', amount: 99.9, client_name: `Fulana do ${slug}`, phone_e164: '5599900000000', status: 'queued'
+    });
+    // A indicação em que este contrato é o indicado confirmado (`contract`):
+    // quem indicou e o telefone do indicado são de outras pessoas.
+    await tinsertReturningId('customer_referrals', {
+      referrer_contract: `INDICADOR-${slug}`, name: 'Indicado Qualquer', phone_e164: '5599911110000',
+      status: 'won', contract: `CONTRATO-${slug}`, reward_status: 'due'
+    });
+    // A revenda é este contrato, com senha de portal: a linha fica (livro), o acesso cai.
+    await tinsertReturningId('reseller_accounts', {
+      contract: `CONTRATO-${slug}`, status: 'active', password_hash: `hash-${slug}`, session_version: 3
     });
     await tinsertReturningId('sgp_events', {
       dedupe_key: `evento-${slug}`,
@@ -176,6 +186,10 @@ async function semear() {
       conversation_id: conversaTgId, direction: 'in', external_id: `tg-${slug}`, body: `Oi, sou a Fulana do ${slug}`
     });
     await tinsertReturningId('telegram_notices', { conversation_id: conversaTgId, kind: 'outage', ref_key: `incidente:${slug}` });
+    // O nome que o provedor deu a ele na agenda do app do WhatsApp Business.
+    await tinsertReturningId('wa_meta_contacts', {
+      account_id: instanciaId, phone_e164: `551199999000${slug === 'meu' ? 1 : 2}`, name: `Fulana do ${slug} (agenda)`
+    });
     await tinsertReturningId('wa_opt_outs', {
       wa_phone_e164: `551199999000${slug === 'meu' ? 1 : 2}`,
       conversation_id: conversaId,
@@ -300,6 +314,37 @@ describe('o que a exclusão destrói', () => {
     assert.equal(res.status, 200);
     assert.equal(res.body.data.attachments, 1);
     await assert.rejects(() => fs.access(anexo), 'a foto do assinante continua no disco');
+  });
+});
+
+describe('a agenda do app do WhatsApp Business', () => {
+  it('o nome do assinante na agenda sai; o do vizinho fica', async () => {
+    assert.ok(await cru('wa_meta_contacts', { tenant_id: meu }), 'o fixture precisa ter o contato');
+    assert.equal((await apagar()).status, 200);
+    assert.equal(await cru('wa_meta_contacts', { tenant_id: meu }), undefined);
+    assert.ok(await cru('wa_meta_contacts', { tenant_id: vizinho }), 'o do vizinho fica');
+  });
+});
+
+describe('as indicações', () => {
+  it('a indicação cujo contrato confirmado é o do assinante sai; a do vizinho fica', async () => {
+    assert.ok(await cru('customer_referrals', { tenant_id: meu, contract: 'CONTRATO-meu' }), 'o fixture precisa ter a indicação');
+    assert.equal((await apagar()).status, 200);
+    assert.equal(await cru('customer_referrals', { tenant_id: meu, contract: 'CONTRATO-meu' }), undefined);
+    assert.ok(await cru('customer_referrals', { tenant_id: vizinho, contract: 'CONTRATO-vizinho' }));
+  });
+});
+
+describe('a revenda', () => {
+  it('a linha fica, mas a senha do portal cai e a sessão aberta é encerrada; a do vizinho não muda', async () => {
+    assert.equal((await apagar()).status, 200);
+    const minha = await cru('reseller_accounts', { tenant_id: meu, contract: 'CONTRATO-meu' });
+    assert.ok(minha, 'o registro financeiro fica');
+    assert.equal(minha.password_hash, null);
+    assert.equal(Number(minha.session_version), 4);
+    const dele = await cru('reseller_accounts', { tenant_id: vizinho, contract: 'CONTRATO-vizinho' });
+    assert.equal(dele.password_hash, 'hash-vizinho');
+    assert.equal(Number(dele.session_version), 3);
   });
 });
 

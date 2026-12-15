@@ -2,6 +2,7 @@ import WaMessageActionService, { revokesRemotely } from '../services/waMessageAc
 import WhatsAppConfigService from '../services/whatsappConfigService.js';
 import AuditLog from '../models/AuditLog.js';
 import WaSendService from '../services/waSendService.js';
+import WaReferralInviteService from '../services/waReferralInviteService.js';
 import WaConversationService from '../services/waConversationService.js';
 import WaContactService from '../services/waContactService.js';
 import WaAssignmentService from '../services/waAssignmentService.js';
@@ -37,6 +38,10 @@ import { translateError } from '../i18n/index.js';
 const MAX_REQUEUE_HOURS = 24;
 
 const HOUR_MS = 60 * 60 * 1000;
+
+/** O motivo do encerramento (vira nota interna): tamanho mínimo e máximo, em caracteres. */
+const CLOSE_REASON_MIN = 15;
+const CLOSE_REASON_MAX = 1000;
 
 function handleError(req, res, error, fallbackKey) {
   // The SGP lookup on the contacts screen answers with the SGP's own refusals
@@ -353,13 +358,80 @@ class WhatsAppMessageController {
       ));
     }
     try {
+      const userId = req.user?.userId ?? null;
+      let reason = null;
+      let invite = null;
+      // Encerrar uma conversa ABERTA exige o motivo (vira nota interna). O motivo, o
+      // convite e o resultado da venda são conferidos ANTES de encerrar; a nota só é
+      // gravada depois, por quem de fato encerrou.
+      const atual = status === 'closed' ? await WaConversationService.get(req.params?.id) : null;
+      if (atual && !atual.closed_at) {
+        reason = String(req.body?.reason ?? '').trim().replace(/\s+/g, ' ');
+        if (reason.length < CLOSE_REASON_MIN || reason.length > CLOSE_REASON_MAX) {
+          return res.status(400).json(createErrorResponse(
+            req.t('whatsapp.error.closeReasonRequired', { min: CLOSE_REASON_MIN }),
+            null,
+            'close_reason_required'
+          ));
+        }
+        if (req.body?.referral === true) {
+          // O convite é uma mensagem: não combina com "sem enviar nada" nem com a pesquisa.
+          if (req.body?.noContact === true || req.body?.survey === true) {
+            return res.status(400).json(createErrorResponse(req.t('whatsapp.error.referralInviteConflict'), null, 'referral_invite_conflict'));
+          }
+          invite = await WaReferralInviteService.preview(atual);
+          if (!invite.available) {
+            return res.status(409).json({
+              ...createErrorResponse(req.t('whatsapp.error.referralInviteUnavailable'), invite.reason),
+              code: 'referral_invite_unavailable',
+              reason: invite.reason
+            });
+          }
+        }
+      }
       const conversation = await WaConversationService.setStatus(req.params?.id, status, {
-        userId: req.user?.userId ?? null,
+        userId,
         // Só `false` dispensa a pesquisa; omitido continua como sempre.
-        survey: req.body?.survey !== false,
+        // O convite substitui a pesquisa: duas mensagens seguidas seriam demais.
+        survey: req.body?.survey !== false && !invite,
         lead: req.body?.lead ?? null,
         noContact: req.body?.noContact === true
       });
+      // A nota do motivo e o convite só saem de QUEM encerrou: dois pedidos
+      // simultâneos encerram uma vez (o outro volta como segundo clique), e uma
+      // venda recusada acima nunca chega aqui — então não sobra nota sem encerramento.
+      const closedNow = conversation?.closedNow === true;
+      let noteError = null;
+      if (closedNow && reason) {
+        try {
+          await WaSendService.enqueue({
+            conversationId: atual.id,
+            body: `${req.t('whatsapp.closeReason.notePrefix')} ${reason}`,
+            isNote: true,
+            userId
+          });
+        } catch (error) {
+          noteError = error?.code || 'note_failed';
+          console.warn(`[wa] nota do motivo (conversa ${Number(atual.id) || 0}) não gravada: ${String(noteError).slice(0, 80)}`);
+        }
+      }
+      // O convite sai DEPOIS do encerramento, como mensagem de atendente: assim
+      // passa pela guarda de "encerrada sem enviar nada" e conta como resposta humana.
+      let inviteError = null;
+      if (invite && closedNow) {
+        try {
+          await WaSendService.enqueue({ conversationId: atual.id, body: invite.text, userId, source: 'operator', marketing: true });
+          await AuditLog.fromRequest(req, {
+            action: AuditLog.ACTIONS.WHATSAPP_CONVERSATION_REFERRAL_INVITE,
+            subjectType: 'conversation',
+            subjectId: String(atual.id),
+            detail: { variant: invite.variant }
+          });
+        } catch (error) {
+          inviteError = error?.code || 'send_failed';
+          console.warn(`[wa] convite Indique e Ganhe (conversa ${Number(atual.id) || 0}) não enfileirado: ${String(inviteError).slice(0, 80)}`);
+        }
+      }
       if (status === 'closed' && req.body?.noContact === true && conversation?.noContact) {
         await AuditLog.fromRequest(req, {
           action: AuditLog.ACTIONS.WHATSAPP_CONVERSATION_NO_CONTACT,
@@ -378,10 +450,20 @@ class WhatsAppMessageController {
       }
       return res.json(createResponse(
         req.t(status === 'closed' ? 'whatsapp.conversationClosed' : 'whatsapp.conversationReopened'),
-        conversation
+        inviteError || noteError ? { ...conversation, ...(inviteError ? { inviteError } : {}), ...(noteError ? { noteError } : {}) } : conversation
       ));
     } catch (error) {
       return handleError(req, res, error, 'whatsapp.conversationStatusFailed');
+    }
+  }
+
+  /** `GET /conversations/:id/referral-invite` — a prévia do convite Indique e Ganhe da janela de encerrar. */
+  static async referralInvite(req, res) {
+    try {
+      const conversation = await WaConversationService.get(req.params?.id);
+      return res.json(createResponse(req.t('whatsapp.referral.inviteReady'), await WaReferralInviteService.preview(conversation)));
+    } catch (error) {
+      return handleError(req, res, error, 'whatsapp.referral.inviteFailed');
     }
   }
 
