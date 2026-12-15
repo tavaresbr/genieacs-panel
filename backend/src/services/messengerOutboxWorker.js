@@ -2,7 +2,7 @@ import MessengerPage from '../models/MessengerPage.js';
 import MessengerConversation from '../models/MessengerConversation.js';
 import MessengerMessage from '../models/MessengerMessage.js';
 import { tdb, isUniqueViolation } from '../config/database.js';
-import { forEachTenant } from '../config/tenantJobs.js';
+import { TENANT_JOB_CONCURRENCY, forEachTenant } from '../config/tenantJobs.js';
 import { graphRequest } from './metaGraphClient.js';
 import { decryptPageToken } from './messengerPageService.js';
 import { windowOpen } from '../utils/messenger/messengerWindow.js';
@@ -39,6 +39,14 @@ const clip = (text) => String(text ?? '').slice(0, ERROR_LIMIT);
 class MessengerOutboxWorker {
   static timer = null;
 
+  /**
+   * Há uma passada em andamento. Uma chamada HTTP lenta de um provedor não pode
+   * empilhar passadas por cima dela: a seguinte é pulada até esta terminar. A
+   * fila é segura contra duas passadas (o claim é um UPDATE condicional); isto
+   * evita só o acúmulo.
+   */
+  static running = false;
+
   static start() {
     if (this.timer) return this.timer;
     this.timer = setInterval(() => {
@@ -65,14 +73,26 @@ class MessengerOutboxWorker {
    * @returns {Promise<{ sent: number, failed: number, retry: number }>}
    */
   static async tick() {
-    const pendentes = await MessengerMessage.providersWithSendable();
-    const summaries = await forEachTenant(() => this.tickForTenant(), { only: pendentes });
-    return summaries.reduce(
-      (total, one) => ({
-        sent: total.sent + one.sent, failed: total.failed + one.failed, retry: total.retry + one.retry
-      }),
-      { sent: 0, failed: 0, retry: 0 }
-    );
+    if (this.running) return { sent: 0, failed: 0, retry: 0, skipped: 'busy' };
+    this.running = true;
+    try {
+      const pendentes = await MessengerMessage.providersWithSendable();
+      // Até `TENANT_JOB_CONCURRENCY` provedores lado a lado: um provedor com a
+      // API lenta não atrasa o envio dos outros. O claim da linha é atômico, e
+      // cada provedor só drena a própria fila.
+      const summaries = await forEachTenant(() => this.tickForTenant(), {
+        only: pendentes,
+        concurrency: TENANT_JOB_CONCURRENCY
+      });
+      return summaries.reduce(
+        (total, one) => ({
+          sent: total.sent + one.sent, failed: total.failed + one.failed, retry: total.retry + one.retry
+        }),
+        { sent: 0, failed: 0, retry: 0 }
+      );
+    } finally {
+      this.running = false;
+    }
   }
 
   /** Uma passada do provedor em escopo. NUNCA lança: uma mensagem ruim não para as outras. */
