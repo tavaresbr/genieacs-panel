@@ -319,11 +319,14 @@ app.put(
   requirePlatformAdmin,
   brandingRawBody
 );
-// A logo do portal de cada provedor: o corpo é a imagem (até 256 KB), do operador logado.
+// A logo do portal de cada provedor: o corpo é a imagem (até 256 KB), de quem
+// pode escrever configurações. A permissão vem ANTES do parser (a MESMA da rota
+// em `routes/settings.js`): quem só lê não faz o servidor guardar o corpo na memória.
 app.put(
   PORTAL_BRAND_LOGO_PATH,
   firmwareUploadLimiter,
   authenticateToken,
+  requirePermission('settings.write'),
   portalBrandRawBody
 );
 // O webhook do Evolution pode trazer mídia em base64 maior que 1 MB: o limite

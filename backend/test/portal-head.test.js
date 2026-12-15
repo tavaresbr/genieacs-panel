@@ -28,6 +28,18 @@ describe('portalHead', () => {
     assert.equal(portalHeadText({ revenda: false, providerName: '   ' }).name, 'TR69 Controle');
   });
 
+  it('padrões de substituição ($\', $`, $&) no nome do provedor não emendam pedaços da página', () => {
+    const esc = (v) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    for (const nome of ["Fibra $' Net", 'Fibra $` Net', 'Fibra $& Net', 'Fibra $$ Net', 'Fibra $1 Net']) {
+      const out = renderPortalHtml({ html: HTML, revenda: false, providerName: nome });
+      assert.ok(out.includes(`<title>Portal do Cliente · ${esc(nome)}</title>`), nome);
+      const { description } = portalHeadText({ revenda: false, providerName: nome });
+      assert.equal(out.match(/<meta name="description" content="([^"]*)" \/>/)?.[1], esc(description), nome);
+      assert.equal(out.match(/<\/head>/g)?.length, 1, nome);
+      assert.equal(out.match(/<title>/g)?.length, 1, nome);
+    }
+  });
+
   it('escapa o nome do provedor', () => {
     const out = renderPortalHtml({ html: HTML, revenda: true, providerName: '"><script>alert(1)</script>' });
     assert.ok(!out.includes('<script>alert'));

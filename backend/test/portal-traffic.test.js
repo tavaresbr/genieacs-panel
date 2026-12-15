@@ -52,6 +52,13 @@ describe('createTrafficTracker', () => {
     agora = 60 + 16 * 60;
     assert.equal(tracker.observe('d1', readWifiCounters(item(30_000_000, 0, 60))).size, 0);
   });
+  it('o mesmo id de dispositivo em provedores diferentes não se mistura', () => {
+    const tracker = createTrafficTracker({ now: clock(120) });
+    tracker.observe('d1', readWifiCounters(item(0, 0, 0)), 1);
+    // O provedor 2 tem um aparelho de mesmo id: a leitura do 1 não vira a "anterior" dele.
+    assert.equal(tracker.observe('d1', readWifiCounters(item(30_000_000, 0, 60)), 2).size, 0);
+    assert.equal(tracker.observe('d1', readWifiCounters(item(30_000_000, 0, 60)), 1).size, 1);
+  });
   it('dispositivos não se misturam e a memória tem teto', () => {
     const tracker = createTrafficTracker({ now: clock(120), maxDevices: 2 });
     tracker.observe('a', readWifiCounters(item(0, 0, 0)));

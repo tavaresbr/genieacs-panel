@@ -60,7 +60,7 @@ export function readWifiCounters(item) {
 }
 
 /**
- * Guarda a última leitura de cada aparelho (na memória, por dispositivo) e
+ * Guarda a última leitura de cada aparelho (na memória, por provedor e dispositivo) e
  * devolve, a cada consulta, a taxa em bytes por segundo dos que têm duas
  * leituras recentes. Depois de reiniciar o servidor a primeira consulta não
  * tem taxa para ninguém: é o custo de não gravar tráfego no banco.
@@ -68,8 +68,10 @@ export function readWifiCounters(item) {
 export function createTrafficTracker({ now = Date.now, maxDevices = 2000 } = {}) {
   const devices = new Map();
   return {
-    observe(deviceId, counters) {
-      const previous = devices.get(deviceId);
+    /** `scope`: o provedor. O mesmo id de aparelho pode existir em dois provedores. */
+    observe(deviceId, counters, scope = '') {
+      const id = `${scope}|${deviceId}`;
+      const previous = devices.get(id);
       const next = new Map();
       const rates = new Map();
       for (const [mac, reading] of counters) {
@@ -87,8 +89,8 @@ export function createTrafficTracker({ now = Date.now, maxDevices = 2000 } = {})
         next.set(mac, record);
         if (record.rate !== null && now() - record.at <= MAX_WINDOW_MS) rates.set(mac, record.rate);
       }
-      devices.delete(deviceId);
-      devices.set(deviceId, next);
+      devices.delete(id);
+      devices.set(id, next);
       while (devices.size > maxDevices) devices.delete(devices.keys().next().value);
       return rates;
     }
