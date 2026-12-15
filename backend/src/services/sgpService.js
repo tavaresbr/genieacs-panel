@@ -2768,11 +2768,23 @@ class SgpService {
         : { login: account.pppoe_username };
     if (!filters.contract && !filters.login) return 'skipped';
 
-    const { contracts } = await this.lookupCustomer(filters, config);
+    // Só o modo por login tem o cadastro como segunda chance: o SGP pode não
+    // achar o login (escrita diferente, resposta vazia) que o cadastro
+    // sincronizado já tem.
+    const fromCadastro = !manual && !stored && filters.login;
+    let contracts = [];
+    try {
+      ({ contracts } = await this.lookupCustomer(filters, config));
+    } catch (error) {
+      if (!fromCadastro || !isNotFound(error)) throw error;
+    }
     const contract = manual
       ? contracts.find((entry) => entry.contract === stored.contract) || null
       : this.pickContract(contracts, stored?.contract || null, filters.login);
-    if (!contract) return 'skipped';
+    if (!contract) {
+      if (!fromCadastro) return 'skipped';
+      return (await this.linkFromCadastro(account, filters.login)) ? 'created' : 'skipped';
+    }
 
     await SgpLink.upsert(this.contractToLinkRow(contract, {
       deviceId: account.device_id,
@@ -2780,6 +2792,22 @@ class SgpService {
       linkMode: manual ? 'manual' : 'auto'
     }));
     return stored ? 'updated' : 'created';
+  }
+
+  /**
+   * O vínculo de um equipamento sem contrato no SGP, pelo cadastro já
+   * sincronizado: só quando UM contrato tem aquele login. Dois contratos com o
+   * mesmo login é palpite, e o vínculo governa VLAN e PPPoE — fica para o
+   * operador escolher.
+   */
+  static async linkFromCadastro(account, login) {
+    const rows = await SgpContact.getByLogin(login);
+    if (rows.length !== 1) return false;
+    await SgpLink.upsert({
+      ...this.contactToLinkRow(rows[0], { deviceId: account.device_id, accountId: account.id }),
+      link_mode: 'auto'
+    });
+    return true;
   }
 
   /**
