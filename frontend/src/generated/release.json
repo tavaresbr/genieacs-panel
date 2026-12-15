@@ -1,22 +1,22 @@
 {
-  "version": "1.100.0",
-  "build": 2257,
-  "sourceCommit": "3a6f1a169608",
+  "version": "1.101.0",
+  "build": 2262,
+  "sourceCommit": "9f91caad2643",
   "releasedAt": "2026-12-15",
-  "basedOnTag": "v1.99.2",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/7eaa9189c399...3a6f1a169608",
+  "basedOnTag": "v1.100.0",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/e7f4a69bc06f...9f91caad2643",
   "changes": [
     {
-      "shortHash": "a9cf4367",
+      "shortHash": "356df434",
       "date": "2026-12-15",
-      "title": "Novo cliente avisa quando a TeiaH esta sem credito, recusou a chave ou nao respondeu",
-      "category": "New"
+      "title": "Ficha acha a ONT pelo login quando o numero do contrato no vinculo nao bate",
+      "category": "Fixed"
     },
     {
-      "shortHash": "e74b8160",
+      "shortHash": "d50f3cb7",
       "date": "2026-12-15",
-      "title": "Mensagem da TeiaH vai ao log sem quebra de linha (CodeQL log injection)",
-      "category": "Fixed"
+      "title": "Inclui páginas estáticas no sitemap e no robots.txt",
+      "category": "New"
     }
   ]
 }

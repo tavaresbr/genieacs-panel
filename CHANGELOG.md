@@ -7,6 +7,18 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.101.0] - 2026-12-15
+
+### New
+
+- Inclui páginas estáticas no sitemap e no robots.txt (`d50f3cb7`)
+
+### Fixed
+
+- Ficha acha a ONT pelo login quando o numero do contrato no vinculo nao bate (`356df434`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/e7f4a69bc06f...9f91caad2643)
+
 ## [1.100.0] - 2026-12-15
 
 ### New
