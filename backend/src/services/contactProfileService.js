@@ -268,8 +268,19 @@ class ContactProfileService {
     const rows = client ? await SgpContact.getByClient(client.sgp_client_id) : [];
     const contractRows = rows.filter((entry) => entry.contract);
     if (row.contract && !contractRows.some((entry) => entry.contract === row.contract)) contractRows.unshift(row);
+    const contractNumbers = contractRows.map((entry) => String(entry.contract));
+    const loginOf = (value) => String(value ?? '').trim().toLowerCase();
+    const logins = [...new Set(contractRows.map((entry) => loginOf(entry.login)).filter(Boolean))];
+    // Pelo número do contrato e, na falta dele, pelo login PPPoE: o vínculo
+    // automático é feito pelo login (`pickContract`) e o número guardado no
+    // vínculo pode não ser o do cadastro, deixando a ONT "Sem ONT" na ficha.
     const devices = contractRows.length
-      ? await tdb('sgp_links').whereIn('contract', contractRows.map((entry) => String(entry.contract))).select('contract', 'device_id', 'link_mode', 'login').orderBy('id', 'asc')
+      ? await tdb('sgp_links')
+        .where((q) => {
+          q.whereIn('contract', contractNumbers);
+          if (logins.length) q.orWhereRaw(`lower(login) in (${logins.map(() => '?').join(',')})`, logins);
+        })
+        .select('contract', 'device_id', 'link_mode', 'login').orderBy('id', 'asc')
       : [];
 
     const link = row.fromLink || !row.contract ? null : await tdb('sgp_links').where({ contract: String(row.contract) }).first();
@@ -299,7 +310,13 @@ class ContactProfileService {
       contracts: contractRows.map((entry) => {
         // Todas as ONTs do contrato, não só a primeira: um contrato pode ter
         // mais de uma, e foi uma segunda escondida que atrasou achar o erro.
-        const linked = devices.filter((link) => String(link.contract) === String(entry.contract));
+        const byContract = devices.filter((link) => String(link.contract) === String(entry.contract));
+        const entryLogin = loginOf(entry.login);
+        // O login só vale para um vínculo cujo contrato não é de nenhum
+        // contrato da ficha — nunca tira a ONT de quem ela já está vinculada.
+        const linked = byContract.length || !entryLogin
+          ? byContract
+          : devices.filter((link) => !contractNumbers.includes(String(link.contract)) && loginOf(link.login) === entryLogin);
         const device = linked[0];
         return {
           key: String(entry.contract),
