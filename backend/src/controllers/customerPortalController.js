@@ -33,7 +33,6 @@ import ResellerReminderService from '../services/resellerReminderService.js';
 import Reseller from '../models/Reseller.js';
 import ResellerLoginService, { normalizeDocument } from '../services/resellerLoginService.js';
 import { WaError } from '../services/whatsappConfigService.js';
-import { ipKey } from '../middleware/rateLimit.js';
 
 /**
  * O contrato da revenda desta sessão. Sessão de revenda sem ONT: o da própria
