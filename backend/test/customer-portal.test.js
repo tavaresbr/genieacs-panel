@@ -221,8 +221,9 @@ describe('portal account lockout and re-authentication', () => {
     // do contador por conta.
     const AccountLockout = (await import('../src/models/AccountLockout.js')).default;
     const subject = AccountLockout.forIdentifier(`portal:${await defaultTenantId()}:${carol.customerId}`);
-    for (let i = 0; i < 10; i += 1) {
-      const tentativa = await AccountLockout.attempt(subject);
+    // Dez por endereço, de três endereços: é a soma (trinta) que trava a conta.
+    for (let i = 0; i < 30; i += 1) {
+      const tentativa = await AccountLockout.attempt(subject, Date.now(), { address: `203.0.113.${i % 3}` });
       await AccountLockout.failure(tentativa);
     }
     const right = await call(`${portalUrl}/api/customer/login`, {

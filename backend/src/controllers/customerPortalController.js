@@ -454,7 +454,9 @@ class CustomerPortalController {
       }
       const typed = String(req.body?.password ?? '').trim().toUpperCase();
       const tentativa = await AccountLockout.attempt(
-        AccountLockout.forIdentifier(`portal:${currentTenantId()}:${req.customer.customer_id}`)
+        AccountLockout.forIdentifier(`portal:${currentTenantId()}:${req.customer.customer_id}`),
+        Date.now(),
+        { address: ipKey(req) }
       );
       if (!tentativa.allowed) {
         await CustomerPortalPasswordService.rejectUnknownAccount(typed);
@@ -666,7 +668,9 @@ class CustomerPortalController {
       const current = String(req.body?.currentPassword ?? '').trim().toUpperCase();
       const next = String(req.body?.newPassword ?? '').trim().toUpperCase();
       const tentativa = await AccountLockout.attempt(
-        AccountLockout.forIdentifier(`portal:${currentTenantId()}:${req.customer.customer_id}`)
+        AccountLockout.forIdentifier(`portal:${currentTenantId()}:${req.customer.customer_id}`),
+        Date.now(),
+        { address: ipKey(req) }
       );
       if (!tentativa.allowed) {
         await CustomerPortalPasswordService.rejectUnknownAccount(current);
