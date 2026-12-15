@@ -1491,6 +1491,7 @@ export default {
   'teiah.error.reportEmpty': "لا يوجد لدى TeiaH Valid تقرير قابل للطباعة لهذا الاستعلام",
   'teiah.error.credentialsRejected': 'رفضت TeiaH Valid مفتاح API',
   'teiah.error.rateLimited': 'تحد TeiaH Valid من الطلبات؛ أعد المحاولة لاحقًا',
+  'teiah.error.noCredit': 'TeiaH Valid is out of credit',
   'teiah.error.status': 'استجابت TeiaH Valid بالرمز {status}',
   'teiah.error.exportRunning': 'يوجد إرسال إلى TeiaH Valid قيد التنفيذ بالفعل',
   // Os alertas para quem opera a plataforma (0112)

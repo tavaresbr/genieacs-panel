@@ -1499,6 +1499,7 @@ export default {
   'teiah.error.reportEmpty': "TeiaH Valid 没有此次查询的可打印报告",
   'teiah.error.credentialsRejected': 'TeiaH Valid 拒绝了 API 密钥',
   'teiah.error.rateLimited': 'TeiaH Valid 正在限制请求，请稍后重试',
+  'teiah.error.noCredit': 'TeiaH Valid is out of credit',
   'teiah.error.status': 'TeiaH Valid 返回状态码 {status}',
   'teiah.error.exportRunning': '已有发送到 TeiaH Valid 的任务正在进行',
   // Os alertas para quem opera a plataforma (0112)

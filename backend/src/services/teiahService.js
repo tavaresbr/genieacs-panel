@@ -133,6 +133,9 @@ function apiMessage(data) {
   return typeof message === 'string' && message.trim() ? message.trim().slice(0, 500) : null;
 }
 
+/** Mensagens da TeiaH que dizem "sem saldo/crédito". */
+const NO_CREDIT_MESSAGE = /cr[eé]dito|saldo|insuficiente|insufficient|balance|payment/i;
+
 /** A key compared the way the SGP's `pick` does: accents, case and punctuation aside. */
 function normalizeKey(key) {
   return String(key).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -784,6 +787,11 @@ class TeiahService {
   static failure(status, data) {
     if (status === 401 || status === 403) {
       return new TeiahError('teiah.error.credentialsRejected', { code: 'unauthorized', status: 502 });
+    }
+    // Sem crédito na TeiaH: 402 (Payment Required) ou uma recusa 4xx cuja mensagem fala
+    // de saldo/crédito. A mensagem da própria TeiaH vai em `details` para a tela mostrar.
+    if (status === 402 || (status >= 400 && status < 500 && NO_CREDIT_MESSAGE.test(apiMessage(data) ?? ''))) {
+      return new TeiahError('teiah.error.noCredit', { code: 'no_credit', status: 502, details: apiMessage(data) || undefined });
     }
     if (status === 429) {
       return new TeiahError('teiah.error.rateLimited', { code: 'rate_limited', status: 502 });

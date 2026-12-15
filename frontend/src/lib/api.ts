@@ -4372,6 +4372,8 @@ export interface ContactDocumentLookup {
   teiahCached?: boolean
   /** The month's TeiaH spending limit stopped the consultation. */
   teiahLimitReached?: boolean
+  /** Por que a TeiaH nao respondeu (sem credito, chave recusada, fora do ar), ou null. */
+  teiahError?: { code: 'no_credit' | 'unauthorized' | 'unreachable' | 'timeout' | 'other'; detail: string | null } | null
   teiahConsultedAt?: string | null
   teiahScore: {
     score: number | null

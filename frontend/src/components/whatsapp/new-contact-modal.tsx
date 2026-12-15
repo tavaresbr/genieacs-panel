@@ -1,5 +1,6 @@
 'use client'
 
+import { teiahLookupErrorKey } from '@/lib/teiah-lookup-error'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { contractToConfirm } from '@/lib/referrals'
@@ -543,7 +544,18 @@ export function NewContactModal({ onClose, initial, referral, variant = 'modal' 
                       ? t('contacts.new.teiahPrefilled')
                       : isCompany
                         ? t(lookup.prefill ? 'contacts.new.cnpjPrefilled' : 'contacts.new.cnpjFailed')
-                        : t(lookup.teiahConsulted ? 'contacts.new.teiahNotFound' : 'contacts.new.cpfNoSource')}
+                        : t(lookup.teiahError ? 'contacts.new.notInSgp' : lookup.teiahConsulted ? 'contacts.new.teiahNotFound' : 'contacts.new.cpfNoSource')}
+                </span>
+              </p>
+            )}
+            {lookup?.teiahError && (
+              <p className="mt-3 flex items-start gap-2 rounded-md border border-[hsl(var(--status-warning))] p-3 text-sm" role="alert" data-testid="new-contact-teiah-error">
+                <Icon name="warning" size={16} />
+                <span>
+                  {t(teiahLookupErrorKey(lookup.teiahError.code))}
+                  {lookup.teiahError.detail && (
+                    <span className="mt-1 block text-xs text-muted-foreground">{t('contacts.new.teiahAnswer', { text: lookup.teiahError.detail })}</span>
+                  )}
                 </span>
               </p>
             )}

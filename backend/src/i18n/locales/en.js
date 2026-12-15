@@ -1499,6 +1499,7 @@ export default {
   'teiah.error.reportEmpty': "TeiaH Valid has no printable report for this consultation",
   'teiah.error.credentialsRejected': 'TeiaH Valid rejected the API key',
   'teiah.error.rateLimited': 'TeiaH Valid is rate limiting requests; try again later',
+  'teiah.error.noCredit': 'TeiaH Valid is out of credit',
   'teiah.error.status': 'TeiaH Valid responded with status {status}',
   'teiah.error.exportRunning': 'A TeiaH Valid export is already running',
   // Os alertas para quem opera a plataforma (0112)
