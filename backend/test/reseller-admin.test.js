@@ -68,6 +68,10 @@ describe('padrões e tornar revenda', () => {
       { bonusCents: 100, commissionBp: 500, windowMonths: 0 },
       { bonusCents: 100, commissionBp: 500, windowMonths: 61 },
       { bonusCents: '10', commissionBp: 500, windowMonths: 24 },
+      // A coluna é inteira de 32 bits: acima do teto o banco daria 500.
+      { bonusCents: Number.MAX_SAFE_INTEGER, commissionBp: 500, windowMonths: 24 },
+      { bonusCents: 2 ** 31, commissionBp: 500, windowMonths: 24 },
+      { bonusCents: 100_000_001, commissionBp: 500, windowMonths: 24 },
       { commissionBp: 500, windowMonths: 24 }
     ]) {
       const bad = await api('/resellers/defaults', { method: 'PUT', body });
@@ -131,7 +135,7 @@ describe('ajustes, suspensão e encerramento', () => {
     assert.equal(l.commission_bp, 100);
     assert.equal(l.bonus_cents, 1000);
 
-    for (const body of [{ commissionBp: 10001 }, { bonusCents: -5 }, { windowMonths: 61 }, { status: 'foo' }]) {
+    for (const body of [{ commissionBp: 10001 }, { bonusCents: -5 }, { bonusCents: 2 ** 31 }, { bonusCents: Number.MAX_SAFE_INTEGER }, { windowMonths: 61 }, { status: 'foo' }]) {
       const bad = await api(`/resellers/${r.id}`, { method: 'PATCH', body });
       assert.equal(bad.status, 400, JSON.stringify(body));
     }

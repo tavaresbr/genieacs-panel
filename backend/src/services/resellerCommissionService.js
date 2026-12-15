@@ -50,14 +50,59 @@ const keyOf = (invoice) => invoiceKey(invoice).slice(0, 56);
 const REPAID_SUFFIX = ':re';
 const CLAWBACK_SUFFIX = ':rev';
 
+/** O teto do texto de `resellerInvoicePattern`: o bastante para uma descrição, pouco para uma armadilha. */
+export const MAX_INVOICE_PATTERN_LENGTH = 200;
+
+/**
+ * Confere, sem compilar, se a expressão é segura de rodar em toda fatura: curta
+ * e sem repetição dentro de repetição — `(a+)+`, `(a*)*`, `(a|b+)*`, `(a{2,})+`
+ * —, a forma que faz o motor de regex travar (ReDoS). A conferência é
+ * conservadora: grupo repetido que contém repetição ou alternância é recusado.
+ */
+export function isSafeInvoicePattern(raw) {
+  const source = String(raw ?? '');
+  if (source.length > MAX_INVOICE_PATTERN_LENGTH) return false;
+  const repeats = (at) => {
+    const c = source[at];
+    if (c === '+' || c === '*') return true;
+    return c === '{' && /^\{\d+(,\d*)?\}/.test(source.slice(at));
+  };
+  const stack = [];
+  let inClass = false;
+  for (let i = 0; i < source.length; i += 1) {
+    const c = source[i];
+    if (c === '\\') { i += 1; continue; }
+    if (inClass) { if (c === ']') inClass = false; continue; }
+    if (c === '[') { inClass = true; continue; }
+    if (c === '(') { stack.push({ risky: false }); continue; }
+    if (c === '|' && stack.length) { stack[stack.length - 1].risky = true; continue; }
+    if (c === ')') {
+      const group = stack.pop();
+      if (!group) continue;
+      const repeated = repeats(i + 1);
+      if (repeated && group.risky) return false;
+      // O que o grupo contém conta para o grupo de fora.
+      if (stack.length && (group.risky || repeated)) stack[stack.length - 1].risky = true;
+      continue;
+    }
+    if (stack.length && repeats(i)) stack[stack.length - 1].risky = true;
+  }
+  return true;
+}
+
 /**
  * O padrão da descrição que rende comissão. O texto varia por instalação do
  * SGP, então o provedor pode trocá-lo em `resellerInvoicePattern` (expressão
- * regular, sem diferença de maiúsculas e acentos). Inválido cai no padrão.
+ * regular, sem diferença de maiúsculas e acentos). Inválido, longo demais ou
+ * com repetição aninhada cai no padrão.
  */
 async function invoicePattern() {
   const raw = String(await Setting.getByKey('resellerInvoicePattern').catch(() => null) ?? '').trim();
   if (!raw) return DEFAULT_INVOICE_PATTERN;
+  if (!isSafeInvoicePattern(raw)) {
+    console.warn('[revenda] resellerInvoicePattern recusado (longo demais ou com repetição aninhada): usando o padrão');
+    return DEFAULT_INVOICE_PATTERN;
+  }
   try {
     return new RegExp(stripAccents(raw), 'i');
   } catch {
@@ -133,14 +178,16 @@ class ResellerCommissionService {
 
     const ledger = await Reseller.ledgerOfLink(link.id);
     const commissions = new Map(ledger.filter((l) => l.kind === 'commission').map((l) => [l.invoice_key, l]));
+    const bonuses = new Map(ledger.filter((l) => l.kind === 'bonus').map((l) => [l.invoice_key, l]));
     const clawbacks = new Set(ledger.filter((l) => l.kind === 'clawback').map((l) => l.invoice_key));
 
     // A comissão da fatura paga sob `key`: nova, de volta do estorno, ou — se
     // a de antes já saiu e foi abatida — uma nova sob `key:re`.
-    const accrue = async (key, amount) => {
-      const existing = commissions.get(key);
+    // O mesmo caminho serve ao bônus (`kind` 'bonus', chave 'bonus').
+    const accrue = async (key, amount, kind = 'commission') => {
+      const existing = (kind === 'bonus' ? bonuses : commissions).get(key);
       if (!existing) {
-        const row = await Reseller.insertLedger({ ...base, kind: 'commission', invoice_key: key, amount_cents: amount });
+        const row = await Reseller.insertLedger({ ...base, kind, invoice_key: key, amount_cents: amount });
         if (row) result.accrued += 1;
         return;
       }
@@ -149,7 +196,7 @@ class ResellerCommissionService {
         return;
       }
       if (existing.status === 'paid' && clawbacks.has(`${key}${CLAWBACK_SUFFIX}`) && !key.endsWith(REPAID_SUFFIX)) {
-        await accrue(`${key}${REPAID_SUFFIX}`, amount);
+        await accrue(`${key}${REPAID_SUFFIX}`, amount, kind);
       }
     };
 
@@ -167,21 +214,25 @@ class ResellerCommissionService {
 
     // O bônus na primeira mensalidade paga do vínculo; o índice único o
     // mantém em uma linha só, então tentar de novo a cada leitura é inofensivo.
+    // Ele acompanha a fatura que o rendeu: estornado e pago de novo, volta como
+    // a comissão (`reversed` → `accrued`; já pago e abatido → `bonus:re`).
     if (counted && Number(link.bonus_cents) > 0) {
-      const row = await Reseller.insertLedger({
-        ...base, kind: 'bonus', invoice_key: 'bonus', amount_cents: Number(link.bonus_cents)
-      });
-      if (row) result.accrued += 1;
+      await accrue('bonus', Number(link.bonus_cents), 'bonus');
     }
 
     const unpaid = new Set((invoices ?? []).filter((i) => !i.paid).map(keyOf).filter(Boolean));
     if (unpaid.size === 0) return result;
-    const current = await Reseller.ledgerOfLink(link.id, { kind: 'commission' });
+    const current = await Reseller.ledgerOfLink(link.id);
+    const baseOf = (key) => (key.endsWith(REPAID_SUFFIX) ? key.slice(0, -REPAID_SUFFIX.length) : key);
+    // O bônus se desfaz quando nenhuma fatura paga que conta sustenta mais o
+    // vínculo E toda fatura que o rendeu (as da comissão) aparece agora como NÃO
+    // paga. Fatura que sumiu da resposta não desfaz nada, como na comissão; e
+    // sem comissão no livro (vínculo a 0%) não há como saber qual o rendeu.
+    const earners = current.filter((l) => l.kind === 'commission').map((l) => baseOf(l.invoice_key));
+    const bonusLost = !counted && earners.length > 0 && earners.every((key) => unpaid.has(key));
     for (const entry of current) {
-      const invoiceOf = entry.invoice_key.endsWith(REPAID_SUFFIX)
-        ? entry.invoice_key.slice(0, -REPAID_SUFFIX.length)
-        : entry.invoice_key;
-      if (!unpaid.has(invoiceOf)) continue;
+      if (entry.kind !== 'commission' && entry.kind !== 'bonus') continue;
+      if (entry.kind === 'bonus' ? !bonusLost : !unpaid.has(baseOf(entry.invoice_key))) continue;
       if (entry.status === 'accrued' || entry.status === 'held') {
         // eslint-disable-next-line no-await-in-loop
         if (await Reseller.transitionLedger(entry.id, entry.status, { status: 'reversed' })) result.reversed += 1;
