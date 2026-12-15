@@ -1,7 +1,6 @@
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
-import RefreshToken from '../src/models/RefreshToken.js';
 import bcrypt from 'bcryptjs';
 import {
   authHeaders,
@@ -34,6 +33,7 @@ import {
  * sets — JWT secret, data directory, dialect — is in place before anything that
  * reads at import time is evaluated. Static imports would be hoisted above it.
  */
+const { default: RefreshToken } = await import('../src/models/RefreshToken.js');
 const { attachLocale } = await import('../src/middleware/locale.js');
 const { resolveTenant } = await import('../src/middleware/tenantResolver.js');
 const { errorHandler } = await import('../src/app.js');
