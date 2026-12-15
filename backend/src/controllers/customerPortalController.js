@@ -132,7 +132,6 @@ class CustomerPortalController {
   }
 
   static async login(req, res) {
-    if (req.body?.identifier !== undefined) return CustomerPortalController.loginByIdentity(req, res);
     try {
       const customerId = CustomerService.normalizeCustomerId(req.body?.customerId);
       const password = String(req.body?.password ?? '').trim().toUpperCase();

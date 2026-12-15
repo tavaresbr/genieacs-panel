@@ -29,7 +29,7 @@ async function conta(chave, index, { contract, document, plan }) {
   accounts[chave] = { id, password };
 }
 
-const entrar = (body) => call(`${portalUrl}/api/customer/login`, { method: 'POST', body });
+const entrar = (body) => call(`${portalUrl}/api/customer/${body.identifier === undefined ? 'login' : 'login/identity'}`, { method: 'POST', body });
 const cookieDe = (response) => response.headers.getSetCookie().find((c) => c.startsWith('skygp_portal_session='))?.split(';')[0];
 
 before(async () => {

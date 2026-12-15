@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { tdb } from '../config/database.js';
 import Setting from '../models/Setting.js';
+import WaConversation from '../models/WaConversation.js';
 import CustomerPortalPasswordService from './customerPortalPasswordService.js';
 import { documentSpellings } from './referralSignup.js';
 
@@ -50,9 +51,9 @@ class PortalIdentityLoginService {
 
   /** Os documentos de quem tem este e-mail no cadastro (comparação exata, sem caixa). */
   static async documentsForEmail(email) {
-    const like = `%${String(email).replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+    const like = `%${WaConversation.likeTerm(email)}%`;
     const rows = await tdb('sgp_clients')
-      .whereRaw("lower(emails) like ? escape '\\'", [like])
+      .whereRaw(`lower(emails) like ? ${WaConversation.LIKE_ESCAPE}`, [like])
       .select('document', 'emails')
       .limit(50);
     const documents = new Set();

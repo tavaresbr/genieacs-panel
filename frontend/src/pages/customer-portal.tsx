@@ -456,7 +456,7 @@ export default function CustomerPortal() {
         await loadReseller()
         return
       }
-      const result = await portalRequest<{ customerId: string; kind?: string; pick?: string; options?: { id: number; label: string }[]; initialPassword?: boolean }>('/login', {
+      const result = await portalRequest<{ customerId: string; kind?: string; pick?: string; options?: { id: number; label: string }[]; initialPassword?: boolean }>(customerMode === 'identity' ? '/login/identity' : '/login', {
         method: 'POST',
         body: JSON.stringify(customerMode === 'identity' ? { identifier, password } : { customerId, password }),
       })

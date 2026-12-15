@@ -20,6 +20,7 @@ describe('login do portal por CPF/e-mail', () => {
   const src = readFileSync('src/pages/customer-portal.tsx', 'utf8')
   it('envia identifier no login padrão e mantém o código do cliente como alternativa', () => {
     expect(src).toContain("customerMode === 'identity' ? { identifier, password } : { customerId, password }")
+    expect(src).toContain("'/login/identity'")
     expect(src).toContain("'/login/choose'")
     expect(src).toContain('portal-initial-password')
   })
