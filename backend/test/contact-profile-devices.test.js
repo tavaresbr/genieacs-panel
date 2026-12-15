@@ -5,6 +5,7 @@ import { asTenant, startTestServers, stopTestServers } from './helpers/harness.j
 const { default: ContactProfileService } = await import('../src/services/contactProfileService.js');
 const { default: SgpLink } = await import('../src/models/SgpLink.js');
 const { default: SgpContact } = await import('../src/models/SgpContact.js');
+const { default: SgpClient } = await import('../src/models/SgpClient.js');
 
 /**
  * Um contrato com duas ONTs mostra as duas, e não só a que veio primeiro.
@@ -52,5 +53,33 @@ describe('as ONTs de um contrato no perfil do contato', () => {
     const contract = profile.contracts.find((entry) => entry.contract === 'PD-2');
     assert.deepEqual(contract.devices, []);
     assert.equal(contract.hasDevice, false);
+  });
+});
+
+describe('ONT vinculada pelo login, com o contrato salvo no vínculo diferente do cadastro', () => {
+  before(async () => {
+    await asTenant(async () => {
+      await SgpClient.upsertFromSgp({ clientId: 'cli-lg', name: 'Cliente LG', phones: [] });
+      await SgpContact.upsertFromSgp({ contract: 'LG-1', client_name: 'Cliente LG', state: 'active', login: 'lg.um', client_ref: 'cli-lg' });
+      await SgpContact.upsertFromSgp({ contract: 'LG-2', client_name: 'Cliente LG', state: 'active', login: 'lg.dois', client_ref: 'cli-lg' });
+      // O vínculo guarda outro número de contrato (ex.: o do SGP mudou), mas o login é o da ONT.
+      await SgpLink.upsert({
+        device_id: 'lg-ont-a', contract: 'LG-OLD', client_name: 'Cliente LG', state: 'active',
+        link_mode: 'auto', login: 'LG.UM', last_synced_at: new Date()
+      });
+    });
+  });
+
+  after(async () => {
+    await asTenant(() => SgpLink.deleteByDeviceId('lg-ont-a'));
+  });
+
+  it('acha a ONT pelo login quando o número do contrato não bate', async () => {
+    const profile = await asTenant(() => ContactProfileService.get('LG-1'));
+    const lg1 = profile.contracts.find((entry) => entry.contract === 'LG-1');
+    const lg2 = profile.contracts.find((entry) => entry.contract === 'LG-2');
+    assert.equal(lg1.hasDevice, true);
+    assert.deepEqual(lg1.devices.map((entry) => entry.deviceId), ['lg-ont-a']);
+    assert.equal(lg2.hasDevice, false);
   });
 });
