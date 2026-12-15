@@ -33,6 +33,7 @@ import ResellerReminderService from '../services/resellerReminderService.js';
 import Reseller from '../models/Reseller.js';
 import ResellerLoginService, { normalizeDocument } from '../services/resellerLoginService.js';
 import { WaError } from '../services/whatsappConfigService.js';
+import { ipKey } from '../middleware/rateLimit.js';
 
 /**
  * O contrato da revenda desta sessão. Sessão de revenda sem ONT: o da própria
@@ -211,7 +212,9 @@ class CustomerPortalController {
       if (!document || !/^[A-Z0-9]{6,32}$/.test(password)) return refuse();
 
       const tentativa = await AccountLockout.attempt(
-        AccountLockout.forIdentifier(`portal-reseller:${currentTenantId()}:${document}`)
+        AccountLockout.forIdentifier(`portal-reseller:${currentTenantId()}:${document}`),
+        Date.now(),
+        { address: ipKey(req) }
       );
       if (!tentativa.allowed) {
         if (tentativa.justLocked) {

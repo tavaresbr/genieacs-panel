@@ -4,6 +4,7 @@ import SgpClient from '../models/SgpClient.js';
 import Reseller from '../models/Reseller.js';
 import SgpContact from '../models/SgpContact.js';
 import CustomerPortalPasswordService from './customerPortalPasswordService.js';
+import { documentSpellings } from './referralSignup.js';
 
 const BCRYPT_ROUNDS = 10;
 
@@ -77,11 +78,32 @@ class ResellerLoginService {
   /**
    * A revenda ATIVA cujo documento é `digits` e que já tem senha. Documento
    * repetido em duas revendas não entra: ficaria ambíguo quem está entrando.
+   *
+   * O documento mora no cadastro do SGP (e na ficha editada pelo operador), não
+   * na revenda: a busca parte dele — as fichas com aquele documento, na grafia
+   * do SGP ou no que o operador digitou — e só então olha as revendas dessas
+   * fichas. Uma tentativa não carrega todas as revendas do provedor.
    */
   static async findByDocument(digits) {
     if (!digits) return null;
-    const rows = (await Reseller.list()).filter((r) => r.status === 'active' && r.password_hash);
+    const spellings = documentSpellings(digits);
+    const keys = new Set();
+    const base = await tdb('sgp_contacts').whereIn('document', spellings).select('id', 'contract');
+    for (const row of base) keys.add(row.contract ? String(row.contract) : `c:${row.id}`);
+
+    // O documento editado no painel fica em `overrides` (JSON em texto).
+    const edited = await tdb('sgp_clients')
+      .where((q) => spellings.forEach((spelling) => q.orWhere('overrides', 'like', `%"${spelling}"%`)))
+      .select('sgp_client_id');
+    if (edited.length) {
+      const rows = await tdb('sgp_contacts').whereIn('client_ref', edited.map((c) => c.sgp_client_id)).select('id', 'contract');
+      for (const row of rows) keys.add(row.contract ? String(row.contract) : `c:${row.id}`);
+    }
+    if (!keys.size) return null;
+
+    const rows = await Reseller.activeWithPasswordByContracts([...keys]);
     if (!rows.length) return null;
+    // A ficha vale mais que a linha da lista: confere o documento já com as edições.
     const contacts = await contactsOfKeys(rows.map((r) => r.contract));
     const matches = rows.filter((r) => normalizeDocument(contacts.get(String(r.contract))?.document) === digits);
     return matches.length === 1 ? matches[0] : null;

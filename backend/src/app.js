@@ -22,7 +22,8 @@ import {
   refreshLimiter,
   firmwareUploadLimiter,
   portalIpLimiter,
-  portalLoginLimiter
+  portalLoginLimiter,
+  resellerLoginIpLimiter
 } from './middleware/rateLimit.js';
 import { authenticateToken, requirePermission, requirePlatformAdmin } from './middleware/auth.js';
 import { requireAddon, WHATSAPP_ADDON_EXEMPT_PATHS } from './middleware/addonGate.js';
@@ -809,7 +810,7 @@ portalApp.use(portalOriginGuard);
 portalApp.use(express.json({ limit: '16kb' }));
 // The login limiter keys on the submitted customer ID, so it must see a parsed body.
 portalApp.use('/api/customer/login', portalLoginLimiter);
-portalApp.use('/api/customer/reseller/login', portalLoginLimiter);
+portalApp.use('/api/customer/reseller/login', resellerLoginIpLimiter, portalLoginLimiter);
 portalApp.use('/api', portalIpLimiter);
 // Ahead of the resolver for the same reason as the panel's.
 portalApp.get('/api/health', (req, res) => {
