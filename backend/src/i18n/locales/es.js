@@ -1496,6 +1496,7 @@ export default {
   'teiah.error.reportEmpty': "TeiaH Valid no tiene informe imprimible de esta consulta",
   'teiah.error.credentialsRejected': 'TeiaH Valid rechazó la clave de API',
   'teiah.error.rateLimited': 'TeiaH Valid está limitando las solicitudes; inténtelo más tarde',
+  'teiah.error.noCredit': 'Sin crédito en TeiaH Valid',
   'teiah.error.status': 'TeiaH Valid respondió con estado {status}',
   'teiah.error.exportRunning': 'Ya hay un envío a TeiaH Valid en curso',
   // Os alertas para quem opera a plataforma (0112)

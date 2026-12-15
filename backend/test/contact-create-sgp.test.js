@@ -407,6 +407,9 @@ describe('preencher pela TeiaH', () => {
         if (req.headers['x-api-key'] !== TEIAH_KEY || teiahModo === '401') {
           return send(401, { statusCode: 401, message: 'API Key inválida ou revogada' });
         }
+        if (teiahModo === '402') return send(402, { statusCode: 402, message: 'Saldo insuficiente' });
+        if (teiahModo === 'saldo400') return send(400, { statusCode: 400, message: 'Créditos esgotados para esta conta' });
+        if (teiahModo === '500') return send(500, { message: 'erro interno em https://interno.teiah.test/x' });
         if (req.url === '/api/whatsapp/consulta-cpf') return send(201, RESPOSTA);
         return send(404, {});
       });
@@ -496,6 +499,34 @@ describe('preencher pela TeiaH', () => {
     assert.equal(res.status, 200, JSON.stringify(res.body));
     assert.equal(res.body.data.prefill, null);
     assert.equal(res.body.data.prefillError, true);
+  });
+
+  it('sem crédito na TeiaH (402 ou mensagem de saldo): a tela recebe teiahError no_credit com a frase dela', async () => {
+    teiahModo = '402';
+    const res = await lookup('222.333.444-05');
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.equal(res.body.data.prefill, null);
+    assert.deepEqual(res.body.data.teiahError, { code: 'no_credit', detail: 'Saldo insuficiente' }, JSON.stringify(res.body.data));
+    assert.equal(res.body.data.teiahLimitReached, false);
+
+    teiahModo = 'saldo400';
+    const outra = await lookup('333.444.555-08');
+    assert.equal(outra.body.data.teiahError.code, 'no_credit');
+  });
+
+  it('chave recusada, TeiaH com erro e consulta que deu certo têm cada um o seu teiahError', async () => {
+    teiahModo = '401';
+    const chave = await lookup('444.555.666-19');
+    assert.deepEqual(chave.body.data.teiahError, { code: 'unauthorized', detail: null });
+
+    teiahModo = '500';
+    const erro = await lookup('555.666.777-20');
+    assert.equal(erro.body.data.teiahError.code, 'other');
+    assert.ok(!/https?:/.test(erro.body.data.teiahError.detail ?? ''), 'a frase da TeiaH não leva endereço');
+
+    teiahModo = 'ok';
+    const bom = await lookup('111.444.777-35');
+    assert.equal(bom.body.data.teiahError, null);
   });
 
   it('a leitura aceita outros nomes e formatos', () => {

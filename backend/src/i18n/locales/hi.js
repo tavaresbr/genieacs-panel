@@ -1499,6 +1499,7 @@ export default {
   'teiah.error.reportEmpty': "TeiaH Valid के पास इस जाँच की छापने योग्य रिपोर्ट नहीं है",
   'teiah.error.credentialsRejected': 'TeiaH Valid ने API कुंजी अस्वीकार की',
   'teiah.error.rateLimited': 'TeiaH Valid अनुरोध सीमित कर रहा है; बाद में प्रयास करें',
+  'teiah.error.noCredit': 'TeiaH Valid is out of credit',
   'teiah.error.status': 'TeiaH Valid ने स्थिति {status} के साथ उत्तर दिया',
   'teiah.error.exportRunning': 'TeiaH Valid निर्यात पहले से चल रहा है',
   // Os alertas para quem opera a plataforma (0112)

@@ -1499,6 +1499,7 @@ export default {
   'teiah.error.reportEmpty': "TeiaH Valid にはこの照会の印刷可能なレポートがありません",
   'teiah.error.credentialsRejected': 'TeiaH Valid が API キーを拒否しました',
   'teiah.error.rateLimited': 'TeiaH Valid がリクエストを制限しています。後で再試行してください',
+  'teiah.error.noCredit': 'TeiaH Valid is out of credit',
   'teiah.error.status': 'TeiaH Valid がステータス {status} を返しました',
   'teiah.error.exportRunning': 'TeiaH Valid への送信はすでに実行中です',
   // Os alertas para quem opera a plataforma (0112)

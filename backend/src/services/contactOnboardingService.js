@@ -61,6 +61,18 @@ function loginBase(value) {
   return String(value ?? '').trim().toLowerCase();
 }
 
+/**
+ * O motivo de a TeiaH não ter respondido, para a tela: um código curto e, quando a
+ * própria TeiaH explicou, a frase dela (texto simples, cortado; nunca endereço nem chave).
+ */
+export function teiahErrorOf(error) {
+  const known = { no_credit: 'no_credit', unauthorized: 'unauthorized', unreachable: 'unreachable', timeout: 'timeout' };
+  const code = known[error?.code] ?? 'other';
+  const raw = typeof error?.details === 'string' ? error.details : '';
+  const detail = raw.replace(/https?:\/\/\S+/gi, '').replace(/\s+/g, ' ').trim().slice(0, 160);
+  return { code, detail: detail || null };
+}
+
 class ContactOnboardingService {
   /**
    * What the "Cliente com contrato" form picks from: the lists configured in
@@ -179,6 +191,9 @@ class ContactOnboardingService {
     let teiahCached = false;
     // The month's TeiaH limit stopped the consultation: the form says so.
     let teiahLimitReached = false;
+    // Por que a TeiaH não respondeu (sem crédito, chave recusada, fora do ar): a tela diz,
+    // em vez de parecer que consultou e não achou.
+    let teiahError = null;
     let teiahConsultedAt = null;
     let deceased = false;
     const known = inSgp.length > 0 || Boolean(inPanel);
@@ -218,9 +233,10 @@ class ContactOnboardingService {
           };
         }
       } catch (error) {
-        console.warn(`TeiaH document lookup failed: ${error.code || error.message}`);
+        console.warn(`TeiaH document lookup failed: ${error.code || error.message}${error.details ? ` (${String(error.details).slice(0, 160)})` : ''}`);
         prefillError = true;
         if (error?.code === 'teiah_limit_reached') teiahLimitReached = true;
+        else teiahError = teiahErrorOf(error);
       }
     }
 
@@ -315,6 +331,7 @@ class ContactOnboardingService {
       teiahReady,
       teiahCached,
       teiahLimitReached,
+      teiahError,
       teiahConsultedAt,
       teiahScore,
       deceased

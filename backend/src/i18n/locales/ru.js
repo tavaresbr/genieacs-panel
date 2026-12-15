@@ -1500,6 +1500,7 @@ export default {
   'teiah.error.reportEmpty': "У TeiaH Valid нет отчёта для печати по этому запросу",
   'teiah.error.credentialsRejected': 'TeiaH Valid отклонила ключ API',
   'teiah.error.rateLimited': 'TeiaH Valid ограничивает запросы; повторите позже',
+  'teiah.error.noCredit': 'TeiaH Valid is out of credit',
   'teiah.error.status': 'TeiaH Valid ответила кодом состояния {status}',
   'teiah.error.exportRunning': 'Выгрузка в TeiaH Valid уже выполняется',
   // Os alertas para quem opera a plataforma (0112)

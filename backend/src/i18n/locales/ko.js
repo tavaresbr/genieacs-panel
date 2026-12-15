@@ -1502,6 +1502,7 @@ export default {
   'teiah.error.reportEmpty': "TeiaH Valid에 이 조회의 인쇄 가능한 보고서가 없습니다",
   'teiah.error.credentialsRejected': 'TeiaH Valid가 API 키를 거부했습니다',
   'teiah.error.rateLimited': 'TeiaH Valid가 요청을 제한하고 있습니다. 나중에 다시 시도하십시오',
+  'teiah.error.noCredit': 'TeiaH Valid is out of credit',
   'teiah.error.status': 'TeiaH Valid가 상태 코드 {status}(으)로 응답했습니다',
   'teiah.error.exportRunning': 'TeiaH Valid 전송이 이미 진행 중입니다',
   // Os alertas para quem opera a plataforma (0112)
