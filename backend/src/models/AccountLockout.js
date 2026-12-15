@@ -56,9 +56,14 @@ import TenantUser from './TenantUser.js';
  * tentativas que o par já recusou nem chegam a somar na conta, então um
  * endereço contribui com no máximo dez por janela. Quem distribui os palpites
  * por muitos endereços continua com teto: trinta por janela, e a conta trava.
- * Sem endereço (confirmação de senha dentro da sessão, convite, scripts) vale
- * o de sempre: a linha da conta, travando em `LOCKOUT_MAX_ATTEMPTS`. Zerar a
- * conta (`clear`) apaga também os pares.
+ * Quem chama com uma requisição na mão (login, confirmação de senha dentro da
+ * sessão, convite, 2FA) informa sempre o endereço. Sem endereço — só quem não
+ * tem requisição, como um script — a tentativa vai para um par de endereço
+ * fixo (`SEM_ENDERECO`): trava a si mesmo em `LOCKOUT_MAX_ATTEMPTS` e soma na
+ * conta com o mesmo teto de trinta. Contar a conta inteira contra dez aqui
+ * misturava os dois tetos: onze erros espalhados por dois endereços, todos
+ * ainda permitidos, trancavam a conta para todo mundo na primeira confirmação
+ * de senha sem endereço. Zerar a conta (`clear`) apaga também os pares.
  *
  * **O sujeito** é `user:<id>` para quem existe e `login:<sha256>` do
  * identificador digitado para quem não existe. O segundo existe para que a
@@ -80,6 +85,8 @@ export const LOCKOUT_MAX_ATTEMPTS = 10;
  */
 export const LOCKOUT_ACCOUNT_FACTOR = 3;
 export const LOCKOUT_ACCOUNT_MAX_ATTEMPTS = LOCKOUT_MAX_ATTEMPTS * LOCKOUT_ACCOUNT_FACTOR;
+/** O "endereço" de quem chama sem requisição: um par próprio, com o teto do par. */
+const SEM_ENDERECO = 'sem-endereco';
 export const LOCKOUT_WINDOW_MS = 15 * 60 * 1000;
 export const LOCKOUT_DURATION_MS = 15 * 60 * 1000;
 
@@ -125,17 +132,13 @@ class AccountLockout {
    *
    * `address` (já normalizado por `ipKey`) liga a trava por endereço: ver o
    * topo do arquivo. `subject` continua sendo o da CONTA, e é com ele que o
-   * chamador zera (`clear`). Com endereço, `attempts` é a contagem do par;
-   * `scope` diz qual trava recusou (`address` ou `account`).
+   * chamador zera (`clear`). `attempts` é a contagem do par; `scope` diz qual
+   * trava recusou (`address` ou `account`). Sem `address`, vale o par fixo
+   * `SEM_ENDERECO`, com os mesmos tetos.
    */
   static async attempt(subject, now = Date.now(), { address = null } = {}) {
     await AccountLockout.pruneMaybe(now);
-    if (!address) {
-      const unica = await AccountLockout.count(subject, LOCKOUT_MAX_ATTEMPTS, now);
-      return { ...unica, subject, scope: 'account' };
-    }
-
-    const pairSubject = AccountLockout.pairSubject(subject, address);
+    const pairSubject = AccountLockout.pairSubject(subject, address || SEM_ENDERECO);
     const par = await AccountLockout.count(pairSubject, LOCKOUT_MAX_ATTEMPTS, now);
     // O par recusado não soma na conta: é isso que impede um endereço só de
     // trancar a dona, por mais que insista.
@@ -363,6 +366,11 @@ class AccountLockout {
     }
   }
 
+  /** Em quantos segundos a trava de `tentativa` vence (no mínimo 1). */
+  static retryAfterSeconds(tentativa, now = Date.now()) {
+    return Math.max(1, Math.ceil(((tentativa?.lockedUntil ?? now + LOCKOUT_DURATION_MS) - now) / 1000));
+  }
+
   /**
    * A recusa de quem está travado. Mesma para conta que existe e para login
    * inventado, e nada nela diz se a senha estava certa. `Retry-After` porque o
@@ -370,8 +378,7 @@ class AccountLockout {
    * a própria trava não entregue.
    */
   static lockedResponse(req, res, tentativa, now = Date.now()) {
-    const segundos = Math.max(1, Math.ceil(((tentativa?.lockedUntil ?? now + LOCKOUT_DURATION_MS) - now) / 1000));
-    res.set('Retry-After', String(segundos));
+    res.set('Retry-After', String(AccountLockout.retryAfterSeconds(tentativa, now)));
     return res.status(429).json(createErrorResponse(req.t('auth.accountLocked'), null, 'account_locked'));
   }
 }

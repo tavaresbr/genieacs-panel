@@ -2,6 +2,7 @@ import bcrypt from 'bcryptjs';
 import User from '../models/User.js';
 import AccountLockout from '../models/AccountLockout.js';
 import { createErrorResponse } from '../utils/helpers.js';
+import { ipKey } from './rateLimit.js';
 
 /**
  * Whether `password` is the signed-in person's own password.
@@ -20,7 +21,7 @@ export async function ownPasswordMatches(req, password, { via = 'confirm_passwor
   if (typeof password !== 'string' || !password) return false;
   const user = await User.findById(req.user?.userId);
   if (!user?.password) return false;
-  const tentativa = await AccountLockout.attempt(AccountLockout.forUser(user.id));
+  const tentativa = await AccountLockout.attempt(AccountLockout.forUser(user.id), Date.now(), { address: ipKey(req) });
   if (!tentativa.allowed) {
     await AccountLockout.refuseQuietly(req, tentativa, password, { user, via });
     return false;

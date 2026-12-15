@@ -14,6 +14,7 @@ import { createResponse, createErrorResponse, isValidEmail, usernameProblem, use
 import { newPasswordProblem, suppliedPasswordProblem } from '../utils/passwordPolicy.js';
 import MfaService, { mfaEnabled } from '../services/mfaService.js';
 import AccountLockout from '../models/AccountLockout.js';
+import { ipKey } from '../middleware/rateLimit.js';
 import {
   MAX_TTL_MS,
   MIN_TTL_MS,
@@ -371,7 +372,9 @@ class InviteController {
     // conta e já migrou vai digitar o endereço, não o nome antigo.
     const conta = await User.findByLogin(username);
     const tentativa = await AccountLockout.attempt(
-      conta ? AccountLockout.forUser(conta.id) : AccountLockout.forIdentifier(username)
+      conta ? AccountLockout.forUser(conta.id) : AccountLockout.forIdentifier(username),
+      Date.now(),
+      { address: ipKey(req) }
     );
     InviteController.recusarSeTravada(tentativa, { conta, password });
 

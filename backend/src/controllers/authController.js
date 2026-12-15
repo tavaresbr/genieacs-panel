@@ -983,6 +983,7 @@ class AuthController {
    */
   static mfaError(req, res, error, label) {
     if (error.translationKey) {
+      if (error.retryAfter) res.set('Retry-After', String(error.retryAfter));
       return res.status(error.status || 400).json(
         createErrorResponse(req.t(error.translationKey), null, error.code || null)
       );
@@ -1068,7 +1069,7 @@ class AuthController {
       if (!user) {
         return res.status(404).json(createErrorResponse(req.t('auth.userNotFound'), null, 'user_not_found'));
       }
-      const tentativa = await AccountLockout.attempt(AccountLockout.forUser(user.id));
+      const tentativa = await AccountLockout.attempt(AccountLockout.forUser(user.id), Date.now(), { address: ipKey(req) });
       if (!tentativa.allowed) {
         return AccountLockout.refuse(req, res, tentativa, password, { user, via: 'mfa_enable' });
       }
@@ -1099,7 +1100,7 @@ class AuthController {
 
   static async mfaDisable(req, res) {
     try {
-      await MfaService.disable(req.user.userId, req.body?.password, req.body?.code);
+      await MfaService.disable(req.user.userId, req.body?.password, req.body?.code, { req, address: ipKey(req) });
       await AuditLog.fromRequest(req, {
         action: AuditLog.ACTIONS.USER_MFA_DISABLED, subjectType: 'user', subjectId: String(req.user.userId)
       });
@@ -1113,7 +1114,7 @@ class AuthController {
 
   static async mfaRegenerateRecovery(req, res) {
     try {
-      const result = await MfaService.regenerateRecoveryCodes(req.user.userId, req.body?.password, req.body?.code);
+      const result = await MfaService.regenerateRecoveryCodes(req.user.userId, req.body?.password, req.body?.code, { req, address: ipKey(req) });
       await AuditLog.fromRequest(req, {
         action: AuditLog.ACTIONS.USER_MFA_RECOVERY_REGENERATED, subjectType: 'user', subjectId: String(req.user.userId)
       });
@@ -1715,7 +1716,7 @@ class AuthController {
       // desta rota é o genérico, trezentos por minuto. Ela conta na MESMA
       // trava do login: é a mesma senha sendo adivinhada, e dez palpites por
       // aqui não podem somar a dez pelo formulário de entrada.
-      const tentativa = await AccountLockout.attempt(AccountLockout.forUser(user.id));
+      const tentativa = await AccountLockout.attempt(AccountLockout.forUser(user.id), Date.now(), { address: ipKey(req) });
       if (!tentativa.allowed) {
         return AccountLockout.refuse(req, res, tentativa, currentPassword, { user, via: 'change_password' });
       }
@@ -1777,7 +1778,7 @@ class AuthController {
       // O nome é por onde se entra: trocá-lo sem provar a senha entregaria a
       // quem alcançasse uma sessão aberta o identificador da conta. A mesma
       // trava da troca de senha e de e-mail — é a mesma senha sendo adivinhada.
-      const tentativa = await AccountLockout.attempt(AccountLockout.forUser(user.id));
+      const tentativa = await AccountLockout.attempt(AccountLockout.forUser(user.id), Date.now(), { address: ipKey(req) });
       if (!tentativa.allowed) {
         return AccountLockout.refuse(req, res, tentativa, currentPassword, { user, via: 'change_username' });
       }
@@ -1854,7 +1855,7 @@ class AuthController {
         return res.status(404).json(createErrorResponse(req.t('auth.userNotFound')));
       }
       // O mesmo oráculo da troca de senha, e a mesma trava.
-      const tentativa = await AccountLockout.attempt(AccountLockout.forUser(user.id));
+      const tentativa = await AccountLockout.attempt(AccountLockout.forUser(user.id), Date.now(), { address: ipKey(req) });
       if (!tentativa.allowed) {
         return AccountLockout.refuse(req, res, tentativa, currentPassword, { user, via: 'change_email' });
       }
