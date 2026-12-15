@@ -8,7 +8,7 @@ const { default: SgpService } = await import('../src/services/sgpService.js');
 const { default: SgpEventService } = await import('../src/services/sgpEventService.js');
 const { default: WaDunningService } = await import('../src/services/waDunningService.js');
 const {
-  default: ResellerCommissionService, RECONCILE_BATCH, RECONCILE_INVOICE_LIMIT
+  default: ResellerCommissionService, RECONCILE_BATCH, RECONCILE_INVOICE_LIMIT, isSafeInvoicePattern
 } = await import('../src/services/resellerCommissionService.js');
 
 /**
@@ -139,7 +139,8 @@ describe('ResellerCommissionService.onPayment', () => {
       mensalidade(602, { dueDate: '2027-01-10', paid: false, paidAt: null })
     ]);
     const r = await run(() => ResellerCommissionService.reconcileContract('F1'));
-    assert.equal(r.reversed, 2);
+    // As duas comissões e o bônus, que sem nenhuma fatura paga não se sustenta.
+    assert.equal(r.reversed, 3);
     const todas = await livro('F1');
     assert.equal(todas.find((l) => l.id === primeira.id).status, 'reversed');
     assert.equal(todas.find((l) => l.id === segunda.id).status, 'paid');
@@ -212,11 +213,86 @@ describe('ResellerCommissionService.onPayment', () => {
     // A :re estornada também: accrued → reversed, a velha continua paga.
     faturas.set('R2', [mensalidade(1201, { paid: false, paidAt: null })]);
     const r = await run(() => ResellerCommissionService.reconcileContract('R2'));
-    assert.equal(r.reversed, 1);
+    // A comissão :re e o bônus (que tinha voltado com a fatura paga).
+    assert.equal(r.reversed, 2);
     const depois = await livro('R2', 'commission');
     assert.equal(depois.find((l) => l.invoice_key === '1201:re').status, 'reversed');
     assert.equal(depois.find((l) => l.id === velha.id).status, 'paid');
     assert.equal((await livro('R2', 'clawback')).length, 1);
+  });
+
+  it('o bônus acompanha a fatura: estorno antes do acerto o desfaz, e a fatura paga de novo o devolve', async () => {
+    await vincular(revenda, 'BN1');
+    faturas.set('BN1', [mensalidade(1401)]);
+    await run(() => ResellerCommissionService.onPayment('BN1'));
+    assert.equal((await livro('BN1', 'bonus'))[0].status, 'accrued');
+
+    faturas.set('BN1', [mensalidade(1401, { paid: false, paidAt: null })]);
+    await run(() => ResellerCommissionService.reconcileContract('BN1'));
+    const [estornado] = await livro('BN1', 'bonus');
+    assert.equal(estornado.status, 'reversed');
+    assert.equal((await livro('BN1', 'clawback')).length, 0);
+
+    // Estorno repetido: nada muda.
+    await run(() => ResellerCommissionService.reconcileContract('BN1'));
+    assert.equal((await livro('BN1', 'bonus'))[0].status, 'reversed');
+
+    // Paga de novo: o mesmo bônus volta, sem duplicar.
+    faturas.set('BN1', [mensalidade(1401)]);
+    for (let i = 0; i < 2; i += 1) {
+      // eslint-disable-next-line no-await-in-loop
+      await run(() => ResellerCommissionService.onPayment('BN1'));
+    }
+    const bonus = await livro('BN1', 'bonus');
+    assert.equal(bonus.length, 1);
+    assert.equal(bonus[0].status, 'accrued');
+    assert.equal(Number(bonus[0].amount_cents), 5000);
+  });
+
+  it('o bônus já pago é abatido (clawback) no estorno, e paga de novo vira bônus novo :re', async () => {
+    await vincular(revenda, 'BN2');
+    faturas.set('BN2', [mensalidade(1501)]);
+    await run(() => ResellerCommissionService.onPayment('BN2'));
+    const [bonus] = await livro('BN2', 'bonus');
+    await run(() => Reseller.updateLedger(bonus.id, { status: 'paid', paid_at: NOW, paid_by: 'op' }));
+
+    faturas.set('BN2', [mensalidade(1501, { paid: false, paidAt: null })]);
+    await run(() => ResellerCommissionService.reconcileContract('BN2'));
+    await run(() => ResellerCommissionService.reconcileContract('BN2'));
+    const claws = await livro('BN2', 'clawback');
+    const doBonus = claws.filter((l) => l.invoice_key === 'bonus:rev');
+    assert.equal(doBonus.length, 1);
+    assert.equal(Number(doBonus[0].amount_cents), -5000);
+    assert.equal(doBonus[0].status, 'accrued');
+    assert.equal((await livro('BN2', 'bonus'))[0].status, 'paid');
+
+    faturas.set('BN2', [mensalidade(1501)]);
+    for (let i = 0; i < 2; i += 1) {
+      // eslint-disable-next-line no-await-in-loop
+      await run(() => ResellerCommissionService.reconcileContract('BN2'));
+    }
+    const bonuses = await livro('BN2', 'bonus');
+    assert.equal(bonuses.length, 2);
+    assert.equal(bonuses.find((l) => l.invoice_key === 'bonus:re').status, 'accrued');
+    assert.equal(bonuses.find((l) => l.invoice_key === 'bonus').status, 'paid');
+    assert.equal((await livro('BN2', 'clawback')).filter((l) => l.invoice_key === 'bonus:rev').length, 1);
+  });
+
+  it('o bônus fica enquanto OUTRA fatura paga o sustenta, e uma fatura que sumiu da lista não o desfaz', async () => {
+    await vincular(revenda, 'BN3');
+    faturas.set('BN3', [mensalidade(1601), mensalidade(1602, { dueDate: '2027-01-10', paidAt: '2026-12-06' })]);
+    await run(() => ResellerCommissionService.onPayment('BN3'));
+    faturas.set('BN3', [
+      mensalidade(1601, { paid: false, paidAt: null }),
+      mensalidade(1602, { dueDate: '2027-01-10', paidAt: '2026-12-06' })
+    ]);
+    await run(() => ResellerCommissionService.reconcileContract('BN3'));
+    assert.equal((await livro('BN3', 'bonus'))[0].status, 'accrued');
+
+    // As duas somem da resposta (paginação): sem "não paga" explícito, nada é estornado.
+    faturas.set('BN3', []);
+    await run(() => ResellerCommissionService.reconcileContract('BN3'));
+    assert.equal((await livro('BN3', 'bonus'))[0].status, 'accrued');
   });
 
   it('clawback de revenda suspensa nasce held e volta com releaseHeld', async () => {
@@ -336,6 +412,33 @@ describe('ResellerCommissionService.onPayment', () => {
     await run(() => Setting.upsert('resellerInvoicePattern', 'plano fibra'));
     await run(() => ResellerCommissionService.onPayment('P1'));
     assert.equal((await livro('P1', 'commission')).length, 1);
+    await run(() => Setting.delete('resellerInvoicePattern'));
+  });
+});
+
+describe('o padrão de fatura do provedor', () => {
+  it('recusa repetição aninhada e texto longo; aceita os padrões comuns', () => {
+    for (const ruim of ['(a+)+$', '(a*)*', '(a|b+)*', '(\\w+\\s?)+', '((a)+)+', '(a{2,})+', 'x'.repeat(201)]) {
+      assert.equal(isSafeInvoicePattern(ruim), false, ruim);
+    }
+    for (const boa of ['mensalidade', 'plano fibra|mensalidade', '^(?!.*multa).*mensalidade', '(plano|mensalidade) \\d+', '[a+]+', '\\(a+\\)+']) {
+      assert.equal(isSafeInvoicePattern(boa), true, boa);
+    }
+  });
+
+  it('um padrão perigoso ou longo guardado cai no padrão, sem lançar e sem travar', async () => {
+    await vincular(revenda, 'P2');
+    faturas.set('P2', [mensalidade(1701, { description: `Mensalidade ${'a'.repeat(40)}!` })]);
+    for (const ruim of ['(a+)+$', `${'a?'.repeat(100)}mensalidade`, '(']) {
+      // eslint-disable-next-line no-await-in-loop
+      await run(() => Setting.upsert('resellerInvoicePattern', ruim));
+      const inicio = Date.now();
+      // eslint-disable-next-line no-await-in-loop
+      await assert.doesNotReject(() => run(() => ResellerCommissionService.reconcileContract('P2')));
+      assert.ok(Date.now() - inicio < 1500, ruim);
+    }
+    // Caiu no padrão: a mensalidade comum rende comissão.
+    assert.equal((await livro('P2', 'commission')).length, 1);
     await run(() => Setting.delete('resellerInvoicePattern'));
   });
 });

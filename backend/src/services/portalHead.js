@@ -42,8 +42,10 @@ export function renderPortalHtml({ html, revenda = false, providerName = null })
     `<meta name="twitter:description" content="${esc(description)}" />`
   ].join('\n    ');
   return html
-    .replace(/<title>[\s\S]*?<\/title>/i, `<title>${esc(title)}</title>`)
-    .replace(/<meta\s+name="description"[^>]*>/i, `<meta name="description" content="${esc(description)}" />`)
+    // Função, não texto: o nome do provedor pode trazer `$'`, `$&` e afins, que a
+    // substituição por texto trocaria por pedaços da própria página.
+    .replace(/<title>[\s\S]*?<\/title>/i, () => `<title>${esc(title)}</title>`)
+    .replace(/<meta\s+name="description"[^>]*>/i, () => `<meta name="description" content="${esc(description)}" />`)
     .replace('</head>', () => `    ${tags}\n  </head>`);
 }
 

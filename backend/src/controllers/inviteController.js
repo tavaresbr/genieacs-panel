@@ -10,10 +10,11 @@ import { getDb } from '../config/database.js';
 import AuditLog from '../models/AuditLog.js';
 import { ROLES, normalizeRole, roleHas } from '../config/permissions.js';
 import { openPanelSession } from '../services/panelSessionService.js';
-import { createResponse, createErrorResponse, isValidEmail } from '../utils/helpers.js';
+import { createResponse, createErrorResponse, isValidEmail, usernameProblem, usernameLengthProblem } from '../utils/helpers.js';
 import { newPasswordProblem, suppliedPasswordProblem } from '../utils/passwordPolicy.js';
 import MfaService, { mfaEnabled } from '../services/mfaService.js';
 import AccountLockout from '../models/AccountLockout.js';
+import { ipKey } from '../middleware/rateLimit.js';
 import {
   MAX_TTL_MS,
   MIN_TTL_MS,
@@ -371,7 +372,9 @@ class InviteController {
     // conta e já migrou vai digitar o endereço, não o nome antigo.
     const conta = await User.findByLogin(username);
     const tentativa = await AccountLockout.attempt(
-      conta ? AccountLockout.forUser(conta.id) : AccountLockout.forIdentifier(username)
+      conta ? AccountLockout.forUser(conta.id) : AccountLockout.forIdentifier(username),
+      Date.now(),
+      { address: ipKey(req) }
     );
     InviteController.recusarSeTravada(tentativa, { conta, password });
 
@@ -462,9 +465,11 @@ class InviteController {
     const username = String(req.body?.username ?? '').trim();
     const password = String(req.body?.password ?? '');
     const email = User.normalizeEmail(req.body?.email);
-    if (username.length < 3 || username.length > 64) {
-      throw RecusaDoAceite.json(400, 'auth.usernameLength');
-    }
+    // Conta que já existe entra pelo `join` com o nome que tem (talvez com
+    // `@`, de antes da regra); só a conta NOVA grava um nome, então só ela
+    // recusa `@`.
+    const nomeRuim = contaNova ? usernameProblem(username) : usernameLengthProblem(username);
+    if (nomeRuim) throw RecusaDoAceite.json(400, nomeRuim);
     const senhaForaDoTeto = suppliedPasswordProblem(password);
     if (senhaForaDoTeto) throw RecusaDoAceite.json(400, senhaForaDoTeto.key);
     if (!contaNova) return { username, password, email: null };

@@ -691,7 +691,7 @@ install -m 0640 -o skygenpanel <pasta>/panel.sqlite /var/lib/skygenpanel/panel.s
 # Postgres
 pg_restore --clean --if-exists --no-owner --dbname="$DATABASE_URL" <pasta>/database.dump
 # MySQL
-mysql --defaults-extra-file=cred.cnf skygp < <pasta>/database.sql
+mysql --defaults-extra-file=cred.cnf --binary-mode skygp < <pasta>/database.sql
 # anexos
 tar -xzf <pasta>/wa-media.tar.gz -C /var/lib/skygenpanel
 skygenpanel backup verify             # as impressões das chaves batem?
@@ -1156,6 +1156,19 @@ Na dúvida, **agente**: nada fica exposto na rede do provedor, a conexão é de 
 por NAT e firewall comuns), e a credencial é uma chave que se troca num clique. O túnel
 continua sendo a saída para quem já tem VPN com a gente; o direto, para quem já publica a
 NBI.
+
+**Limite do túnel (`GENIEACS_TUNNEL_ALLOWED_CIDRS`).** O túnel libera a rede privada de
+cliente, e um provedor com GenieACS **próprio** (`ownership = own`) grava o endereço que
+quiser. Sem limite, ele apontaria o painel para a ponte do Docker, um vizinho de VPC ou o
+túnel de outro provedor. Por isso, na SaaS, defina no `saas.env` a lista de redes onde
+**vocês** montam os túneis, por exemplo `GENIEACS_TUNNEL_ALLOWED_CIDRS=10.200.0.0/16`.
+Com ela, o endereço só é gravado e só é alcançado se o IP **resolvido** estiver na lista
+(um DNS que muda depois da gravação não passa), e a gravação fora dela devolve 400. Sem a
+variável o comportamento é o antigo, com um aviso no boot. Independente da lista, o túnel
+sempre recusa loopback, link-local, o IP de qualquer interface do próprio servidor e a faixa
+das pontes de contêiner (`docker0`, `br-*`, `veth*`). Endereço público no modo túnel não é
+afetado pela lista (é o que o modo direto já alcançaria). Ao ligar a lista, confira os
+túneis existentes: um ACS fora dela passa a ser recusado.
 
 ### Instalar o agente
 

@@ -20,6 +20,12 @@
  * O `code` sozinho não vale nada sem o segredo do app e sem o `state`, que o
  * servidor consome uma única vez.
  *
+ * Nada disso basta: `return` vem da URL, e esta página é pública — um site
+ * qualquer pode abri-la com o `return` dele. Por isso, no modo do painel, o
+ * botão só liga depois de o SERVIDOR confirmar (`/api/whatsapp-signup/verify`,
+ * sem sessão, só sim ou não, sem consumir o `state`) que este `state` foi emitido
+ * para este `return` e para este `app`/`config`. Sem o sim, nada é entregue.
+ *
  * Arquivo clássico (não módulo) e sem nada inline no HTML: a CSP do painel
  * mantém `script-src-attr 'none'`, então o clique é ligado aqui, por
  * `addEventListener`, e não por `onclick=`.
@@ -52,6 +58,8 @@
   var panelMode = Boolean(state || params.get('return'));
   var captured = {};
   var sent = false;
+  // Só vira true depois do "sim" do servidor; `reply()` não entrega sem ele.
+  var verified = false;
 
   /** `https://painel.exemplo.com` → ela mesma; qualquer outra coisa → ''. */
   function cleanOrigin(value) {
@@ -104,7 +112,7 @@
   function reply(payload) {
     if (sent) return;
     sent = true;
-    if (window.opener && !window.opener.closed) {
+    if (verified && window.opener && !window.opener.closed) {
       window.opener.postMessage(Object.assign({ type: MESSAGE_TYPE, state: state }, payload), returnOrigin);
     }
   }
@@ -141,6 +149,26 @@
     btn.disabled = true;
     setStatus('Abra esta página pelo painel (endereço de retorno inválido).', 'err');
     return;
+  }
+
+  // O servidor confirma que `state`, `return`, `app` e `config` andam juntos.
+  function verifyWithServer() {
+    var query = new URLSearchParams({ state: state, 'return': returnOrigin, app: appId, config: configId });
+    btn.disabled = true;
+    setStatus('Verificando o endereço de retorno…');
+    return fetch('/api/whatsapp-signup/verify?' + query.toString(), { credentials: 'omit', cache: 'no-store' })
+      .then(function (res) { return res.ok ? res.json() : { ok: false }; })
+      .catch(function () { return { ok: false }; })
+      .then(function (body) {
+        if (body && body.ok === true) {
+          verified = true;
+          btn.disabled = false;
+          setStatus('');
+        } else {
+          returnOrigin = '';
+          setStatus('Abra esta página pelo painel (o endereço de retorno não foi confirmado).', 'err');
+        }
+      });
   }
 
   window.fbAsyncInit = function () {
@@ -206,5 +234,9 @@
     });
   }
 
-  btn.addEventListener('click', launchWhatsAppSignup);
+  btn.addEventListener('click', function () {
+    if (panelMode && !verified) return;
+    launchWhatsAppSignup();
+  });
+  if (panelMode) verifyWithServer();
 })();

@@ -12,6 +12,7 @@ import http from 'node:http';
 import { asTenant, authHeaders, call, getDb, startTestServers, stopTestServers } from './helpers/harness.js';
 import { rotearBase } from './helpers/evolutionRoute.js';
 
+const { setMetaGraphFetcher } = await import('../src/services/metaGraphClient.js');
 const { default: WhatsAppConfigService } = await import('../src/services/whatsappConfigService.js');
 const { default: WhatsAppAccount } = await import('../src/models/WhatsAppAccount.js');
 const { default: WaConversation } = await import('../src/models/WaConversation.js');
@@ -92,6 +93,14 @@ before(async () => {
   goServer = go.server;
   desfazer.push(rotearBase(EVO_BASE, v2.url), rotearBase(GO_BASE, go.url));
 
+  // O cadastro manual confere na Graph que o token enxerga o número na WABA; o resto da Graph não existe aqui.
+  setMetaGraphFetcher(async (url) => {
+    if (String(url).includes('/phone_numbers')) {
+      return new Response(JSON.stringify({ data: [{ id: '109876543210987' }] }), { status: 200 });
+    }
+    throw new Error(`connect ECONNREFUSED ${url}`);
+  });
+
   const setup = await call(`${panelUrl}/api/auth/setup`, {
     method: 'POST',
     body: { username: 'operator', password: 'operator-password-1', email: 'operator@exemplo.test' }
@@ -106,6 +115,7 @@ before(async () => {
 });
 
 after(async () => {
+  setMetaGraphFetcher(null);
   for (const fn of desfazer) fn?.();
   WaOutboxWorker.stop();
   await Promise.all([evoServer, goServer].map((s) => new Promise((resolve) => s.close(resolve))));

@@ -1,11 +1,13 @@
 import crypto from 'node:crypto';
-import { tdb } from '../config/database.js';
-import { currentTenantId, hasTenantContext } from '../config/tenantContext.js';
+import { getDb, tdb } from '../config/database.js';
+import { currentTenantId, hasTenantContext, runInTenant, runUnscoped } from '../config/tenantContext.js';
 import AppState from '../models/AppState.js';
 import WhatsAppAccount from '../models/WhatsAppAccount.js';
 import EvolutionInstanceService from './evolutionInstanceService.js';
 import WhatsAppConfigService, { WaError } from './whatsappConfigService.js';
 import { META_ID, graphRequest } from './metaGraphClient.js';
+import { panelUrlFor } from './mail/index.js';
+import { IS_SELF_HOSTED } from '../config/edition.js';
 
 /**
  * O cadastro guiado do número oficial (Embedded Signup da Meta).
@@ -108,6 +110,64 @@ export function cleanReturnOrigin(value) {
   return url.origin;
 }
 
+/** `https://painel.exemplo.com` → origem; qualquer outra coisa → null. */
+function originOf(value) {
+  try {
+    const url = new URL(String(value ?? ''));
+    return url.origin === 'null' ? null : url.origin;
+  } catch {
+    return null;
+  }
+}
+
+function isLoopback(origin) {
+  try {
+    const { hostname } = new URL(origin);
+    return hostname === 'localhost' || hostname === '127.0.0.1';
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * As origens que são, de verdade, o painel deste provedor. O `code` da Meta vai
+ * por `postMessage` a UMA origem, então ela não pode ser a que o corpo do
+ * pedido disser: quem tem um provedor seu abriria a página do popup a partir de
+ * um site dele e receberia o `code` da vítima.
+ *
+ *  - subdomínio por provedor: `https://<slug>.<domínio-base>`;
+ *  - endereço único: o `PUBLIC_BASE_URL` configurado;
+ *  - `CORS_ORIGINS`: o que o operador já declarou como origem do painel;
+ *  - sem nenhum dos dois (self-hosted por IP, desenvolvimento): a própria
+ *    origem do pedido (`Origin`, que o navegador escreve e a página não forja),
+ *    e só se for a mesma que o corpo pediu;
+ *  - self-hosted (um provedor só, a instalação é dele): com `PUBLIC_BASE_URL`
+ *    configurado, o painel pode ser aberto por outro endereço legítimo (IP da
+ *    rede local, outro nome). Vale a origem do pedido cujo host é o `Host` do
+ *    próprio pedido, ou seja, o mesmo servidor falando consigo. No SaaS isso
+ *    não vale: o endereço do provedor é o subdomínio dele, e só ele.
+ */
+async function legitimatePanelOrigins(requestOrigin, requestHost = null) {
+  const allowed = new Set();
+  let slug = null;
+  if (hasTenantContext()) {
+    const row = await getDb()('tenants').where({ id: currentTenantId() }).first();
+    slug = row?.slug ?? null;
+  }
+  const panel = originOf(panelUrlFor(slug ? { slug } : null));
+  if (panel) allowed.add(panel);
+  for (const item of String(process.env.CORS_ORIGINS ?? '').split(',')) {
+    const origin = originOf(item.trim());
+    if (origin) allowed.add(origin);
+  }
+  const own = originOf(requestOrigin);
+  if (own && (isLoopback(own) || !panel)) allowed.add(own);
+  if (own && IS_SELF_HOSTED && requestHost && new URL(own).host.toLowerCase() === String(requestHost).trim().toLowerCase()) {
+    allowed.add(own);
+  }
+  return allowed;
+}
+
 function tenantNow() {
   return hasTenantContext() ? currentTenantId() : null;
 }
@@ -128,12 +188,16 @@ function describeGraph(result) {
 
 class WhatsAppEmbeddedSignupService {
   /**
-   * @param {{ userId: number|string|null, returnOrigin: string }} p
+   * @param {{ userId: number|string|null, returnOrigin: string, requestOrigin?: string, requestHost?: string }} p
    */
-  static async start({ userId = null, returnOrigin } = {}) {
+  static async start({ userId = null, returnOrigin, requestOrigin = null, requestHost = null } = {}) {
     if (!embeddedSignupAvailable()) throw fail('embeddedSignupUnconfigured', 'embedded_signup_unconfigured', 503);
     const origin = cleanReturnOrigin(returnOrigin);
     if (!origin) throw fail('signupReturnOriginInvalid', 'signup_return_origin_invalid');
+    // Além do formato: tem de ser o painel deste provedor, não "qualquer https".
+    if (!(await legitimatePanelOrigins(requestOrigin, requestHost)).has(origin)) {
+      throw fail('signupReturnOriginInvalid', 'signup_return_origin_invalid');
+    }
 
     // Estados vencidos nunca consumidos (a pessoa fechou o popup) não ficam.
     await tdb('app_state')
@@ -145,6 +209,8 @@ class WhatsAppEmbeddedSignupService {
     await AppState.upsert(stateKey(state), JSON.stringify({
       userId: userId == null ? null : String(userId),
       origin,
+      appId: appId(),
+      configId: configId(),
       expiresAt: Date.now() + STATE_TTL_MS
     }));
     return {
@@ -161,7 +227,7 @@ class WhatsAppEmbeddedSignupService {
    * Consome o `state`: uso único (o `DELETE` é quem decide numa corrida),
    * dentro do prazo e do mesmo usuário que o pediu.
    */
-  static async consumeState(state, userId) {
+  static async consumeState(state, userId, requestOrigin = null) {
     if (!STATE_PATTERN.test(String(state ?? ''))) throw fail('signupStateInvalid', 'signup_state_invalid');
     const key = stateKey(state);
     const row = await tdb('app_state').where({ key }).first();
@@ -177,7 +243,43 @@ class WhatsAppEmbeddedSignupService {
     if (!saved || !sameUser || Number(saved.expiresAt) < Date.now()) {
       throw fail('signupStateInvalid', 'signup_state_invalid');
     }
+    // O `Origin` do pedido (o navegador o escreve) tem de ser a origem para a
+    // qual o `state` foi emitido: o `code` só deveria ter voltado para ela.
+    if (requestOrigin && originOf(requestOrigin) !== saved.origin) {
+      throw fail('signupStateInvalid', 'signup_state_invalid');
+    }
     return saved;
+  }
+
+  /**
+   * A conferência da página do popup, ANTES de ela entregar qualquer coisa: este
+   * `state` foi emitido para esta origem de retorno e para este app/config?
+   * Responde só sim ou não e NÃO consome o `state` (a conclusão ainda precisa
+   * dele). Sem provedor em escopo: a página pode estar no ápice da plataforma,
+   * então a leitura é pelo hash do `state`, que já é único e imprevisível.
+   */
+  static async verifyPopup({ state, returnOrigin, app, config } = {}) {
+    if (!STATE_PATTERN.test(String(state ?? ''))) return false;
+    const key = stateKey(state);
+    // tenant-scope-exempt: a página do popup roda no ápice, sem provedor em
+    // escopo; a chave é o hash do state (256 bits, imprevisível) e a resposta é
+    // só sim ou não.
+    const row = await runUnscoped(
+      'conferência pública do popup do Embedded Signup: a página roda no ápice, sem provedor; a chave é o hash do state',
+      () => getDb()('app_state').where({ key }).first()
+    );
+    if (!row) return false;
+    let saved;
+    try {
+      saved = JSON.parse(row.value);
+    } catch {
+      return false;
+    }
+    return Boolean(saved)
+      && Number(saved.expiresAt) >= Date.now()
+      && typeof saved.origin === 'string' && saved.origin === String(returnOrigin ?? '')
+      && Boolean(saved.appId) && saved.appId === String(app ?? '')
+      && Boolean(saved.configId) && saved.configId === String(config ?? '');
   }
 
   /** Troca o `code` do popup (vale 30 s) pelo token da Meta. */
@@ -222,24 +324,49 @@ class WhatsAppEmbeddedSignupService {
    * Quem já tem este número: nesta conta (reaproveita) ou em outra (recusa).
    * O índice não é único no banco — os ids da Meta não são segredo, mas um
    * número só atende por um provedor, então a conferência é daqui.
+   *
+   * Exceção: a linha de OUTRO provedor que NÃO veio do cadastro guiado (id
+   * digitado à mão, nunca provado) não segura o número. Aqui a Meta acabou de
+   * devolver o número da WABA a este provedor — é a prova que lá faltou —, então
+   * o cadastro guiado vence e a outra linha é marcada com erro (`flagUnproven`).
    */
   static async findExisting(phoneNumberId) {
     const mine = await tdb('whatsapp_accounts').where({ meta_phone_number_id: phoneNumberId }).first();
     if (mine) return mine;
-    const anyone = await WhatsAppAccount.getMetaPhoneOwner(phoneNumberId);
-    if (anyone && (anyone.tenant_id ?? null) !== tenantNow()) {
+    const others = (await WhatsAppAccount.listMetaPhoneOwners(phoneNumberId))
+      .filter((row) => (row.tenant_id ?? null) !== tenantNow());
+    if (others.some((row) => row.meta_onboarding === 'embedded')) {
       throw fail('metaNumberInUse', 'meta_number_in_use', 409);
     }
     return null;
   }
 
+  /** Marca as linhas manuais, de outros provedores, que reivindicavam o número que o cadastro guiado provou. */
+  static async flagUnproven(phoneNumberId) {
+    const others = (await WhatsAppAccount.listMetaPhoneOwners(phoneNumberId))
+      .filter((row) => (row.tenant_id ?? null) !== tenantNow() && row.meta_onboarding !== 'embedded');
+    for (const row of others) {
+      try {
+        // eslint-disable-next-line no-await-in-loop
+        await runInTenant(row.tenant_id, () => WhatsAppAccount.update(row.id, {
+          meta_bridge: false,
+          meta_webhook_status: 'error',
+          meta_webhook_error: 'phone_number_claimed_by_verified_signup',
+          last_error: 'phone_number_claimed_by_verified_signup'
+        }));
+      } catch {
+        // A marca é aviso ao outro provedor; o cadastro de quem provou não depende dela.
+      }
+    }
+  }
+
   /**
    * @param {{ state: string, code: string, wabaId: string, phoneNumberId: string, event: string,
    *           userId?: number|string|null, label?: string, purpose?: string,
-   *           baseUrl?: string, adminKey?: string }} p
+   *           baseUrl?: string, adminKey?: string, requestOrigin?: string }} p
    */
   static async complete({
-    state, code, wabaId, phoneNumberId, event, userId = null, label, purpose, baseUrl, adminKey
+    state, code, wabaId, phoneNumberId, event, userId = null, label, purpose, baseUrl, adminKey, requestOrigin = null
   } = {}) {
     if (!embeddedSignupAvailable()) throw fail('embeddedSignupUnconfigured', 'embedded_signup_unconfigured', 503);
     const waba = String(wabaId ?? '').trim();
@@ -252,7 +379,7 @@ class WhatsAppEmbeddedSignupService {
     }
 
     // Antes de qualquer chamada à Meta: o `code` morre em 30 s.
-    await this.consumeState(state, userId);
+    await this.consumeState(state, userId, requestOrigin);
     const token = await this.exchangeCode(String(code));
     await this.assertPhoneBelongsToWaba({ wabaId: waba, phoneNumberId: phone, token });
 
@@ -263,8 +390,9 @@ class WhatsAppEmbeddedSignupService {
       ({ account } = await EvolutionInstanceService.updateCloudToken(existing.id, { metaToken: token, adminKey }));
     } else {
       ({ account } = await EvolutionInstanceService.createAccount({
-        baseUrl, adminKey, label, purpose, kind: 'cloud', metaToken: token, phoneNumberId: phone, wabaId: waba
+        baseUrl, adminKey, label, purpose, kind: 'cloud', metaToken: token, phoneNumberId: phone, wabaId: waba, provenByMeta: true
       }));
+      await this.flagUnproven(phone);
     }
 
     account = await WhatsAppAccount.update(account.id, {

@@ -2,7 +2,7 @@ import { tdb, tinsertReturningId } from '../config/database.js';
 import AddonService from './addonService.js';
 import WaBotConfigService from './waBotConfigService.js';
 import WaAiClient from './waAiClient.js';
-import { mascararSensivel } from '../utils/wa/sensivel.js';
+import { mascararParaAprendizado } from '../utils/wa/sensivel.js';
 import { logSafe } from '../utils/logger.js';
 import { TIPOS_DE_CONHECIMENTO, normalizar } from '../utils/wa/conhecimento.js';
 
@@ -92,7 +92,7 @@ class WaAiLearningService {
         .limit(MENSAGENS)
         .select('direction', 'body');
       const fala = linhas.reverse()
-        .map((m) => `${m.direction === 'in' ? 'Cliente' : 'Atendimento'}: ${mascararSensivel(String(m.body).trim()).slice(0, POR_MENSAGEM)}`)
+        .map((m) => `${m.direction === 'in' ? 'Cliente' : 'Atendimento'}: ${mascararParaAprendizado(String(m.body).trim()).slice(0, POR_MENSAGEM)}`)
         .filter((l) => l.length > 14);
       if (fala.length < 2) return 0;
 

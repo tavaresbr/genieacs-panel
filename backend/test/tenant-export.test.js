@@ -191,3 +191,88 @@ describe('a rota', () => {
       'a trilha registra o tamanho do export, não o conteúdo dele');
   });
 });
+
+describe('o schema inteiro contra o filtro de segredos', () => {
+  // Nome com cara de credencial. Quem casa aqui TEM que sair do export
+  // (`exportaColuna` falso) ou constar abaixo como não-secreto, com o motivo.
+  const PARECE_SEGREDO = /(pass|secret|token|hash|otp|cipher|_iv$|_tag$|totp|refresh|session|credential|api_?key|signature|salt|private|access_?key|qr_code|^code$|_code$|pin$)/i;
+
+  // Colunas decididas uma a uma como dado de negócio. Acrescentar uma aqui é
+  // afirmar, por escrito, que ela não guarda credencial nem derivado de credencial.
+  const NAO_SECRETAS = {
+    // Caminhos de parâmetro TR-069 e flags/modos: configuração, não o segredo.
+    wifi_password_path: 'caminho do parâmetro TR-069',
+    password_param_path: 'caminho do parâmetro TR-069',
+    apply_pppoe_password: 'booleano',
+    wifi_password_mode: 'modo (gerar/fixo)',
+    apply_credentials: 'booleano',
+    credential_targets: 'lista de alvos, sem valores',
+    // Metadado de segredo: quando/qual chave, nunca o segredo.
+    password_updated_at: 'data',
+    password_key_version: 'versão da chave',
+    wifi_password_key_version: 'versão da chave',
+    cpe_password_key_version: 'versão da chave',
+    token_key_version: 'versão da chave',
+    webhook_token_key_version: 'versão da chave',
+    card_token_key_version: 'versão da chave',
+    secret_key_version: 'versão da chave',
+    cpf_key_version: 'versão da chave',
+    agent_token_hint: 'últimos 4 caracteres, para a tela',
+    agent_token_created_at: 'data',
+    session_version: 'contador de invalidação de sessão',
+    otp_expires_at: 'data',
+    otp_attempts: 'contador',
+    otp_sent_at: 'data',
+    // Digests que servem de identidade/idempotência, não de credencial.
+    identity_hash: 'sha256(firmware, login PPPoE)',
+    payload_hash: 'digest do envio à TeiaH',
+    endpoint_hash: 'digest da URL da inscrição push',
+    // Rótulos.
+    installation_tag: 'rótulo da instalação',
+    // Contagem de tokens de IA, não credencial.
+    input_tokens: 'contagem',
+    output_tokens: 'contagem',
+    cache_read_tokens: 'contagem',
+    cache_write_tokens: 'contagem',
+    // Código postal.
+    postal_code: 'CEP'
+  };
+
+  it('toda coluna com cara de segredo sai do arquivo ou está liberada com motivo', async () => {
+    const db = getDb();
+    const soltas = [];
+    for (const tabela of TenantExportService.tabelas()) {
+      const colunas = Object.keys(await db(tabela).columnInfo());
+      for (const coluna of colunas) {
+        if (!PARECE_SEGREDO.test(coluna)) continue;
+        if (!exportaColuna(coluna)) continue;
+        if (NAO_SECRETAS[coluna]) continue;
+        soltas.push(`${tabela}.${coluna}`);
+      }
+    }
+    assert.deepEqual(soltas, [],
+      'coluna nova com nome de segredo: omita em tenantExportService ou libere em NAO_SECRETAS, com o motivo');
+  });
+
+  it('e o que foi liberado como não-secreto existe de fato no schema (a lista não apodrece)', async () => {
+    const db = getDb();
+    const existentes = new Set();
+    for (const tabela of TenantExportService.tabelas()) {
+      for (const coluna of Object.keys(await db(tabela).columnInfo())) existentes.add(coluna);
+    }
+    const mortas = Object.keys(NAO_SECRETAS).filter((c) => !existentes.has(c));
+    assert.deepEqual(mortas, []);
+  });
+
+  it('as credenciais conhecidas não saem', () => {
+    for (const nome of [
+      'password', 'password_hash', 'otp_hash', 'code_hash', 'webhook_secret_hash', 'token',
+      'page_token', 'cpf_hash', 'qr_code', 'agent_token_hash', 'password_ciphertext'
+    ]) {
+      assert.equal(exportaColuna(nome), false, nome);
+    }
+    for (const nome of ['identity_hash', 'payload_hash', 'installation_tag', 'dedupe_key', 'step_key']) {
+      assert.equal(exportaColuna(nome), true, nome);
+    }
+  });
+});

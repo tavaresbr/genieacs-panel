@@ -1,6 +1,7 @@
 import ModuleService from '../services/moduleService.js';
 import { authenticateToken } from './auth.js';
 import { hasTenantContext } from '../config/tenantContext.js';
+import { IS_SAAS } from '../config/edition.js';
 
 /**
  * A porta dos módulos: `requireModule('whatsapp')` na frente de um grupo de
@@ -23,12 +24,19 @@ export function requireModule(code, { except = [] } = {}) {
       if (livres.length && livre(String(req.path || ''))) return next();
       // Sem provedor no escopo (host da plataforma) não há módulo a conferir.
       if (!hasTenantContext()) return next();
-      const ligado = await ModuleService.isEnabled(code);
-      // Ligado e sem regra de "quem pode usar" (o padrão): passa sem custo.
-      if (ligado && !(await ModuleService.accessRules())[code]) return next();
+      // Na SaaS, quando o host NÃO nomeia provedor (endereço único, sem
+      // domínio-base), o escopo aberto pelo resolvedor é o do primeiro provedor
+      // da tabela, e não o de quem está chamando. Estado de módulo e regras lidos
+      // ali valeriam para o provedor errado, então nada é lido antes da
+      // autenticação: o `authenticateToken` reabre o escopo da SESSÃO e é dentro
+      // dele que se confere. Onde o host nomeia o provedor (subdomínio) ou há um
+      // provedor só (self-hosted), o escopo já é o certo e o caminho barato vale.
+      const escopoDaSessao = IS_SAAS && req.hostTenantId == null;
       const conferir = async () => {
         try {
           if (req.user?.platform) return next();
+          const ligado = await ModuleService.isEnabled(code);
+          if (ligado && !(await ModuleService.accessRules())[code]) return next();
           if (!ligado) {
             return res.status(403).json({
               success: false,
@@ -48,6 +56,11 @@ export function requireModule(code, { except = [] } = {}) {
           return next(error);
         }
       };
+      if (!escopoDaSessao) {
+        // Ligado e sem regra de "quem pode usar" (o padrão): passa sem custo.
+        const ligado = await ModuleService.isEnabled(code);
+        if (ligado && !(await ModuleService.accessRules())[code]) return next();
+      }
       if (req.user) return conferir();
       return authenticateToken(req, res, (erro) => (erro ? next(erro) : conferir()));
     } catch (error) {

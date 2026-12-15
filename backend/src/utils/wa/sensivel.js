@@ -18,6 +18,36 @@ export function mascararSensivel(texto) {
     .replace(CPF, '[documento omitido]');
 }
 
+// --- Máscara ampla, só para o que SAI do painel para virar aprendizado. ---
+// O atendente virtual precisa ver o telefone ou o e-mail que o cliente digitou
+// (para confirmar um contato, por exemplo), então `mascararSensivel` não os
+// toca. Já o aprendizado manda a conversa a um provedor de IA e a sugestão
+// aprovada vai para a base servida a OUTROS clientes: ali, contato e endereço
+// de uma pessoa nunca podem entrar.
+const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/g;
+// CEP: 12345-678 ou 12.345-678; sem hífen, só quando a palavra CEP vem antes.
+const CEP = /(?<!\d)\d{2}\.?\d{3}-\d{3}(?!\d)/g;
+const CEP_COM_PALAVRA = /\b(CEP\b[\s:.-]*)\d{8}(?!\d)/gi;
+// Telefone com separador: (11) 99999-8888, 11 99999 8888, +55 11 99999-8888, 99999-8888.
+// Sem DDD só vale com hífen, para não pegar dois anos seguidos ("2026 2027").
+const TELEFONE_FORMATADO = /(?<![\d@])(?<!\d[.,-])(?:\+?55[\s.-]?)?(?:(?:\(\d{2}\)[\s.-]?|\d{2}[\s.-])9?\d{4}[\s.-]?\d{4}|9?\d{4}-\d{4})(?!\d)/g;
+// Telefone corrido: 11999998888, 551133334444 (DDD + 8/9 dígitos, com ou sem 55) e o celular de 9 dígitos.
+const TELEFONE_CORRIDO = /(?<![\d@])(?<!\d[.,-])(?:(?:\+?55)?[1-9]\d(?:9\d{8}|[2-5]\d{7})|9\d{8})(?!\d)/g;
+
+/**
+ * `mascararSensivel` mais telefone, e-mail e CEP, cada um com o seu marcador.
+ * Usada só no caminho do aprendizado; os demais chamadores seguem na estreita.
+ * Preço ("R$ 99,90"), velocidade ("500 mega") e data não são tocados.
+ */
+export function mascararParaAprendizado(texto) {
+  return mascararSensivel(texto)
+    .replace(EMAIL, '[e-mail omitido]')
+    .replace(CEP, '[CEP omitido]')
+    .replace(CEP_COM_PALAVRA, '$1[CEP omitido]')
+    .replace(TELEFONE_FORMATADO, '[telefone omitido]')
+    .replace(TELEFONE_CORRIDO, '[telefone omitido]');
+}
+
 /**
  * O endereço para uma lista mostrada a quem só digitou um CPF: o suficiente para
  * o titular reconhecer o contrato (tipo e nome da rua), sem número, bairro ou CEP.

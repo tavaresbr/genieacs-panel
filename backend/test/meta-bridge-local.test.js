@@ -113,7 +113,7 @@ async function post(rawOrObject, { signature, headers = {} } = {}) {
 
 const events = () => getDb()('wa_meta_events').orderBy('id');
 
-async function seedAccount({ tenantId = null, name, phone, waba, base, embedded = true, bridge = false, integration = 'cloud' }) {
+async function seedAccount({ tenantId = null, name, phone, waba, base, embedded = true, bridge = true, integration = 'cloud' }) {
   const create = () => WhatsAppAccount.create({
     name,
     purpose: 'support',
@@ -297,10 +297,11 @@ describe('eco do celular → mensagem de saída', () => {
     assert.equal(stubs.a.received[0].body.equals(res.raw), true);
   });
 
-  it('o número do cadastro MANUAL não entra na ponte: nada é tratado localmente', async () => {
+  it('o número do cadastro MANUAL não entra na ponte: nem é resolvido, e nada é tratado localmente', async () => {
     const res = await post(echoDelivery('200000000000009', '109876543210009', echo({ id: 'wamid.ECO-MANUAL' })));
     assert.equal(res.status, 200);
-    assert.deepEqual(res.body.local, [{ field: 'smb_message_echoes', skipped: 'not_embedded' }]);
+    assert.equal(res.body.skipped, 'unknown_account');
+    assert.equal(res.body.local, undefined);
     assert.equal(await messageByExternalId('wamid.ECO-MANUAL'), undefined);
   });
 

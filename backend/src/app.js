@@ -22,7 +22,8 @@ import {
   refreshLimiter,
   firmwareUploadLimiter,
   portalIpLimiter,
-  portalLoginLimiter
+  portalLoginLimiter,
+  resellerLoginIpLimiter
 } from './middleware/rateLimit.js';
 import { authenticateToken, requirePermission, requirePlatformAdmin } from './middleware/auth.js';
 import { requireAddon, WHATSAPP_ADDON_EXEMPT_PATHS } from './middleware/addonGate.js';
@@ -70,6 +71,7 @@ import whatsappBillingRoutes from './routes/whatsappBilling.js';
 import whatsappSalesPlanRoutes from './routes/whatsappSalesPlans.js';
 import whatsappAiKnowledgeRoutes from './routes/whatsappAiKnowledge.js';
 import whatsappWebhookRoutes from './routes/whatsappWebhook.js';
+import whatsappSignupPublicRoutes from './routes/whatsappSignupPublic.js';
 import billingWebhookRoutes from './routes/billingWebhook.js';
 import { BILLING_WEBHOOK_PATH } from './config/billingWebhookPath.js';
 import asaasWebhookRoutes from './routes/asaasWebhook.js';
@@ -138,6 +140,18 @@ const helmetOptions = {
     directives: {
       // Vite emits external hashed modules, so inline scripts remain blocked.
       scriptSrc: ["'self'"],
+      // Folhas de estilo e fontes só da própria origem (SEC-07, docs/seguranca-auditoria.md
+      // §4.1): o Vite emite o CSS como arquivo, o Leaflet vem empacotado e as
+      // páginas estáticas de `frontend/public` usam `.css` externo, então nada
+      // legítimo depende de `<style>` inline nem de `https:`. O `'unsafe-inline'`
+      // que sobra é só de ATRIBUTO: os marcadores e dicas do Leaflet são HTML
+      // montado como texto com `style="…"` (o `style={{}}` do React é CSSOM e
+      // não passa por aqui). Um `<style>` injetado em tempo de execução, ou uma
+      // folha de outro host, deixa de carregar.
+      styleSrc: ["'self'"],
+      styleSrcElem: ["'self'"],
+      styleSrcAttr: ["'unsafe-inline'"],
+      fontSrc: ["'self'", 'data:'],
       // The built-in server defaults to HTTP; upgrading relative assets would
       // make browsers request HTTPS from a port that has no TLS listener.
       // Opt-in for deployments behind a TLS proxy: CSP_UPGRADE_INSECURE_REQUESTS=true.
@@ -305,11 +319,14 @@ app.put(
   requirePlatformAdmin,
   brandingRawBody
 );
-// A logo do portal de cada provedor: o corpo é a imagem (até 256 KB), do operador logado.
+// A logo do portal de cada provedor: o corpo é a imagem (até 256 KB), de quem
+// pode escrever configurações. A permissão vem ANTES do parser (a MESMA da rota
+// em `routes/settings.js`): quem só lê não faz o servidor guardar o corpo na memória.
 app.put(
   PORTAL_BRAND_LOGO_PATH,
   firmwareUploadLimiter,
   authenticateToken,
+  requirePermission('settings.write'),
   portalBrandRawBody
 );
 // O webhook do Evolution pode trazer mídia em base64 maior que 1 MB: o limite
@@ -362,6 +379,8 @@ app.use(ASAAS_WEBHOOK_PATH, asaasWebhookRoutes);
 // campaign with attachments would otherwise spend a bucket sized for a human
 // clicking around; the route declares its own ceiling.
 app.use('/api/whatsapp-media', whatsappMediaRoutes);
+// A conferência pública da página do Embedded Signup (antes do `resolveTenant`: roda no ápice).
+app.use('/api/whatsapp-signup', whatsappSignupPublicRoutes);
 
 app.use('/api', apiLimiter);
 
@@ -754,6 +773,12 @@ app.get(['/whatsapp-signup.html', '/messenger-connect.html'], helmet.contentSecu
   directives: {
     ...CSP_DIRECTIVES,
     scriptSrc: ["'self'", 'https://connect.facebook.net'],
+    // O SDK do Facebook injeta um `<style data-fbcssmodules>` em tempo de
+    // execução (`.fb_hidden`, `.fb_reset`, ...), e o conteúdo muda a cada versão
+    // dele, então nem hash serve. Barrado, o contêiner escondido do SDK aparece
+    // na página. Só nestas duas rotas, que já confiam no script dele, o elemento
+    // `<style>` inline é aceito; o resto do painel segue em `'self'`.
+    styleSrcElem: ["'self'", "'unsafe-inline'"],
     // O `xd_arbiter` do SDK e o status de login; `web.` é o host que a Meta
     // usa em parte do Brasil.
     frameSrc: ['https://www.facebook.com', 'https://web.facebook.com', 'https://staticxx.facebook.com'],
@@ -788,7 +813,7 @@ portalApp.use(portalOriginGuard);
 portalApp.use(express.json({ limit: '16kb' }));
 // The login limiter keys on the submitted customer ID, so it must see a parsed body.
 portalApp.use('/api/customer/login', portalLoginLimiter);
-portalApp.use('/api/customer/reseller/login', portalLoginLimiter);
+portalApp.use('/api/customer/reseller/login', resellerLoginIpLimiter, portalLoginLimiter);
 portalApp.use('/api', portalIpLimiter);
 // Ahead of the resolver for the same reason as the panel's.
 portalApp.get('/api/health', (req, res) => {

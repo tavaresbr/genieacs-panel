@@ -279,6 +279,21 @@ class Tenant {
   }
 
   /**
+   * O WhatsApp digitado no cadastro público, entregue UMA vez: devolve o número
+   * e zera a marca (`signup_welcome_phone`), ou `null` se não há o que mandar.
+   * O UPDATE condicional é o que torna o envio único mesmo com duas provas
+   * simultâneas — quem perde a corrida recebe `null`.
+   */
+  static async claimSignupWelcomePhone(id) {
+    const row = await getDb()('tenants').where({ id }).whereNotNull('signup_welcome_phone').first('signup_welcome_phone');
+    if (!row?.signup_welcome_phone) return null;
+    const changed = await getDb()('tenants')
+      .where({ id }).whereNotNull('signup_welcome_phone')
+      .update({ signup_welcome_phone: null });
+    return changed > 0 ? row.signup_welcome_phone : null;
+  }
+
+  /**
    * The slug is the subdomain, and DNS does not distinguish case, so the lookup
    * must not either — otherwise "Alfa" and "alfa" would both be accepted as
    * free and then resolve to the same host. The insert path rejects anything

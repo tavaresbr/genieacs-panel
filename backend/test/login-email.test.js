@@ -136,7 +136,10 @@ describe('o espaço de nomes é um só', () => {
         email: 'outro@isp.exemplo'
       }
     });
-    assert.equal(colide.status, 409);
+    // Antes era 409 contra o e-mail do colega; desde que nenhum nome novo pode
+    // ter `@`, a recusa vem antes, de formato. O 409 de `loginConflict` segue
+    // valendo para os nomes com `@` que já existem de antes da regra.
+    assert.equal(colide.status, 400);
   });
 
   it('e um e-mail já usado por outra conta', async () => {
@@ -216,9 +219,10 @@ describe('trocar o próprio nome de usuário', () => {
   it('não deixa alguém tomar o e-mail de um colega como nome de usuário', async () => {
     const { status } = await call(`${panelUrl}/api/auth/change-username`, {
       method: 'POST', headers: authHeaders(token),
-      body: { currentUsername: 'a-dona', newUsername: 'vizinho@isp.exemplo' }
+      body: { currentUsername: 'a-dona', newUsername: 'vizinho@isp.exemplo', currentPassword: SENHA }
     });
-    assert.equal(status, 409);
+    // Nome novo não leva `@`: a recusa é de formato, antes do espaço de nomes.
+    assert.equal(status, 400);
 
     // E o colega continua entrando: é a asserção que diz o que estava em jogo.
     assert.equal((await entrar('vizinho@isp.exemplo', 'senha-do-vizinho-1')).status, 200);
@@ -229,13 +233,13 @@ describe('trocar o próprio nome de usuário', () => {
     // O par obrigatório: sem ele, uma rota quebrada daria o mesmo 409.
     const { status } = await call(`${panelUrl}/api/auth/change-username`, {
       method: 'POST', headers: authHeaders(token),
-      body: { currentUsername: 'a-dona', newUsername: 'a-dona-renomeada' }
+      body: { currentUsername: 'a-dona', newUsername: 'a-dona-renomeada', currentPassword: SENHA }
     });
     assert.equal(status, 200);
     // Devolvido ao que era, porque os blocos abaixo contam com este nome.
     const volta = await call(`${panelUrl}/api/auth/change-username`, {
       method: 'POST', headers: authHeaders(token),
-      body: { currentUsername: 'a-dona-renomeada', newUsername: 'a-dona' }
+      body: { currentUsername: 'a-dona-renomeada', newUsername: 'a-dona', currentPassword: SENHA }
     });
     assert.equal(volta.status, 200);
   });

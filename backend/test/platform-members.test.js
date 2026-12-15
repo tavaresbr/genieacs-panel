@@ -33,6 +33,7 @@ import {
  * sets — JWT secret, data directory, dialect — is in place before anything that
  * reads at import time is evaluated. Static imports would be hoisted above it.
  */
+const { default: RefreshToken } = await import('../src/models/RefreshToken.js');
 const { attachLocale } = await import('../src/middleware/locale.js');
 const { resolveTenant } = await import('../src/middleware/tenantResolver.js');
 const { errorHandler } = await import('../src/app.js');
@@ -466,6 +467,7 @@ describe('ending a membership', () => {
   let optOutId;
   let messageId;
   let aliceToken;
+  let sessaoBeta;
 
   before(async () => {
     // History at beta that names alice by id. All three of these columns are ON
@@ -513,6 +515,17 @@ describe('ending a membership', () => {
       updated_at: wholeSecond()
     });
 
+    // O cadastro (CPF, endereço) e uma sessão dela em BETA: acabam com o vínculo,
+    // como na remoção pelo painel do provedor (`/api/users`).
+    await getDb()('operator_profiles').insert({
+      tenant_id: beta, user_id: aliceId, full_name: 'Alice da Silva', cpf_last4: '1234'
+    });
+    sessaoBeta = 'sessao-alice-beta';
+    await RefreshToken.insert(getDb(), {
+      familyId: 'familia-alice-beta', userId: aliceId, tenantId: beta, audience: 'panel',
+      raw: sessaoBeta, tokenVersion: 0, now: new Date()
+    });
+
     // A session of hers at the OTHER provider, opened before the removal, so
     // the test can ask afterwards whether ending one membership signed her out
     // of a job this operation was not about.
@@ -549,6 +562,16 @@ describe('ending a membership', () => {
 
     const { body: team } = await members(beta, ownerToken);
     assert.ok(!team.data.memberships.some((member) => member.username === 'alice'));
+  });
+
+  it('leva junto o cadastro e as sessões dela NESTE provedor, como a remoção do painel', async () => {
+    assert.equal(
+      await getDb()('operator_profiles').where({ tenant_id: beta, user_id: aliceId }).first(),
+      undefined,
+      'o cadastro (CPF, endereço) é do provedor e acaba com o vínculo'
+    );
+    const sessao = await getDb()('refresh_tokens').where({ family_id: 'familia-alice-beta' }).first();
+    assert.ok(sessao.revoked_at, 'a sessão dela em beta foi encerrada');
   });
 
   it('leaves the job she still holds at another provider alone', async () => {

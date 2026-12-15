@@ -50,6 +50,16 @@ class Reseller {
     return tdb('reseller_accounts').orderBy('id', 'asc');
   }
 
+  /** As revendas ATIVAS, já com senha do portal, entre estes contratos (ou chaves `c:<id>`). */
+  static async activePortalLoginsByContracts(contracts) {
+    if (!contracts.length) return [];
+    return tdb('reseller_accounts')
+      .whereIn('contract', contracts.map(String))
+      .where({ status: 'active' })
+      .whereNotNull('password_hash')
+      .orderBy('id', 'asc');
+  }
+
   static async linkByClient(contract, trx = null) {
     return (await tdb('reseller_links', trx).where({ client_contract: String(contract) }).first()) || null;
   }

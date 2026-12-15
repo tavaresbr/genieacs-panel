@@ -88,6 +88,25 @@ describe('marca do provedor no portal', () => {
     assert.equal(r.status, 413);
   });
 
+  it('quem só lê configurações leva 403 ANTES de o servidor ler o corpo', async () => {
+    const pessoa = { username: 'leitor', password: 'leitor-password-1', email: 'leitor@exemplo.test' };
+    const criado = await call(`${panelUrl}/api/users`, {
+      method: 'POST', headers: authHeaders(token), body: { ...pessoa, role: 'viewer' }
+    });
+    assert.equal(criado.status, 201, JSON.stringify(criado.body));
+    const entrou = await call(`${panelUrl}/api/auth/login`, {
+      method: 'POST', body: { username: pessoa.username, password: pessoa.password }
+    });
+    assert.equal(entrou.status, 200, JSON.stringify(entrou.body));
+    const leitor = authHeaders(entrou.body.data.token);
+    // Um corpo acima do teto: se o parser vier antes da permissão, a resposta é 413 e o corpo foi lido.
+    const grande = Buffer.concat([PNG, Buffer.alloc(300 * 1024)]);
+    assert.equal((await enviar(grande, leitor)).status, 403);
+    assert.equal((await enviar(PNG, leitor)).status, 403);
+    // Quem pode escrever segue com o teto de 256 KB.
+    assert.equal((await enviar(grande)).status, 413);
+  });
+
   it('trocar a marca, a logo ou tirá-la deixa rastro na trilha', async () => {
     const { getDb } = await import('./helpers/harness.js');
     await painel('', { method: 'PUT', body: { name: 'Marca Auditada', color: '#16A34A' } });

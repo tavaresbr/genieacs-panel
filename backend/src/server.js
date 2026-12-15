@@ -2,6 +2,8 @@ import { app, portalApp, APP_ENV } from './app.js';
 import { closePool, getDb, testConnection } from './config/database.js';
 import { ensureSchema } from './config/schema.js';
 import { refreshDeploymentSharing } from './services/genieacsEgress.js';
+import { IS_SAAS } from './config/edition.js';
+import { warnTunnelPolicy } from './utils/net/tunnelPolicy.js';
 import { seedDefaults } from './config/seed.js';
 import DeviceService from './services/deviceService.js';
 import { isDormant, lastPanelActivityAt } from './services/dashboardSchedule.js';
@@ -65,6 +67,8 @@ export const startServer = async () => {
     // `.env` passaria esse primeiro minuto com a tabela de faixas privadas e a
     // allowlist de portas desligadas. Ver `genieacsEgress.js`.
     await refreshDeploymentSharing();
+    // Modo túnel sem lista de redes da plataforma: um aviso só, no boot da SaaS.
+    if (IS_SAAS) warnTunnelPolicy();
 
     // O RLS é aplicado no boot, e não por migration, porque ligá-lo é decisão
     // de DEPLOY e não de schema: dois deploys do mesmo código podem querer

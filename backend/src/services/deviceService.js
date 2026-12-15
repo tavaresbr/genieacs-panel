@@ -2486,7 +2486,7 @@ class DeviceService {
       },
       connectedDevices: getValue(virtualParams.vpActiveDevices),
       wifi,
-      clients: this.portalClients(item, this.portalTraffic.observe(deviceId, readWifiCounters(item))),
+      clients: this.portalClients(item, this.portalTraffic.observe(deviceId, readWifiCounters(item), currentTenantId())),
       generatedAt: new Date().toISOString()
     };
   }

@@ -21,7 +21,7 @@
 const VERSION = new URL(self.location.href).searchParams.get('v') || 'dev'
 const CACHE = `skygp-shell-${VERSION}`
 const OFFLINE_URL = '/offline.html'
-const SHELL = [OFFLINE_URL, '/pwa-192.png', '/pwa-512.png', '/icon.svg']
+const SHELL = [OFFLINE_URL, '/offline.css', '/pwa-192.png', '/pwa-512.png', '/icon.svg']
 
 /** Os assets com hash que o `index.html` deste build referencia. */
 async function assetsDoIndex() {

@@ -9159,6 +9159,23 @@ export const migrations = [
         await createTableIfMissing(db, name, builder(db));
       }
     }
+  },
+  {
+    /**
+     * O WhatsApp do cadastro público, guardado até a prova do e-mail do dono.
+     * A boas-vindas sai do número da plataforma, e `signup` é anônima: o envio
+     * espera `confirmEmailVerification` e consome a marca (uma vez só).
+     */
+    id: '0168_tenant_signup_welcome_phone',
+    async isApplied(db) {
+      if (!(await db.schema.hasTable('tenants'))) return true;
+      return db.schema.hasColumn('tenants', 'signup_welcome_phone');
+    },
+    async up(db) {
+      if (!(await db.schema.hasTable('tenants'))) return;
+      if (await db.schema.hasColumn('tenants', 'signup_welcome_phone')) return;
+      await db.schema.alterTable('tenants', (t) => { t.string('signup_welcome_phone', 32); });
+    }
   }
 ];
 export default migrations;

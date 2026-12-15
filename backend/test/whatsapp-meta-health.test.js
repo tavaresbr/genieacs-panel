@@ -89,6 +89,10 @@ before(async () => {
   desfazer.push(rotearBase(EVO_BASE, v2.url));
 
   setMetaGraphFetcher(async (url, init) => {
+    // O cadastro manual confere na Graph que o token enxerga o número na WABA.
+    if (String(url).includes('/phone_numbers')) {
+      return new Response(JSON.stringify({ data: [{ id: PHONE_ID }] }), { status: 200 });
+    }
     // O registro do webhook, na criação do número, sempre aceito.
     if (init.method === 'POST') {
       return new Response(JSON.stringify({ success: true }), { status: 200 });

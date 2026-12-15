@@ -1064,8 +1064,8 @@ export const authAPI = {
   changePassword: (currentPassword: string, newPassword: string) =>
     apiClient.post('/auth/change-password', { currentPassword, newPassword }),
 
-  changeUsername: (currentUsername: string, newUsername: string) =>
-    apiClient.post('/auth/change-username', { currentUsername, newUsername }),
+  changeUsername: (currentUsername: string, newUsername: string, currentPassword: string) =>
+    apiClient.post('/auth/change-username', { currentUsername, newUsername, currentPassword }),
 
   /**
    * O e-mail de login da própria pessoa.
@@ -5463,11 +5463,13 @@ export const databaseAPI = {
   getConfig: () =>
     apiClient.get('/database/config'),
 
-  test: (config: DbConfigPayload) =>
-    apiClient.post('/database/test', config),
+  /** Confirmed with the signed-in person's own password (`currentPassword`; `config.password` is the target database's). */
+  test: (config: DbConfigPayload, currentPassword: string) =>
+    apiClient.post('/database/test', { ...config, currentPassword }),
 
-  switch: (config: DbConfigPayload) =>
-    apiClient.post('/database/switch', config),
+  /** Owner only, confirmed with the person's own password. */
+  switch: (config: DbConfigPayload, currentPassword: string) =>
+    apiClient.post('/database/switch', { ...config, currentPassword }),
 }
 
 // WhatsApp via Evolution API

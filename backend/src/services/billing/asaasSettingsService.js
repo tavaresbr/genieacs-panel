@@ -3,6 +3,7 @@ import AppState from '../../models/AppState.js';
 import Tenant from '../../models/Tenant.js';
 import { runInTenant } from '../../config/tenantContext.js';
 import { createSecretBox } from '../../utils/secretBox.js';
+import { log } from '../../utils/logger.js';
 
 /**
  * A conta da plataforma no Asaas, configurada pelo console — e não só pelo
@@ -55,6 +56,13 @@ export const BASE_URLS = Object.freeze({
 /** Tetos de tamanho. Uma chave do Asaas tem perto de 170 caracteres. */
 const API_KEY_MAX = 1024;
 const WEBHOOK_TOKEN_MAX = 255;
+/**
+ * O token do webhook é a ÚNICA credencial de `/api/billing-webhook`. O botão
+ * "gerar" do console faz 43 caracteres; um valor digitado à mão abaixo disto é
+ * adivinhável. Vale para o que se GRAVA; o que já estava gravado ou vem do
+ * ambiente continua funcionando (ver `avisarTokenFraco`).
+ */
+export const WEBHOOK_TOKEN_MIN = 32;
 
 /**
  * A NFS-e: o que vai em cada nota que a Asaas emite por um pagamento
@@ -368,6 +376,27 @@ export class AsaasSettingsError extends Error {
   }
 }
 
+// Um aviso por origem e tamanho, e não a cada leitura (o resolvedor roda a cada
+// pedido do gateway). O token nunca vai ao log, só a origem e o tamanho.
+const avisosDeTokenFraco = new Set();
+
+/** Só para os testes: o aviso é uma vez por processo. */
+export function resetWeakWebhookTokenWarnings() {
+  avisosDeTokenFraco.clear();
+}
+
+function avisarTokenFraco(token, source) {
+  if (!token || token.length >= WEBHOOK_TOKEN_MIN) return;
+  const chave = `${source}:${token.length}`;
+  if (avisosDeTokenFraco.has(chave)) return;
+  avisosDeTokenFraco.add(chave);
+  log.warn('billing webhook token is shorter than the minimum; it still works, but replace it', {
+    source,
+    length: token.length,
+    minimum: WEBHOOK_TOKEN_MIN
+  });
+}
+
 function envValue(nome) {
   const valor = String(process.env[nome] ?? '').trim();
   return valor.length ? valor : null;
@@ -439,6 +468,7 @@ async function resolver() {
   const apiKeySource = chaveDb ? 'db' : chaveEnv ? 'env' : null;
   const webhookToken = tokenDb ?? tokenEnv;
   const webhookTokenSource = tokenDb ? 'db' : tokenEnv ? 'env' : null;
+  avisarTokenFraco(webhookToken, webhookTokenSource);
 
   const environment = ambientePadrao(stored, apiKeySource);
 
@@ -542,6 +572,12 @@ export async function save(patch = {}) {
   }
   const apiKey = segredoDoPatch(patch.apiKey, { nome: 'apiKey', max: API_KEY_MAX });
   const webhookToken = segredoDoPatch(patch.webhookToken, { nome: 'webhookToken', max: WEBHOOK_TOKEN_MAX });
+  // Vazio apaga (devolve a palavra ao `.env`); qualquer valor novo tem o mínimo.
+  if (webhookToken && webhookToken.length < WEBHOOK_TOKEN_MIN) {
+    throw new AsaasSettingsError(`webhookToken must be at least ${WEBHOOK_TOKEN_MIN} characters`, {
+      code: 'webhook_token_too_short'
+    });
+  }
 
   // Lido sem o cache: a gravação parte do que está no banco agora, e não do
   // que estava há quinze segundos — senão duas gravações seguidas de campos

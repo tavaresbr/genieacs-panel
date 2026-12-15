@@ -18,7 +18,8 @@ const DEFAULT_KEYS = Object.freeze({
 const REMINDER_KEY = 'resellerReminderTemplateId';
 const FACTORY = Object.freeze({ bonusCents: 5000, commissionBp: 500, windowMonths: 24 });
 const RANGES = Object.freeze({
-  bonusCents: [0, Number.MAX_SAFE_INTEGER],
+  // A coluna é inteira de 32 bits; R$ 1 milhão de bônus já é muito além de qualquer programa.
+  bonusCents: [0, 100_000_000],
   commissionBp: [0, 10000],
   windowMonths: [1, 60]
 });

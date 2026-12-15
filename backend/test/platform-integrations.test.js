@@ -25,6 +25,7 @@ process.env.EDITION = 'saas';
 
 const ENV_KEY = 'chave-do-ambiente-0001';
 const ENV_TOKEN = 'token-do-ambiente-0001';
+const TOKEN_GRAVADO = 'token-gravado-pelo-console-0123456789';
 const DB_KEY = '$aact_hmlg_chave-gravada-pelo-console';
 
 const {
@@ -173,7 +174,7 @@ describe('a leitura', () => {
 describe('a gravação', () => {
   it('guarda cifrado, e a leitura passa a dizer "db"', async () => {
     const res = await platform('/integrations/asaas', {
-      method: 'PUT', body: { environment: 'sandbox', apiKey: DB_KEY, webhookToken: 'token-gravado-1' }
+      method: 'PUT', body: { environment: 'sandbox', apiKey: DB_KEY, webhookToken: TOKEN_GRAVADO }
     });
     assert.equal(res.status, 200);
     assert.equal(res.body.data.apiKeySource, 'db');
@@ -185,7 +186,7 @@ describe('a gravação', () => {
     const linha = await getDb()('app_state').where({ tenant_id: caixa, key: 'asaas_gateway_config' }).first();
     assert.ok(linha, 'mora na caixa da plataforma');
     assert.equal(linha.value.includes(DB_KEY), false, 'e cifrado');
-    assert.equal(linha.value.includes('token-gravado-1'), false);
+    assert.equal(linha.value.includes(TOKEN_GRAVADO), false);
 
     const trilha = await getDb()('platform_audit')
       .where({ action: 'platform.integration_changed' }).orderBy('id', 'desc').first();
@@ -253,7 +254,7 @@ describe('a gravação', () => {
   });
 
   it('e o deploy diz "configurado" pela mesma leitura', async () => {
-    await platform('/integrations/asaas', { method: 'PUT', body: { apiKey: DB_KEY, webhookToken: 'x-token' } });
+    await platform('/integrations/asaas', { method: 'PUT', body: { apiKey: DB_KEY, webhookToken: TOKEN_GRAVADO } });
     const res = await platform('/deployment');
     assert.equal(res.status, 200);
     assert.equal(res.body.data.configured.billingGateway, true);
@@ -357,6 +358,50 @@ describe('o teste de conexão', () => {
     assert.equal(res.body.code, 'blocked_host');
     assert.equal(res.body.data.environment, 'sandbox');
     assert.equal(chamadasAoGateway, antes, 'nada saiu');
+  });
+});
+
+describe('a força do token do webhook', () => {
+  it('um valor novo com menos de 32 caracteres é recusado, e nada é gravado', async () => {
+    for (const curto of ['x-token', 'a'.repeat(31)]) {
+      const res = await platform('/integrations/asaas', { method: 'PUT', body: { webhookToken: curto } });
+      assert.equal(res.status, 400, curto);
+      assert.equal(res.body.code, 'webhook_token_too_short');
+      assert.match(res.body.message, /at least 32/);
+    }
+    const lido = await platform('/integrations/asaas');
+    assert.equal(lido.body.data.webhookTokenConfigured, false);
+  });
+
+  it('32 caracteres passa, e vazio continua apagando (sem o mínimo)', async () => {
+    const ok = await platform('/integrations/asaas', { method: 'PUT', body: { webhookToken: 'b'.repeat(32) } });
+    assert.equal(ok.status, 200, JSON.stringify(ok.body));
+    assert.equal(ok.body.data.webhookTokenSource, 'db');
+    const apaga = await platform('/integrations/asaas', { method: 'PUT', body: { webhookToken: '' } });
+    assert.equal(apaga.status, 200);
+    assert.equal(apaga.body.data.webhookTokenConfigured, false);
+  });
+
+  it('o token curto do ambiente de uma instalação em curso continua valendo, com aviso sem o valor', async () => {
+    const { setLogSink } = await import('../src/utils/logger.js');
+    const { resetWeakWebhookTokenWarnings } = await import('../src/services/billing/asaasSettingsService.js');
+    resetWeakWebhookTokenWarnings();
+    invalidateAsaasSettings();
+    const linhas = [];
+    setLogSink((line, level) => linhas.push({ line, level }));
+    process.env.BILLING_WEBHOOK_TOKEN = ENV_TOKEN;
+    try {
+      const { effectiveWebhookToken } = await import('../src/services/billing/asaasSettingsService.js');
+      assert.equal(await effectiveWebhookToken(), ENV_TOKEN, 'segue valendo');
+      invalidateAsaasSettings();
+      await effectiveWebhookToken();
+      const avisos = linhas.filter((l) => l.level === 'warn' && l.line.includes('billing webhook token'));
+      assert.equal(avisos.length, 1, 'um aviso só, não um por leitura');
+      assert.ok(avisos[0].line.includes('source=env') || avisos[0].line.includes('"source":"env"'));
+      assert.equal(linhas.some((l) => l.line.includes(ENV_TOKEN)), false, 'o token nunca vai ao log');
+    } finally {
+      setLogSink(null);
+    }
   });
 });
 

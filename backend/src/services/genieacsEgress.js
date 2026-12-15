@@ -202,7 +202,7 @@ export class GenieAcsEgress {
    * cancel, so an abort here stops holding the caller and leaves the lookup to
    * finish into nothing.
    */
-  static async resolveTarget(url, { allowPrivateAddresses = false, allowPrivateRanges = false, signal } = {}) {
+  static async resolveTarget(url, { allowPrivateAddresses = false, allowPrivateRanges = false, allowedCidrs = null, signal } = {}) {
     const parsed = url instanceof URL ? url : new URL(String(url));
 
     if (!['http:', 'https:'].includes(parsed.protocol)) {
@@ -237,6 +237,7 @@ export class GenieAcsEgress {
       // loopback e metadados continuam recusados. Ligado só pela plataforma
       // (`tenant_genieacs_connections`), nunca pela API do próprio provedor.
       allowPrivateRanges,
+      allowedCidrs,
       refuse: (message) => refuse(`GenieACS host ${message}`)
     });
 
@@ -263,10 +264,10 @@ export class GenieAcsEgress {
    * call sites already passed; the timeouts they arm around it work unchanged.
    */
   static async fetch(url, options = {}) {
-    const { allowPrivateAddresses = false, allowPrivateRanges = false, rejectUnauthorized = true } = options;
+    const { allowPrivateAddresses = false, allowPrivateRanges = false, allowedCidrs = null, rejectUnauthorized = true } = options;
     let target;
     try {
-      target = await this.resolveTarget(url, { allowPrivateAddresses, allowPrivateRanges, signal: options.signal });
+      target = await this.resolveTarget(url, { allowPrivateAddresses, allowPrivateRanges, allowedCidrs, signal: options.signal });
     } catch (error) {
       // Counted per provider, by what stopped it: a refusal is ours and a
       // resolution failure is the network's, and the two are different pages.

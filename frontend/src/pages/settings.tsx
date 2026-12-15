@@ -67,6 +67,7 @@ import { MfaCard } from '@/components/mfa-card'
 import { ActiveSessionsCard } from '@/components/active-sessions-card'
 import { OperatorEditDialog } from '@/components/settings/operator-edit-dialog'
 import { useConfirm } from '@/components/ui/confirm-dialog'
+import { usePasswordPrompt } from '@/components/ui/password-prompt'
 import { cpfQueryOf, filterOperators } from '@/lib/operator-profile'
 import { OperatorAvatar } from '@/components/settings/operator-avatar'
 import { AboutTab } from '@/components/settings/about-tab'
@@ -188,6 +189,8 @@ export default function Settings() {
   // O "tem certeza?" do painel, no lugar do `window.confirm`: `askConfirm` resolve
   // com a resposta e `confirmElement` (no fim do JSX) é o que o mostra.
   const { confirm: askConfirm, element: confirmElement } = useConfirm()
+  // A senha da própria pessoa, para as ações que o servidor pede de novo (trocar/testar o banco).
+  const passwordPrompt = usePasswordPrompt()
   const loadingCtl = useLoading()
   const isOwner = currentUser?.role === 'owner'
   // Se quem está na tela já usa o 2FA — o cartão da exigência precisa saber,
@@ -757,9 +760,11 @@ export default function Settings() {
   }
 
   const handleDbTest = async () => {
+    const currentPassword = await passwordPrompt.ask(t('settings.db.test'))
+    if (!currentPassword) return
     setDbTesting(true)
     try {
-      const res = await databaseAPI.test(dbForm)
+      const res = await databaseAPI.test(dbForm, currentPassword)
       const message = res.message || (res.success ? t('settings.db.testSuccess') : t('settings.db.testFailed'))
       toast[res.success ? 'success' : 'error'](message)
     } catch (e: any) {
@@ -774,10 +779,13 @@ export default function Settings() {
       ? t('settings.db.sqlite')
       : t('settings.db.mysql', { database: String(dbForm.database), host: String(dbForm.host) })
     const dataNotice = dbForm.migrateData ? t('settings.db.confirmCopy') : t('settings.db.confirmNoCopy')
-    if (!(await askConfirm(t('settings.db.confirmSwitch', { label, dataNotice }), { danger: true }))) return
+    // O diálogo de senha é também a confirmação: mostra o mesmo aviso e só segue
+    // com a senha da própria pessoa, que o servidor confere de novo.
+    const currentPassword = await passwordPrompt.ask(t('settings.db.confirmSwitch', { label, dataNotice }))
+    if (!currentPassword) return
     setDbSwitching(true)
     try {
-      const res = await databaseAPI.switch(dbForm)
+      const res = await databaseAPI.switch(dbForm, currentPassword)
       const message = res.message || (res.success ? t('settings.db.switched') : t('settings.db.switchFailed'))
       toast[res.success ? 'success' : 'error'](message)
       if (res.success && res.data) setActiveDb(res.data as any)
@@ -850,9 +858,10 @@ export default function Settings() {
     }
   }
 
-  const [usernameForm, setUsernameForm] = useState<{ currentUsername: string; newUsername: string }>({
+  const [usernameForm, setUsernameForm] = useState<{ currentUsername: string; newUsername: string; currentPassword: string }>({
     currentUsername: '',
-    newUsername: ''
+    newUsername: '',
+    currentPassword: ''
   })
   const [passwordForm, setPasswordForm] = useState<{ currentPassword: string; newPassword: string; confirmNewPassword: string }>({
     currentPassword: '',
@@ -896,10 +905,10 @@ export default function Settings() {
   }
 
   const submitChangeUsername = async () => {
-    const res = await authAPI.changeUsername(usernameForm.currentUsername, usernameForm.newUsername)
+    const res = await authAPI.changeUsername(usernameForm.currentUsername, usernameForm.newUsername, usernameForm.currentPassword)
     if (res.success) {
       toast.success(res.message || t('settings.security.usernameUpdated'))
-      setUsernameForm({ currentUsername: '', newUsername: '' })
+      setUsernameForm({ currentUsername: '', newUsername: '', currentPassword: '' })
     } else {
       toast.error(res.message || t('settings.security.usernameFailed'))
     }
@@ -3505,6 +3514,20 @@ export default function Settings() {
                       placeholder={t('settings.security.newUsername').toLowerCase()}
                     />
                   </div>
+                  <div>
+                    <label className="block text-sm font-medium mb-1" htmlFor="username-current-password">
+                      {t('settings.security.currentPassword')}
+                    </label>
+                    <input
+                      id="username-current-password"
+                      type="password"
+                      autoComplete="current-password"
+                      value={usernameForm.currentPassword}
+                      onChange={(e) => setUsernameForm(f => ({ ...f, currentPassword: e.target.value }))}
+                      className="modern-input w-full"
+                      placeholder={t('settings.security.currentPassword').toLowerCase()}
+                    />
+                  </div>
                 </div>
                 <div className="mt-4">
                   <button onClick={submitChangeUsername} className="modern-button">{t('settings.security.updateUsername')}</button>
@@ -4476,6 +4499,7 @@ export default function Settings() {
         )}
       </div>
       {confirmElement}
+      {passwordPrompt.element}
     </div>
   )
 }

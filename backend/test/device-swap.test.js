@@ -413,3 +413,32 @@ describe('quem dispensou a troca', () => {
     assert.equal(body.data.swaps[0].acknowledgedBy, null);
   });
 });
+
+describe('o histórico do aparelho e o isolamento entre provedores', () => {
+  it('não devolve a troca de outro provedor que cita o mesmo aparelho como anterior', async () => {
+    const db = getDb();
+    const alfa = (await db('tenants').orderBy('id', 'asc').first()).id;
+    await db('tenants').insert({ slug: 'beta-swap', name: 'Provedor Beta', status: 'active' });
+    const beta = (await db('tenants').where({ slug: 'beta-swap' }).first()).id;
+
+    // O beta tem uma troca cujo aparelho ANTERIOR tem o mesmo id que o alfa consulta.
+    await db('device_swaps').insert({
+      tenant_id: beta,
+      previous_device_id: 'ont-compartilhada',
+      device_id: 'ont-do-beta',
+      matched_by: 'pppoe',
+      link_action: 'kept'
+    });
+    await db('device_swaps').insert({
+      tenant_id: alfa,
+      previous_device_id: 'ont-velha-alfa',
+      device_id: 'ont-compartilhada',
+      matched_by: 'pppoe',
+      link_action: 'kept'
+    });
+
+    const doAlfa = await swapsFor('ont-compartilhada');
+    assert.deepEqual(doAlfa.map((s) => Number(s.tenant_id)), [Number(alfa)],
+      'o histórico do alfa trouxe uma troca do beta');
+  });
+});

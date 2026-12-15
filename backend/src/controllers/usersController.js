@@ -11,7 +11,7 @@ import PlatformAdmin from '../models/PlatformAdmin.js';
 import OperatorProfile, { summary as profileSummary } from '../models/OperatorProfile.js';
 import { validateProfileInput, parseAvatarDataUrl, isValidCpf, onlyDigits } from '../utils/operatorProfileValidation.js';
 import MfaService from '../services/mfaService.js';
-import { createResponse, createErrorResponse, isValidEmail } from '../utils/helpers.js';
+import { createResponse, createErrorResponse, isValidEmail, usernameProblem, usernameLengthProblem } from '../utils/helpers.js';
 import { newPasswordProblem } from '../utils/passwordPolicy.js';
 import { ROLES, normalizeRole, roleHas } from '../config/permissions.js';
 
@@ -102,6 +102,29 @@ function present(member, profile = null) {
  * como está e só as sessões caem — as DESTE provedor (`tenantId`): as que a
  * pessoa tem em outro provedor não são deste para encerrar.
  */
+/**
+ * Tudo o que encerrar o vínculo de alguém com ESTE provedor leva junto. Roda no
+ * escopo de provedor em curso (a requisição do painel, ou o `runInTenant` do
+ * console da plataforma), e é a mesma lista nas duas portas: a pessoa fica, o
+ * que era do vínculo vai.
+ */
+export async function endMembership(tenantId, userId) {
+  await TenantUser.remove(tenantId, userId);
+  // O que ela escondeu do menu e as exceções de módulo acabam com o vínculo.
+  await ModuleService.forgetUser(userId);
+  // Sem vínculo, nenhum convite que ela cunhou aqui vale mais: sem isto um
+  // `admin` desligado guardaria um link de `admin` e voltaria com conta
+  // nova. O aceite também confere; aqui a lista deixa de mentir.
+  await TenantInvite.revokeUngrantableBy(userId, tenantId);
+  // O cadastro (CPF, endereço…) é deste provedor e acaba com o vínculo.
+  await OperatorProfile.remove(userId);
+  // Suas sessões abertas aqui acabam agora. Só aqui: a mesma pessoa pode
+  // trabalhar em outro provedor, e as sessões de lá não são deste. O vínculo é
+  // relido a cada requisição, então mesmo uma sessão sem família de refresh
+  // para na próxima chamada.
+  await RefreshToken.revokeForTenant(userId, tenantId);
+}
+
 export async function applyRoleSideEffects(userId, role, tenantId) {
   const memberships = await TenantUser.listForUser(userId);
   if (memberships.length <= 1) {
@@ -163,10 +186,9 @@ class UsersController {
         );
       }
 
-      if (username.length < 3 || username.length > 64) {
-        return res.status(400).json(
-          createErrorResponse(req.t('auth.usernameLength'))
-        );
+      const nomeRuim = usernameProblem(username);
+      if (nomeRuim) {
+        return res.status(400).json(createErrorResponse(req.t(nomeRuim)));
       }
       // A regra da senha nova (ver `utils/passwordPolicy.js`).
       const senhaRuim = newPasswordProblem(password, { username, email });
@@ -344,8 +366,13 @@ class UsersController {
         if (id === req.user.userId) return { status: 400, key: 'users.loginSelf', code: 'login_self' };
         if (daPlataforma) return { status: 409, key: 'users.loginPlatform', code: 'login_platform' };
         if (vinculos.length > 1) return { status: 409, key: 'users.loginElsewhere', code: 'login_elsewhere' };
-        if (nextUsername !== undefined && (nextUsername.length < 3 || nextUsername.length > 64)) {
-          return { status: 400, key: 'auth.usernameLength' };
+        // Só o valor NOVO: o nome que a pessoa já tem (com `@`, de antes desta
+        // regra) não é recusado quando o PATCH o repete.
+        const nomeRuim = nextUsername !== undefined && nextUsername !== user.username
+          ? usernameProblem(nextUsername)
+          : (nextUsername !== undefined ? usernameLengthProblem(nextUsername) : null);
+        if (nomeRuim) {
+          return { status: 400, key: nomeRuim };
         }
         if (nextEmail !== undefined && (!nextEmail || !isValidEmail(nextEmail))) {
           return { status: 400, key: 'auth.emailInvalid' };
@@ -672,26 +699,13 @@ class UsersController {
         );
       }
 
-      await TenantUser.remove(tenantId, id);
-      // O que ela escondeu do menu e as exceções de módulo acabam com o vínculo.
-      await ModuleService.forgetUser(id);
-      // Sem vínculo, nenhum convite que ela cunhou aqui vale mais: sem isto um
-      // `admin` desligado guardaria um link de `admin` e voltaria com conta
-      // nova. O aceite também confere; aqui a lista deixa de mentir.
-      await TenantInvite.revokeUngrantableBy(id, tenantId);
-      // O cadastro (CPF, endereço…) é deste provedor e acaba com o vínculo.
-      await OperatorProfile.remove(id);
+      await endMembership(tenantId, id);
       await AuditLog.fromRequest(req, {
         action: AuditLog.ACTIONS.OPERATOR_REMOVED,
         subjectType: 'tenant_user',
         subjectId: id,
         detail: { role: presentRole(membership.role) }
       });
-      // Their open sessions here end now. Only here: the same person may work
-      // for another provider, and those sessions are not this provider's to
-      // end. The membership is re-read on every request, so even a session
-      // without a refresh family stops at its next call.
-      await RefreshToken.revokeForTenant(id, tenantId);
       return res.json(createResponse(req.t('users.deleted'), { id }));
     } catch (error) {
       console.error('Delete user error:', error);

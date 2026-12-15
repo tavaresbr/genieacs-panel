@@ -330,12 +330,34 @@ class WhatsAppController {
         return res.json(createResponse(req.t('whatsapp.embeddedSignupUnavailable'), { available: false }));
       }
       const data = await WhatsAppEmbeddedSignupService.start({
-        userId: req.user?.id ?? null,
-        returnOrigin: req.body?.returnOrigin
+        userId: req.user?.userId ?? null,
+        returnOrigin: req.body?.returnOrigin,
+        requestOrigin: req.get('origin'),
+        requestHost: req.get('host')
       });
       return res.json(createResponse(req.t('whatsapp.embeddedSignupStarted'), { available: true, ...data }));
     } catch (error) {
       return handleError(req, res, error, 'whatsapp.accountActionFailed');
+    }
+  }
+
+  /**
+   * Chamada pela PÁGINA do popup, sem sessão (ela pode estar no ápice da
+   * plataforma), antes de entregar o `code`: este `state` vale para este
+   * retorno e este app/config? Só `{ ok }`; nada além de sim ou não.
+   */
+  static async verifyEmbeddedSignup(req, res) {
+    try {
+      const ok = await WhatsAppEmbeddedSignupService.verifyPopup({
+        state: req.query?.state,
+        returnOrigin: req.query?.return,
+        app: req.query?.app,
+        config: req.query?.config
+      });
+      res.set('Cache-Control', 'no-store');
+      return res.json({ ok });
+    } catch {
+      return res.json({ ok: false });
     }
   }
 
@@ -349,11 +371,12 @@ class WhatsAppController {
         wabaId: body.wabaId,
         phoneNumberId: body.phoneNumberId,
         event: body.event,
-        userId: req.user?.id ?? null,
+        userId: req.user?.userId ?? null,
         label: body.label,
         purpose: body.purpose,
         baseUrl: body.baseUrl,
-        adminKey: body.adminKey
+        adminKey: body.adminKey,
+        requestOrigin: req.get('origin')
       });
       await AuditLog.fromRequest(req, {
         action: AuditLog.ACTIONS.WHATSAPP_ACCOUNT_CHANGED,

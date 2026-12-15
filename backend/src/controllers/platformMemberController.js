@@ -5,9 +5,8 @@ import TenantUser from '../models/TenantUser.js';
 import User from '../models/User.js';
 import AuditLog from '../models/AuditLog.js';
 import PlatformAudit from '../models/PlatformAudit.js';
-import ModuleService from '../services/moduleService.js';
 import { runInTenant } from '../config/tenantContext.js';
-import { ROLES, applyRoleSideEffects } from './usersController.js';
+import { ROLES, applyRoleSideEffects, endMembership } from './usersController.js';
 import { normalizarTelefoneBr } from '../utils/wa/waDestino.js';
 import { normalizeRole, roleHas } from '../config/permissions.js';
 import TenantInvite from '../models/TenantInvite.js';
@@ -24,7 +23,9 @@ import {
   sendInvite,
   sendPasswordSetup
 } from '../services/inviteDelivery.js';
-import { createResponse, createErrorResponse, isValidEmail } from '../utils/helpers.js';
+import {
+  createResponse, createErrorResponse, isValidEmail, usernameProblem, usernameLengthProblem
+} from '../utils/helpers.js';
 import { newPasswordProblem, POLICY_PROBLEM_TEXT_EN } from '../utils/passwordPolicy.js';
 
 /**
@@ -72,6 +73,12 @@ import { newPasswordProblem, POLICY_PROBLEM_TEXT_EN } from '../utils/passwordPol
  * cópias da regra divergem no primeiro papel novo.
  */
 /** O mesmo custo de `/api/users` e do aceite do convite. */
+/** O console é em inglês: o texto de cada chave que `usernameProblem` devolve. */
+const USERNAME_PROBLEM_EN = Object.freeze({
+  'auth.usernameLength': 'Username must be between 3 and 64 characters',
+  'auth.signupUsernameAt': 'Username cannot contain "@"'
+});
+
 const BCRYPT_ROUNDS = 12;
 
 const presentRole = normalizeRole;
@@ -364,10 +371,9 @@ class PlatformMemberController {
       const mandouSenha = req.body?.password !== undefined && req.body?.password !== null;
       const password = mandouSenha ? String(req.body.password) : null;
 
-      if (username.length < 3 || username.length > 64) {
-        return res.status(400).json(
-          createErrorResponse('Username must be between 3 and 64 characters')
-        );
+      const nomeRuim = usernameProblem(username);
+      if (nomeRuim) {
+        return res.status(400).json(createErrorResponse(USERNAME_PROBLEM_EN[nomeRuim]));
       }
       // Obrigatório, como em `/api/users`: é por ele que a pessoa recebe o link
       // e é por ele que ela recupera a conta depois.
@@ -664,9 +670,9 @@ class PlatformMemberController {
       const person = await User.findById(userId);
       const role = presentRole(membership.role);
 
-      await TenantUser.remove(tenantId, userId);
-      // O que a pessoa escondeu do menu e as exceções de módulo acabam com o vínculo.
-      await runInTenant(tenantId, () => ModuleService.forgetUser(userId));
+      // O mesmo que `/api/users` faz ao remover: menu, convites cunhados aqui,
+      // cadastro (CPF, endereço) e sessões deste provedor, tudo no escopo dele.
+      await runInTenant(tenantId, () => endMembership(tenantId, userId));
 
       await PlatformAudit.fromRequest(req, {
         action: PlatformAudit.ACTIONS.MEMBER_REMOVED,
@@ -737,8 +743,13 @@ class PlatformMemberController {
       let username;
       if (corpo.username !== undefined) {
         username = String(corpo.username ?? '').trim();
-        if (username.length < 3 || username.length > 64) {
-          return res.status(400).json(createErrorResponse('Username must be between 3 and 64 characters'));
+        // Só o valor NOVO passa pela regra do `@`: quem já tem `@` no nome
+        // continua com ele, e um PATCH que o repete não é recusado.
+        const nomeRuim = username === person.username
+          ? usernameLengthProblem(username)
+          : usernameProblem(username);
+        if (nomeRuim) {
+          return res.status(400).json(createErrorResponse(USERNAME_PROBLEM_EN[nomeRuim]));
         }
         if (username !== person.username) mudancas.username = { from: person.username, to: username };
       }

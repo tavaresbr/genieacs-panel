@@ -117,6 +117,26 @@ describe('sugerir itens para a base depois da venda', () => {
     assert.equal(chamadas[0].tools, undefined, 'sem ferramentas');
   });
 
+  it('telefone, e-mail e CEP também saem da conversa antes de ir à IA, e os marcadores bloqueiam a ativação', async () => {
+    resposta = JSON.stringify([{ kind: 'faq', title: 'Contato do cliente', triggers: 'contato', answer: 'Ligue para [telefone omitido] e confirme.' }]);
+    const c = await venda({ falas: [
+      ['in', 'meu zap é (11) 99999-8888 e o e-mail maria@exemplo.com.br'],
+      ['out', 'Anotado! Qual o CEP da instalação?'],
+      ['in', 'CEP 68000-000, plano de 500 mega por R$ 99,90']
+    ] });
+    await asTenant(() => WaAiLearningService.sugerir(c.id));
+    const enviado = chamadas[0].messages.map((m) => m.content).join('\n');
+    assert.doesNotMatch(enviado, /99999-8888|maria@exemplo|68000-000/);
+    assert.match(enviado, /\[telefone omitido\]/);
+    assert.match(enviado, /\[e-mail omitido\]/);
+    assert.match(enviado, /\[CEP omitido\]/);
+    assert.match(enviado, /500 mega por R\$ 99,90/, 'preço e velocidade ficam');
+    const { default: WaAiKnowledgeService } = await import('../src/services/waAiKnowledgeService.js');
+    const alvo = (await pendentes()).find((l) => l.title === 'Contato do cliente');
+    assert.ok(alvo);
+    await assert.rejects(asTenant(() => WaAiKnowledgeService.update(alvo.id, { active: true })), { code: 'ai_knowledge_placeholder' });
+  });
+
   it('uma chamada só por venda, mesmo se encerrar de novo', async () => {
     resposta = JSON_OK;
     const c = await venda();

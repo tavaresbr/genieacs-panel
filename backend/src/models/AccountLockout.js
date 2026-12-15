@@ -47,6 +47,24 @@ import TenantUser from './TenantUser.js';
  * barato de tirar uma pessoa do painel por dias. O limitador por endereço
  * continua na frente e é ele que torna esse abuso caro.
  *
+ * **Por endereço e por conta.** Quando quem chama informa o endereço do cliente
+ * (`{ address }`, o mesmo `ipKey` dos limitadores: IPv6 colapsado em /64), a
+ * contagem é feita em DUAS linhas: a do par (conta, endereço), que trava em
+ * `LOCKOUT_MAX_ATTEMPTS`, e a da conta, que só trava em
+ * `LOCKOUT_ACCOUNT_MAX_ATTEMPTS` — o triplo, somando todos os endereços. Um
+ * endereço só, errando à vontade, tranca a si mesmo e nunca a dona da conta: as
+ * tentativas que o par já recusou nem chegam a somar na conta, então um
+ * endereço contribui com no máximo dez por janela. Quem distribui os palpites
+ * por muitos endereços continua com teto: trinta por janela, e a conta trava.
+ * Quem chama com uma requisição na mão (login, confirmação de senha dentro da
+ * sessão, convite, 2FA) informa sempre o endereço. Sem endereço — só quem não
+ * tem requisição, como um script — a tentativa vai para um par de endereço
+ * fixo (`SEM_ENDERECO`): trava a si mesmo em `LOCKOUT_MAX_ATTEMPTS` e soma na
+ * conta com o mesmo teto de trinta. Contar a conta inteira contra dez aqui
+ * misturava os dois tetos: onze erros espalhados por dois endereços, todos
+ * ainda permitidos, trancavam a conta para todo mundo na primeira confirmação
+ * de senha sem endereço. Zerar a conta (`clear`) apaga também os pares.
+ *
  * **O sujeito** é `user:<id>` para quem existe e `login:<sha256>` do
  * identificador digitado para quem não existe. O segundo existe para que a
  * trava não vire oráculo de enumeração: um login inventado também trava na
@@ -61,6 +79,14 @@ import TenantUser from './TenantUser.js';
 const TABLE = 'account_lockouts';
 
 export const LOCKOUT_MAX_ATTEMPTS = 10;
+/**
+ * Quantas vezes o teto de um endereço vale para a conta toda: somando todos os
+ * endereços, a conta trava com `LOCKOUT_MAX_ATTEMPTS * 3` palpites na janela.
+ */
+export const LOCKOUT_ACCOUNT_FACTOR = 3;
+export const LOCKOUT_ACCOUNT_MAX_ATTEMPTS = LOCKOUT_MAX_ATTEMPTS * LOCKOUT_ACCOUNT_FACTOR;
+/** O "endereço" de quem chama sem requisição: um par próprio, com o teto do par. */
+const SEM_ENDERECO = 'sem-endereco';
 export const LOCKOUT_WINDOW_MS = 15 * 60 * 1000;
 export const LOCKOUT_DURATION_MS = 15 * 60 * 1000;
 
@@ -103,14 +129,45 @@ class AccountLockout {
    * `allowed: false`, quem chama responde `lockedResponse` e não confere a
    * senha de verdade. `justLocked` é verdadeiro para UMA requisição só — a
    * que fechou a trava —, e é ela quem escreve na trilha.
+   *
+   * `address` (já normalizado por `ipKey`) liga a trava por endereço: ver o
+   * topo do arquivo. `subject` continua sendo o da CONTA, e é com ele que o
+   * chamador zera (`clear`). `attempts` é a contagem do par; `scope` diz qual
+   * trava recusou (`address` ou `account`). Sem `address`, vale o par fixo
+   * `SEM_ENDERECO`, com os mesmos tetos.
    */
-  static async attempt(subject, now = Date.now()) {
-    const db = getDb();
+  static async attempt(subject, now = Date.now(), { address = null } = {}) {
     await AccountLockout.pruneMaybe(now);
+    const pairSubject = AccountLockout.pairSubject(subject, address || SEM_ENDERECO);
+    const par = await AccountLockout.count(pairSubject, LOCKOUT_MAX_ATTEMPTS, now);
+    // O par recusado não soma na conta: é isso que impede um endereço só de
+    // trancar a dona, por mais que insista.
+    if (!par.allowed) return { ...par, subject, pairSubject, scope: 'address' };
+
+    const conta = await AccountLockout.count(subject, LOCKOUT_ACCOUNT_MAX_ATTEMPTS, now);
+    if (!conta.allowed) {
+      return { ...conta, subject, pairSubject, scope: 'account' };
+    }
+    return { ...par, subject, pairSubject, accountAttempts: conta.attempts, scope: 'address' };
+  }
+
+  /**
+   * O sujeito do par (conta, endereço). O endereço entra em hash: cabe nos 96
+   * caracteres da coluna junto de um `login:<sha256>`, e a tabela não vira uma
+   * lista de endereços de quem errou.
+   */
+  static pairSubject(subject, address) {
+    const hash = crypto.createHash('sha256').update(String(address)).digest('hex').slice(0, 16);
+    return `${subject}@${hash}`;
+  }
+
+  /** Conta a tentativa numa linha e trava quando passa de `max`. */
+  static async count(subject, max, now) {
+    const db = getDb();
 
     const atual = await db(TABLE).where({ subject }).first();
     if (atual && ms(atual.locked_until) > now) {
-      return { allowed: false, subject, attempts: Number(atual.attempts), lockedUntil: ms(atual.locked_until), justLocked: false };
+      return { allowed: false, attempts: Number(atual.attempts), lockedUntil: ms(atual.locked_until), justLocked: false };
     }
 
     if (!atual) {
@@ -139,11 +196,11 @@ class AccountLockout {
     // Passou do teto sem trava gravada: é a rajada que chegou junto com a
     // décima, ou uma sequência de tentativas que não foram erro de senha (o
     // `mfa_required`, por exemplo). Trava aqui, e esta tentativa não segue.
-    if (attempts > LOCKOUT_MAX_ATTEMPTS) {
+    if (attempts > max) {
       const travou = await AccountLockout.lock(subject, now);
-      return { allowed: false, subject, attempts, lockedUntil: travou.lockedUntil, justLocked: travou.justLocked };
+      return { allowed: false, attempts, lockedUntil: travou.lockedUntil, justLocked: travou.justLocked };
     }
-    return { allowed: true, subject, attempts, lockedUntil: null, justLocked: false };
+    return { allowed: true, attempts, lockedUntil: null, justLocked: false };
   }
 
   /**
@@ -153,11 +210,28 @@ class AccountLockout {
    * porta fechada.
    */
   static async failure(tentativa, now = Date.now()) {
-    if (!tentativa || tentativa.attempts < LOCKOUT_MAX_ATTEMPTS) {
-      return { locked: false, justLocked: false };
+    if (!tentativa) return { locked: false, justLocked: false };
+    // Com endereço, a décima errada fecha o PAR e a trigésima, somando todos os
+    // endereços, fecha a CONTA. Sem endereço, só a linha da conta, no teto de
+    // sempre.
+    const alvos = [];
+    if (tentativa.pairSubject) {
+      if (tentativa.attempts >= LOCKOUT_MAX_ATTEMPTS) alvos.push([tentativa.pairSubject, 'address']);
+      if ((tentativa.accountAttempts ?? 0) >= LOCKOUT_ACCOUNT_MAX_ATTEMPTS) alvos.push([tentativa.subject, 'account']);
+    } else if (tentativa.attempts >= LOCKOUT_MAX_ATTEMPTS) {
+      alvos.push([tentativa.subject, 'account']);
     }
-    const travou = await AccountLockout.lock(tentativa.subject, now);
-    return { locked: true, ...travou };
+    if (!alvos.length) return { locked: false, justLocked: false };
+
+    const resultados = [];
+    for (const [alvo, scope] of alvos) {
+      // eslint-disable-next-line no-await-in-loop -- no máximo duas linhas
+      resultados.push({ locked: true, scope, ...(await AccountLockout.lock(alvo, now)) });
+    }
+    // Quem escreve a trilha é a que acabou de fechar; a da conta ganha do par.
+    return resultados.find((r) => r.justLocked && r.scope === 'account')
+      ?? resultados.find((r) => r.justLocked)
+      ?? resultados[0];
   }
 
   /**
@@ -167,7 +241,7 @@ class AccountLockout {
    */
   static async failed(req, tentativa, { user = null, via } = {}) {
     const resultado = await AccountLockout.failure(tentativa);
-    if (resultado.justLocked) await AccountLockout.recordLock(req, user, via, resultado.lockedUntil);
+    if (resultado.justLocked) await AccountLockout.recordLock(req, user, via, resultado.lockedUntil, resultado.scope);
     return resultado;
   }
 
@@ -201,7 +275,7 @@ class AccountLockout {
    * (a rajada que passou do teto), escreve a trilha; senão, nada.
    */
   static async refused(req, tentativa, { user = null, via } = {}) {
-    if (tentativa?.justLocked) await AccountLockout.recordLock(req, user, via, tentativa.lockedUntil);
+    if (tentativa?.justLocked) await AccountLockout.recordLock(req, user, via, tentativa.lockedUntil, tentativa.scope);
   }
 
   /**
@@ -215,7 +289,7 @@ class AccountLockout {
    * até quando; nunca o que foi digitado. Como toda escrita da trilha, não
    * lança.
    */
-  static async recordLock(req, user, via, lockedUntil) {
+  static async recordLock(req, user, via, lockedUntil, scope = 'account') {
     if (!user?.id) return;
     try {
       const vinculos = await TenantUser.listForUser(user.id);
@@ -229,6 +303,8 @@ class AccountLockout {
           detail: {
             username: user.username ?? null,
             via: via ?? null,
+            // `address` fechou só o endereço de quem errou; `account` fechou a conta.
+            scope,
             lockedUntil: lockedUntil ? new Date(lockedUntil).toISOString() : null
           },
           // `req.ip` é getter do Express: lido aqui, e não espalhando `req`.
@@ -242,7 +318,12 @@ class AccountLockout {
 
   /** A prova terminou: some a contagem. */
   static async clear(subject) {
-    await getDb()(TABLE).where({ subject }).del();
+    // Os pares (conta, endereço) saem junto: `subject` aqui é o da conta, e os
+    // pares dela são `subject@<hash>`. `_` e `%` não existem num sujeito.
+    await getDb()(TABLE)
+      .where({ subject })
+      .orWhere('subject', 'like', `${subject}@%`)
+      .del();
   }
 
   static async clearUser(userId) {
@@ -285,6 +366,11 @@ class AccountLockout {
     }
   }
 
+  /** Em quantos segundos a trava de `tentativa` vence (no mínimo 1). */
+  static retryAfterSeconds(tentativa, now = Date.now()) {
+    return Math.max(1, Math.ceil(((tentativa?.lockedUntil ?? now + LOCKOUT_DURATION_MS) - now) / 1000));
+  }
+
   /**
    * A recusa de quem está travado. Mesma para conta que existe e para login
    * inventado, e nada nela diz se a senha estava certa. `Retry-After` porque o
@@ -292,8 +378,7 @@ class AccountLockout {
    * a própria trava não entregue.
    */
   static lockedResponse(req, res, tentativa, now = Date.now()) {
-    const segundos = Math.max(1, Math.ceil(((tentativa?.lockedUntil ?? now + LOCKOUT_DURATION_MS) - now) / 1000));
-    res.set('Retry-After', String(segundos));
+    res.set('Retry-After', String(AccountLockout.retryAfterSeconds(tentativa, now)));
     return res.status(429).json(createErrorResponse(req.t('auth.accountLocked'), null, 'account_locked'));
   }
 }

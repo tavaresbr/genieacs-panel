@@ -189,6 +189,20 @@ export const portalLoginLimiter = limiter({
 });
 
 /**
+ * O login da revenda por ENDEREÇO, sem o documento na chave: o balde de cima
+ * (`endereço|documento`) recomeça a cada documento novo, então quem varre
+ * documentos nunca o enche. Este não zera quando o documento muda. Só as
+ * tentativas que falham contam.
+ */
+export const resellerLoginIpLimiter = limiter({
+  windowMs: 15 * 60 * 1000,
+  max: 40,
+  skipSuccessfulRequests: true,
+  keyGenerator: tenantIpKey,
+  message: limitMessage('rateLimit.portalLogin', 'rate_limited_login')
+});
+
+/**
  * O convite, aberto sem sessão.
  *
  * Adivinhar não é a ameaça: são 32 bytes de `randomBytes`. O que este balde

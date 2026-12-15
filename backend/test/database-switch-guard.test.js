@@ -1,7 +1,8 @@
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { authHeaders, call, getDb, startTestServers, stopTestServers } from './helpers/harness.js';
+import bcrypt from 'bcryptjs';
+import { authHeaders, call, getDb, insertReturningId, startTestServers, stopTestServers } from './helpers/harness.js';
 
 const { switchDatabase, testConfig } = await import('../src/services/dbManagementService.js');
 
@@ -21,6 +22,7 @@ const { switchDatabase, testConfig } = await import('../src/services/dbManagemen
  */
 let panelUrl;
 let token;
+const SENHA = 'operator-password-1';
 
 before(async () => {
   ({ panelUrl } = await startTestServers());
@@ -53,7 +55,7 @@ describe('switching the database on a shared deployment', () => {
       const { status, body } = await call(`${panelUrl}/api/database/switch`, {
         method: 'POST',
         headers: authHeaders(token),
-        body: alvo
+        body: { ...alvo, currentPassword: SENHA }
       });
 
       assert.equal(status, 400);
@@ -135,7 +137,7 @@ describe('testing a database connection on a shared deployment', () => {
       const { status, body } = await call(`${panelUrl}/api/database/test`, {
         method: 'POST',
         headers: authHeaders(token),
-        body: sonda
+        body: { ...sonda, currentPassword: SENHA }
       });
 
       assert.equal(status, 400);
@@ -176,11 +178,93 @@ describe('testing a database connection on a shared deployment', () => {
     const { status, body } = await call(`${panelUrl}/api/database/test`, {
       method: 'POST',
       headers: authHeaders(token),
-      body: { ...sonda, port: 1 }
+      body: { ...sonda, port: 1, currentPassword: SENHA }
     });
 
     assert.equal(status, 400);
     assert.match(body.message, /ECONNREFUSED|CONNECTION_ERROR/);
     assert.doesNotMatch(body.message, /127\.0\.0\.1|connect /);
+  });
+});
+
+/**
+ * Quem pode trocar o banco para onde o painel inteiro é copiado — hashes de
+ * senha, segredos cifrados — e a quem a sonda de portas serve.
+ *
+ * `database.manage` é do `admin` também; o corpo traz host, usuário e senha do
+ * ALVO, então a senha da PESSOA vai em outro campo (`currentPassword`), e sem
+ * ela nem a troca nem a sonda acontecem.
+ */
+describe('confirming who is asking', () => {
+  const pedir = (caminho, corpo, headers = authHeaders(token)) => call(`${panelUrl}/api/database/${caminho}`, {
+    method: 'POST',
+    headers,
+    body: corpo
+  });
+
+  it('refuses the switch without the account password', async () => {
+    const { status, body } = await pedir('switch', alvo);
+    assert.equal(status, 400);
+    assert.equal(body.code, 'password_required');
+  });
+
+  it('refuses the switch with the wrong account password', async () => {
+    const { status, body } = await pedir('switch', { ...alvo, currentPassword: 'senha-errada-qualquer' });
+    assert.equal(status, 403);
+    assert.equal(body.code, 'password_incorrect');
+  });
+
+  it('does not take the target database password for the account password', async () => {
+    // `password` é a senha do banco de destino; coincidir com a da conta não
+    // pode ser lido como confirmação.
+    const { status, body } = await pedir('switch', { ...alvo, password: SENHA });
+    assert.equal(status, 400);
+    assert.equal(body.code, 'password_required');
+  });
+
+  it('refuses the port probe without the account password, before any socket', async () => {
+    const { status, body } = await pedir('test', { client: 'mysql2', host: '127.0.0.1', port: 1, user: 'u' });
+    assert.equal(status, 400);
+    assert.equal(body.code, 'password_required');
+  });
+
+  it('lets the switch through to the next step with the right password', async () => {
+    const { status, body } = await pedir('switch', { client: 'mysql2', currentPassword: SENHA, migrateData: true });
+    assert.equal(status, 400);
+    assert.notEqual(body.code, 'password_required');
+    assert.notEqual(body.code, 'password_incorrect');
+    assert.match(body.message, /MySQL/i);
+  });
+
+  it('keeps an admin out of the switch when the provider has an owner', async () => {
+    // O operador do setup é `owner`; um `admin` ao lado dele tem `database.manage`
+    // mas não decide sobre o banco.
+    const tenant = await getDb()('tenants').orderBy('id', 'asc').first();
+    const adminId = await insertReturningId('users', {
+      username: 'admin-do-provedor',
+      password: bcrypt.hashSync('admin-password-1', 4),
+      role: 'admin',
+      email: 'admin@exemplo.test'
+    });
+    await getDb()('tenant_users').insert({ tenant_id: tenant.id, user_id: adminId, role: 'admin' });
+    try {
+      const login = await call(`${panelUrl}/api/auth/login`, {
+        method: 'POST',
+        body: { username: 'admin-do-provedor', password: 'admin-password-1' }
+      });
+      const tokenAdmin = login.body.data.token;
+
+      const troca = await pedir('switch', { client: 'mysql2', currentPassword: 'admin-password-1' }, authHeaders(tokenAdmin));
+      assert.equal(troca.status, 403);
+      assert.match(troca.body.message, /propriet|owner|Eigent|propiet/i);
+
+      // A sonda continua com o admin: só pede a senha.
+      const sondagem = await pedir('test', { client: 'mysql2', currentPassword: 'admin-password-1' }, authHeaders(tokenAdmin));
+      assert.equal(sondagem.status, 400);
+      assert.equal(sondagem.body.code, undefined);
+    } finally {
+      await getDb()('tenant_users').where({ user_id: adminId }).del();
+      await getDb()('users').where({ id: adminId }).del();
+    }
   });
 });

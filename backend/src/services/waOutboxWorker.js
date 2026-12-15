@@ -6,7 +6,7 @@ import WaNoContactService from './waNoContactService.js';
 import WaReadReceiptService from './waReadReceiptService.js';
 import WhatsAppConfigService from './whatsappConfigService.js';
 import { isPermanentFailure } from './waSendFailure.js';
-import { forEachTenant } from '../config/tenantJobs.js';
+import { TENANT_JOB_CONCURRENCY, forEachTenant } from '../config/tenantJobs.js';
 import { currentTenantId } from '../config/tenantContext.js';
 import { isUniqueViolation } from '../config/database.js';
 import { esperaMaximaMs, proximaVez } from '../utils/wa/waCadencia.js';
@@ -101,6 +101,14 @@ export function retryScheduleMs(maxAttempts = MAX_ATTEMPTS) {
  */
 class WaOutboxWorker {
   static timer = null;
+
+  /**
+   * Há uma passada em andamento. Uma chamada HTTP lenta de um provedor não pode
+   * empilhar passadas por cima dela: a seguinte é pulada até esta terminar. A
+   * fila é segura contra duas passadas (o claim é um UPDATE condicional); isto
+   * evita só o acúmulo.
+   */
+  static running = false;
 
   /**
    * Os instantes dos envios tentados no último minuto, POR PROVEDOR.
@@ -205,18 +213,30 @@ class WaOutboxWorker {
    * @returns {Promise<{ sent: number, failed: number, skipped: string|null }>}
    */
   static async tick() {
-    const pendentes = await WaMessage.providersWithSendable();
-    const summaries = await forEachTenant(() => this.tickForTenant(), { only: pendentes });
-    return summaries.reduce(
-      (total, one) => ({
-        sent: total.sent + one.sent,
-        failed: total.failed + one.failed,
-        // The first reason given, so a caller still learns why a pass did
-        // nothing rather than seeing a bare pair of zeros.
-        skipped: total.skipped ?? one.skipped
-      }),
-      { sent: 0, failed: 0, skipped: null }
-    );
+    if (this.running) return { sent: 0, failed: 0, skipped: 'busy' };
+    this.running = true;
+    try {
+      const pendentes = await WaMessage.providersWithSendable();
+      // Até `TENANT_JOB_CONCURRENCY` provedores lado a lado: um provedor com a
+      // API lenta não atrasa o envio dos outros. O claim da linha é atômico, e
+      // cada provedor só drena a própria fila.
+      const summaries = await forEachTenant(() => this.tickForTenant(), {
+        only: pendentes,
+        concurrency: TENANT_JOB_CONCURRENCY
+      });
+      return summaries.reduce(
+        (total, one) => ({
+          sent: total.sent + one.sent,
+          failed: total.failed + one.failed,
+          // The first reason given, so a caller still learns why a pass did
+          // nothing rather than seeing a bare pair of zeros.
+          skipped: total.skipped ?? one.skipped
+        }),
+        { sent: 0, failed: 0, skipped: null }
+      );
+    } finally {
+      this.running = false;
+    }
   }
 
   /**

@@ -84,3 +84,42 @@ export function usernameLengthProblem(username, key = 'auth.usernameLength') {
   if (text.length < USERNAME_MIN_LENGTH || text.length > USERNAME_MAX_LENGTH) return key;
   return null;
 }
+
+/**
+ * O nome de usuário que pode ser GRAVADO, como chave do catálogo — ou null.
+ *
+ * Tamanho e mais uma regra: sem `@`. Nome e e-mail vivem no mesmo espaço de
+ * nomes (`User.loginConflict`), então um nome com `@` pode ser o endereço de
+ * outra pessoa ainda sem conta — e quem se renomeia para ele o declara
+ * "tomado" no deploy inteiro. Só vale para valor NOVO: quem já tem `@` no nome
+ * continua entrando (o login não passa por aqui) e não é obrigado a trocar.
+ */
+export function usernameProblem(username, lengthKey = 'auth.usernameLength') {
+  const comprimento = usernameLengthProblem(username, lengthKey);
+  if (comprimento) return comprimento;
+  if (String(username).includes('@')) return 'auth.signupUsernameAt';
+  return null;
+}
+
+/**
+ * O nome do provedor no cadastro público, que é texto de um anônimo e acaba
+ * em e-mail e na notificação da equipe, no console e na tela de cobrança. O que
+ * importa barrar é o nome virar um LINK ou texto de várias linhas: letras de
+ * qualquer alfabeto, dígitos, espaço e `. , & ' ’ " “ ” - _ + ! ? % # : * ( ) /`
+ * passam ("Giga.net Telecom", "Net+ Fibra", "Alô Internet!", "Telecom #1",
+ * "S/A"). Recusa quebra de linha e caractere de controle, `://`, `www.`, `@`,
+ * `<`/`>` e qualquer coisa em forma de endereço com caminho, consulta, porta ou
+ * IP (`evil.example/login`, `bit.ly/x`, `golpe.com?x`, `10.0.0.1`). Uma marca
+ * "Palavra.tld" sozinha, sem nada colado depois, é só um nome. Devolve a chave
+ * do catálogo.
+ */
+export function providerNameProblem(name) {
+  const text = String(name ?? '');
+  if (!/^[\p{L}\p{M}\p{N} .,&'’"“”\-_+!?%#:*()/]+$/u.test(text)) return 'auth.signupProviderNameInvalid';
+  if (text.includes('://') || /www\./i.test(text)) return 'auth.signupProviderNameInvalid';
+  // `domínio.tld` seguido de `/`, `?`, `#` ou `:porta`: um link com caminho.
+  if (/[\p{L}\p{N}-]\.\p{L}{2,}(?:[/?#]|:\d)/u.test(text)) return 'auth.signupProviderNameInvalid';
+  // Um IP solto ("10.0.0.1"): não é nome de ninguém.
+  if (/\d{1,3}(?:\.\d{1,3}){3}/.test(text)) return 'auth.signupProviderNameInvalid';
+  return null;
+}

@@ -74,6 +74,10 @@ before(async () => {
   desfazer.push(rotearBase(EVO_BASE, v2.url));
 
   setMetaGraphFetcher(async (url, init) => {
+    // O cadastro manual confere na Graph que o token enxerga o número na WABA.
+    if (String(url).includes('/phone_numbers')) {
+      return new Response(JSON.stringify({ data: [{ id: '109876543210987' }] }), { status: 200 });
+    }
     graphCalls.push({ url, init, body: JSON.parse(init.body) });
     if (graph.throws) throw new Error(`connect ECONNREFUSED ${url}`);
     return new Response(JSON.stringify(graph.body), {
