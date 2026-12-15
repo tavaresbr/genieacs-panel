@@ -1,15 +1,21 @@
 {
-  "version": "1.99.2",
-  "build": 2253,
-  "sourceCommit": "d86df317b94f",
-  "releasedAt": "2026-12-13",
-  "basedOnTag": "v1.99.1",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/cf6a37ec6e79...d86df317b94f",
+  "version": "1.100.0",
+  "build": 2257,
+  "sourceCommit": "3a6f1a169608",
+  "releasedAt": "2026-12-15",
+  "basedOnTag": "v1.99.2",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/7eaa9189c399...3a6f1a169608",
   "changes": [
     {
-      "shortHash": "fcfd44f9",
-      "date": "2026-12-13",
-      "title": "Um audio por vez no chat (o novo pausa o que tocava) e testes de rodadas anteriores movidos para onde o vitest os executa",
+      "shortHash": "a9cf4367",
+      "date": "2026-12-15",
+      "title": "Novo cliente avisa quando a TeiaH esta sem credito, recusou a chave ou nao respondeu",
+      "category": "New"
+    },
+    {
+      "shortHash": "e74b8160",
+      "date": "2026-12-15",
+      "title": "Mensagem da TeiaH vai ao log sem quebra de linha (CodeQL log injection)",
       "category": "Fixed"
     }
   ]

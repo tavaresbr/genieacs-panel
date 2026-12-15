@@ -7,6 +7,18 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.100.0] - 2026-12-15
+
+### New
+
+- Novo cliente avisa quando a TeiaH esta sem credito, recusou a chave ou nao respondeu (`a9cf4367`)
+
+### Fixed
+
+- Mensagem da TeiaH vai ao log sem quebra de linha (CodeQL log injection) (`e74b8160`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/7eaa9189c399...3a6f1a169608)
+
 ## [1.99.2] - 2026-12-13
 
 ### Fixed
