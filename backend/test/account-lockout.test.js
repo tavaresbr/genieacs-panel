@@ -88,8 +88,7 @@ async function linha(subject) {
  * triplo de palpites.
  */
 const daConta = (subject) => getDb()('account_lockouts')
-  .where({ subject })
-  .orWhere('subject', 'like', `${subject}@%`);
+  .where((q) => q.where({ subject }).orWhere('subject', 'like', `${subject}@%`));
 
 async function travasNaTrilha(userId) {
   return getDb()('audit_log')

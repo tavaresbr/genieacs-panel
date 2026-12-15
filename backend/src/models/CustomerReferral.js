@@ -1,4 +1,7 @@
-import { getDb, tdb, tinsertReturningId } from '../config/database.js';
+import { tdb, tinsert, tinsertReturningId } from '../config/database.js';
+
+/** Depois disto, a trava do aviso de um processo que caiu pode ser tomada. */
+const NOTICE_LOCK_STALE_MS = 60 * 1000;
 
 export const REFERRAL_STATUSES = Object.freeze(['new', 'contacted', 'won', 'rewarded', 'lost']);
 
@@ -76,24 +79,43 @@ class CustomerReferral {
   }
 
   /**
-   * Reserva o aviso a quem indicou: uma única chamada ganha. A marca entra na
-   * mesma instrução que confere que ninguém deste indicador foi avisado desde
-   * `since`, então envios simultâneos não avisam duas vezes. Devolve `true` a
-   * quem reservou. (A conferência vai numa tabela derivada: o MySQL não deixa o
-   * UPDATE ler a própria tabela direto.)
+   * Reserva o aviso a quem indicou: uma única chamada ganha. Devolve `true` a
+   * quem reservou.
+   *
+   * A conferência ("ninguém deste indicador foi avisado desde `since`") e a
+   * marca rodam debaixo de uma trava por indicador: uma linha em `app_state`,
+   * cuja chave única decide quem entra. Só a instrução condicional não basta
+   * fora do SQLite — no Postgres e no MySQL dois envios simultâneos leem o
+   * mesmo "ninguém foi avisado" e marcam os dois. Quem não pega a trava perde
+   * a vez (há outro envio cuidando do aviso). Trava esquecida por um processo
+   * que caiu vale por um minuto.
    */
   static async claimNotice(id, referrerContract, since) {
-    const recent = tdb('customer_referrals')
-      .select('id')
-      .where({ referrer_contract: String(referrerContract) })
-      .where('referrer_notified_at', '>=', since)
-      .as('recent');
-    const changed = await tdb('customer_referrals')
-      .where({ id })
-      .whereNull('referrer_notified_at')
-      .whereNotExists(getDb().select(getDb().raw('1')).from(recent))
-      .update({ referrer_notified_at: new Date() });
-    return changed > 0;
+    const key = `referral_notice_lock:${String(referrerContract)}`.slice(0, 128);
+    const now = new Date();
+    let held = false;
+    try {
+      await tinsert('app_state', { key, value: '1', updated_at: now });
+      held = true;
+    } catch {
+      const stale = new Date(now.getTime() - NOTICE_LOCK_STALE_MS);
+      held = (await tdb('app_state').where({ key }).where('updated_at', '<', stale).update({ updated_at: now })) > 0;
+    }
+    if (!held) return false;
+    try {
+      const recent = await tdb('customer_referrals')
+        .where({ referrer_contract: String(referrerContract) })
+        .where('referrer_notified_at', '>=', since)
+        .first();
+      if (recent) return false;
+      const changed = await tdb('customer_referrals')
+        .where({ id })
+        .whereNull('referrer_notified_at')
+        .update({ referrer_notified_at: now });
+      return changed > 0;
+    } finally {
+      await tdb('app_state').where({ key }).del().catch(() => {});
+    }
   }
 
   /** Devolve a reserva quando o aviso não chegou a entrar na fila. */
