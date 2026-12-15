@@ -260,6 +260,9 @@ if [ ! -f "$ENV_FILE" ]; then
   JWT_SECRET="$(node -e 'console.log(require("crypto").randomBytes(48).toString("hex"))')"
   PORTAL_JWT_SECRET="$(node -e 'console.log(require("crypto").randomBytes(48).toString("hex"))')"
   SECRET_BOX_KEY="$(node -e 'console.log(require("crypto").randomBytes(48).toString("hex"))')"
+  # Cria já com 0600: com `cat >` sob o umask padrão o arquivo ficaria legível
+  # por todos até o chmod, com os segredos dentro.
+  install -m 600 /dev/null "$ENV_FILE"
   cat > "$ENV_FILE" <<EOF
 APP_PORT=${APP_PORT}
 PORTAL_PORT=${PORTAL_PORT}
