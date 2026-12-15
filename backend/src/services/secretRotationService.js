@@ -128,6 +128,14 @@ const COLUNAS = Object.freeze([
     prefixo: 'cpf',
     versao: 'cpf_key_version',
     contexto: 'skygenpanel-operator-cpf-v1'
+  },
+  {
+    // O CPF/CNPJ do indicado no cadastro completo (0165) — ver `referralSignup`.
+    // O prefixo é `document`, mas o envelope é o de sempre.
+    tabela: 'customer_referrals',
+    prefixo: 'document',
+    versao: 'document_key_version',
+    contexto: 'skygenpanel-referral-document-v1'
   }
 ]);
 

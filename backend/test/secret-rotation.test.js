@@ -424,3 +424,36 @@ describe('todo contexto do secretBox tem alvo na rotação', () => {
     assert.deepEqual(Object.keys(ISENTOS).filter((c) => !usados.has(c)), []);
   });
 });
+
+describe('o documento do indicado (cadastro completo) entra na rotação', () => {
+  const DOCUMENTO = 'skygenpanel-referral-document-v1';
+
+  it('re-cifra `customer_referrals.document_*` e o lê DEPOIS de largar a chave anterior', async () => {
+    process.env.SECRET_BOX_KEY = CHAVE_ANTIGA;
+    const cifrado = createSecretBox(DOCUMENTO).encrypt('52998224725');
+    const id = await asTenant(() => insertReturningId('customer_referrals', {
+      tenant_id: tenantId,
+      referrer_contract: 'INDICADOR-ROT',
+      name: 'Indicado da Rotação',
+      phone_e164: '5599911110000',
+      document_ciphertext: cifrado.password_ciphertext,
+      document_iv: cifrado.password_iv,
+      document_tag: cifrado.password_tag,
+      document_key_version: cifrado.password_key_version,
+      document_last4: '4725'
+    }));
+
+    try {
+      emRotacao();
+      const resumo = await SecretRotationService.run();
+      assert.ok(resumo.reescritas >= 1);
+
+      anteriorRemovida();
+      const linha = await getDb()('customer_referrals').where({ id }).first();
+      const { revealDocument } = await import('../src/services/referralSignup.js');
+      assert.equal(revealDocument(linha), '52998224725', 'o documento do indicado ficou ilegível');
+    } finally {
+      await getDb()('customer_referrals').where({ id }).del();
+    }
+  });
+});
