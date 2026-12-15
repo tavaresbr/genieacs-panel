@@ -581,6 +581,14 @@ export function SubscriberPanel({ conversationId, boundContract = null, onClose,
                     const selo = sgpBadge(panel.contract)
                     return <span className={`${selo.className} mt-1`}>{selo.text ?? t(selo.fallbackKey)}</span>
                   })()}
+                  {panel.contract.city && (
+                    <p className="mt-2 flex items-center gap-1.5 text-sm text-foreground" data-testid="sgp-contract-city" title={t('whatsapp.sgp.city')}>
+                      <Icon name="pin" size={14} className="shrink-0 text-muted-foreground" />
+                      <span className="sr-only">{t('whatsapp.sgp.city')}: </span>
+                      <span className="font-semibold">{panel.contract.city}</span>
+                      {panel.contract.uf && <span className="text-muted-foreground">· {panel.contract.uf}</span>}
+                    </p>
+                  )}
                 </div>
               )}
 
@@ -598,6 +606,7 @@ export function SubscriberPanel({ conversationId, boundContract = null, onClose,
                       #{item.contract}
                       {item.statusLabel || item.status ? ` · ${item.statusLabel || item.status}` : ''}
                       {item.plan ? ` · ${item.plan}` : ''}
+                      {item.city ? ` · ${item.city}` : ''}
                     </option>
                   ))}
                 </select>

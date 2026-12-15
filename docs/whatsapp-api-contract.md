@@ -2193,3 +2193,10 @@ com assinante vinculado vai o link pessoal ("uma mensalidade por cliente indicad
 indicação é paga em dinheiro. O convite desliga a pesquisa. Se o convite falhar depois do encerramento, a
 resposta traz a conversa com `inviteError`. `GET /conversations/:id/referral-invite` (`whatsapp.send`, porque o texto leva o link assinado do cliente)
 devolve `{ available, reason, variant: 'linked'|'general', text, defaultOn }` para a prévia; `defaultOn` vem do ajuste `closeInvite.defaultOn` do chatbot (`PUT /bot-config`, padrão `false`) e diz se a caixa do convite já abre marcada.
+
+## Cidade do contrato no Módulo SGP
+
+`GET /conversations/:id/subscriber` devolve, em `contract`, `city` e `uf` (texto simples, ou `null`): vêm das partes do
+endereço que o SGP mandou e, quando ele manda só uma linha de texto, do cadastro sincronizado
+(`sgp_contacts.address_parts`) — sem consulta nova ao SGP. A tela mostra a cidade e a UF logo abaixo do contrato
+selecionado, e a cidade também na lista de contratos quando há mais de um.

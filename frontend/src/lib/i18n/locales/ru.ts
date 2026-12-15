@@ -3537,6 +3537,7 @@ const ru: Dictionary = {
   'whatsapp.sgp.unlockActiveHint': 'Договор активен; SGP решает, применима ли разблокировка.',
   'whatsapp.sgp.contractData': 'Данные договора',
   'whatsapp.sgp.address': 'Адрес',
+  'whatsapp.sgp.city': 'Город',
   'whatsapp.sgp.login': 'Логин PPPoE',
   'whatsapp.sgp.document': 'CPF/CNPJ',
   'whatsapp.sgp.highlight': 'Самый старый неоплаченный счёт',

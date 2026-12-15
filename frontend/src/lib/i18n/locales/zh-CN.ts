@@ -3530,6 +3530,7 @@ const zhCN: Dictionary = {
   'whatsapp.sgp.unlockActiveHint': '合同处于有效状态；是否适用解锁由 SGP 决定。',
   'whatsapp.sgp.contractData': '合同信息',
   'whatsapp.sgp.address': '地址',
+  'whatsapp.sgp.city': '城市',
   'whatsapp.sgp.login': 'PPPoE 登录名',
   'whatsapp.sgp.document': 'CPF/CNPJ',
   'whatsapp.sgp.highlight': '最早的未付账单',

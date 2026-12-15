@@ -241,6 +241,28 @@ describe('the SGP module beside a thread', () => {
     assert.equal(body.data.router.reason, 'unlinked');
   });
 
+  it('mostra a cidade do contrato: do cadastro sincronizado quando o SGP manda o endereço em linha; sem nenhuma, null', async () => {
+    const db = getDb();
+    // O SGP deste teste manda o endereço só como texto: a cidade vem do cadastro sincronizado.
+    await db('sgp_contacts').insert({
+      tenant_id: 1, contract: ATIVO, client_name: 'SINDICATO DOS VIGILANTES', state: 'active',
+      address_parts: JSON.stringify({ city: 'Santarém', state: 'PA', district: 'Centro' })
+    });
+    try {
+      asTenant(() => WaSubscriberPanelService.forgetLookups());
+      const { body } = await painel(fios.assinante);
+      assert.equal(body.data.contracts.selected, ATIVO);
+      assert.equal(body.data.contract.city, 'Santarém');
+      assert.equal(body.data.contract.uf, 'PA');
+    } finally {
+      await db('sgp_contacts').where({ contract: ATIVO }).del();
+    }
+    asTenant(() => WaSubscriberPanelService.forgetLookups());
+    const sem = await painel(fios.assinante, `?contract=${SUSPENSO}`);
+    assert.equal(sem.body.data.contract.city, null);
+    assert.equal(sem.body.data.contract.uf, null);
+  });
+
   it('selects nothing for a contract that is not in the list, rather than guessing', async () => {
     const { body } = await painel(fios.assinante, '?contract=9999');
     assert.equal(body.data.contracts.selected, null);

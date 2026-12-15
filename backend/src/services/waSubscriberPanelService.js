@@ -90,10 +90,34 @@ function errorOf(error) {
   return { code: error?.status === 404 ? 'not_found' : 'unavailable', key: null, message: error?.message || null };
 }
 
-function publicContract(contract) {
+function cityText(value) {
+  const text = typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '';
+  return text ? text.slice(0, 80) : null;
+}
+
+/**
+ * `fallback`: o cadastro sincronizado (`sgp_contacts.address_parts`) do contrato,
+ * para quando o SGP mandou o endereco so como uma linha de texto e a cidade nao
+ * veio em partes. Cidade e UF vao ao painel para identificar o cliente de relance.
+ */
+function publicContract(contract, fallback = null) {
   if (!contract) return null;
   const { loginPassword, ...rest } = contract;
-  return { ...rest, state: deriveContractState(contract) };
+  const parts = contract.addressParts ?? null;
+  return {
+    ...rest,
+    state: deriveContractState(contract),
+    city: cityText(parts?.city) ?? cityText(fallback?.city),
+    uf: cityText(parts?.state) ?? cityText(fallback?.state)
+  };
+}
+
+/** `address_parts` do cadastro: JSON em texto ou ja objeto. */
+function storedParts(contact) {
+  const raw = contact?.address_parts;
+  if (!raw) return null;
+  if (typeof raw === 'object') return raw;
+  try { return JSON.parse(raw); } catch { return null; }
 }
 
 /** The shape of a looked-up contract, rebuilt from a stored link when SGP is unreachable. */
@@ -109,7 +133,8 @@ function contractFromLink(link) {
     address: null,
     login: link.login ?? null,
     phone: link.phone_e164 ?? null,
-    blocked: link.state === 'blocked' ? true : null
+    blocked: link.state === 'blocked' ? true : null,
+    addressParts: null
   };
 }
 
@@ -404,7 +429,8 @@ class WaSubscriberPanelService {
     const [router, invoices, contact, dunningPause] = await Promise.all([
       (reuse ? early.router : null) ?? timed(timings, 'router', () => this.router(selected?.contract ?? null, conversation)),
       reuse ? early.invoices : timed(timings, 'invoices', () => this.invoices(selected?.contract ?? null)),
-      selected?.clientId || !selected ? null : SgpContact.getByContract(selected.contract),
+      // O cadastro sincronizado: o id do cliente no SGP e, se o SGP nao mandou a cidade em partes, a cidade.
+      selected && (!selected.clientId || !selected.addressParts?.city) ? SgpContact.getByContract(selected.contract) : null,
       selected ? WaDunningService.pauseFor(selected.contract) : null
     ]);
     const sgpUrl = SgpService.clientPageUrl(config, selected?.clientId || contact?.sgp_client_id);
@@ -437,7 +463,7 @@ class WaSubscriberPanelService {
         stale: found.stale,
         error: found.error
       },
-      contract: publicContract(selected),
+      contract: publicContract(selected, storedParts(contact)),
       sgpUrl,
       router,
       invoices,

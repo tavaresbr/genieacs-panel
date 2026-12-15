@@ -3507,6 +3507,7 @@ const ar: Dictionary = {
   'whatsapp.sgp.unlockActiveHint': 'العقد نشط؛ SGP يقرر ما إذا كان فك الحظر ينطبق.',
   'whatsapp.sgp.contractData': 'بيانات العقد',
   'whatsapp.sgp.address': 'العنوان',
+  'whatsapp.sgp.city': 'المدينة',
   'whatsapp.sgp.login': 'اسم دخول PPPoE',
   'whatsapp.sgp.document': 'CPF/CNPJ',
   'whatsapp.sgp.highlight': 'أقدم فاتورة مفتوحة',

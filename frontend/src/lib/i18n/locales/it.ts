@@ -3536,6 +3536,7 @@ const it: Dictionary = {
   'whatsapp.sgp.unlockActiveHint': 'Il contratto è attivo; SGP decide se lo sblocco si applica.',
   'whatsapp.sgp.contractData': 'Dati del contratto',
   'whatsapp.sgp.address': 'Indirizzo',
+  'whatsapp.sgp.city': 'Città',
   'whatsapp.sgp.login': 'Login PPPoE',
   'whatsapp.sgp.document': 'CPF/CNPJ',
   'whatsapp.sgp.highlight': 'Fattura aperta più vecchia',
