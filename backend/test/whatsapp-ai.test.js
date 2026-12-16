@@ -1,4 +1,4 @@
-import { after, before, beforeEach, describe, it } from 'node:test';
+import { after, afterEach, before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import {
@@ -37,6 +37,9 @@ const DESCONHECIDO = '5593981149999';
 const DOC = '52998224725';
 /** O vencimento (DD/MM/AAAA) da fatura em aberto que o SGP de mentira devolve. */
 let vencimentoSgp = '10/10/2026';
+/** Os contratos do documento do assinante e a fatura de cada um, só nos testes de vários contratos. */
+let contratosDoAssinante = null;
+let titulosPorContrato = null;
 const emDias = (dias) => {
   const d = new Date(Date.now() + dias * 24 * 60 * 60 * 1000);
   return `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${d.getUTCFullYear()}`;
@@ -79,12 +82,18 @@ function startSgpStub() {
       };
       if (payload.app !== APP || payload.token !== SGP_TOKEN) return send({ status: 0, msg: 'Token inválido' });
       if (req.url.startsWith('/api/ura/consultacliente')) {
+        if (contratosDoAssinante && payload.cpfcnpj === '12345678909') {
+          return send({ status: 1, contratos: contratosDoAssinante });
+        }
         if (payload.cpfcnpj === DOC || payload.contrato === '9100') {
           return send({ status: 1, contratos: [{ contratoId: '9100', cpfcnpj: DOC, razaoSocial: 'Ana', contratoStatusDisplay: 'Ativo' }] });
         }
         return send({ status: 0, msg: 'Cliente não encontrado' });
       }
       if (req.url.startsWith('/api/ura/titulos')) {
+        if (titulosPorContrato?.[String(payload.contrato)]) {
+          return send({ status: 1, titulos: titulosPorContrato[String(payload.contrato)] });
+        }
         return send({ status: 1, titulos: [{ numerodocumento: 'IA1', valor: '99,90', vencimento: vencimentoSgp, status: 'Em aberto', pix: PIX }] });
       }
       res.writeHead(404);
@@ -1014,6 +1023,72 @@ describe('a IA atendendo', () => {
     assert.equal(pedidosIa[1].payload.messages.at(-1).role, 'tool');
     // O provedor de IA não lê o código de pagamento: só o resumo da fatura.
     assert.equal(JSON.stringify(pedidosIa).includes(PIX), false, 'o PIX não vai ao provedor de IA');
+  });
+
+  describe('vários contratos no mesmo cadastro', () => {
+    const OUTRO = '8801';
+    const fatura = (valor) => ({ numerodocumento: `V-${valor}`, valor, vencimento: emDias(2), status: 'Em aberto', pix: PIX });
+    const ativo = (id) => ({ contratoId: id, cpfcnpj: '12345678909', razaoSocial: 'João', contratoStatusDisplay: 'Ativo' });
+    const toolResults = () => pedidosIa.flatMap((p) => p.payload.messages.filter((m) => m.role === 'tool').map((m) => m.content));
+
+    // A lista de contratos do cadastro fica 60 s em cache: cada teste começa e termina sem ela.
+    const esquecer = async () => {
+      const { default: WaSubscriberPanelService } = await import('../src/services/waSubscriberPanelService.js');
+      asTenant(() => WaSubscriberPanelService.forgetLookups());
+    };
+    beforeEach(async () => {
+      contratosDoAssinante = [ativo(CONTRACT), ativo(OUTRO)];
+      await esquecer();
+    });
+    afterEach(async () => {
+      contratosDoAssinante = null;
+      titulosPorContrato = null;
+      await esquecer();
+    });
+
+    it('só o outro contrato tem fatura em aberto: a IA a encontra e o PIX sai', async () => {
+      titulosPorContrato = { [CONTRACT]: [], [OUTRO]: [fatura('77,00')] };
+      await limparFio(ASSINANTE);
+      roteiro = [{ tool: 'consultar_fatura' }, { content: 'Achei sua fatura, os dados estão logo abaixo.' }];
+      await receber(ASSINANTE, 'me manda a fatura');
+      const saidas = await respostas(ASSINANTE);
+      assert.ok(saidas.includes(PIX));
+      assert.match(toolResults().join('\n'), /77,00/);
+    });
+
+    it('fatura em dois contratos: a IA recebe a lista, nenhum código sai e ela pergunta qual', async () => {
+      titulosPorContrato = { [CONTRACT]: [fatura('99,90')], [OUTRO]: [fatura('77,00')] };
+      await limparFio(ASSINANTE);
+      roteiro = [{ tool: 'consultar_fatura' }, { content: 'Você tem fatura em dois contratos. Qual deles?' }];
+      await receber(ASSINANTE, 'me manda a fatura');
+      const saidas = await respostas(ASSINANTE);
+      assert.ok(!saidas.includes(PIX), 'nenhum código antes da escolha');
+      const resultado = pedidosIa.at(-1).payload.messages.filter((m) => m.role === 'tool').at(-1).content;
+      assert.ok(resultado.includes(CONTRACT) && resultado.includes(OUTRO));
+      assert.match(resultado, /Pergunte qual contrato/);
+      assert.equal(JSON.stringify(pedidosIa).includes(PIX), false, 'o PIX não vai ao provedor de IA');
+    });
+
+    it('com `contrato` da lista, só a fatura daquele contrato sai', async () => {
+      titulosPorContrato = { [CONTRACT]: [fatura('99,90')], [OUTRO]: [fatura('77,00')] };
+      await limparFio(ASSINANTE);
+      roteiro = [{ tool: 'consultar_fatura', args: { contrato: OUTRO } }, { content: 'Pronto, logo abaixo.' }];
+      await receber(ASSINANTE, 'o do segundo contrato');
+      const saidas = await respostas(ASSINANTE);
+      assert.equal(saidas.filter((m) => m === PIX).length, 1);
+      assert.match(toolResults().at(-1), /77,00/);
+      assert.ok(!toolResults().at(-1).includes('99,90'));
+    });
+
+    it('um contrato que não é do cadastro da conversa é recusado, e nada sai', async () => {
+      titulosPorContrato = { [CONTRACT]: [fatura('99,90')], [OUTRO]: [fatura('77,00')], 9999: [fatura('1,00')] };
+      await limparFio(ASSINANTE);
+      roteiro = [{ tool: 'consultar_fatura', args: { contrato: '9999' } }, { content: 'Não consegui esse contrato.' }];
+      await receber(ASSINANTE, 'fatura do contrato 9999');
+      const saidas = await respostas(ASSINANTE);
+      assert.ok(!saidas.includes(PIX));
+      assert.match(toolResults().at(-1), /não é do cadastro/);
+    });
   });
 
   it('um modelo que repete consultar_fatura no mesmo atendimento não multiplica as mensagens', async () => {

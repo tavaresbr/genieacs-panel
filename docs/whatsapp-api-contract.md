@@ -2212,3 +2212,16 @@ Fica pedindo o vínculo só o contrato de uma busca manual por outro CPF e o "ir
 Quando há mais de um contrato, cada item de `contracts.items` leva `openCount` e `overdueCount` (faturas abertas e
 vencidas, da mesma consulta com cache de 60 s da lista de faturas; teto de 6 contratos; sem o campo quando a consulta
 daquele contrato falha). `timings.counts` mede essa etapa.
+
+### Bot e IA: pedido de fatura em vários contratos
+
+O pedido de fatura (menu "fatura" do bot e `consultar_fatura` da IA) olha todos os contratos não cancelados do cadastro da
+conversa (até 8; mesma busca do Módulo SGP, a partir do vínculo da conversa — nunca de um número digitado):
+- só um contrato com fatura a enviar (regra do prazo `invoice.leadDays`) → ela sai direto;
+- nenhum → o pedido de sempre do contrato vinculado (`noOpenInvoice` / `invoiceNotYet`);
+- dois ou mais → o bot lista (número, cidade, valor, vencimento), sem nenhum código de pagamento, e grava o passo
+  `escolhendo_fatura_contrato` (validade 5 min, contratos listados no `bot_step_data`); o cliente responde com o número da
+  lista ou "todos" (até 3 faturas). Outra resposta encerra o passo. Intent do relatório: `chooseInvoice` (pergunta) e
+  `fatura` (envio).
+- IA: `consultar_fatura` ganha `contrato` e `todos`; o servidor confere que o contrato é do cadastro da conversa
+  (`contractNotInRegistry` → nada sai) e os códigos continuam anexados pelo servidor, sem passar pelo provedor de IA.

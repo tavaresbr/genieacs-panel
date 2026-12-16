@@ -2,7 +2,8 @@ import WaMessage from '../models/WaMessage.js';
 import { logSafe } from '../utils/logger.js';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import DeviceService from './deviceService.js';
-import SgpService from './sgpService.js';
+import SgpService, { deriveContractState } from './sgpService.js';
+import WaSubscriberPanelService from './waSubscriberPanelService.js';
 import InvoiceSourceService, { mergeOpenInvoices } from './invoiceSourceService.js';
 import AsaasInvoiceService from './asaasInvoiceService.js';
 import AsaasCustomer from '../models/AsaasCustomer.js';
@@ -298,6 +299,12 @@ const PASSO_LIBERACAO = 'ia_confirmar_liberacao';
 const PASSO_FATURA = 'confirmar_fatura_antecipada';
 /** Como o da liberação: o "sim" de quem volta horas depois não é desta pergunta. */
 const PASSO_FATURA_VALIDADE_MS = 5 * 60 * 1000;
+/** O cliente tem fatura em mais de um contrato e o bot perguntou qual: espera o número ou "todos". */
+const PASSO_FATURA_CONTRATO = 'escolhendo_fatura_contrato';
+const PASSO_FATURA_CONTRATO_VALIDADE_MS = 5 * 60 * 1000;
+/** Quantos contratos do cadastro o bot olha, e quantas faturas "todos" manda de uma vez. */
+const MAX_CONTRATOS_DO_CADASTRO = 8;
+const MAX_FATURAS_DE_UMA_VEZ = 3;
 /** Sem prazo nenhum: quem já disse "sim", ou não tem conversa onde perguntar. */
 const SEM_PRAZO_DIAS = 36500;
 
@@ -436,6 +443,124 @@ async function pedidoDeFatura(link, { conversation = null, confirmado = false } 
     bot_step_at: new Date()
   });
   return { partes: [`${aviso}\n\n${t('whatsapp.bot.invoiceOffer')}`], intent: 'invoiceNotYet', proxima: proximaInfo };
+}
+
+/**
+ * Os contratos do cadastro (mesmo CPF/CNPJ) da conversa, sem os cancelados.
+ *
+ * Parte sempre da conversa, nunca de um número que o cliente ou o modelo
+ * digitou: a lista vem da mesma busca do Módulo SGP, e o contrato vinculado
+ * entra sempre. Se a busca falhar, vale só o vinculado (o que valia antes).
+ *
+ * @returns {Promise<{ contract: string, city: string|null }[]>}
+ */
+async function contratosDoCadastro(link, conversation) {
+  const principal = String(link.contract);
+  let achados = [];
+  if (conversation) {
+    try {
+      const found = await WaSubscriberPanelService.findContracts(conversation);
+      if (!found.error || !found.stale) achados = found.contracts ?? [];
+    } catch (error) {
+      console.warn(`waBot contratos do cadastro: ${JSON.stringify(logSafe(error?.code || error?.message, 120))}`);
+    }
+  }
+  const vistos = new Set();
+  const lista = [];
+  const add = (contract, city) => {
+    const id = String(contract ?? '').trim();
+    if (!id || vistos.has(id)) return;
+    vistos.add(id);
+    lista.push({ contract: id, city: city ? String(city).replace(/\s+/g, ' ').trim().slice(0, 60) : null });
+  };
+  add(principal, achados.find((c) => String(c.contract) === principal)?.addressParts?.city);
+  for (const c of achados) {
+    if (deriveContractState(c) !== 'cancelled') add(c.contract, c.addressParts?.city);
+  }
+  return lista.slice(0, MAX_CONTRATOS_DO_CADASTRO);
+}
+
+/** A fatura a enviar de cada contrato do cadastro (em paralelo; a falha de um não derruba os outros). */
+async function faturasDoCadastro(link, conversation) {
+  const contratos = await contratosDoCadastro(link, conversation);
+  const itens = await Promise.all(contratos.map(async (c) => {
+    try {
+      const { fatura } = await faturaAberta({ ...link, contract: c.contract });
+      return { ...c, fatura };
+    } catch (error) {
+      console.warn(`waBot fatura do contrato: ${JSON.stringify(logSafe(error?.code || error?.message, 120))}`);
+      return { ...c, fatura: null };
+    }
+  }));
+  return { contratos, itens };
+}
+
+function textoEscolhaDeFatura(itens) {
+  const linhas = [t('whatsapp.bot.invoicePickIntro')];
+  itens.forEach((item, i) => {
+    linhas.push(t('whatsapp.bot.invoicePickOption', {
+      n: i + 1,
+      contract: item.contract,
+      city: item.city ? ` · ${item.city}` : '',
+      amount: comoReal(item.fatura.amount),
+      dueDate: comoDataBr(item.fatura.dueDate)
+    }));
+  });
+  linhas.push('', t('whatsapp.bot.invoicePickAsk'));
+  return linhas.join('\n');
+}
+
+/**
+ * O pedido de fatura olhando o cadastro inteiro.
+ *
+ * - `contrato`: o cliente já escolheu; confere que é do cadastro da conversa.
+ * - `todos`: as faturas de até 3 contratos.
+ * - sem escolha: uma só com fatura a enviar → ela; nenhuma → o pedido de
+ *   sempre do contrato vinculado (aviso de "fora do prazo", "sem fatura");
+ *   duas ou mais → a pergunta de qual (`chooseInvoice`), sem nenhum código.
+ *
+ * Com `gravar`, a pergunta grava o passo que espera a resposta (o bot do menu;
+ * a IA guarda a conversa no próprio histórico).
+ *
+ * @returns {Promise<{ partes: string[]|null, intent: string, opcoes?: object[], [chave: string]: any }>}
+ */
+async function pedidoDeFaturaDoCadastro(link, { conversation = null, contrato = null, todos = false, gravar = false } = {}) {
+  const { contratos, itens } = await faturasDoCadastro(link, conversation);
+  const com = itens.filter((item) => item.fatura);
+
+  if (contrato) {
+    const alvo = itens.find((item) => item.contract === String(contrato).trim());
+    if (!alvo) return { partes: null, intent: 'contractNotInRegistry' };
+    if (!alvo.fatura) return { partes: await partesDaFatura(null), intent: 'noOpenInvoice', contrato: alvo.contract };
+    return { partes: await partesDaFatura(alvo.fatura), intent: 'fatura', contrato: alvo.contract };
+  }
+  if (todos && com.length > 0) {
+    const partes = [];
+    for (const item of com.slice(0, MAX_FATURAS_DE_UMA_VEZ)) {
+      // eslint-disable-next-line no-await-in-loop -- a ordem das mensagens importa
+      partes.push(t('whatsapp.bot.invoiceOfContract', { contract: item.contract }), ...await partesDaFatura(item.fatura));
+    }
+    return { partes, intent: 'fatura', contrato: 'todos' };
+  }
+  if (com.length === 1 && contratos.length >= 1) {
+    return { partes: await partesDaFatura(com[0].fatura), intent: 'fatura', contrato: com[0].contract };
+  }
+  if (com.length < 2) return pedidoDeFatura(link, { conversation: gravar ? conversation : null });
+
+  const opcoes = com.map((item) => ({
+    contract: item.contract,
+    city: item.city,
+    amount: item.fatura.amount ?? null,
+    dueDate: item.fatura.dueDate ?? null
+  }));
+  if (gravar && conversation) {
+    await gravarPassoDaConversa(conversation, {
+      bot_step: PASSO_FATURA_CONTRATO,
+      bot_step_data: JSON.stringify(opcoes.map((o) => o.contract)),
+      bot_step_at: new Date()
+    });
+  }
+  return { partes: [textoEscolhaDeFatura(com)], intent: 'chooseInvoice', opcoes };
 }
 
 /** As mensagens de uma fatura já escolhida (ou a resposta de "sem fatura em aberto"). */
@@ -625,7 +750,8 @@ function passoAtivo(conversation) {
   if (!conversation?.bot_step || !conversation.bot_step_at) return null;
   const desde = new Date(conversation.bot_step_at).getTime();
   const validade = conversation.bot_step === PASSO_LIBERACAO ? PASSO_LIBERACAO_VALIDADE_MS
-    : conversation.bot_step === PASSO_FATURA ? PASSO_FATURA_VALIDADE_MS : PASSO_VALIDADE_MS;
+    : conversation.bot_step === PASSO_FATURA ? PASSO_FATURA_VALIDADE_MS
+      : conversation.bot_step === PASSO_FATURA_CONTRATO ? PASSO_FATURA_CONTRATO_VALIDADE_MS : PASSO_VALIDADE_MS;
   return Date.now() - desde < validade ? conversation.bot_step : null;
 }
 
@@ -669,6 +795,8 @@ class WaBotService {
   static PASSO_FATURA = PASSO_FATURA;
 
   static pedidoDeFatura = pedidoDeFatura;
+  static pedidoDeFaturaDoCadastro = pedidoDeFaturaDoCadastro;
+  static PASSO_FATURA_CONTRATO = PASSO_FATURA_CONTRATO;
 
   static passoAtivo = passoAtivo;
 
@@ -910,6 +1038,36 @@ class WaBotService {
       }
     }
 
+    // "Qual contrato?": o cliente responde com o número da lista ou "todos". Os
+    // contratos aceitos são os que o próprio bot listou (gravados no passo), nunca
+    // um número que o cliente digitou. Outra coisa é outro assunto: o passo acaba.
+    if (passoAtivo(recente) === PASSO_FATURA_CONTRATO) {
+      await this.gravarPasso(conversation, { bot_step: null, bot_step_data: null, bot_step_at: null });
+      let listados = [];
+      try { listados = JSON.parse(recente.bot_step_data || '[]').map(String); } catch { listados = []; }
+      const resposta = normalizarTexto(String(texto ?? ''));
+      const numero = /^\s*(\d{1,2})\s*$/.exec(resposta);
+      const todos = /^(todos|todas|tudo|as duas|os dois|ambos|ambas)\b/.test(resposta);
+      const escolhido = numero ? listados[Number(numero[1]) - 1] : null;
+      if ((escolhido || todos) && (await WaBotConfigService.getConfig()).options.invoice) {
+        let pedido = null;
+        try {
+          pedido = await pedidoDeFaturaDoCadastro(link, { conversation, contrato: escolhido, todos });
+        } catch (error) {
+          console.error(`waBot fatura do cadastro: ${JSON.stringify(logSafe(error?.code || error?.message, 200))}`);
+        }
+        if (!pedido?.partes) {
+          await this.responderCom(conversation, await textoDePassagem('handoff'));
+          return { replied: true, intent: 'handoff', from: 'fatura' };
+        }
+        for (const mensagem of pedido.partes) {
+          // eslint-disable-next-line no-await-in-loop
+          await this.responderCom(conversation, mensagem);
+        }
+        return { replied: true, intent: pedido.intent };
+      }
+    }
+
     if (intencao === 'menu') {
       await this.responderCom(conversation, await menuPara(link));
       return { replied: true, intent: 'menu' };
@@ -938,7 +1096,7 @@ class WaBotService {
     try {
       if (intencao === 'portal') resposta = await responderPortal();
       else if (intencao === 'fatura') {
-        const pedido = await pedidoDeFatura(link, { conversation });
+        const pedido = await pedidoDeFaturaDoCadastro(link, { conversation, gravar: true });
         resposta = pedido.partes;
         intencaoRespondida = pedido.intent;
       }
