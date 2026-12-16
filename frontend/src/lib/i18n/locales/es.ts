@@ -429,6 +429,7 @@ const es: Dictionary = {
   'contacts.new.preRegistered': 'Prerregistro enviado al SGP',
   'audit.action.contactsExported': 'Contactos exportados a planilla',
   'audit.action.devicesExported': 'Planilla de equipos descargada',
+  'audit.action.reportsExported': 'Report spreadsheet downloaded',
   'audit.action.contactsImported': 'Contactos importados de planilla',
   'contacts.sheet.export': 'Exportar',
   'contacts.sheet.import': 'Importar',

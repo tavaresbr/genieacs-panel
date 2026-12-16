@@ -1,5 +1,9 @@
 import { createResponse, createErrorResponse } from '../utils/helpers.js';
 import { REPORT_CATALOG } from '../services/reports/catalog.js';
+import { reportError, sendReportCsv } from '../services/reports/respond.js';
+import { weakSignalReport, WEAK_SIGNAL_COLUMNS, weakSignalCsvRow } from '../services/reports/weakSignalReport.js';
+import DeviceService from '../services/deviceService.js';
+import { toCsvWith } from '../utils/csv.js';
 
 /**
  * Relatórios do painel. Só leitura; cada relatório é uma rota própria
@@ -15,15 +19,21 @@ class ReportsController {
     }
   }
 
-  /**
-   * Envia a planilha de um relatório. Um só lugar para o cabeçalho, para que
-   * nenhum relatório esqueça o `no-store` de um arquivo com dados de assinantes.
-   */
-  static sendCsv(res, name, csv) {
-    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-    res.setHeader('Content-Disposition', `attachment; filename="${name}"`);
-    res.setHeader('Cache-Control', 'no-store');
-    return res.send(csv);
+  /** Sinal óptico fora do padrão. `?bucket=poor` inclui a faixa ruim; `?format=csv` baixa. */
+  static async weakSignal(req, res) {
+    try {
+      const bucket = req.query?.bucket === 'poor' ? 'poor' : 'danger';
+      // `focus: weak-signal` limita a leitura ao recorte que a lista já conhece.
+      const { devices } = await DeviceService.getDevicesForExport({ focus: 'weak-signal' });
+      const report = weakSignalReport(devices, { bucket });
+      if (req.query?.format === 'csv') {
+        const csv = toCsvWith(WEAK_SIGNAL_COLUMNS, report.rows.map(weakSignalCsvRow));
+        return await sendReportCsv(req, res, { report: 'sinal-optico', count: report.rows.length, csv });
+      }
+      return res.json(createResponse(req.t('reports.listed'), report));
+    } catch (error) {
+      return reportError(req, res, error);
+    }
   }
 }
 

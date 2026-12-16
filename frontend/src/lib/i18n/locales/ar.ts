@@ -429,6 +429,7 @@ const ar: Dictionary = {
   'contacts.new.preRegistered': 'تم إرسال التسجيل المسبق إلى SGP',
   'audit.action.contactsExported': 'تم تصدير جهات الاتصال إلى جدول',
   'audit.action.devicesExported': 'تم تنزيل جدول بيانات الأجهزة',
+  'audit.action.reportsExported': 'Report spreadsheet downloaded',
   'audit.action.contactsImported': 'تم استيراد جهات الاتصال من جدول',
   'contacts.sheet.export': 'تصدير',
   'contacts.sheet.import': 'استيراد',

@@ -429,6 +429,7 @@ const ko: Dictionary = {
   'contacts.new.preRegistered': '사전 등록을 SGP로 보냈습니다',
   'audit.action.contactsExported': '연락처를 스프레드시트로 내보냄',
   'audit.action.devicesExported': '장비 스프레드시트 다운로드',
+  'audit.action.reportsExported': 'Report spreadsheet downloaded',
   'audit.action.contactsImported': '스프레드시트에서 연락처를 가져옴',
   'contacts.sheet.export': '내보내기',
   'contacts.sheet.import': '가져오기',

@@ -429,6 +429,7 @@ const zhCN: Dictionary = {
   'contacts.new.preRegistered': '预登记已发送到 SGP',
   'audit.action.contactsExported': '联系人已导出为表格',
   'audit.action.devicesExported': '已下载设备表格',
+  'audit.action.reportsExported': 'Report spreadsheet downloaded',
   'audit.action.contactsImported': '已从表格导入联系人',
   'contacts.sheet.export': '导出',
   'contacts.sheet.import': '导入',

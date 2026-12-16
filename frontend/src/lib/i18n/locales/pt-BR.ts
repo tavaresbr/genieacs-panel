@@ -429,6 +429,7 @@ const ptBR: Dictionary = {
   'contacts.new.preRegistered': 'Pré-cadastro enviado ao SGP',
   'audit.action.contactsExported': 'Contatos exportados em planilha',
   'audit.action.devicesExported': 'Planilha de equipamentos baixada',
+  'audit.action.reportsExported': 'Relatório baixado em planilha',
   'audit.action.contactsImported': 'Contatos importados de planilha',
   'contacts.sheet.export': 'Exportar',
   'contacts.sheet.import': 'Importar',

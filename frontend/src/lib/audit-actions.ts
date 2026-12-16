@@ -67,6 +67,7 @@ export const AUDIT_ACTION_LABEL_KEYS: Record<string, TranslationKey> = {
   'contact.invoice_settled': 'audit.action.contactInvoiceSettled',
   'contacts.exported': 'audit.action.contactsExported',
   'devices.exported': 'audit.action.devicesExported',
+  'reports.exported': 'audit.action.reportsExported',
   'contacts.imported': 'audit.action.contactsImported',
   'subscription.changed': 'audit.action.subscriptionChanged',
   'tenant.renamed': 'audit.action.tenantRenamed',

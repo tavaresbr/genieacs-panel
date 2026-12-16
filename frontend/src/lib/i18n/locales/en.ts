@@ -431,6 +431,7 @@ const en = {
   'contacts.new.preRegistered': 'Pre-registration sent to SGP',
   'audit.action.contactsExported': 'Contacts exported to a spreadsheet',
   'audit.action.devicesExported': 'Device spreadsheet downloaded',
+  'audit.action.reportsExported': 'Report spreadsheet downloaded',
   'audit.action.contactsImported': 'Contacts imported from a spreadsheet',
   'contacts.sheet.export': 'Export',
   'contacts.sheet.import': 'Import',

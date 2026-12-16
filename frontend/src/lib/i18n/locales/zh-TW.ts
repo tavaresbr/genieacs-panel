@@ -429,6 +429,7 @@ const zhTW: Dictionary = {
   'contacts.new.preRegistered': '預先登錄已傳送到 SGP',
   'audit.action.contactsExported': '聯絡人已匯出為試算表',
   'audit.action.devicesExported': '已下載設備試算表',
+  'audit.action.reportsExported': 'Report spreadsheet downloaded',
   'audit.action.contactsImported': '已從試算表匯入聯絡人',
   'contacts.sheet.export': '匯出',
   'contacts.sheet.import': '匯入',

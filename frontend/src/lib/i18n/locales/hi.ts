@@ -429,6 +429,7 @@ const hi: Dictionary = {
   'contacts.new.preRegistered': 'पूर्व-पंजीकरण SGP को भेजा गया',
   'audit.action.contactsExported': 'संपर्क स्प्रेडशीट में निर्यात किए गए',
   'audit.action.devicesExported': 'उपकरण स्प्रेडशीट डाउनलोड की गई',
+  'audit.action.reportsExported': 'Report spreadsheet downloaded',
   'audit.action.contactsImported': 'स्प्रेडशीट से संपर्क आयात किए गए',
   'contacts.sheet.export': 'निर्यात',
   'contacts.sheet.import': 'आयात',

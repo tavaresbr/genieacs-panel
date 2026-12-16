@@ -429,6 +429,7 @@ const de: Dictionary = {
   'contacts.new.preRegistered': 'Vorregistrierung an das SGP gesendet',
   'audit.action.contactsExported': 'Kontakte als Tabelle exportiert',
   'audit.action.devicesExported': 'Gerätetabelle heruntergeladen',
+  'audit.action.reportsExported': 'Report spreadsheet downloaded',
   'audit.action.contactsImported': 'Kontakte aus Tabelle importiert',
   'contacts.sheet.export': 'Exportieren',
   'contacts.sheet.import': 'Importieren',

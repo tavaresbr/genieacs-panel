@@ -429,6 +429,7 @@ const ja: Dictionary = {
   'contacts.new.preRegistered': '事前登録を SGP に送信しました',
   'audit.action.contactsExported': '連絡先をスプレッドシートにエクスポート',
   'audit.action.devicesExported': '機器の表をダウンロード',
+  'audit.action.reportsExported': 'Report spreadsheet downloaded',
   'audit.action.contactsImported': 'スプレッドシートから連絡先をインポート',
   'contacts.sheet.export': 'エクスポート',
   'contacts.sheet.import': 'インポート',

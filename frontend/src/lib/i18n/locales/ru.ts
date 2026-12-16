@@ -429,6 +429,7 @@ const ru: Dictionary = {
   'contacts.new.preRegistered': 'Предрегистрация отправлена в SGP',
   'audit.action.contactsExported': 'Контакты выгружены в таблицу',
   'audit.action.devicesExported': 'Скачана таблица устройств',
+  'audit.action.reportsExported': 'Report spreadsheet downloaded',
   'audit.action.contactsImported': 'Контакты загружены из таблицы',
   'contacts.sheet.export': 'Экспорт',
   'contacts.sheet.import': 'Импорт',
