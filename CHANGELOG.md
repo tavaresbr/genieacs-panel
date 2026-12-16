@@ -7,6 +7,17 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.102.1] - 2026-12-16
+
+### Maintenance
+
+- Entrar com CPF ou e-mail e senha inicial (5 primeiros dígitos do CPF) (`b493999d`)
+- Portal CPF: migração 0169 em ordem, rota e colunas declaradas nos testes de cobertura (`fc73c582`)
+- Portal CPF: rota própria /login/identity (CodeQL) e LIKE portátil no e-mail (MySQL) (`d5d74782`)
+- Dependências: aplica as correções do npm audit que não quebram nada (`67a87a53`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/617f31638fbe...b0fadd41ec02)
+
 ## [1.102.0] - 2026-12-16
 
 ### New
