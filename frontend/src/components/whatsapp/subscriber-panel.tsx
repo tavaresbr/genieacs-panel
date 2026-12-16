@@ -15,6 +15,7 @@ import { copyToClipboard, formatBrl, formatSgpDate, isSafeExternalUrl, sgpBadge 
 import { formatBrPhone } from '@/lib/phone'
 import { formatDocument } from '@/lib/document'
 import { riskBadge } from '@/lib/teiah'
+import { contractActionBlocked, invoiceBadge } from '@/lib/sgp-contract-gate'
 import type { TranslationKey } from '@/lib/i18n'
 import { confirmDialog } from '@/components/ui/confirm-dialog'
 
@@ -457,9 +458,16 @@ export function SubscriberPanel({ conversationId, boundContract = null, onClose,
 
   const { attendance } = panel
   const phone = attendance.phone
-  // O contrato escolhido na lista ainda não é o desta conversa: o servidor só deixa
-  // agir (fatura, liberação, chamado) no contrato vinculado, então os botões esperam.
-  const unbound = Boolean(contract && contract !== attendance.contract)
+  // Qualquer contrato do cadastro da conversa age (o servidor confere pela busca da
+  // própria conversa). Só espera o vínculo o contrato de uma busca manual por outro
+  // CPF ou o irmão de um vínculo que ninguém conferiu.
+  const unbound = contractActionBlocked({
+    contract,
+    boundContract: attendance.contract,
+    boundVia: attendance.boundVia ?? null,
+    searchedDocument
+  })
+  const notMain = Boolean(contract && contract !== attendance.contract)
 
   return (
     <aside className="flex h-full min-h-0 flex-col bg-[hsl(var(--surface-subtle))]" aria-label={t('whatsapp.sgp.title')}>
@@ -593,23 +601,48 @@ export function SubscriberPanel({ conversationId, boundContract = null, onClose,
               )}
 
               {panel.contracts.items.length > 1 && (
-                <select
-                  className="modern-input w-full"
-                  aria-label={t('whatsapp.sgp.selectedContract')}
-                  value={contract ?? ''}
-                  disabled={loading}
-                  onChange={(event) => selectContract(event.target.value)}
-                >
-                  {!contract && <option value="">—</option>}
-                  {panel.contracts.items.map((item) => (
-                    <option key={item.contract} value={item.contract}>
-                      #{item.contract}
-                      {item.statusLabel || item.status ? ` · ${item.statusLabel || item.status}` : ''}
-                      {item.plan ? ` · ${item.plan}` : ''}
-                      {item.city ? ` · ${item.city}` : ''}
-                    </option>
-                  ))}
-                </select>
+                <ul className="space-y-1.5" aria-label={t('whatsapp.sgp.selectedContract')} data-testid="sgp-contract-list">
+                  {panel.contracts.items.map((item) => {
+                    const active = item.contract === contract
+                    const main = item.contract === attendance.contract
+                    const badge = invoiceBadge(item)
+                    return (
+                      <li key={item.contract}>
+                        <button
+                          type="button"
+                          className="w-full rounded-md border border-border bg-card p-2 text-left transition hover:border-primary/60 disabled:opacity-60 data-[active=true]:border-primary data-[active=true]:bg-primary/5"
+                          data-active={active}
+                          aria-pressed={active}
+                          disabled={loading}
+                          onClick={() => { if (!active) selectContract(item.contract) }}
+                        >
+                          <span className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-mono text-sm font-semibold">#{item.contract}</span>
+                            {(item.statusLabel || item.status) && (
+                              <span className="text-xs text-muted-foreground">{item.statusLabel || item.status}</span>
+                            )}
+                            {main && <span className="modern-badge-info" data-testid="sgp-contract-main">{t('whatsapp.sgp.mainBadge')}</span>}
+                            {badge && (
+                              <span
+                                className={`ml-auto ${badge.tone === 'danger' ? 'modern-badge-error' : badge.tone === 'warning' ? 'modern-badge-warning' : 'modern-badge-success'}`}
+                                data-testid="sgp-contract-invoices"
+                              >
+                                {badge.tone === 'ok'
+                                  ? t('whatsapp.sgp.upToDate')
+                                  : t(badge.tone === 'danger' ? 'whatsapp.sgp.overdueCount' : 'whatsapp.sgp.openCount', { count: badge.count })}
+                              </span>
+                            )}
+                          </span>
+                          {(item.city || item.plan) && (
+                            <span className="mt-0.5 block text-xs text-muted-foreground">
+                              {[item.city ? `${item.city}${item.uf ? ` · ${item.uf}` : ''}` : null, item.plan].filter(Boolean).join(' · ')}
+                            </span>
+                          )}
+                        </button>
+                      </li>
+                    )
+                  })}
+                </ul>
               )}
 
               {panel.contracts.items.length > 0 && (
@@ -703,15 +736,15 @@ export function SubscriberPanel({ conversationId, boundContract = null, onClose,
                 </div>
               )}
 
-              {canAct && contract && (contract !== attendance.contract || attendance.boundVia === 'document') && (
+              {canAct && contract && (notMain || attendance.boundVia === 'document') && (
                 <button
                   type="button"
-                  className="modern-button mt-2 w-full"
+                  className={`${attendance.contract && !unbound ? 'modern-button-secondary' : 'modern-button'} mt-2 w-full`}
                   disabled={busy !== null}
                   onClick={() => void bind()}
                 >
                   <Icon name="check" size={15} />
-                  {t('whatsapp.sgp.bind', { contract })}
+                  {t(attendance.contract && notMain && !unbound ? 'whatsapp.sgp.bindMain' : 'whatsapp.sgp.bind', { contract })}
                 </button>
               )}
               {canAct && unbound && (

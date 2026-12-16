@@ -2200,3 +2200,15 @@ devolve `{ available, reason, variant: 'linked'|'general', text, defaultOn }` pa
 endereço que o SGP mandou e, quando ele manda só uma linha de texto, do cadastro sincronizado
 (`sgp_contacts.address_parts`) — sem consulta nova ao SGP. A tela mostra a cidade e a UF logo abaixo do contrato
 selecionado, e a cidade também na lista de contratos quando há mais de um.
+
+## Vários contratos no mesmo cadastro (Módulo SGP)
+
+O vínculo da conversa guarda UM contrato (`attendance.contract`, o principal), mas o cadastro (mesmo CPF/CNPJ) pode ter
+vários, e todos vêm em `contracts.items`. As ações da conversa (`send-invoice`, `unlock`, `second-copy`, ticket) já valem
+para qualquer contrato que a busca da própria conversa devolveu (`actionContract`); a tela deixou de pedir o vínculo antes.
+Fica pedindo o vínculo só o contrato de uma busca manual por outro CPF e o "irmão" de um vínculo só por CPF digitado
+(`boundVia: 'document'`).
+
+Quando há mais de um contrato, cada item de `contracts.items` leva `openCount` e `overdueCount` (faturas abertas e
+vencidas, da mesma consulta com cache de 60 s da lista de faturas; teto de 6 contratos; sem o campo quando a consulta
+daquele contrato falha). `timings.counts` mede essa etapa.

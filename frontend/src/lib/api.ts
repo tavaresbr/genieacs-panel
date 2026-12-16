@@ -6501,6 +6501,9 @@ export interface WaSubscriberContract {
   /** Cidade e UF do contrato (para identificar o cliente de relance); null sem endereco em partes. */
   city?: string | null
   uf?: string | null
+  /** Faturas abertas e vencidas do contrato (só quando o cadastro tem mais de um contrato). */
+  openCount?: number
+  overdueCount?: number
 }
 
 /** A part of the panel that failed on its own, already in the reader's language. */
