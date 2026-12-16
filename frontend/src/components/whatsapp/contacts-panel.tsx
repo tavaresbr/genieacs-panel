@@ -20,6 +20,7 @@ import { TeiahPhonesModal } from '@/components/contacts/teiah-phones-modal'
 
 /** Same pause as the inbox search: one request per word, not per letter. */
 const SEARCH_DEBOUNCE_MS = 350
+const filterSelectClass = 'modern-input h-10 min-w-44 py-1 text-sm font-normal normal-case tracking-normal text-foreground'
 const PAGE = 50
 
 /**
@@ -64,7 +65,14 @@ export function ContactsPanel({ onOpenConversation, defaultState = '', persistKe
   // Where the filters were left, when this panel keeps them between visits.
   const [saved] = useState(() => {
     const base = { search: '', state: defaultState, noPhone: false, imported: false, device: '' as ContactDeviceFilter, asaas: false, teiahHigh: false }
-    return persistKey ? loadContactFilters(persistKey, base, owner) : base
+    const loaded = persistKey ? loadContactFilters(persistKey, base, owner) : base
+    // Cada seletor guarda uma escolha só: um filtro salvo com os dois do mesmo
+    // grupo ligados (de quando eram botões) ficaria ativo sem aparecer.
+    return {
+      ...loaded,
+      imported: loaded.noPhone ? false : loaded.imported,
+      teiahHigh: loaded.asaas ? false : loaded.teiahHigh
+    }
   })
   const [search, setSearch] = useState(saved.search)
   const [debounced, setDebounced] = useState(saved.search.trim())
@@ -255,6 +263,20 @@ export function ContactsPanel({ onOpenConversation, defaultState = '', persistKe
   const countBadge = (value: number | undefined) => (value === undefined ? null : (
     <span className="ml-1.5 text-xs font-normal opacity-70" data-testid="wa-contacts-count">{formatNumber(value)}</span>
   ))
+
+  // O número vai dentro da opção do seletor: `<option>` não leva elementos.
+  const optionLabel = (label: string, value: number | undefined) => (value === undefined ? label : `${label} · ${formatNumber(value)}`)
+  const hasAsaas = counts?.asaas !== null && counts?.asaas !== undefined
+  const hasTeiah = counts?.teiahHigh !== null && counts?.teiahHigh !== undefined
+  const anyFilter = stateFilter !== '' || noPhone || imported || device !== '' || asaas || teiahHigh
+  const clearFilters = () => {
+    setStateFilter('')
+    setNoPhone(false)
+    setImported(false)
+    setDevice('')
+    setAsaas(false)
+    setTeiahHigh(false)
+  }
 
   const nameOf = (contact: WhatsAppContact) => (canOpenProfile ? (
     <Link
@@ -479,92 +501,73 @@ export function ContactsPanel({ onOpenConversation, defaultState = '', persistKe
       </form>
 
       {!sgpResult && (
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="tab-rail" role="tablist" aria-label={t('whatsapp.contacts.title')}>
-            {STATE_FILTERS.map(([id, labelKey]) => (
-              <button
-                key={id || 'all'}
-                type="button"
-                className="tab-button"
-                data-active={stateFilter === id}
-                role="tab"
-                aria-selected={stateFilter === id}
-                onClick={() => setStateFilter(id)}
+        <div className="flex flex-wrap items-end gap-3" role="group" aria-label={t('whatsapp.contacts.title')}>
+          <label className="flex flex-col gap-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            {t('whatsapp.contacts.filterGroupState')}
+            <select
+              className={filterSelectClass}
+              data-testid="wa-contacts-filter-state"
+              value={stateFilter}
+              onChange={(event) => setStateFilter(event.target.value as StateFilter)}
+            >
+              {STATE_FILTERS.map(([id, labelKey]) => (
+                <option key={id || 'all'} value={id}>{optionLabel(t(labelKey), counts?.states[id || 'all'])}</option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            {t('whatsapp.contacts.filterGroupDevice')}
+            <select
+              className={filterSelectClass}
+              data-testid="wa-contacts-filter-device"
+              value={device}
+              onChange={(event) => setDevice(event.target.value as ContactDeviceFilter)}
+            >
+              <option value="">{t('whatsapp.contacts.filterAll')}</option>
+              <option value="with">{optionLabel(t('whatsapp.contacts.filterWithDevice'), counts?.withDevice)}</option>
+              <option value="without">{optionLabel(t('whatsapp.contacts.filterWithoutDevice'), counts?.withoutDevice)}</option>
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            {t('whatsapp.contacts.filterGroupRecord')}
+            <select
+              className={filterSelectClass}
+              data-testid="wa-contacts-filter-record"
+              value={noPhone ? 'noPhone' : imported ? 'imported' : ''}
+              onChange={(event) => {
+                setNoPhone(event.target.value === 'noPhone')
+                setImported(event.target.value === 'imported')
+              }}
+            >
+              <option value="">{t('whatsapp.contacts.filterAny')}</option>
+              <option value="noPhone">{optionLabel(t('whatsapp.contacts.filterNoPhone'), counts?.noPhone)}</option>
+              <option value="imported">{optionLabel(t('whatsapp.contacts.filterImported'), counts?.imported)}</option>
+            </select>
+          </label>
+          {(hasAsaas || hasTeiah) && (
+            <label className="flex flex-col gap-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              {t('whatsapp.contacts.filterGroupBilling')}
+              <select
+                className={filterSelectClass}
+                data-testid="wa-contacts-filter-billing"
+                value={asaas ? 'asaas' : teiahHigh ? 'teiahHigh' : ''}
+                onChange={(event) => {
+                  setAsaas(event.target.value === 'asaas')
+                  setTeiahHigh(event.target.value === 'teiahHigh')
+                }}
               >
-                {t(labelKey)}
-                {countBadge(counts?.states[id || 'all'])}
-              </button>
-            ))}
-          </div>
-          <button
-            type="button"
-            className={noPhone ? 'modern-button' : 'modern-button-secondary'}
-            aria-pressed={noPhone}
-            data-testid="wa-contacts-no-phone"
-            onClick={() => setNoPhone((current) => !current)}
-          >
-            <Icon name="phone" size={16} />
-            {t('whatsapp.contacts.filterNoPhone')}
-            {countBadge(counts?.noPhone)}
-            {noPhone && <Icon name="x" size={14} />}
-          </button>
-          <button
-            type="button"
-            className={imported ? 'modern-button' : 'modern-button-secondary'}
-            aria-pressed={imported}
-            data-testid="wa-contacts-imported"
-            onClick={() => setImported((current) => !current)}
-          >
-            <Icon name="copy" size={16} />
-            {t('whatsapp.contacts.filterImported')}
-            {countBadge(counts?.imported)}
-            {imported && <Icon name="x" size={14} />}
-          </button>
-          {counts?.asaas !== null && counts?.asaas !== undefined && (
-            <button
-              type="button"
-              className={asaas ? 'modern-button' : 'modern-button-secondary'}
-              aria-pressed={asaas}
-              data-testid="wa-contacts-asaas"
-              title={t('whatsapp.contacts.asaasHint')}
-              onClick={() => setAsaas((current) => !current)}
-            >
-              <Icon name="invoice" size={16} />
-              {t('whatsapp.contacts.filterAsaas')}
-              {countBadge(counts.asaas)}
-              {asaas && <Icon name="x" size={14} />}
+                <option value="">{t('whatsapp.contacts.filterAny')}</option>
+                {hasAsaas && <option value="asaas">{optionLabel(t('whatsapp.contacts.filterAsaas'), counts?.asaas ?? undefined)}</option>}
+                {hasTeiah && <option value="teiahHigh">{optionLabel(t('whatsapp.contacts.filterTeiahHigh'), counts?.teiahHigh ?? undefined)}</option>}
+              </select>
+            </label>
+          )}
+          {anyFilter && (
+            <button type="button" className="modern-button-secondary" data-testid="wa-contacts-filters-clear" onClick={clearFilters}>
+              <Icon name="x" size={14} />
+              {t('whatsapp.contacts.filtersClear')}
             </button>
           )}
-          {counts?.teiahHigh !== null && counts?.teiahHigh !== undefined && (
-            <button
-              type="button"
-              className={teiahHigh ? 'modern-button' : 'modern-button-secondary'}
-              aria-pressed={teiahHigh}
-              data-testid="wa-contacts-teiah-high"
-              title={t('whatsapp.contacts.teiahFilterHint')}
-              onClick={() => setTeiahHigh((current) => !current)}
-            >
-              <Icon name="warning" size={16} />
-              {t('whatsapp.contacts.filterTeiahHigh')}
-              {countBadge(counts.teiahHigh)}
-              {teiahHigh && <Icon name="x" size={14} />}
-            </button>
-          )}
-          {(['with', 'without'] as const).map((which) => (
-            <button
-              key={which}
-              type="button"
-              className={device === which ? 'modern-button' : 'modern-button-secondary'}
-              aria-pressed={device === which}
-              data-testid={`wa-contacts-device-${which}`}
-              onClick={() => setDevice((current) => (current === which ? '' : which))}
-            >
-              <Icon name="wifi" size={16} />
-              {t(which === 'with' ? 'whatsapp.contacts.filterWithDevice' : 'whatsapp.contacts.filterWithoutDevice')}
-              {countBadge(which === 'with' ? counts?.withDevice : counts?.withoutDevice)}
-              {device === which && <Icon name="x" size={14} />}
-            </button>
-          ))}
         </div>
       )}
 
