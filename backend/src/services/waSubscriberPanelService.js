@@ -19,6 +19,7 @@ import { DEFAULT_LOCALE, translate } from '../i18n/index.js';
 import {
   comoDataBr,
   comoReal,
+  diasEntre,
   maisAntigaEmAberto,
   modeloEhLembrete,
   renderCobranca,
@@ -74,6 +75,8 @@ async function cachedLookup(kind, filters, fn) {
 
 /** Quanto tempo uma etapa do painel demora, para dizer onde o módulo pesa. */
 const SLOW_PANEL_MS = 3000;
+/** Contratos do cadastro com selo de faturas no painel (teto de consultas ao SGP). */
+const MAX_COUNTED_CONTRACTS = 6;
 async function timed(timings, name, fn) {
   const start = Date.now();
   try {
@@ -347,6 +350,33 @@ class WaSubscriberPanelService {
   }
 
   /**
+   * Quantas faturas abertas e quantas vencidas cada contrato do cadastro tem,
+   * para o selo de cada contrato na lista. Usa a mesma consulta (e o mesmo
+   * cache de 60 s) da lista de faturas; uma falha só tira o selo daquele contrato.
+   * Teto de contratos: o painel não pode virar uma fila de consultas ao SGP.
+   */
+  static async invoiceCounts(contracts, { selected = null, selectedInvoices = null } = {}) {
+    const hoje = new Date();
+    const counts = new Map();
+    await Promise.all(contracts.slice(0, MAX_COUNTED_CONTRACTS).map(async (item) => {
+      const id = String(item.contract);
+      try {
+        let invoices = selectedInvoices;
+        if (!(invoices && selected && id === String(selected))) {
+          const filters = { contract: id, onlyOpen: true };
+          ({ invoices } = await cachedLookup('invoices', filters, () => SgpService.listInvoices(filters)));
+        }
+        const open = (invoices ?? []).filter((invoice) => invoice && invoice.paid !== true);
+        const overdue = open.filter((invoice) => invoice.dueDate && diasEntre(invoice.dueDate, hoje) > 0).length;
+        counts.set(id, { openCount: open.length, overdueCount: overdue });
+      } catch {
+        // sem selo para este contrato
+      }
+    }));
+    return counts;
+  }
+
+  /**
    * The whole panel for one conversation.
    *
    * `contract` is the operator's pick from "contracts found", and is exact: a
@@ -434,6 +464,12 @@ class WaSubscriberPanelService {
       selected ? WaDunningService.pauseFor(selected.contract) : null
     ]);
     const sgpUrl = SgpService.clientPageUrl(config, selected?.clientId || contact?.sgp_client_id);
+    const counts = contracts.length > 1
+      ? await timed(timings, 'counts', () => this.invoiceCounts(contracts, {
+        selected: selected?.contract ?? null,
+        selectedInvoices: invoices?.error ? null : invoices?.items ?? null
+      }))
+      : new Map();
 
     // Onde o tempo foi (só milissegundos por etapa, nada de dado do cliente). Uma
     // abertura lenta deixa uma linha no log; a resposta leva os números para o
@@ -453,7 +489,7 @@ class WaSubscriberPanelService {
         matchedOn: found.matchedOn || null
       },
       contracts: {
-        items: contracts.map(publicContract),
+        items: contracts.map((item) => ({ ...publicContract(item), ...(counts.get(String(item.contract)) ?? {}) })),
         selected: selected?.contract ?? null,
         // Cadastros no SGP que não têm contrato, para vincular pelo cadastro.
         registrations: found.registrations,

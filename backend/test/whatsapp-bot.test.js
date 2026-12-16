@@ -63,6 +63,8 @@ const CONTRATOS_SGP = [
 ];
 const pedidosSgp = [];
 let liberacaoRecusada = false;
+/** Faturas por contrato, só nos testes de vários contratos: `{ '4322': [titulo...] }`. */
+let titulosPorContrato = null;
 
 let panelUrl;
 let token;
@@ -110,6 +112,9 @@ function startSgpStub() {
         return send({ status: 1, liberado: true, liberado_dias: 3, protocolo: 'PROT-777', msg: 'Liberação efetuada' });
       }
       if (req.url.startsWith('/api/ura/titulos')) {
+        if (titulosPorContrato && payload.contrato && titulosPorContrato[String(payload.contrato)]) {
+          return send({ status: 1, titulos: titulosPorContrato[String(payload.contrato)] });
+        }
         return send({
           status: 1,
           titulos: [
@@ -1388,5 +1393,92 @@ describe('o pedido de fatura só entrega a fatura dentro do prazo', () => {
     });
     assert.equal(ok.status, 200);
     assert.equal(ok.body.data.invoice.leadDays, 7);
+  });
+});
+
+
+describe('vários contratos no mesmo cadastro: o bot olha todos e pergunta qual', () => {
+  const OUTRO = '4322';
+  const DOC_ASSINANTE = '12345678909';
+  const titulo = (valor, extra = {}) => ({
+    numerodocumento: `T-${valor}`,
+    valor,
+    vencimento: emDias(2),
+    status: 'Em aberto',
+    linha_digitavel: LINHA_DIGITAVEL,
+    pix: PIX,
+    link: LINK_BOLETO,
+    ...extra
+  });
+  const pedir = async (texto) => {
+    await limparFio(ASSINANTE);
+    await receber(ASSINANTE, texto);
+    return respostas(ASSINANTE);
+  };
+  const responder = async (texto) => {
+    const antes = (await respostas(ASSINANTE)).length;
+    await receber(ASSINANTE, texto);
+    return (await respostas(ASSINANTE)).slice(antes);
+  };
+  const ultimoEvento = async () => getDb()('wa_bot_events').orderBy('id', 'desc').first();
+
+  before(() => {
+    CONTRATOS_SGP.push(
+      { contratoId: CONTRACT, cpfcnpj: DOC_ASSINANTE, razaoSocial: 'João da Silva', contratoStatusDisplay: 'Ativo', bloqueado: false, endereco: 'Rua D, 1, Centro, Itaituba - PA' },
+      { contratoId: OUTRO, cpfcnpj: DOC_ASSINANTE, razaoSocial: 'João da Silva', contratoStatusDisplay: 'Ativo', bloqueado: false, endereco: 'Rua E, 2, Centro, Santarém - PA' }
+    );
+  });
+  after(() => {
+    for (const id of [CONTRACT, OUTRO]) {
+      const i = CONTRATOS_SGP.findIndex((c) => c.contratoId === id && c.cpfcnpj === DOC_ASSINANTE);
+      if (i >= 0) CONTRATOS_SGP.splice(i, 1);
+    }
+    titulosPorContrato = null;
+  });
+  afterEach(() => { titulosPorContrato = null; });
+
+  it('só o outro contrato do cadastro tem fatura: ela sai direto, sem perguntar', async () => {
+    titulosPorContrato = { [CONTRACT]: [], [OUTRO]: [titulo('119,50')] };
+    const saidas = await pedir('segunda via do boleto');
+    assert.equal(saidas.length, 3, saidas.join(' | '));
+    assert.ok(saidas[0].includes('119,50'));
+    assert.ok(saidas.includes(LINHA_DIGITAVEL));
+    assert.equal((await ultimoEvento()).intent, 'fatura');
+  });
+
+  it('fatura em dois contratos: lista cada um (número, cidade, valor, vencimento) e não manda código', async () => {
+    titulosPorContrato = { [CONTRACT]: [titulo('129,90')], [OUTRO]: [titulo('119,50')] };
+    const saidas = await pedir('segunda via do boleto');
+    assert.equal(saidas.length, 1, saidas.join(' | '));
+    assert.ok(saidas[0].includes(`#${CONTRACT}`) && saidas[0].includes(`#${OUTRO}`));
+    assert.ok(saidas[0].includes('129,90') && saidas[0].includes('119,50'));
+    assert.ok(!saidas[0].includes(LINHA_DIGITAVEL) && !saidas[0].includes(PIX));
+    assert.equal((await ultimoEvento()).intent, 'chooseInvoice');
+  });
+
+  it('responder com o número manda só a fatura daquele contrato', async () => {
+    titulosPorContrato = { [CONTRACT]: [titulo('129,90')], [OUTRO]: [titulo('119,50')] };
+    await pedir('segunda via do boleto');
+    const saidas = await responder('2');
+    assert.equal(saidas.length, 3, saidas.join(' | '));
+    assert.ok(saidas[0].includes('119,50') && !saidas[0].includes('129,90'));
+    assert.ok(saidas.includes(LINHA_DIGITAVEL));
+  });
+
+  it('"todos" manda a fatura de cada contrato, uma depois da outra', async () => {
+    titulosPorContrato = { [CONTRACT]: [titulo('129,90')], [OUTRO]: [titulo('119,50')] };
+    await pedir('segunda via do boleto');
+    const saidas = await responder('todos');
+    assert.equal(saidas.length, 8, saidas.join(' | '));
+    assert.ok(saidas.some((m) => m.includes('129,90')) && saidas.some((m) => m.includes('119,50')));
+  });
+
+  it('outra coisa que não é número nem "todos" encerra a pergunta sem mandar código', async () => {
+    titulosPorContrato = { [CONTRACT]: [titulo('129,90')], [OUTRO]: [titulo('119,50')] };
+    await pedir('segunda via do boleto');
+    const saidas = await responder('9');
+    assert.ok(saidas.every((m) => !m.includes(LINHA_DIGITAVEL) && !m.includes(PIX)), 'um número fora da lista não escolhe nada');
+    const passo = await conversaDe(ASSINANTE);
+    assert.equal(passo.bot_step, null, 'o passo acabou');
   });
 });

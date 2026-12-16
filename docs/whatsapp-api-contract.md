@@ -2200,3 +2200,28 @@ devolve `{ available, reason, variant: 'linked'|'general', text, defaultOn }` pa
 endereço que o SGP mandou e, quando ele manda só uma linha de texto, do cadastro sincronizado
 (`sgp_contacts.address_parts`) — sem consulta nova ao SGP. A tela mostra a cidade e a UF logo abaixo do contrato
 selecionado, e a cidade também na lista de contratos quando há mais de um.
+
+## Vários contratos no mesmo cadastro (Módulo SGP)
+
+O vínculo da conversa guarda UM contrato (`attendance.contract`, o principal), mas o cadastro (mesmo CPF/CNPJ) pode ter
+vários, e todos vêm em `contracts.items`. As ações da conversa (`send-invoice`, `unlock`, `second-copy`, ticket) já valem
+para qualquer contrato que a busca da própria conversa devolveu (`actionContract`); a tela deixou de pedir o vínculo antes.
+Fica pedindo o vínculo só o contrato de uma busca manual por outro CPF e o "irmão" de um vínculo só por CPF digitado
+(`boundVia: 'document'`).
+
+Quando há mais de um contrato, cada item de `contracts.items` leva `openCount` e `overdueCount` (faturas abertas e
+vencidas, da mesma consulta com cache de 60 s da lista de faturas; teto de 6 contratos; sem o campo quando a consulta
+daquele contrato falha). `timings.counts` mede essa etapa.
+
+### Bot e IA: pedido de fatura em vários contratos
+
+O pedido de fatura (menu "fatura" do bot e `consultar_fatura` da IA) olha todos os contratos não cancelados do cadastro da
+conversa (até 8; mesma busca do Módulo SGP, a partir do vínculo da conversa — nunca de um número digitado):
+- só um contrato com fatura a enviar (regra do prazo `invoice.leadDays`) → ela sai direto;
+- nenhum → o pedido de sempre do contrato vinculado (`noOpenInvoice` / `invoiceNotYet`);
+- dois ou mais → o bot lista (número, cidade, valor, vencimento), sem nenhum código de pagamento, e grava o passo
+  `escolhendo_fatura_contrato` (validade 5 min, contratos listados no `bot_step_data`); o cliente responde com o número da
+  lista ou "todos" (até 3 faturas). Outra resposta encerra o passo. Intent do relatório: `chooseInvoice` (pergunta) e
+  `fatura` (envio).
+- IA: `consultar_fatura` ganha `contrato` e `todos`; o servidor confere que o contrato é do cadastro da conversa
+  (`contractNotInRegistry` → nada sai) e os códigos continuam anexados pelo servidor, sem passar pelo provedor de IA.

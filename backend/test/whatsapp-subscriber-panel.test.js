@@ -241,6 +241,39 @@ describe('the SGP module beside a thread', () => {
     assert.equal(body.data.router.reason, 'unlinked');
   });
 
+  it('cada contrato do cadastro leva o selo de faturas: abertas e vencidas', async () => {
+    asTenant(() => WaSubscriberPanelService.forgetLookups());
+    const { body } = await painel(fios.assinante);
+    const items = body.data.contracts.items;
+    assert.equal(items.length, 2);
+    for (const item of items) {
+      // O SGP deste teste devolve T-1/T-3 vencidas e T-2 a vencer; a cancelada não conta.
+      assert.equal(item.openCount, 3, `contrato ${item.contract}`);
+      assert.equal(item.overdueCount, 2, `contrato ${item.contract}`);
+    }
+  });
+
+  it('o selo de um contrato que falha some sem derrubar o painel', async () => {
+    asTenant(() => WaSubscriberPanelService.forgetLookups());
+    const original = (await import('../src/services/sgpService.js')).default.listInvoices;
+    const SgpService = (await import('../src/services/sgpService.js')).default;
+    SgpService.listInvoices = async (filters) => {
+      if (String(filters.contract) === SUSPENSO) throw new Error('boom');
+      return original.call(SgpService, filters);
+    };
+    try {
+      const { status, body } = await painel(fios.assinante);
+      assert.equal(status, 200);
+      const suspenso = body.data.contracts.items.find((c) => c.contract === SUSPENSO);
+      const ativo = body.data.contracts.items.find((c) => c.contract === ATIVO);
+      assert.equal(suspenso.openCount, undefined);
+      assert.equal(ativo.openCount, 3);
+    } finally {
+      SgpService.listInvoices = original;
+      asTenant(() => WaSubscriberPanelService.forgetLookups());
+    }
+  });
+
   it('mostra a cidade do contrato: do cadastro sincronizado quando o SGP manda o endereço em linha; sem nenhuma, null', async () => {
     const db = getDb();
     // O SGP deste teste manda o endereço só como texto: a cidade vem do cadastro sincronizado.
