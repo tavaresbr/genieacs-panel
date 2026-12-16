@@ -3,6 +3,7 @@ import { REPORT_CATALOG } from '../services/reports/catalog.js';
 import { reportError, sendReportCsv } from '../services/reports/respond.js';
 import { weakSignalReport, WEAK_SIGNAL_COLUMNS, weakSignalCsvRow } from '../services/reports/weakSignalReport.js';
 import { customerBaseReport, CUSTOMER_COLUMNS } from '../services/reports/customerBaseReport.js';
+import { delinquencyReport, DELINQUENCY_COLUMNS, delinquencyCsvRow } from '../services/reports/delinquencyReport.js';
 import DeviceService from '../services/deviceService.js';
 import { toCsvWith } from '../utils/csv.js';
 
@@ -44,6 +45,20 @@ class ReportsController {
       if (req.query?.format === 'csv') {
         const csv = toCsvWith(CUSTOMER_COLUMNS, report.rows);
         return await sendReportCsv(req, res, { report: 'base-de-clientes', count: report.rows.length, csv });
+      }
+      return res.json(createResponse(req.t('reports.listed'), report));
+    } catch (error) {
+      return reportError(req, res, error);
+    }
+  }
+
+  /** Inadimplência. Filtros: `range` (1-7, 8-30, 31-60, 60+), `q`; `?format=csv` baixa. */
+  static async delinquency(req, res) {
+    try {
+      const report = await delinquencyReport({ range: req.query?.range, q: req.query?.q });
+      if (req.query?.format === 'csv') {
+        const csv = toCsvWith(DELINQUENCY_COLUMNS, report.rows.map(delinquencyCsvRow));
+        return await sendReportCsv(req, res, { report: 'inadimplencia', count: report.rows.length, csv });
       }
       return res.json(createResponse(req.t('reports.listed'), report));
     } catch (error) {
