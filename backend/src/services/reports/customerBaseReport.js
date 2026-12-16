@@ -1,5 +1,6 @@
 import { tdb } from '../../config/database.js';
 import { TranslatableError } from '../../i18n/index.js';
+import WaConversation from '../../models/WaConversation.js';
 
 /** Teto de linhas da resposta e da planilha; passando dele, refine o filtro. */
 export const CUSTOMER_REPORT_MAX = 20000;
@@ -40,9 +41,11 @@ export async function customerBaseReport({ status, plan, q } = {}) {
   if (plan) query.where('plan', String(plan));
   const text = String(q ?? '').trim().toLowerCase();
   if (text) {
-    const like = `%${text.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
-    query.where((b) => b.whereRaw("lower(client_name) like ? escape '\\'", [like])
-      .orWhereRaw("lower(contract) like ? escape '\\'", [like]));
+    // O escape é o do projeto (`!`), que os três bancos aceitam igual: a barra
+    // invertida em `escape '\\'` é erro de sintaxe no MySQL.
+    const like = `%${WaConversation.likeTerm(text)}%`;
+    query.where((b) => b.whereRaw(`lower(client_name) like ? ${WaConversation.LIKE_ESCAPE}`, [like])
+      .orWhereRaw(`lower(contract) like ? ${WaConversation.LIKE_ESCAPE}`, [like]));
   }
   const found = await query;
   if (found.length > CUSTOMER_REPORT_MAX) {
