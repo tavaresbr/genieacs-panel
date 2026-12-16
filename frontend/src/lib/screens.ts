@@ -74,6 +74,7 @@ export const MENU_SCREENS: readonly MenuScreen[] = [
   { href: '/devices', labelKey: 'sidebar.nav.devices', descriptionKey: 'sidebar.nav.devicesDescription', icon: 'devices', permission: 'devices.list', group: 'operation', navGroup: 'operate' },
   { href: '/contacts', labelKey: 'sidebar.nav.contacts', descriptionKey: 'sidebar.nav.contactsDescription', icon: 'contacts', permission: 'whatsapp.read', group: 'operation', navGroup: 'attend' },
   { href: '/network-map', labelKey: 'sidebar.nav.networkMap', descriptionKey: 'sidebar.nav.networkMapDescription', icon: 'map', permission: 'map.read', group: 'operation', navGroup: 'operate', module: 'network-map' },
+  { href: '/reports', labelKey: 'sidebar.nav.reports', descriptionKey: 'sidebar.nav.reportsDescription', icon: 'chart', permission: 'reports.read', group: 'administration', navGroup: 'control' },
   { href: '/audit', labelKey: 'sidebar.nav.audit', descriptionKey: 'sidebar.nav.auditDescription', icon: 'trail', permission: 'audit.read', group: 'administration', navGroup: 'control' },
   { href: '/plan', labelKey: 'sidebar.nav.plan', descriptionKey: 'sidebar.nav.planDescription', icon: 'invoice', permission: 'settings.read', group: 'administration', navGroup: 'control', saasOnly: true },
   { href: '/platform', labelKey: 'sidebar.nav.platform', descriptionKey: 'sidebar.nav.platformDescription', icon: 'settings', permission: 'settings.read', group: 'platform', navGroup: 'settings', platformOnly: true },
@@ -144,6 +145,7 @@ export const INNER_SCREENS: readonly InnerScreen[] = [
   { path: '/devices/detail', labelKey: 'siteMap.inner.device', reachedKey: 'siteMap.inner.deviceReached', permission: 'devices.list' },
   { path: '/contacts/new', labelKey: 'siteMap.inner.contactNew', reachedKey: 'siteMap.inner.contactNewReached', permission: 'contacts.edit' },
   { path: '/contacts/:key', labelKey: 'siteMap.inner.contact', reachedKey: 'siteMap.inner.contactReached', permission: 'whatsapp.read' },
+  { path: '/reports/:id', labelKey: 'siteMap.inner.report', reachedKey: 'siteMap.inner.reportReached', permission: 'reports.read' },
   { path: '/onboarding', labelKey: 'siteMap.inner.onboarding', reachedKey: 'siteMap.inner.onboardingReached', permission: 'settings.write' },
   // Minha conta (0130): todo papel chega — `devices.list` é o que o `viewer` tem.
   { path: '/account', labelKey: 'account.title', reachedKey: 'account.reached', permission: 'devices.list' },

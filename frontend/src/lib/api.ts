@@ -1461,6 +1461,46 @@ export const auditAPI = {
   }
 }
 
+/** Os relatórios (`/api/reports`). Cada um devolve `{ summary, rows }`; `exportCsv` baixa a planilha. */
+export interface WeakSignalReport {
+  summary: { total: number; danger: number; poor: number }
+  rows: { serial: string; model: string; pppoe: string; rxPower: number; lastInform: string; customerId: string }[]
+}
+
+export interface CustomerBaseReport {
+  summary: { total: number; byStatus: Record<string, number>; byPlan: { plan: string; count: number }[] }
+  rows: { contract: string; name: string; status: string; plan: string; city: string; login: string }[]
+}
+
+export type DelinquencyRange = '1-7' | '8-30' | '31-60' | '60+'
+
+export interface DelinquencyReport {
+  sources: { asaas: boolean; sgp: boolean }
+  coverage: { contracts: number; checked: number }
+  summary: {
+    openCents: number
+    customers: number
+    avgDaysLate: number
+    byRange: Record<DelinquencyRange, { count: number; cents: number }>
+  }
+  rows: { source: 'asaas' | 'sgp'; name: string; document: string; contract: string; dueDate: string; daysLate: number; cents: number | null }[]
+}
+
+export type ReportParams = Record<string, string | undefined>
+
+const reportQuery = (params: ReportParams, extra: ReportParams = {}) => {
+  const query = new URLSearchParams()
+  for (const [key, value] of Object.entries({ ...params, ...extra })) if (value) query.set(key, value)
+  const suffix = query.toString()
+  return suffix ? `?${suffix}` : ''
+}
+
+export const reportsAPI = {
+  get: <T>(slug: string, params: ReportParams = {}) => apiClient.get<T>(`/reports/${slug}${reportQuery(params)}`),
+  exportCsv: (slug: string, params: ReportParams = {}) =>
+    apiClient.getBlob(`/reports/${slug}${reportQuery(params, { format: 'csv' })}`)
+}
+
 /** O que quem abre um link de convite vê antes de decidir. */
 export interface InvitePreview {
   tenant: { name: string; slug: string }
