@@ -7,6 +7,14 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.102.0] - 2026-12-16
+
+### New
+
+- Cidade do cliente no Modulo SGP, abaixo do contrato selecionado (`08eb34ff`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/f1479f74ceaf...9cb9affffc07)
+
 ## [1.101.2] - 2026-12-15
 
 ### Fixed
