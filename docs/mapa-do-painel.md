@@ -56,6 +56,7 @@ que guarda a rota no backend.
 | 4 | **Contatos** | `/contacts` | `whatsapp.read` | assinantes do SGP |
 | 5 | **Topologia da rede** | `/network-map` | `map.read` | pontos físicos |
 | 6 | **Trilha** | `/audit` | `audit.read` | quem fez o quê |
+| 6a | **Relatórios** | `/reports` | `reports.read` | catálogo de relatórios com exportação em CSV: inadimplência, base de clientes e sinal óptico fora do padrão (os demais aparecem como "em breve"). Cada relatório abre em `/reports/<id>` |
 | 7 | **Plano** | `/plan` | `settings.read` | assinatura e uso — **só na edição hospedada** |
 | 8 | **Provedores** | `/platform` | chave de plataforma | **só para administrador de plataforma** |
 | 9 | **Configuração** | `/settings` | `settings.read` | ACS e fabricantes |
@@ -199,7 +200,7 @@ Os quatro papéis e o que cada um abre, do mais restrito ao mais amplo:
 | --- | --- |
 | **viewer** | três capacidades — lista de aparelhos, mapa e catálogo. Dos nove itens de menu, abre **três**: Operação, Inventário e Topologia |
 | **tech** | o acima, mais inspecionar e escrever no aparelho, provisionamento, SGP, segredos do cliente — e `whatsapp.read`, que lhe abre WhatsApp e Contatos |
-| **admin** | o acima, mais configuração, equipe, exportação, trilha, dossiê e exclusão de titular |
+| **admin** | o acima, mais configuração, equipe, exportação, trilha, relatórios, dossiê e exclusão de titular |
 | **owner** | **as mesmas permissões de `admin`** |
 | *administrador de plataforma* | não é papel, é uma chave à parte: soma-se ao papel que a pessoa tem no provedor dela |
 
