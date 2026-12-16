@@ -19,6 +19,11 @@ const portalSecret = process.env.PORTAL_JWT_SECRET || crypto
   .update('skygenpanel-customer-portal-v1')
   .digest('hex');
 
+/** O segredo do passe de escolha de contrato (5 min), separado do da sessão. */
+export function portalPickSecret() {
+  return crypto.createHmac('sha256', portalSecret).update('portal-pick-v1').digest('hex');
+}
+
 function parseCookies(header) {
   const cookies = {};
   for (const item of String(header || '').split(';')) {

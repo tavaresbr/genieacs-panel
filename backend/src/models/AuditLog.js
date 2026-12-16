@@ -31,6 +31,7 @@ class AuditLog {
     PORTAL_CUSTOMER_WIFI_UPDATED: 'portal_customer.wifi_updated',
     PORTAL_CUSTOMER_WIFI_REVEALED: 'portal_customer.wifi_revealed',
     PORTAL_CUSTOMER_PASSWORD_CHANGED: 'portal_customer.password_changed',
+    PORTAL_CUSTOMER_INITIAL_LOGIN: 'portal_customer.initial_login',
     // O 2FA por WhatsApp do portal: o código saiu, foi errado ou foi dispensado
     // (sem número, sem WhatsApp, em silêncio ou recusado). Nunca o código.
     PORTAL_CUSTOMER_2FA_SENT: 'portal_customer.twofactor_sent',

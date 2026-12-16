@@ -413,6 +413,8 @@ export default {
   'portal.invalidCredentials': 'Идентификатор клиента или пароль указаны неверно',
   'portal.loginSuccess': 'Абонент вошёл в систему',
   'portal.loginFailed': 'Порталу абонента не удалось обработать вход',
+  "portal.chooseContract": "Choose the contract",
+  "portal.ownPasswordRequired": "Create your own portal password before viewing or changing the Wi-Fi",
   'portal.overviewReady': 'Информация об ONT доступна',
   'portal.ontNotFound': 'ONT не найден',
   'portal.ontNotRegistered': 'ONT не найден. Обратитесь к провайдеру, чтобы проверить регистрацию устройства.',

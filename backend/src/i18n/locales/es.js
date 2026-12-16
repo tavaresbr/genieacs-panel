@@ -410,6 +410,8 @@ export default {
   'portal.invalidCredentials': 'El ID de cliente o la contraseña son incorrectos',
   'portal.loginSuccess': 'Cliente autenticado correctamente',
   'portal.loginFailed': 'El portal del cliente no pudo procesar el inicio de sesión',
+  "portal.chooseContract": "Choose the contract",
+  "portal.ownPasswordRequired": "Create your own portal password before viewing or changing the Wi-Fi",
   'portal.overviewReady': 'Información de la ONT disponible',
   'portal.ontNotFound': 'ONT no encontrada',
   'portal.ontNotRegistered': 'ONT no encontrada. Contacta a tu proveedor para revisar el registro del equipo.',

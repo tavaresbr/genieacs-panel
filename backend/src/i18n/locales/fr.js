@@ -413,6 +413,8 @@ export default {
   'portal.invalidCredentials': 'L’ID client ou le mot de passe est incorrect',
   'portal.loginSuccess': 'Client connecté',
   'portal.loginFailed': 'Le portail client n’a pas pu traiter la connexion',
+  "portal.chooseContract": "Choose the contract",
+  "portal.ownPasswordRequired": "Create your own portal password before viewing or changing the Wi-Fi",
   'portal.overviewReady': 'Informations sur l’ONT disponibles',
   'portal.ontNotFound': 'ONT introuvable',
   'portal.ontNotRegistered': 'ONT introuvable. Contactez votre opérateur pour vérifier l’enregistrement de l’équipement.',

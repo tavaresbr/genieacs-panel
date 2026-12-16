@@ -18,6 +18,7 @@ import { portalTabs, resolvePortalTab, type PortalTab } from '@/lib/portal-tabs'
 import { PortalVerdictCard } from '@/components/portal-verdict'
 import { LanguageSwitcher } from '@/components/language-switcher'
 import { useTranslation } from '@/contexts/language-context'
+import { maskIdentifier } from '@/lib/document'
 import { getActiveLocale, isCustomerSessionCode, translate } from '@/lib/i18n'
 import { billingFailure } from '@/lib/portal-billing'
 import { wifiPasswordStrength } from '@/lib/wifi-password-strength'
@@ -158,6 +159,13 @@ export default function CustomerPortal() {
   const brandName = brand.name ?? 'TR69 Controle'
   const [authenticated, setAuthenticated] = useState(false)
   const [customerId, setCustomerId] = useState('')
+  // Entrada padrão do assinante: CPF/CNPJ ou e-mail. O código `CSG-…` segue como alternativa.
+  const [customerMode, setCustomerMode] = useState<'identity' | 'code'>('identity')
+  const [identifier, setIdentifier] = useState('')
+  // Vários contratos no mesmo CPF: a senha conferiu e o cliente escolhe qual abrir.
+  const [pick, setPick] = useState<{ token: string; options: { id: number; label: string }[] } | null>(null)
+  // Entrou com a senha inicial (5 primeiros dígitos do CPF): convida a criar a própria.
+  const [initialPassword, setInitialPassword] = useState(false)
   // A revenda sem ONT entra pelo CPF/CNPJ e só vê "Minha revenda".
   const [loginAs, setLoginAs] = useState<'customer' | 'reseller'>(() => (new URLSearchParams(window.location.search).has('revenda') ? 'reseller' : 'customer'))
   const [docNumber, setDocNumber] = useState('')
@@ -374,13 +382,14 @@ export default function CustomerPortal() {
 
   useEffect(() => {
     let cancelled = false
-    void portalRequest<{ customerId: string | null; kind?: 'customer' | 'reseller'; dateFormat?: string }>('/session')
+    void portalRequest<{ customerId: string | null; kind?: 'customer' | 'reseller'; dateFormat?: string; initialPassword?: boolean }>('/session')
       .then((result) => {
         if (cancelled) return
         setAuthenticated(result.success)
         if (result.success) {
           // As datas do portal saem no formato que o provedor escolheu.
           setActiveDateFormat(result.data?.dateFormat)
+          setInitialPassword(result.data?.initialPassword === true)
           if (result.data?.kind === 'reseller') {
             // Sessão de revenda sem ONT: só o painel da revenda existe para ela.
             setResellerOnly(true)
@@ -447,17 +456,54 @@ export default function CustomerPortal() {
         await loadReseller()
         return
       }
-      const result = await portalRequest<{ customerId: string }>('/login', {
+      const result = await portalRequest<{ customerId: string; kind?: string; pick?: string; options?: { id: number; label: string }[]; initialPassword?: boolean }>(customerMode === 'identity' ? '/login/identity' : '/login', {
         method: 'POST',
-        body: JSON.stringify({ customerId, password }),
+        body: JSON.stringify(customerMode === 'identity' ? { identifier, password } : { customerId, password }),
       })
       if (!result.success) {
         setError(result.message || t('portal.login.invalidCredentials'))
         return
       }
+      if (result.data?.kind === 'choose' && result.data.pick && result.data.options) {
+        setPick({ token: result.data.pick, options: result.data.options })
+        setPassword('')
+        return
+      }
+      setInitialPassword(result.data?.initialPassword === true)
       setAuthenticated(true)
       setPassword('')
       setShowLoginPassword(false)
+      void portalRequest<{ dateFormat?: string }>('/session')
+        .then((session) => { if (session.success) setActiveDateFormat(session.data?.dateFormat) })
+      await loadOverview()
+      void loadBilling()
+      void loadReseller()
+      void loadReferral()
+      void loadProvider()
+    } catch {
+      setError(t('portal.error.retry'))
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const chooseContract = async (accountId: number) => {
+    if (!pick) return
+    setLoading(true)
+    setError('')
+    try {
+      const result = await portalRequest<{ initialPassword?: boolean }>('/login/choose', {
+        method: 'POST',
+        body: JSON.stringify({ pick: pick.token, accountId }),
+      })
+      if (!result.success) {
+        setPick(null)
+        setError(result.message || t('portal.login.invalidCredentials'))
+        return
+      }
+      setInitialPassword(result.data?.initialPassword === true)
+      setPick(null)
+      setAuthenticated(true)
       void portalRequest<{ dateFormat?: string }>('/session')
         .then((session) => { if (session.success) setActiveDateFormat(session.data?.dateFormat) })
       await loadOverview()
@@ -537,6 +583,7 @@ export default function CustomerPortal() {
       setPwFeedback({ type: 'success', message: result.message || '' })
       setPwForm({ current: '', next: '', confirm: '' })
       setPwOpen(false)
+      setInitialPassword(false)
     } catch {
       setPwFeedback({ type: 'error', message: t('portal.error.retry') })
     } finally {
@@ -716,8 +763,25 @@ export default function CustomerPortal() {
             <p className="page-kicker">{t('portal.login.kicker')}</p>
             <h1 className="text-2xl font-bold">{t('portal.login.title')}</h1>
             <p className="mb-6 mt-2 text-sm leading-6 text-muted-foreground">
-              {t('portal.login.subtitle')}
+              {loginAs === 'customer' && customerMode === 'identity' ? t('portal.login.subtitleIdentity') : t('portal.login.subtitle')}
             </p>
+            {pick ? (
+              <div className="space-y-3" data-testid="portal-choose">
+                <p className="page-kicker">{t('portal.login.chooseKicker')}</p>
+                <h2 className="text-xl font-bold">{t('portal.login.chooseTitle')}</h2>
+                <p className="text-sm text-muted-foreground">{t('portal.login.chooseHint')}</p>
+                {pick.options.map((option) => (
+                  <button key={option.id} type="button" className="modern-button-secondary w-full justify-between" disabled={loading} onClick={() => void chooseContract(option.id)}>
+                    <span className="truncate text-start">{option.label}</span>
+                    <span className="text-primary">{t('portal.login.chooseEnter')}</span>
+                  </button>
+                ))}
+                {error && <div className="rounded-md border border-destructive/35 bg-destructive/10 p-3 text-sm" role="alert">{error}</div>}
+                <button type="button" className="inline-flex min-h-10 w-full items-center justify-center text-sm text-primary" onClick={() => { setPick(null); setError('') }}>
+                  {t('portal.login.chooseBack')}
+                </button>
+              </div>
+            ) : (
             <form className="space-y-4" onSubmit={login}>
               {loginAs === 'reseller' ? (
                 <div>
@@ -733,6 +797,22 @@ export default function CustomerPortal() {
                     placeholder={t('portal.login.documentPlaceholder')}
                     required
                   />
+                </div>
+              ) : customerMode === 'identity' ? (
+                <div>
+                  <label className="field-label" htmlFor="customer-identifier">{t('portal.login.identity')}</label>
+                  <input
+                    id="customer-identifier"
+                    className="modern-input"
+                    value={identifier}
+                    onChange={(event) => setIdentifier(maskIdentifier(event.target.value))}
+                    inputMode="email"
+                    autoComplete="username"
+                    maxLength={254}
+                    placeholder={t('portal.login.identityPlaceholder')}
+                    required
+                  />
+                  <p className="field-hint">{t('portal.login.identityHint')}</p>
                 </div>
               ) : (
                 <div>
@@ -757,7 +837,7 @@ export default function CustomerPortal() {
                     className="modern-input pe-12 font-mono"
                     type={showLoginPassword ? 'text' : 'password'}
                     inputMode="text"
-                    pattern="[A-Za-z0-9]{6,32}"
+                    pattern="[A-Za-z0-9]{5,32}"
                     maxLength={32}
                     value={password}
                     onChange={(event) => setPassword(event.target.value.replace(/[^a-z0-9]/gi, '').toUpperCase().slice(0, 32))}
@@ -775,6 +855,7 @@ export default function CustomerPortal() {
                     <Icon name={showLoginPassword ? 'eye-off' : 'eye'} size={18} />
                   </button>
                 </div>
+                {loginAs === 'customer' && customerMode === 'identity' && <p className="field-hint">{t('portal.login.initialHint')}</p>}
               </div>
               {error && (
                 <div className="rounded-md border border-destructive/35 bg-destructive/10 p-3 text-sm text-foreground" role="alert">
@@ -786,13 +867,23 @@ export default function CustomerPortal() {
                 {loading ? t('portal.login.submitting') : t('portal.login.submit')}
               </button>
             </form>
-            <button
+            )}
+            {!pick && loginAs === 'customer' && (
+              <button
+                type="button"
+                className="mt-4 inline-flex min-h-10 w-full items-center justify-center text-sm text-primary underline-offset-2 hover:underline"
+                onClick={() => { setCustomerMode((mode) => (mode === 'identity' ? 'code' : 'identity')); setError(''); setPassword('') }}
+              >
+                {customerMode === 'identity' ? t('portal.login.useCode') : t('portal.login.useIdentity')}
+              </button>
+            )}
+            {!pick && <button
               type="button"
-              className="mt-4 inline-flex min-h-10 w-full items-center justify-center text-sm text-primary underline-offset-2 hover:underline"
+              className="mt-2 inline-flex min-h-10 w-full items-center justify-center text-sm text-primary underline-offset-2 hover:underline"
               onClick={() => { setLoginAs((mode) => (mode === 'customer' ? 'reseller' : 'customer')); setError(''); setPassword('') }}
             >
               {loginAs === 'customer' ? t('portal.login.asReseller') : t('portal.login.asCustomer')}
-            </button>
+            </button>}
           </section>
           <p className="mt-5 text-center text-xs leading-5 text-muted-foreground">
             {t('portal.login.footer')}
@@ -878,6 +969,19 @@ export default function CustomerPortal() {
           </div>
         </div>
       </header>
+      {initialPassword && (
+        <div className="border-b border-amber-400 bg-amber-100 text-amber-900" role="status" data-testid="portal-initial-password">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm sm:px-6">
+            <div>
+              <p className="font-semibold">{t('portal.initial.title')}</p>
+              <p>{t('portal.initial.body')}</p>
+            </div>
+            <button type="button" className="modern-button" onClick={() => { setWantedTab('wifi'); setPwOpen(true); setPwFeedback(null) }}>
+              {t('portal.initial.action')}
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="mx-auto max-w-6xl px-4 py-6 pb-24 sm:px-6 sm:py-8 sm:pb-8">
         <div className={`mb-5 flex-row items-end justify-between gap-4 border-b border-border pb-4 sm:mb-6 sm:flex sm:pb-5 ${tab === 'home' ? 'flex' : 'hidden'}`}>

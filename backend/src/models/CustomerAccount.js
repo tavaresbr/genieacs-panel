@@ -91,9 +91,15 @@ class CustomerAccount {
     return this.getById(id);
   }
 
+  /**
+   * Trocar a senha (o cliente escolheu uma, ou o operador gerou outra) encerra a
+   * senha inicial do CPF: ela não volta a valer e o Wi-Fi destrava.
+   */
   static async updatePassword(id, record) {
     await tdb('customer_accounts').where({ id }).update({
       ...record,
+      initial_password_off: true,
+      initial_password_used: false,
       updated_at: new Date()
     });
     return this.getById(id);
@@ -115,6 +121,11 @@ class CustomerAccount {
   }
 
   /** Encerra toda sessão aberta do portal desta conta (o "sair"). */
+  /** O cliente entrou com a senha inicial: enquanto ela valer, o portal pede a própria. */
+  static async markInitialUsed(id) {
+    await tdb('customer_accounts').where({ id }).update({ initial_password_used: true });
+  }
+
   static async bumpSession(id) {
     await tdb('customer_accounts').where({ id }).increment('session_version', 1);
   }
