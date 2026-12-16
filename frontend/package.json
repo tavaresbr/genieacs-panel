@@ -1,6 +1,6 @@
 {
   "name": "genieacs-panel-frontend",
-  "version": "1.102.1",
+  "version": "1.103.0",
   "private": true,
   "scripts": {
     "dev": "vite",

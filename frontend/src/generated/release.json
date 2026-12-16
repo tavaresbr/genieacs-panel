@@ -1,34 +1,22 @@
 {
-  "version": "1.102.1",
-  "build": 2312,
-  "sourceCommit": "b0fadd41ec02",
+  "version": "1.103.0",
+  "build": 2317,
+  "sourceCommit": "7faf48fa941d",
   "releasedAt": "2026-12-16",
-  "basedOnTag": "v1.102.0",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/617f31638fbe...b0fadd41ec02",
+  "basedOnTag": "v1.102.1",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/eff1dc1a6fa3...7faf48fa941d",
   "changes": [
     {
-      "shortHash": "b493999d",
-      "date": "2026-12-15",
-      "title": "Entrar com CPF ou e-mail e senha inicial (5 primeiros dígitos do CPF)",
-      "category": "Maintenance"
-    },
-    {
-      "shortHash": "fc73c582",
-      "date": "2026-12-15",
-      "title": "Portal CPF: migração 0169 em ordem, rota e colunas declaradas nos testes de cobertura",
-      "category": "Maintenance"
-    },
-    {
-      "shortHash": "d5d74782",
-      "date": "2026-12-15",
-      "title": "Portal CPF: rota própria /login/identity (CodeQL) e LIKE portátil no e-mail (MySQL)",
-      "category": "Maintenance"
-    },
-    {
-      "shortHash": "67a87a53",
+      "shortHash": "20d95e9a",
       "date": "2026-12-16",
-      "title": "Dependências: aplica as correções do npm audit que não quebram nada",
-      "category": "Maintenance"
+      "title": "Vários contratos do mesmo cadastro agem no painel, com selo de faturas por contrato",
+      "category": "New"
+    },
+    {
+      "shortHash": "68151294",
+      "date": "2026-12-16",
+      "title": "Pedido de fatura olha todos os contratos do cadastro e pergunta qual",
+      "category": "New"
     }
   ]
 }

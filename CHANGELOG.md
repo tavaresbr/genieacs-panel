@@ -7,6 +7,15 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.103.0] - 2026-12-16
+
+### New
+
+- Vários contratos do mesmo cadastro agem no painel, com selo de faturas por contrato (`20d95e9a`)
+- Pedido de fatura olha todos os contratos do cadastro e pergunta qual (`68151294`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/eff1dc1a6fa3...7faf48fa941d)
+
 ## [1.102.1] - 2026-12-16
 
 ### Maintenance
