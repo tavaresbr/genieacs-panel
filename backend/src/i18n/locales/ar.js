@@ -1161,6 +1161,10 @@ export default {
   'settings.genieAcsAgentModeRequired': 'حوّل الاتصال إلى وضع الوكيل قبل إنشاء مفتاح',
   'settings.validation.genieAcsAuthUsername': 'مصادقة Basic تحتاج إلى اسم مستخدم',
   'audit.listed': 'تم جلب سجل التدقيق',
+  'reports.listed': 'Reports loaded',
+  'reports.failed': 'Could not build the report',
+  'reports.exportTooLarge': 'Result too large to export: narrow the filter',
+  'reports.unknown': 'Report not found',
   'audit.listFailed': 'تعذّرت قراءة سجل التدقيق',
   'tenant.exportFailed': 'تعذّر تصدير بيانات المزوّد',
 

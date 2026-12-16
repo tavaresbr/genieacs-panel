@@ -126,6 +126,9 @@ export const PERMISSIONS = Object.freeze([
   // trilha diz mais do que a equipe: quem revelou a senha de qual assinante, e
   // quando. Quem pode ver a lista de colegas não recebe isso de brinde.
   'audit.read',
+  // Os relatórios (clientes, cobranças, aparelhos) e a exportação deles. Capacidade
+  // própria: listam assinantes e valores, como `contacts.export`.
+  'reports.read',
   // Levar o cadastro do provedor embora. Capacidade própria porque é a única
   // rota que devolve TUDO de uma vez: quem administra a operação não recebe de
   // brinde o direito de baixar o cadastro inteiro num arquivo.
@@ -195,6 +198,7 @@ const ADMIN = [
   'operators.read',
   'operators.manage',
   'audit.read',
+  'reports.read',
   'tenant.export',
   'customers.dossier',
   'customers.erase',

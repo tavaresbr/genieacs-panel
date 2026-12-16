@@ -1167,6 +1167,10 @@ export default {
   'settings.validation.genieAcsAuthUsername': 'basic 驗證需要使用者名稱',
 
   'audit.listed': '已取得稽核日誌',
+  'reports.listed': 'Reports loaded',
+  'reports.failed': 'Could not build the report',
+  'reports.exportTooLarge': 'Result too large to export: narrow the filter',
+  'reports.unknown': 'Report not found',
   'audit.listFailed': '無法讀取稽核日誌',
 
   'tenant.exportFailed': '無法匯出服務商資料',

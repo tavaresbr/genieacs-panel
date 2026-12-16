@@ -1,6 +1,11 @@
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
+// A amostra passou do balde geral (300 por minuto por endereço) quando ganhou a rota
+// dos relatórios: o balde é multiplicado só aqui — só vale com APP_ENV=test.
+process.env.APP_ENV = 'test';
+process.env.RATE_LIMIT_SCALE = '10';
+
 /**
  * O alcance de cada papel, provado por HTTP.
  *
@@ -104,6 +109,7 @@ const QUEM_TEM = {
   'operators.read': ['owner', 'admin'],
   'operators.manage': ['owner', 'admin'],
   'audit.read': ['owner', 'admin'],
+  'reports.read': ['owner', 'admin'],
   'tenant.export': ['owner', 'admin'],
   'customers.dossier': ['owner', 'admin'],
   'customers.erase': ['owner', 'admin'],
@@ -707,6 +713,14 @@ const CASOS = [
     aceito: [200]
   },
   {
+    // Os relatórios: listam assinantes e valores, então capacidade própria.
+    cap: 'reports.read',
+    label: 'GET /api/reports',
+    method: 'GET',
+    path: () => '/api/reports',
+    aceito: [200]
+  },
+  {
     // O cadastro inteiro num arquivo. Capacidade própria: quem administra a
     // operação não recebe de brinde o direito de baixar tudo de uma vez.
     cap: 'tenant.export',
@@ -923,7 +937,7 @@ describe('a matriz e a expectativa deste arquivo', () => {
     }
   });
 
-  it('cobre as 39 capacidades', () => {
+  it('cobre as 41 capacidades', () => {
     // Uma capacidade fora da amostra é uma rota sem prova de alcance nenhuma.
     const deFora = PERMISSIONS.filter((cap) => !QUEM_TEM[cap]);
     assert.deepEqual(deFora, [], `capacidades sem caso: ${deFora.join(', ')}`);
@@ -933,7 +947,7 @@ describe('a matriz e a expectativa deste arquivo', () => {
 
   it('tem par de recusa para toda capacidade que algum papel não tem', () => {
     /**
-     * A afirmação central do arquivo, conferida sobre a própria amostra: 37 das
+     * A afirmação central do arquivo, conferida sobre a própria amostra: 38 das
      * 40 capacidades têm alguém do lado de fora, e cada uma delas precisa de
      * pelo menos uma rota onde essa recusa é exercitada. As 3 restantes são as
      * do `viewer`, que TODO papel tem — para elas não existe par de recusa a
@@ -941,7 +955,7 @@ describe('a matriz e a expectativa deste arquivo', () => {
      * silenciosamente para dentro do `viewer` sem ninguém notar.
      */
     const comRecusa = PERMISSIONS.filter((cap) => QUEM_TEM[cap].length < ROLES.length);
-    assert.equal(comRecusa.length, 37);
+    assert.equal(comRecusa.length, 38);
     for (const cap of comRecusa) {
       assert.ok(CASOS.some((caso) => caso.cap === cap), `${cap} sem rota para recusar`);
     }
@@ -954,7 +968,7 @@ describe('a matriz e a expectativa deste arquivo', () => {
     // Eram 54; as três da conexão com o GenieACS (modo agente) entraram juntas,
     // e depois as três da TeiaH Valid, e a importação da agenda do WhatsApp, e a
     // conta Asaas do provedor, e a criação do cliente nela.
-    assert.equal(CASOS.length, 72);
+    assert.equal(CASOS.length, 73);
   });
 });
 
@@ -1021,9 +1035,9 @@ describe('o alcance do viewer, sobre a amostra', () => {
 
   it('não alcança nada que mexa em aparelho, em gente ou em configuração', () => {
     // A amostra inteira menos as três acima, numa afirmação só: o que o
-    // `viewer` NÃO alcança é 37 das 40 capacidades.
+    // `viewer` NÃO alcança é 38 das 41 capacidades.
     const fechadas = PERMISSIONS.filter((cap) => !QUEM_TEM[cap].includes('viewer'));
-    assert.equal(fechadas.length, 37, fechadas.join(', '));
+    assert.equal(fechadas.length, 38, fechadas.join(', '));
   });
 });
 

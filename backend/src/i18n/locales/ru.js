@@ -1168,6 +1168,10 @@ export default {
   'settings.validation.genieAcsAuthUsername': 'Аутентификация basic требует имя пользователя',
 
   'audit.listed': 'Журнал аудита получен',
+  'reports.listed': 'Reports loaded',
+  'reports.failed': 'Could not build the report',
+  'reports.exportTooLarge': 'Result too large to export: narrow the filter',
+  'reports.unknown': 'Report not found',
   'audit.listFailed': 'Не удалось прочитать журнал аудита',
 
   'tenant.exportFailed': 'Не удалось экспортировать данные провайдера',
