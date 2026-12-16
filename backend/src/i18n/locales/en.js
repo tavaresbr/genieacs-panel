@@ -413,6 +413,8 @@ export default {
   'portal.invalidCredentials': 'The customer ID or the password is incorrect',
   'portal.loginSuccess': 'Customer signed in successfully',
   'portal.loginFailed': 'The customer portal could not process the login',
+  "portal.chooseContract": "Choose the contract",
+  "portal.ownPasswordRequired": "Create your own portal password before viewing or changing the Wi-Fi",
   'portal.overviewReady': 'ONT information available',
   'portal.ontNotFound': 'ONT not found',
   'portal.ontNotRegistered': 'ONT not found. Contact your provider to check the device registration.',

@@ -412,6 +412,8 @@ export default {
   'portal.invalidCredentials': 'معرّف العميل أو كلمة المرور غير صحيحة',
   'portal.loginSuccess': 'تم تسجيل دخول المشترك',
   'portal.loginFailed': 'تعذّر على بوابة المشترك معالجة تسجيل الدخول',
+  "portal.chooseContract": "Choose the contract",
+  "portal.ownPasswordRequired": "Create your own portal password before viewing or changing the Wi-Fi",
   'portal.overviewReady': 'معلومات الجهاز متاحة',
   'portal.ontNotFound': 'الجهاز غير موجود',
   'portal.ontNotRegistered': 'الجهاز غير موجود. تواصل مع مزوّد الخدمة للتحقّق من تسجيل الجهاز.',

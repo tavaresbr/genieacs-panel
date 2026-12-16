@@ -80,6 +80,8 @@ const PUBLICAS = new Map([
   ['GET /api/whatsapp-signup/verify', 'a conferência da página do popup do Embedded Signup, montada antes do resolvedor (a página roda no ápice); o state de 256 bits É a credencial, a resposta é só sim ou não, não consome o state e tem limitador próprio; prova em whatsapp-embedded-signup.test.js'],
   ['POST /api/auth/impersonate/redeem', 'o bilhete do console É a credencial: uso único, um minuto de vida, conferido por hash e contra o provedor do host'],
   ['POST /api/customer/login', 'a porta de entrada do assinante, no listener do portal'],
+  ['POST /api/customer/login/identity', 'a porta de entrada do assinante por CPF/CNPJ ou e-mail (rota própria, sem ramificar o login por código), com a mesma trava por conta e limite; prova em portal-identity-login.test.js'],
+  ['POST /api/customer/login/choose', 'segunda etapa do login por CPF/e-mail com vários contratos: só vale com o passe assinado (5 min) que a senha conferida gerou; prova em portal-identity-login.test.js'],
   ['GET /api/customer/brand', 'o nome, a cor e o endereço da logo do provedor DO HOST, para a tela de login do portal antes de haver sessão; atrás do resolvedor, não lê dado de assinante; prova em portal-brand.test.js'],
   ['GET /api/customer/brand/logo', 'os bytes da logo do provedor do host (PNG, JPEG ou WebP até 256 KB, tipo conferido nos bytes); prova em portal-brand.test.js'],
   ['POST /api/customer/reseller/login', 'a porta de entrada da revenda sem ONT (CPF/CNPJ + senha gerada), com a mesma trava por conta e limite do login do assinante; prova em reseller-login.test.js'],
@@ -373,6 +375,10 @@ describe('toda rota sem sessão', () => {
       // vez só.
       'POST /api/billing-webhook',
       'POST /api/customer/login',
+      // Segunda etapa do login por CPF/e-mail: só emite o cookie de uma conta que o
+      // passe assinado (provedor + contas) já listava; não escreve cadastro.
+      'POST /api/customer/login/choose',
+      'POST /api/customer/login/identity',
       // O cadastro de um indicado pelo link de um cliente. Escreve uma linha em
       // `customer_referrals` do provedor que o token assinado nomeia — o
       // token é conferido por HMAC e pelo host antes de abrir o escopo.

@@ -9,7 +9,7 @@ import DeviceService from '../services/deviceService.js';
 import SgpLink from '../models/SgpLink.js';
 import CustomerReferralService from '../services/customerReferralService.js';
 import SgpService, { SgpError } from '../services/sgpService.js';
-import {
+import { portalPickSecret,
   PORTAL_COOKIE_NAME,
   portalClearCookieOptions,
   portalCookieOptions,
@@ -28,6 +28,8 @@ import AuditLog from '../models/AuditLog.js';
 import { notifyWifiChanged } from '../services/portalWifiNoticeService.js';
 import PortalTwoFactorService from '../services/portalTwoFactorService.js';
 import { newPasswordProblem } from '../utils/passwordPolicy.js';
+import PortalIdentityLoginService from '../services/portalIdentityLoginService.js';
+import jwt from 'jsonwebtoken';
 import ResellerPortalService from '../services/resellerPortalService.js';
 import ResellerReminderService from '../services/resellerReminderService.js';
 import Reseller from '../models/Reseller.js';
@@ -198,6 +200,109 @@ class CustomerPortalController {
   }
 
   /**
+   * `POST /api/customer/login` com `{ identifier, password }`: CPF/CNPJ ou
+   * e-mail do cadastro. Mesma trava por conta do login por ID, e a mesma
+   * resposta para identificador que existe e que não existe. Se a senha abre
+   * mais de uma conta (vários contratos), responde `choose` com um passe
+   * curto assinado; `POST /login/choose` entrega a sessão da conta escolhida.
+   */
+  static async loginByIdentity(req, res) {
+    const invalid = () => res.status(401).json(createErrorResponse(req.t('portal.invalidCredentials'), null, 'invalid_credentials'));
+    try {
+      const identity = PortalIdentityLoginService.parseIdentifier(req.body?.identifier);
+      const password = String(req.body?.password ?? '').trim().toUpperCase();
+      if (!identity || !(/^\d{5}$/.test(password) || /^[A-Z0-9]{6,32}$/.test(password))) return invalid();
+
+      const tentativa = await AccountLockout.attempt(
+        AccountLockout.forIdentifier(`portal:${currentTenantId()}:id:${identity.key}`),
+        Date.now(),
+        { address: ipKey(req) }
+      );
+      if (!tentativa.allowed) {
+        if (tentativa.justLocked) {
+          await AuditLog.record({
+            action: AuditLog.ACTIONS.PORTAL_CUSTOMER_LOCKED,
+            actorKind: 'system',
+            actorUsername: identity.kind === 'email' ? 'email' : 'document',
+            subjectType: 'customer_account',
+            detail: { via: 'portal_identity_login', lockedUntil: new Date(tentativa.lockedUntil).toISOString() },
+            ip: req.ip ?? null
+          });
+        }
+        await CustomerPortalPasswordService.rejectUnknownAccount(password);
+        return AccountLockout.lockedResponse(req, res, tentativa);
+      }
+
+      const candidates = await PortalIdentityLoginService.candidates(identity);
+      if (candidates.length === 0) {
+        await CustomerPortalPasswordService.rejectUnknownAccount(password);
+        await AccountLockout.failure(tentativa);
+        return invalid();
+      }
+      const matches = await PortalIdentityLoginService.matching(candidates, password);
+      if (matches.length === 0) {
+        await AccountLockout.failure(tentativa);
+        return invalid();
+      }
+      await AccountLockout.clear(tentativa.subject);
+
+      if (matches.length > 1) {
+        const pick = jwt.sign(
+          { ids: matches.map((m) => m.account.id), initial: matches.filter((m) => m.viaInitial).map((m) => m.account.id), tid: currentTenantId(), typ: 'portal-pick' },
+          portalPickSecret(),
+          { expiresIn: 300, issuer: 'skygenpanel', audience: 'skygenpanel-portal-pick' }
+        );
+        return res.json(createResponse(req.t('portal.chooseContract'), {
+          kind: 'choose',
+          pick,
+          options: matches.map((m) => ({ id: m.account.id, label: m.label }))
+        }, 'choose_contract'));
+      }
+      return CustomerPortalController.openIdentitySession(req, res, matches[0].account, matches[0].viaInitial);
+    } catch (error) {
+      console.error('Customer portal identity login error:', error);
+      return res.status(500).json(createErrorResponse(req.t('portal.loginFailed'), null, 'login_failed'));
+    }
+  }
+
+  static async openIdentitySession(req, res, account, viaInitial) {
+    if (viaInitial) {
+      await CustomerAccount.markInitialUsed(account.id);
+      await auditPortal(req, AuditLog.ACTIONS.PORTAL_CUSTOMER_INITIAL_LOGIN, {}, account).catch(() => {});
+    }
+    res.cookie(PORTAL_COOKIE_NAME, signPortalSession(account), portalCookieOptions(req));
+    return res.json(createResponse(req.t('portal.loginSuccess'), {
+      kind: 'customer',
+      customerId: account.customer_id,
+      initialPassword: viaInitial
+    }, 'login_ok'));
+  }
+
+  /** `POST /api/customer/login/choose` com `{ pick, accountId }`: a conta escolhida entre as que a senha abriu. */
+  static async loginChoose(req, res) {
+    try {
+      let claims;
+      try {
+        claims = jwt.verify(String(req.body?.pick ?? ''), portalPickSecret(), { issuer: 'skygenpanel', audience: 'skygenpanel-portal-pick' });
+      } catch {
+        return res.status(401).json(createErrorResponse(req.t('portal.invalidCredentials'), null, 'invalid_credentials'));
+      }
+      const accountId = Number.parseInt(String(req.body?.accountId ?? ''), 10);
+      if (claims.typ !== 'portal-pick' || Number(claims.tid) !== Number(currentTenantId()) || !Array.isArray(claims.ids) || !claims.ids.includes(accountId)) {
+        return res.status(401).json(createErrorResponse(req.t('portal.invalidCredentials'), null, 'invalid_credentials'));
+      }
+      const account = await CustomerAccount.getById(accountId);
+      if (!account || !account.active) {
+        return res.status(401).json(createErrorResponse(req.t('portal.invalidCredentials'), null, 'invalid_credentials'));
+      }
+      return CustomerPortalController.openIdentitySession(req, res, account, claims.initial?.includes(accountId) === true);
+    } catch (error) {
+      console.error('Customer portal choose error:', error);
+      return res.status(500).json(createErrorResponse(req.t('portal.loginFailed'), null, 'login_failed'));
+    }
+  }
+
+  /**
    * O login da revenda: CPF/CNPJ do cadastro no SGP + a senha gerada, sem ONT.
    * Mesma trava por conta do login do assinante, mesma resposta para documento
    * que existe e que não existe, e o mesmo custo de conferência nos dois casos.
@@ -312,6 +417,8 @@ class CustomerPortalController {
       // `reseller`: revenda sem ONT, que só vê a aba "Minha revenda".
       kind: req.reseller ? 'reseller' : 'customer',
       customerId: req.customer?.customer_id ?? null,
+      // Entrou com a senha inicial (5 primeiros dígitos do CPF): o portal convida a criar a própria.
+      initialPassword: PortalIdentityLoginService.inUse(req.customer),
       // O portal escreve as datas como o painel do provedor.
       dateFormat: await readDateFormat().catch(() => 'auto')
     }, 'session_active'));
@@ -360,6 +467,9 @@ class CustomerPortalController {
   }
 
   static async updateWifi(req, res) {
+    if (PortalIdentityLoginService.inUse(req.customer)) {
+      return res.status(403).json(createErrorResponse(req.t('portal.ownPasswordRequired'), null, 'own_password_required'));
+    }
     try {
       const wifiIndex = Number(req.body?.index);
       const ssid = String(req.body?.ssid ?? '').normalize('NFC').trim();
@@ -447,6 +557,9 @@ class CustomerPortalController {
    * compartilhado). A conferência passa pela mesma trava por conta do login.
    */
   static async revealWifiPassword(req, res) {
+    if (PortalIdentityLoginService.inUse(req.customer)) {
+      return res.status(403).json(createErrorResponse(req.t('portal.ownPasswordRequired'), null, 'own_password_required'));
+    }
     try {
       const wifiIndex = Number(req.params?.index);
       if (!Number.isInteger(wifiIndex) || wifiIndex < 1 || wifiIndex > 8) {
@@ -676,7 +789,9 @@ class CustomerPortalController {
         await CustomerPortalPasswordService.rejectUnknownAccount(current);
         return AccountLockout.lockedResponse(req, res, tentativa);
       }
-      if (!/^[A-Z0-9]{6,32}$/.test(current) || !(await CustomerPortalPasswordService.verify(req.customer, current))) {
+      const currentIsInitial = PortalIdentityLoginService.inUse(req.customer)
+        && (await PortalIdentityLoginService.matchesInitialOf(req.customer, current));
+      if (!currentIsInitial && (!/^[A-Z0-9]{6,32}$/.test(current) || !(await CustomerPortalPasswordService.verify(req.customer, current)))) {
         await AccountLockout.failure(tentativa);
         return res.status(401).json(createErrorResponse(req.t('portal.reauthRequired'), null, 'reauth_required'));
       }

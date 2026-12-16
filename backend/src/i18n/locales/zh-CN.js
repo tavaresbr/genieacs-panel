@@ -413,6 +413,8 @@ export default {
   'portal.invalidCredentials': '客户 ID 或密码不正确',
   'portal.loginSuccess': '客户已登录',
   'portal.loginFailed': '客户门户无法处理此次登录',
+  "portal.chooseContract": "Choose the contract",
+  "portal.ownPasswordRequired": "Create your own portal password before viewing or changing the Wi-Fi",
   'portal.overviewReady': 'ONT 信息可用',
   'portal.ontNotFound': '找不到该 ONT',
   'portal.ontNotRegistered': '找不到该 ONT。请联系您的运营商核实设备的注册情况。',

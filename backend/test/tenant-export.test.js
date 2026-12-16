@@ -209,6 +209,8 @@ describe('o schema inteiro contra o filtro de segredos', () => {
     credential_targets: 'lista de alvos, sem valores',
     // Metadado de segredo: quando/qual chave, nunca o segredo.
     password_updated_at: 'data',
+    initial_password_off: 'booleano: a senha inicial do CPF foi encerrada',
+    initial_password_used: 'booleano: entrou com a senha inicial',
     password_key_version: 'versão da chave',
     wifi_password_key_version: 'versão da chave',
     cpe_password_key_version: 'versão da chave',

@@ -411,6 +411,8 @@ export default {
   'portal.invalidCredentials': 'ग्राहक आईडी या पासवर्ड ग़लत है',
   'portal.loginSuccess': 'ग्राहक ने साइन इन कर लिया',
   'portal.loginFailed': 'ग्राहक पोर्टल लॉगिन संसाधित नहीं कर सका',
+  "portal.chooseContract": "Choose the contract",
+  "portal.ownPasswordRequired": "Create your own portal password before viewing or changing the Wi-Fi",
   'portal.overviewReady': 'ONT की जानकारी उपलब्ध है',
   'portal.ontNotFound': 'ONT नहीं मिला',
   'portal.ontNotRegistered': 'ONT नहीं मिला। उपकरण के पंजीकरण की जाँच के लिए अपने सेवा प्रदाता से संपर्क करें।',

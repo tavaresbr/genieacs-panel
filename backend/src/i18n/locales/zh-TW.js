@@ -412,6 +412,8 @@ export default {
   'portal.invalidCredentials': '客戶 ID 或密碼不正確',
   'portal.loginSuccess': '客戶已登入',
   'portal.loginFailed': '客戶入口網站無法處理此次登入',
+  "portal.chooseContract": "Choose the contract",
+  "portal.ownPasswordRequired": "Create your own portal password before viewing or changing the Wi-Fi",
   'portal.overviewReady': 'ONT 資訊可用',
   'portal.ontNotFound': '找不到該 ONT',
   'portal.ontNotRegistered': '找不到該 ONT。請聯絡您的電信業者確認設備的註冊狀況。',
