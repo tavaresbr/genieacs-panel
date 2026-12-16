@@ -2,6 +2,7 @@ import { createResponse, createErrorResponse } from '../utils/helpers.js';
 import { REPORT_CATALOG } from '../services/reports/catalog.js';
 import { reportError, sendReportCsv } from '../services/reports/respond.js';
 import { weakSignalReport, WEAK_SIGNAL_COLUMNS, weakSignalCsvRow } from '../services/reports/weakSignalReport.js';
+import { customerBaseReport, CUSTOMER_COLUMNS } from '../services/reports/customerBaseReport.js';
 import DeviceService from '../services/deviceService.js';
 import { toCsvWith } from '../utils/csv.js';
 
@@ -29,6 +30,20 @@ class ReportsController {
       if (req.query?.format === 'csv') {
         const csv = toCsvWith(WEAK_SIGNAL_COLUMNS, report.rows.map(weakSignalCsvRow));
         return await sendReportCsv(req, res, { report: 'sinal-optico', count: report.rows.length, csv });
+      }
+      return res.json(createResponse(req.t('reports.listed'), report));
+    } catch (error) {
+      return reportError(req, res, error);
+    }
+  }
+
+  /** Base de clientes. Filtros: `status`, `plan`, `q`; `?format=csv` baixa. */
+  static async customers(req, res) {
+    try {
+      const report = await customerBaseReport({ status: req.query?.status, plan: req.query?.plan, q: req.query?.q });
+      if (req.query?.format === 'csv') {
+        const csv = toCsvWith(CUSTOMER_COLUMNS, report.rows);
+        return await sendReportCsv(req, res, { report: 'base-de-clientes', count: report.rows.length, csv });
       }
       return res.json(createResponse(req.t('reports.listed'), report));
     } catch (error) {
