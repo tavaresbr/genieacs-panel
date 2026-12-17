@@ -12,6 +12,8 @@ export const REPORT_CATALOG = Object.freeze([
   { id: 'no-device', group: 'customers', available: true },
   { id: 'churn', group: 'customers', available: true },
   { id: 'outages', group: 'service', available: true },
+  { id: 'receipts', group: 'billing', available: true },
+  { id: 'forecast', group: 'billing', available: true },
   { id: 'dunning', group: 'billing', available: true },
   { id: 'satisfaction', group: 'service', available: true }
 ]);

@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react'
 import type {
-  ChurnReport, DunningReport, LinkGapKind, LinkGapsReport, ModelsReport, OfflineReport, OutagesReport, ServiceSatisfactionReport, SwapsReport
+  ChurnReport, DunningReport, ForecastReport, LinkGapKind, LinkGapsReport, ModelsReport, OfflineReport, OutagesReport, ReceiptsReport, ServiceSatisfactionReport, SwapsReport
 } from '@/lib/api'
 import { useTranslation } from '@/contexts/language-context'
 import { formatCents } from '@/lib/reports'
@@ -10,15 +10,18 @@ import { TableReport, type ParamSelect } from '@/components/reports/table-report
 
 const dash = (v: string) => v || '—'
 
+/** `AAAA-MM-DD` como `DD/MM/AAAA`, sem passar por Date: o fuso não pode mover o dia. */
+const plainDay = (v: string) => v.split('-').reverse().join('/')
+
 /** Lista curta "nome — número", para os blocos de motivos e de pontos mais frequentes. */
-function TopList({ title, items }: { title: string; items: { name: string; count: number }[] }): ReactNode {
+function TopList({ title, items }: { title: string; items: { name: string; count: number; text?: string }[] }): ReactNode {
   if (items.length === 0) return null
   return (
     <div className="modern-card p-5">
       <h3 className="section-heading">{title}</h3>
       <ul className="mt-3 grid gap-1 text-sm sm:grid-cols-2">
         {items.map((i) => (
-          <li key={i.name} className="flex justify-between gap-3"><span className="wrap-anywhere">{i.name}</span><span className="tabular-nums">{i.count}</span></li>
+          <li key={i.name} className="flex justify-between gap-3"><span className="wrap-anywhere">{i.name}</span><span className="tabular-nums">{i.text ?? i.count}</span></li>
         ))}
       </ul>
     </div>
@@ -248,6 +251,59 @@ export function SatisfactionReportView() {
         { label: 'reports.col.answers', className: 'tabular-nums', render: (r) => num(r.answered) },
         { label: 'reports.col.avgScore', className: 'tabular-nums font-semibold', render: (r) => num(r.avg) },
         { label: 'reports.col.comments', className: 'tabular-nums', render: (r) => num(r.comments) }
+      ]}
+    />
+  )
+}
+
+export function ReceiptsReportView() {
+  const { t, intlLocale } = useTranslation()
+  const num = (n: number) => new Intl.NumberFormat(intlLocale).format(n)
+  const days: ParamSelect = {
+    name: 'days', label: t('reports.period.days', { count: 30 }), def: '30',
+    options: [7, 30, 90, 180, 365].map((n) => ({ value: String(n), label: t('reports.period.days', { count: n }) }))
+  }
+  return (
+    <TableReport<ReceiptsReport, ReceiptsReport['rows'][number]>
+      slug="receipts" title={t('reports.item.receipts')} description={t('reports.item.receiptsDesc')} selects={[days]}
+      tiles={(d) => [
+        { label: t('reports.tile.received'), value: formatCents(d.summary.totalCents) },
+        { label: t('reports.tile.payments'), value: num(d.summary.count) },
+        { label: t('reports.tile.ticket'), value: formatCents(d.summary.avgCents) }
+      ]}
+      extra={(d) => (
+        <>
+          {d.summary.firstPayment && (
+            <p className="modern-card p-4 text-sm text-muted-foreground">{t('reports.receipts.since', { date: plainDay(d.summary.firstPayment) })}</p>
+          )}
+          <TopList title={t('reports.receipts.byType')} items={d.summary.byType.map((x) => ({ name: x.type, count: 0, text: formatCents(x.cents) }))} />
+        </>
+      )}
+      columns={[
+        { label: 'reports.col.date', className: 'tabular-nums', render: (r) => plainDay(r.date) },
+        { label: 'reports.col.payments', className: 'tabular-nums', render: (r) => num(r.count) },
+        { label: 'reports.col.total', className: 'tabular-nums font-semibold', render: (r) => formatCents(r.totalCents) }
+      ]}
+    />
+  )
+}
+
+export function ForecastReportView() {
+  const { t, intlLocale } = useTranslation()
+  const num = (n: number) => new Intl.NumberFormat(intlLocale).format(n)
+  const label = (m: string) => (m === 'overdue' ? t('reports.forecast.overdue') : m === 'noDate' ? t('reports.forecast.noDate') : m)
+  return (
+    <TableReport<ForecastReport, ForecastReport['rows'][number]>
+      slug="forecast" title={t('reports.item.forecast')} description={t('reports.item.forecastDesc')}
+      tiles={(d) => [
+        { label: t('reports.tile.openTotal'), value: formatCents(d.summary.totalCents) },
+        { label: t('reports.tile.overdue'), value: formatCents(d.summary.overdueCents) },
+        { label: t('reports.tile.next30'), value: formatCents(d.summary.next30Cents) }
+      ]}
+      columns={[
+        { label: 'reports.col.dueMonth', render: (r) => label(r.month) },
+        { label: 'reports.col.charges', className: 'tabular-nums', render: (r) => num(r.count) },
+        { label: 'reports.col.total', className: 'tabular-nums font-semibold', render: (r) => formatCents(r.totalCents) }
       ]}
     />
   )

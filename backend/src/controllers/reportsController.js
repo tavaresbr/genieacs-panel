@@ -11,6 +11,8 @@ import { linkGapsReport, LINK_GAPS_COLUMNS, linkGapsCsvRow } from '../services/r
 import { churnReport, CHURN_COLUMNS } from '../services/reports/churnReport.js';
 import { dunningReport, DUNNING_COLUMNS, dunningCsvRow } from '../services/reports/dunningReport.js';
 import { satisfactionReport, SATISFACTION_COLUMNS } from '../services/reports/satisfactionReport.js';
+import { receiptsReport, RECEIPTS_COLUMNS, receiptsCsvRow } from '../services/reports/receiptsReport.js';
+import { forecastReport, FORECAST_COLUMNS, forecastCsvRow } from '../services/reports/forecastReport.js';
 import { outagesReport, OUTAGES_COLUMNS, outagesCsvRow } from '../services/reports/outagesReport.js';
 import { intParam } from '../services/reports/dates.js';
 import DeviceService from '../services/deviceService.js';
@@ -141,6 +143,21 @@ class ReportsController {
     return ReportsController.serve(req, res, {
       name: 'quedas', columns: OUTAGES_COLUMNS, csvRow: outagesCsvRow,
       build: () => outagesReport({ days })
+    });
+  }
+
+  static receipts(req, res) {
+    const days = intParam(req.query?.days, { def: 30, min: 1, max: 365 });
+    return ReportsController.serve(req, res, {
+      name: 'recebimentos', columns: RECEIPTS_COLUMNS, csvRow: receiptsCsvRow,
+      build: () => receiptsReport({ days })
+    });
+  }
+
+  static forecast(req, res) {
+    return ReportsController.serve(req, res, {
+      name: 'previsao-de-receita', columns: FORECAST_COLUMNS, csvRow: forecastCsvRow,
+      build: () => forecastReport()
     });
   }
 

@@ -1516,6 +1516,16 @@ export interface ChurnReport {
   rows: { month: string; added: number; cancelled: number; net: number }[]
 }
 
+export interface ReceiptsReport {
+  summary: { count: number; totalCents: number; avgCents: number; firstPayment: string | null; byType: { type: string; cents: number }[] }
+  rows: { date: string; count: number; totalCents: number }[]
+}
+
+export interface ForecastReport {
+  summary: { count: number; totalCents: number; overdueCents: number; next30Cents: number }
+  rows: { month: string; count: number; totalCents: number }[]
+}
+
 export interface DunningReport {
   summary: { sent: number; paid: number; paidCents: number; skipped: number; ratePct: number }
   rows: { kind: 'step' | 'thanks'; offset: number; step: string; sent: number; paid: number; skipped: number; ratePct: number | null }[]
