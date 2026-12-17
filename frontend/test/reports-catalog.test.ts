@@ -27,7 +27,7 @@ describe('o catálogo de relatórios', () => {
     for (const r of REPORTS) {
       if (!r.available) expect(r.slug ?? r.href, r.id).toBeUndefined()
     }
-    expect(reportBySlug('receipts')).toBeUndefined()
+    expect(reportBySlug('nao-existe')).toBeUndefined()
     // Todos os relatórios do catálogo já abrem.
     expect(REPORTS.filter((r) => !r.available)).toEqual([])
     expect(reportBySlug(undefined)).toBeUndefined()
