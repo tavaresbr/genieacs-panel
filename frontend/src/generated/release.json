@@ -1,46 +1,16 @@
 {
-  "version": "1.105.0",
-  "build": 2342,
-  "sourceCommit": "b4b45d168c90",
+  "version": "1.106.0",
+  "build": 2346,
+  "sourceCommit": "51690c78bd4f",
   "releasedAt": "2026-12-17",
-  "basedOnTag": "v1.104.0",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/9c2e809caf22...b4b45d168c90",
+  "basedOnTag": "v1.105.0",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/5b6deefd2140...51690c78bd4f",
   "changes": [
     {
-      "shortHash": "1502f8de",
+      "shortHash": "c1d348c6",
       "date": "2026-12-17",
-      "title": "Offline, modelos e firmwares, trocas, sem equipamento, novos e cancelamentos, quedas",
+      "title": "Filtros de cidade e plano e barras nos resumos (etapa 5)",
       "category": "New"
-    },
-    {
-      "shortHash": "722e44f2",
-      "date": "2026-12-17",
-      "title": "Dependências: fixa o glob numa versão corrigida para zerar o npm audit do backend",
-      "category": "Maintenance"
-    },
-    {
-      "shortHash": "4b8d6419",
-      "date": "2026-12-17",
-      "title": "Telas da etapa 2 (offline, modelos, trocas, sem equipamento, novos e cancelamentos, quedas)",
-      "category": "New"
-    },
-    {
-      "shortHash": "b2496f53",
-      "date": "2026-12-17",
-      "title": "Eficiência da régua de cobrança e satisfação do atendimento (etapa 3)",
-      "category": "New"
-    },
-    {
-      "shortHash": "bce364ee",
-      "date": "2026-12-17",
-      "title": "Recebimentos e previsão de receita pela conta Asaas (etapa 4)",
-      "category": "New"
-    },
-    {
-      "shortHash": "49f507d9",
-      "date": "2026-12-17",
-      "title": "O catálogo não tem mais relatório em breve; o slug inexistente é outro",
-      "category": "Maintenance"
     }
   ]
 }
