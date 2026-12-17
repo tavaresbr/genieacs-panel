@@ -7,6 +7,30 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.104.0] - 2026-12-17
+
+### New
+
+- Filtros da lista viram quatro seletores (situação, equipamento, cadastro, cobrança) (`4602a2dd`)
+- Permissão reports.read e rota-base (`4f790e6c`)
+- Sinal óptico fora do padrão (`4515fa5e`)
+- Base de clientes (`f216ae2f`)
+- Inadimplência (`c101e028`)
+- Menu, catálogo e telas dos relatórios (`4f285d75`)
+
+### Fixed
+
+- Guarda de sessão escrita em cada rota (`532a2c5f`)
+- Busca da base de clientes com LIKE portátil (MySQL) (`33b719c7`)
+
+### Maintenance
+
+- Desenho do menu Relatórios (etapa 1) (`4afa7659`)
+- Plano do menu Relatórios (etapa 1) (`86631cd8`)
+- Mapa do painel (`0f008db5`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/2a6ca22b3ef8...e2734ff0bc97)
+
 ## [1.103.0] - 2026-12-16
 
 ### New
