@@ -56,7 +56,7 @@ que guarda a rota no backend.
 | 4 | **Contatos** | `/contacts` | `whatsapp.read` | assinantes do SGP |
 | 5 | **Topologia da rede** | `/network-map` | `map.read` | pontos físicos |
 | 6 | **Trilha** | `/audit` | `audit.read` | quem fez o quê |
-| 6a | **Relatórios** | `/reports` | `reports.read` | catálogo de relatórios com exportação em CSV: inadimplência, base de clientes, sinal óptico fora do padrão, offline há dias, modelos e firmwares, trocas de aparelho, clientes sem equipamento, novos e cancelamentos e quedas e incidentes (os que dependem de dado que o painel ainda não guarda aparecem como "em breve"). Cada relatório abre em `/reports/<id>` |
+| 6a | **Relatórios** | `/reports` | `reports.read` | catálogo de relatórios com exportação em CSV: inadimplência, base de clientes, sinal óptico fora do padrão, offline há dias, modelos e firmwares, trocas de aparelho, clientes sem equipamento, novos e cancelamentos e quedas e incidentes, eficiência da régua de cobrança, satisfação do atendimento, recebimentos e previsão de receita (estes dois leem só a conta Asaas). Cada relatório abre em `/reports/<id>` |
 | 7 | **Plano** | `/plan` | `settings.read` | assinatura e uso — **só na edição hospedada** |
 | 8 | **Provedores** | `/platform` | chave de plataforma | **só para administrador de plataforma** |
 | 9 | **Configuração** | `/settings` | `settings.read` | ACS e fabricantes |

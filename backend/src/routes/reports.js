@@ -19,5 +19,9 @@ router.get('/swaps', ...guard, ReportsController.swaps);
 router.get('/no-device', ...guard, ReportsController.noDevice);
 router.get('/churn', ...guard, ReportsController.churn);
 router.get('/outages', ...guard, ReportsController.outages);
+router.get('/receipts', ...guard, ReportsController.receipts);
+router.get('/forecast', ...guard, ReportsController.forecast);
+router.get('/dunning', ...guard, ReportsController.dunning);
+router.get('/satisfaction', ...guard, ReportsController.satisfaction);
 
 export default router;

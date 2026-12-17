@@ -9,7 +9,7 @@ import { CustomersReportView } from '@/components/reports/customers-report'
 import { DelinquencyReportView } from '@/components/reports/delinquency-report'
 import { WeakSignalReportView } from '@/components/reports/weak-signal-report'
 import {
-  ChurnReportView, ModelsReportView, NoDeviceReportView, OfflineReportView, OutagesReportView, SwapsReportView
+  ChurnReportView, DunningReportView, ForecastReportView, ModelsReportView, NoDeviceReportView, OfflineReportView, OutagesReportView, ReceiptsReportView, SatisfactionReportView, SwapsReportView
 } from '@/components/reports/stage-two-reports'
 
 /** O que abre em `/reports/<slug>`. */
@@ -22,7 +22,11 @@ const VIEWS: Record<string, () => ReactNode> = {
   swaps: SwapsReportView,
   'no-device': NoDeviceReportView,
   churn: ChurnReportView,
-  outages: OutagesReportView
+  outages: OutagesReportView,
+  dunning: DunningReportView,
+  satisfaction: SatisfactionReportView,
+  receipts: ReceiptsReportView,
+  forecast: ForecastReportView
 }
 
 function ReportCard({ report }: { report: ReportEntry }) {

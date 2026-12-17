@@ -12,7 +12,7 @@ export type ReportId =
   | 'customers' | 'churn' | 'noDevice'
   | 'delinquency' | 'receipts' | 'forecast' | 'dunning'
   | 'inventory' | 'weakSignal' | 'offline' | 'models' | 'swaps'
-  | 'bot' | 'sales' | 'nps' | 'outages' | 'audit'
+  | 'bot' | 'sales' | 'satisfaction' | 'outages' | 'audit'
 
 export type ReportEntry = {
   id: ReportId
@@ -31,9 +31,9 @@ export const REPORTS: readonly ReportEntry[] = [
   { id: 'churn', group: 'customers', slug: 'churn', available: true },
   { id: 'noDevice', group: 'customers', slug: 'no-device', available: true },
   { id: 'delinquency', group: 'billing', slug: 'delinquency', available: true },
-  { id: 'receipts', group: 'billing', available: false },
-  { id: 'forecast', group: 'billing', available: false },
-  { id: 'dunning', group: 'billing', available: false },
+  { id: 'receipts', group: 'billing', slug: 'receipts', available: true },
+  { id: 'forecast', group: 'billing', slug: 'forecast', available: true },
+  { id: 'dunning', group: 'billing', slug: 'dunning', available: true },
   { id: 'inventory', group: 'equipment', href: '/devices', available: true },
   { id: 'weakSignal', group: 'equipment', slug: 'weak-signal', available: true },
   { id: 'offline', group: 'equipment', slug: 'offline', available: true },
@@ -41,7 +41,7 @@ export const REPORTS: readonly ReportEntry[] = [
   { id: 'swaps', group: 'equipment', slug: 'swaps', available: true },
   { id: 'bot', group: 'service', href: '/whatsapp', available: true },
   { id: 'sales', group: 'service', href: '/whatsapp', available: true },
-  { id: 'nps', group: 'service', available: false },
+  { id: 'satisfaction', group: 'service', slug: 'satisfaction', available: true },
   { id: 'outages', group: 'service', slug: 'outages', available: true },
   { id: 'audit', group: 'service', href: '/audit', available: true }
 ]
