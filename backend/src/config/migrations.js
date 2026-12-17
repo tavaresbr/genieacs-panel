@@ -2521,6 +2521,33 @@ const RESELLER_LOGIN_COLUMNS = [
   ['session_version', (t) => t.integer('session_version').notNullable().defaultTo(0)]
 ];
 
+/**
+ * O relatório agendado por e-mail: qual relatório, de quanto em quanto tempo
+ * (`weekly` = toda segunda, `monthly` = todo dia 1) e para quem. O destinatário
+ * é sempre um e-mail da equipe do provedor (dono ou administrador) — a lista
+ * de quem recebe dado de assinante por e-mail não passa de quem já o vê no
+ * painel. `last_sent_at`/`last_status` dizem se a última tentativa saiu.
+ */
+const reportSchedulesTable = (db) => (t) => {
+  t.increments('id').primary();
+  t.integer('tenant_id').unsigned().notNullable()
+    .references('id').inTable('tenants').onDelete('CASCADE');
+  t.string('report', 32).notNullable();
+  t.string('frequency', 8).notNullable(); // weekly | monthly
+  t.string('recipient', 255).notNullable();
+  t.boolean('enabled').notNullable().defaultTo(true);
+  t.integer('created_by').unsigned();
+  t.timestamp('last_sent_at');
+  t.string('last_status', 16); // sent | failed | no_mail
+  t.timestamp('created_at').notNullable().defaultTo(db.fn.now());
+  t.timestamp('updated_at').notNullable().defaultTo(db.fn.now());
+  t.unique(['tenant_id', 'report', 'frequency', 'recipient'], { indexName: 'report_schedules_uq' });
+};
+
+const REPORT_SCHEDULE_TABLES = [
+  ['report_schedules', reportSchedulesTable]
+];
+
 const DUNNING_PAUSE_TABLES = [
   ['wa_dunning_pauses', waDunningPausesTable]
 ];
@@ -4646,6 +4673,7 @@ export const SCHEMA_TABLES = [
   ...WA_AGENT_TABLES,
   ...WA_TAG_TABLES,
   ...DUNNING_PAUSE_TABLES,
+  ...REPORT_SCHEDULE_TABLES,
   ...CUSTOMER_REFERRAL_TABLES,
   ...BILLING_STATUS_TABLES,
   ...WA_META_TEMPLATE_TABLES,
@@ -9195,6 +9223,18 @@ export const migrations = [
       if (!(await db.schema.hasTable('customer_accounts'))) return;
       const falta = await missingColumns(db, 'customer_accounts', CUSTOMER_INITIAL_PASSWORD_COLUMNS);
       if (falta.length) await db.schema.alterTable('customer_accounts', (t) => { for (const add of falta) add(t); });
+    }
+  },
+  {
+    /** O relatório agendado por e-mail — ver `reportSchedulesTable`. */
+    id: '0170_report_schedules',
+    async isApplied(db) {
+      if (!(await db.schema.hasTable('tenants'))) return true;
+      return db.schema.hasTable('report_schedules');
+    },
+    async up(db) {
+      if (!(await db.schema.hasTable('tenants'))) return;
+      await createTableIfMissing(db, 'report_schedules', reportSchedulesTable(db));
     }
   }
 ];

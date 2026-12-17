@@ -90,6 +90,7 @@ export const SEM_DADO_DE_ASSINANTE = Object.freeze({
   tenant_credits: 'créditos do provedor conosco (indicação, ajuste do console)',
   credit_allocations: 'quanto de cada crédito abateu cada cobrança do provedor',
   cancellation_requests: 'pedidos de cancelamento do provedor conosco — motivo e oferta aceita, nenhum assinante',
+  report_schedules: 'relatórios agendados por e-mail: qual relatório e qual e-mail da equipe, nenhum assinante',
   platform_nps: 'a nota de satisfação que o provedor deu à plataforma (NPS) e o comentário dele, nenhum assinante',
   tenant_addons: 'os add-ons que o provedor contratou conosco, nenhum assinante',
   push_subscriptions: 'os aparelhos da equipe inscritos nas notificações push, nenhum assinante',

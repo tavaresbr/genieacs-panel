@@ -7,6 +7,7 @@ import { useTranslation } from '@/contexts/language-context'
 import type { TranslationKey } from '@/lib/i18n'
 import { CustomersReportView } from '@/components/reports/customers-report'
 import { DelinquencyReportView } from '@/components/reports/delinquency-report'
+import { SchedulePanel } from '@/components/reports/schedule-panel'
 import { WeakSignalReportView } from '@/components/reports/weak-signal-report'
 import {
   ChurnReportView, DunningReportView, ForecastReportView, ModelsReportView, NoDeviceReportView, OfflineReportView, OutagesReportView, ReceiptsReportView, SatisfactionReportView, SwapsReportView
@@ -78,6 +79,7 @@ export default function ReportsPage() {
             </section>
           ))}
         </div>
+        <SchedulePanel />
       </div>
     </div>
   )

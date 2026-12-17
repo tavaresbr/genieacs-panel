@@ -3,6 +3,9 @@ import { REPORT_CATALOG } from '../services/reports/catalog.js';
 import { REPORT_RUNNERS } from '../services/reports/registry.js';
 import { reportError, sendReportCsv } from '../services/reports/respond.js';
 import { toCsvWith } from '../utils/csv.js';
+import AuditLog from '../models/AuditLog.js';
+import ReportScheduleService, { MAX_SCHEDULES, FREQUENCIES } from '../services/reportScheduleService.js';
+import { mailConfigured } from '../services/mail/index.js';
 
 /**
  * Relatórios do painel. Só leitura; cada relatório é uma rota própria
@@ -31,6 +34,72 @@ class ReportsController {
         return await sendReportCsv(req, res, { report: runner.name, count: report.rows.length, csv });
       }
       return res.json(createResponse(req.t('reports.listed'), report));
+    } catch (error) {
+      return reportError(req, res, error);
+    }
+  }
+
+  /** Os agendamentos, quem pode receber e se o deploy manda e-mail. */
+  static async schedules(req, res) {
+    try {
+      return res.json(createResponse(req.t('reports.schedule.listed'), {
+        schedules: await ReportScheduleService.list(),
+        recipients: await ReportScheduleService.recipients(),
+        reports: Object.keys(REPORT_RUNNERS),
+        frequencies: FREQUENCIES,
+        max: MAX_SCHEDULES,
+        mailConfigured: mailConfigured()
+      }));
+    } catch (error) {
+      return reportError(req, res, error);
+    }
+  }
+
+  static async scheduleAudit(req, op, schedule) {
+    await AuditLog.fromRequest(req, {
+      action: AuditLog.ACTIONS.REPORT_SCHEDULE_CHANGED,
+      subjectType: 'report',
+      subjectId: schedule.report,
+      detail: { op, report: schedule.report, frequency: schedule.frequency }
+    });
+  }
+
+  static async createSchedule(req, res) {
+    try {
+      const { report, frequency, recipient } = req.body ?? {};
+      const schedule = await ReportScheduleService.create({ report, frequency, recipient, userId: req.user?.userId ?? null });
+      await ReportsController.scheduleAudit(req, 'created', schedule);
+      return res.status(201).json(createResponse(req.t('reports.schedule.created'), schedule));
+    } catch (error) {
+      return reportError(req, res, error);
+    }
+  }
+
+  static async updateSchedule(req, res) {
+    try {
+      const schedule = await ReportScheduleService.setEnabled(req.params.id, req.body?.enabled === true);
+      await ReportsController.scheduleAudit(req, schedule.enabled ? 'enabled' : 'disabled', schedule);
+      return res.json(createResponse(req.t('reports.schedule.updated'), schedule));
+    } catch (error) {
+      return reportError(req, res, error);
+    }
+  }
+
+  static async deleteSchedule(req, res) {
+    try {
+      const schedule = await ReportScheduleService.remove(req.params.id);
+      await ReportsController.scheduleAudit(req, 'removed', schedule);
+      return res.json(createResponse(req.t('reports.schedule.removed'), null));
+    } catch (error) {
+      return reportError(req, res, error);
+    }
+  }
+
+  /** Manda agora. 200 com `status`: o resultado do envio é parte da resposta, não um erro de rota. */
+  static async sendSchedule(req, res) {
+    try {
+      const status = await ReportScheduleService.sendNow(req.params.id);
+      return res.json(createResponse(req.t(`reports.schedule.${status === 'no_mail' ? 'noMail' : status}`), { status }));
     } catch (error) {
       return reportError(req, res, error);
     }
