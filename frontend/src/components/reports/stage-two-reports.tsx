@@ -1,0 +1,196 @@
+'use client'
+
+import type { ReactNode } from 'react'
+import type {
+  ChurnReport, LinkGapKind, LinkGapsReport, ModelsReport, OfflineReport, OutagesReport, SwapsReport
+} from '@/lib/api'
+import { useTranslation } from '@/contexts/language-context'
+import { TableReport, type ParamSelect } from '@/components/reports/table-report'
+
+const dash = (v: string) => v || '—'
+
+/** Lista curta "nome — número", para os blocos de motivos e de pontos mais frequentes. */
+function TopList({ title, items }: { title: string; items: { name: string; count: number }[] }): ReactNode {
+  if (items.length === 0) return null
+  return (
+    <div className="modern-card p-5">
+      <h3 className="section-heading">{title}</h3>
+      <ul className="mt-3 grid gap-1 text-sm sm:grid-cols-2">
+        {items.map((i) => (
+          <li key={i.name} className="flex justify-between gap-3"><span className="wrap-anywhere">{i.name}</span><span className="tabular-nums">{i.count}</span></li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+export function OfflineReportView() {
+  const { t, intlLocale, formatDateTime } = useTranslation()
+  const num = (n: number) => new Intl.NumberFormat(intlLocale).format(n)
+  const days: ParamSelect = {
+    name: 'days', label: t('reports.offline.threshold', { count: 7 }), def: '7',
+    options: [1, 3, 7, 15, 30, 90].map((n) => ({ value: String(n), label: t('reports.offline.threshold', { count: n }) }))
+  }
+  return (
+    <TableReport<OfflineReport, OfflineReport['rows'][number]>
+      slug="offline" title={t('reports.item.offline')} description={t('reports.item.offlineDesc')} selects={[days]}
+      tiles={(d) => [
+        { label: t('reports.tile.total'), value: num(d.summary.total) },
+        { label: t('reports.tile.neverSeen'), value: num(d.summary.neverSeen) },
+        { label: t('reports.tile.over30'), value: num(d.summary.over30) }
+      ]}
+      columns={[
+        { label: 'reports.col.serial', render: (r) => r.serial },
+        { label: 'reports.col.model', render: (r) => dash(r.model) },
+        { label: 'reports.col.pppoe', render: (r) => dash(r.pppoe) },
+        { label: 'reports.col.lastContact', render: (r) => (r.lastInform ? formatDateTime(r.lastInform) : t('reports.offline.neverSeen')) },
+        { label: 'reports.col.daysOffline', className: 'tabular-nums font-semibold', render: (r) => (r.daysOffline === null ? '—' : num(r.daysOffline)) }
+      ]}
+    />
+  )
+}
+
+export function ModelsReportView() {
+  const { t, intlLocale } = useTranslation()
+  const num = (n: number) => new Intl.NumberFormat(intlLocale).format(n)
+  return (
+    <TableReport<ModelsReport, ModelsReport['rows'][number]>
+      slug="models" title={t('reports.item.models')} description={t('reports.models.hint')}
+      tiles={(d) => [
+        { label: t('reports.tile.total'), value: num(d.summary.total) },
+        { label: t('reports.tile.models'), value: num(d.summary.models) },
+        { label: t('reports.tile.divergent'), value: num(d.summary.divergent) }
+      ]}
+      columns={[
+        { label: 'reports.col.manufacturer', render: (r) => dash(r.manufacturer) },
+        { label: 'reports.col.model', render: (r) => r.model },
+        { label: 'reports.col.firmware', render: (r) => r.firmware },
+        { label: 'reports.col.count', className: 'tabular-nums', render: (r) => num(r.count) },
+        {
+          label: 'reports.col.status',
+          render: (r) => (r.dominant ? t('reports.models.dominant') : <span className="font-semibold text-[hsl(var(--status-danger))]">{t('reports.models.divergent')}</span>)
+        }
+      ]}
+    />
+  )
+}
+
+export function SwapsReportView() {
+  const { t, intlLocale, formatDateTime } = useTranslation()
+  const num = (n: number) => new Intl.NumberFormat(intlLocale).format(n)
+  const days: ParamSelect = {
+    name: 'days', label: t('reports.period.days', { count: 90 }), def: '90',
+    options: [30, 90, 180, 365].map((n) => ({ value: String(n), label: t('reports.period.days', { count: n }) }))
+  }
+  return (
+    <TableReport<SwapsReport, SwapsReport['rows'][number]>
+      slug="swaps" title={t('reports.item.swaps')} description={t('reports.item.swapsDesc')} selects={[days]}
+      tiles={(d) => [
+        { label: t('reports.tile.total'), value: num(d.summary.total) },
+        { label: t('reports.tile.flapping'), value: num(d.summary.flapping) },
+        { label: t('reports.tile.openSwaps'), value: num(d.summary.open) }
+      ]}
+      columns={[
+        { label: 'reports.col.when', className: 'whitespace-nowrap', render: (r) => (r.occurredAt ? formatDateTime(r.occurredAt) : '—') },
+        { label: 'reports.col.customerId', render: (r) => dash(r.customerId) },
+        { label: 'reports.col.pppoe', render: (r) => dash(r.pppoe) },
+        { label: 'reports.col.previous', render: (r) => r.previousDeviceId },
+        { label: 'reports.col.new', render: (r) => r.deviceId },
+        { label: 'reports.col.flapping', render: (r) => (r.flapping ? `${t('reports.yes')} (${r.repeatCount}×)` : t('reports.no')) }
+      ]}
+    />
+  )
+}
+
+export function NoDeviceReportView() {
+  const { t, intlLocale } = useTranslation()
+  const num = (n: number) => new Intl.NumberFormat(intlLocale).format(n)
+  const kind: ParamSelect = {
+    name: 'kind', label: t('reports.gaps.kind'), def: '',
+    options: [
+      { value: '', label: t('reports.all') },
+      { value: 'noDevice', label: t('reports.gaps.noDevice') },
+      { value: 'inactiveWithDevice', label: t('reports.gaps.inactive') }
+    ]
+  }
+  const kindLabel = (k: LinkGapKind) => (k === 'noDevice' ? t('reports.gaps.noDevice') : t('reports.gaps.inactive'))
+  return (
+    <TableReport<LinkGapsReport, LinkGapsReport['rows'][number]>
+      slug="no-device" title={t('reports.item.noDevice')} description={t('reports.item.noDeviceDesc')} selects={[kind]}
+      tiles={(d) => [
+        { label: t('reports.gaps.noDevice'), value: num(d.summary.noDevice) },
+        { label: t('reports.gaps.inactive'), value: num(d.summary.inactiveWithDevice) }
+      ]}
+      columns={[
+        { label: 'reports.col.case', render: (r) => kindLabel(r.kind) },
+        { label: 'reports.col.contract', render: (r) => r.contract },
+        { label: 'reports.col.customer', render: (r) => dash(r.name) },
+        { label: 'reports.col.status', render: (r) => dash(r.status) },
+        { label: 'reports.col.plan', render: (r) => dash(r.plan) },
+        { label: 'reports.col.device', render: (r) => dash(r.deviceId) }
+      ]}
+    />
+  )
+}
+
+export function ChurnReportView() {
+  const { t, intlLocale } = useTranslation()
+  const num = (n: number) => new Intl.NumberFormat(intlLocale).format(n)
+  const months: ParamSelect = {
+    name: 'months', label: t('reports.period.months', { count: 12 }), def: '12',
+    options: [3, 6, 12, 24, 36].map((n) => ({ value: String(n), label: t('reports.period.months', { count: n }) }))
+  }
+  return (
+    <TableReport<ChurnReport, ChurnReport['rows'][number]>
+      slug="churn" title={t('reports.item.churn')} description={t('reports.item.churnDesc')} selects={[months]}
+      tiles={(d) => [
+        { label: t('reports.tile.added'), value: num(d.summary.added) },
+        { label: t('reports.tile.cancelled'), value: num(d.summary.cancelled) },
+        { label: t('reports.tile.net'), value: num(d.summary.net) }
+      ]}
+      extra={(d) => (
+        <>
+          {d.summary.unreadable > 0 && (
+            <p className="modern-card p-4 text-sm text-muted-foreground">{t('reports.churn.unreadable', { count: num(d.summary.unreadable) })}</p>
+          )}
+          <TopList title={t('reports.churn.byReason')} items={d.summary.byReason.map((r) => ({ name: r.reason, count: r.count }))} />
+        </>
+      )}
+      columns={[
+        { label: 'reports.col.month', className: 'tabular-nums', render: (r) => r.month },
+        { label: 'reports.col.added', className: 'tabular-nums', render: (r) => num(r.added) },
+        { label: 'reports.col.cancelled', className: 'tabular-nums', render: (r) => num(r.cancelled) },
+        { label: 'reports.col.net', className: 'tabular-nums font-semibold', render: (r) => num(r.net) }
+      ]}
+    />
+  )
+}
+
+export function OutagesReportView() {
+  const { t, intlLocale, formatDateTime } = useTranslation()
+  const num = (n: number) => new Intl.NumberFormat(intlLocale).format(n)
+  const days: ParamSelect = {
+    name: 'days', label: t('reports.period.days', { count: 30 }), def: '30',
+    options: [7, 30, 90, 180, 365].map((n) => ({ value: String(n), label: t('reports.period.days', { count: n }) }))
+  }
+  return (
+    <TableReport<OutagesReport, OutagesReport['rows'][number]>
+      slug="outages" title={t('reports.item.outages')} description={t('reports.item.outagesDesc')} selects={[days]}
+      tiles={(d) => [
+        { label: t('reports.tile.outages'), value: num(d.summary.total) },
+        { label: t('reports.tile.outagesOpen'), value: num(d.summary.open) },
+        { label: t('reports.tile.avgMinutes'), value: t('reports.tile.minutes', { count: num(d.summary.avgMinutes) }) },
+        { label: t('reports.tile.affected'), value: num(d.summary.devices) }
+      ]}
+      extra={(d) => <TopList title={t('reports.outages.byNode')} items={d.summary.byNode.map((n) => ({ name: n.node, count: n.count }))} />}
+      columns={[
+        { label: 'reports.col.start', className: 'whitespace-nowrap', render: (r) => formatDateTime(r.startedAt) },
+        { label: 'reports.col.end', className: 'whitespace-nowrap', render: (r) => (r.resolvedAt ? formatDateTime(r.resolvedAt) : '—') },
+        { label: 'reports.col.node', render: (r) => r.node },
+        { label: 'reports.col.status', render: (r) => (r.open ? t('reports.outages.inProgress') : t('reports.outages.resolved')) },
+        { label: 'reports.col.minutes', className: 'tabular-nums', render: (r) => (r.minutes === null ? '—' : num(r.minutes)) },
+        { label: 'reports.col.affected', className: 'tabular-nums', render: (r) => num(r.devices) }
+      ]}
+    />
+  )
+}

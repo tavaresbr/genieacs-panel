@@ -1,5 +1,6 @@
 'use client'
 
+import type { ReactNode } from 'react'
 import { Link, Navigate, useParams } from 'react-router'
 import { groupReports, reportBySlug, reportDescriptionKey, reportLabelKey, type ReportEntry } from '@/lib/reports'
 import { useTranslation } from '@/contexts/language-context'
@@ -7,6 +8,22 @@ import type { TranslationKey } from '@/lib/i18n'
 import { CustomersReportView } from '@/components/reports/customers-report'
 import { DelinquencyReportView } from '@/components/reports/delinquency-report'
 import { WeakSignalReportView } from '@/components/reports/weak-signal-report'
+import {
+  ChurnReportView, ModelsReportView, NoDeviceReportView, OfflineReportView, OutagesReportView, SwapsReportView
+} from '@/components/reports/stage-two-reports'
+
+/** O que abre em `/reports/<slug>`. */
+const VIEWS: Record<string, () => ReactNode> = {
+  customers: CustomersReportView,
+  delinquency: DelinquencyReportView,
+  'weak-signal': WeakSignalReportView,
+  offline: OfflineReportView,
+  models: ModelsReportView,
+  swaps: SwapsReportView,
+  'no-device': NoDeviceReportView,
+  churn: ChurnReportView,
+  outages: OutagesReportView
+}
 
 function ReportCard({ report }: { report: ReportEntry }) {
   const { t } = useTranslation()
@@ -34,9 +51,8 @@ export default function ReportsPage() {
   if (id) {
     const report = reportBySlug(id)
     if (!report) return <Navigate to="/reports" replace />
-    if (report.slug === 'customers') return <CustomersReportView />
-    if (report.slug === 'delinquency') return <DelinquencyReportView />
-    return <WeakSignalReportView />
+    const View = report.slug ? VIEWS[report.slug] : undefined
+    return View ? <View /> : <Navigate to="/reports" replace />
   }
 
   return (

@@ -1486,6 +1486,41 @@ export interface DelinquencyReport {
   rows: { source: 'asaas' | 'sgp'; name: string; document: string; contract: string; dueDate: string; daysLate: number; cents: number | null }[]
 }
 
+export interface OfflineReport {
+  summary: { total: number; neverSeen: number; over30: number }
+  rows: { serial: string; model: string; pppoe: string; lastInform: string; daysOffline: number | null; customerId: string }[]
+}
+
+export interface ModelsReport {
+  summary: { total: number; models: number; divergent: number }
+  rows: { manufacturer: string; model: string; firmware: string; count: number; dominant: boolean }[]
+}
+
+export interface SwapsReport {
+  summary: { total: number; flapping: number; open: number }
+  rows: {
+    occurredAt: string; customerId: string; pppoe: string; contract: string
+    previousDeviceId: string; deviceId: string; matchedBy: string; flapping: boolean; repeatCount: number; open: boolean
+  }[]
+}
+
+export type LinkGapKind = 'noDevice' | 'inactiveWithDevice'
+
+export interface LinkGapsReport {
+  summary: { noDevice: number; inactiveWithDevice: number }
+  rows: { kind: LinkGapKind; contract: string; name: string; status: string; plan: string; deviceId: string }[]
+}
+
+export interface ChurnReport {
+  summary: { added: number; cancelled: number; net: number; unreadable: number; byReason: { reason: string; count: number }[] }
+  rows: { month: string; added: number; cancelled: number; net: number }[]
+}
+
+export interface OutagesReport {
+  summary: { total: number; open: number; avgMinutes: number; devices: number; byNode: { node: string; count: number }[] }
+  rows: { startedAt: string; resolvedAt: string; node: string; open: boolean; minutes: number | null; devices: number }[]
+}
+
 export type ReportParams = Record<string, string | undefined>
 
 const reportQuery = (params: ReportParams, extra: ReportParams = {}) => {

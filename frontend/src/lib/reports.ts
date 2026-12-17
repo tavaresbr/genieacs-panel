@@ -28,21 +28,21 @@ export const REPORT_GROUP_ORDER: readonly ReportGroup[] = ['customers', 'billing
 
 export const REPORTS: readonly ReportEntry[] = [
   { id: 'customers', group: 'customers', slug: 'customers', available: true },
-  { id: 'churn', group: 'customers', available: false },
-  { id: 'noDevice', group: 'customers', available: false },
+  { id: 'churn', group: 'customers', slug: 'churn', available: true },
+  { id: 'noDevice', group: 'customers', slug: 'no-device', available: true },
   { id: 'delinquency', group: 'billing', slug: 'delinquency', available: true },
   { id: 'receipts', group: 'billing', available: false },
   { id: 'forecast', group: 'billing', available: false },
   { id: 'dunning', group: 'billing', available: false },
   { id: 'inventory', group: 'equipment', href: '/devices', available: true },
   { id: 'weakSignal', group: 'equipment', slug: 'weak-signal', available: true },
-  { id: 'offline', group: 'equipment', available: false },
-  { id: 'models', group: 'equipment', available: false },
-  { id: 'swaps', group: 'equipment', available: false },
+  { id: 'offline', group: 'equipment', slug: 'offline', available: true },
+  { id: 'models', group: 'equipment', slug: 'models', available: true },
+  { id: 'swaps', group: 'equipment', slug: 'swaps', available: true },
   { id: 'bot', group: 'service', href: '/whatsapp', available: true },
   { id: 'sales', group: 'service', href: '/whatsapp', available: true },
   { id: 'nps', group: 'service', available: false },
-  { id: 'outages', group: 'service', available: false },
+  { id: 'outages', group: 'service', slug: 'outages', available: true },
   { id: 'audit', group: 'service', href: '/audit', available: true }
 ]
 
