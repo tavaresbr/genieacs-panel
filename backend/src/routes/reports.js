@@ -13,5 +13,11 @@ router.get('/', ...guard, ReportsController.catalog);
 router.get('/delinquency', ...guard, ReportsController.delinquency);
 router.get('/customers', ...guard, ReportsController.customers);
 router.get('/weak-signal', ...guard, ReportsController.weakSignal);
+router.get('/offline', ...guard, ReportsController.offline);
+router.get('/models', ...guard, ReportsController.models);
+router.get('/swaps', ...guard, ReportsController.swaps);
+router.get('/no-device', ...guard, ReportsController.noDevice);
+router.get('/churn', ...guard, ReportsController.churn);
+router.get('/outages', ...guard, ReportsController.outages);
 
 export default router;

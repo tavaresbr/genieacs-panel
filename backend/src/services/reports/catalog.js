@@ -5,5 +5,11 @@
 export const REPORT_CATALOG = Object.freeze([
   { id: 'delinquency', group: 'billing', available: true },
   { id: 'customers', group: 'customers', available: true },
-  { id: 'weak-signal', group: 'equipment', available: true }
+  { id: 'weak-signal', group: 'equipment', available: true },
+  { id: 'offline', group: 'equipment', available: true },
+  { id: 'models', group: 'equipment', available: true },
+  { id: 'swaps', group: 'equipment', available: true },
+  { id: 'no-device', group: 'customers', available: true },
+  { id: 'churn', group: 'customers', available: true },
+  { id: 'outages', group: 'service', available: true }
 ]);
