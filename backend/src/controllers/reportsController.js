@@ -9,6 +9,8 @@ import { modelsReport, MODELS_COLUMNS, modelsCsvRow } from '../services/reports/
 import { swapsReport, SWAPS_COLUMNS, swapsCsvRow } from '../services/reports/swapsReport.js';
 import { linkGapsReport, LINK_GAPS_COLUMNS, linkGapsCsvRow } from '../services/reports/linkGapsReport.js';
 import { churnReport, CHURN_COLUMNS } from '../services/reports/churnReport.js';
+import { dunningReport, DUNNING_COLUMNS, dunningCsvRow } from '../services/reports/dunningReport.js';
+import { satisfactionReport, SATISFACTION_COLUMNS } from '../services/reports/satisfactionReport.js';
 import { outagesReport, OUTAGES_COLUMNS, outagesCsvRow } from '../services/reports/outagesReport.js';
 import { intParam } from '../services/reports/dates.js';
 import DeviceService from '../services/deviceService.js';
@@ -139,6 +141,22 @@ class ReportsController {
     return ReportsController.serve(req, res, {
       name: 'quedas', columns: OUTAGES_COLUMNS, csvRow: outagesCsvRow,
       build: () => outagesReport({ days })
+    });
+  }
+
+  static dunning(req, res) {
+    const days = intParam(req.query?.days, { def: 90, min: 1, max: 365 });
+    return ReportsController.serve(req, res, {
+      name: 'eficiencia-da-regua', columns: DUNNING_COLUMNS, csvRow: dunningCsvRow,
+      build: () => dunningReport({ days })
+    });
+  }
+
+  static satisfaction(req, res) {
+    const days = intParam(req.query?.days, { def: 90, min: 1, max: 365 });
+    return ReportsController.serve(req, res, {
+      name: 'satisfacao-do-atendimento', columns: SATISFACTION_COLUMNS,
+      build: () => satisfactionReport({ days })
     });
   }
 }

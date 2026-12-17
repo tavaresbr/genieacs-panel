@@ -1516,6 +1516,16 @@ export interface ChurnReport {
   rows: { month: string; added: number; cancelled: number; net: number }[]
 }
 
+export interface DunningReport {
+  summary: { sent: number; paid: number; paidCents: number; skipped: number; ratePct: number }
+  rows: { kind: 'step' | 'thanks'; offset: number; step: string; sent: number; paid: number; skipped: number; ratePct: number | null }[]
+}
+
+export interface ServiceSatisfactionReport {
+  summary: { asked: number; answered: number; responsePct: number; avg: number; distribution: { score: number; count: number }[] }
+  rows: { agent: string; answered: number; avg: number; comments: number }[]
+}
+
 export interface OutagesReport {
   summary: { total: number; open: number; avgMinutes: number; devices: number; byNode: { node: string; count: number }[] }
   rows: { startedAt: string; resolvedAt: string; node: string; open: boolean; minutes: number | null; devices: number }[]

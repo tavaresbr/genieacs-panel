@@ -15,11 +15,11 @@ describe('o catálogo de relatórios', () => {
     }
   })
 
-  it('ids e slugs são únicos, e os nove relatórios abrem dentro de /reports', () => {
+  it('ids e slugs são únicos, e os onze relatórios abrem dentro de /reports', () => {
     expect(new Set(REPORTS.map((r) => r.id)).size).toBe(REPORTS.length)
     const slugs = REPORTS.flatMap((r) => (r.slug ? [r.slug] : []))
     expect(new Set(slugs).size).toBe(slugs.length)
-    expect(slugs.sort()).toEqual(['churn', 'customers', 'delinquency', 'models', 'no-device', 'offline', 'outages', 'swaps', 'weak-signal'])
+    expect(slugs.sort()).toEqual(['churn', 'customers', 'delinquency', 'dunning', 'models', 'no-device', 'offline', 'outages', 'satisfaction', 'swaps', 'weak-signal'])
     for (const slug of slugs) expect(reportBySlug(slug)?.available).toBe(true)
   })
 
@@ -29,7 +29,7 @@ describe('o catálogo de relatórios', () => {
     }
     expect(reportBySlug('receipts')).toBeUndefined()
     // O que continua "em breve" por falta de dado confiável.
-    expect(REPORTS.filter((r) => !r.available).map((r) => r.id).sort()).toEqual(['dunning', 'forecast', 'nps', 'receipts'])
+    expect(REPORTS.filter((r) => !r.available).map((r) => r.id).sort()).toEqual(['forecast', 'receipts'])
     expect(reportBySlug(undefined)).toBeUndefined()
   })
 

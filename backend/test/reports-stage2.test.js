@@ -180,9 +180,9 @@ describe('as rotas', () => {
   const get = (p) => call(`${panelUrl}/api/reports/${p}`, { headers: authHeaders(token) });
   const csv = async (p) => (await (await fetch(`${panelUrl}/api/reports/${p}`, { headers: authHeaders(token) })).text()).replace(/^\uFEFF/, '');
 
-  it('catálogo do backend lista os 9 disponíveis', async () => {
+  it('catálogo do backend lista os 11 disponíveis', async () => {
     const { body } = await call(`${panelUrl}/api/reports`, { headers: authHeaders(token) });
-    assert.equal(body.data.filter((r) => r.available).length, 9);
+    assert.equal(body.data.filter((r) => r.available).length, 11);
   });
 
   it('cada relatório responde JSON e planilha, e a planilha entra na trilha', async () => {

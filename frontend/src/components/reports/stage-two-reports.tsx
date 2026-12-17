@@ -2,9 +2,10 @@
 
 import type { ReactNode } from 'react'
 import type {
-  ChurnReport, LinkGapKind, LinkGapsReport, ModelsReport, OfflineReport, OutagesReport, SwapsReport
+  ChurnReport, DunningReport, LinkGapKind, LinkGapsReport, ModelsReport, OfflineReport, OutagesReport, ServiceSatisfactionReport, SwapsReport
 } from '@/lib/api'
 import { useTranslation } from '@/contexts/language-context'
+import { formatCents } from '@/lib/reports'
 import { TableReport, type ParamSelect } from '@/components/reports/table-report'
 
 const dash = (v: string) => v || '—'
@@ -190,6 +191,63 @@ export function OutagesReportView() {
         { label: 'reports.col.status', render: (r) => (r.open ? t('reports.outages.inProgress') : t('reports.outages.resolved')) },
         { label: 'reports.col.minutes', className: 'tabular-nums', render: (r) => (r.minutes === null ? '—' : num(r.minutes)) },
         { label: 'reports.col.affected', className: 'tabular-nums', render: (r) => num(r.devices) }
+      ]}
+    />
+  )
+}
+
+export function DunningReportView() {
+  const { t, intlLocale } = useTranslation()
+  const num = (n: number) => new Intl.NumberFormat(intlLocale).format(n)
+  const days: ParamSelect = {
+    name: 'days', label: t('reports.period.days', { count: 90 }), def: '90',
+    options: [30, 90, 180, 365].map((n) => ({ value: String(n), label: t('reports.period.days', { count: n }) }))
+  }
+  return (
+    <TableReport<DunningReport, DunningReport['rows'][number]>
+      slug="dunning" title={t('reports.item.dunning')} description={t('reports.dunning.hint')} selects={[days]}
+      tiles={(d) => [
+        { label: t('reports.tile.sent'), value: num(d.summary.sent) },
+        { label: t('reports.tile.paidAfter'), value: num(d.summary.paid) },
+        { label: t('reports.tile.rate'), value: `${num(d.summary.ratePct)}%` },
+        { label: t('reports.col.skipped'), value: num(d.summary.skipped) }
+      ]}
+      columns={[
+        { label: 'reports.col.step', render: (r) => (r.kind === 'thanks' ? t('reports.dunning.thanks') : r.step) },
+        { label: 'reports.col.sent', className: 'tabular-nums', render: (r) => num(r.sent) },
+        { label: 'reports.col.paidAfter', className: 'tabular-nums', render: (r) => (r.kind === 'thanks' ? '—' : num(r.paid)) },
+        { label: 'reports.col.rate', className: 'tabular-nums font-semibold', render: (r) => (r.ratePct === null ? '—' : `${num(r.ratePct)}%`) },
+        { label: 'reports.col.skipped', className: 'tabular-nums', render: (r) => num(r.skipped) }
+      ]}
+      extra={(d) => (d.summary.paidCents > 0
+        ? <p className="modern-card p-4 text-sm text-muted-foreground">{t('reports.tile.paidAfter')}: {formatCents(d.summary.paidCents)}</p>
+        : null)}
+    />
+  )
+}
+
+export function SatisfactionReportView() {
+  const { t, intlLocale } = useTranslation()
+  const num = (n: number) => new Intl.NumberFormat(intlLocale).format(n)
+  const days: ParamSelect = {
+    name: 'days', label: t('reports.period.days', { count: 90 }), def: '90',
+    options: [30, 90, 180, 365].map((n) => ({ value: String(n), label: t('reports.period.days', { count: n }) }))
+  }
+  return (
+    <TableReport<ServiceSatisfactionReport, ServiceSatisfactionReport['rows'][number]>
+      slug="satisfaction" title={t('reports.item.satisfaction')} description={t('reports.item.satisfactionDesc')} selects={[days]}
+      tiles={(d) => [
+        { label: t('reports.tile.asked'), value: num(d.summary.asked) },
+        { label: t('reports.tile.answered'), value: num(d.summary.answered) },
+        { label: t('reports.tile.responseRate'), value: `${num(d.summary.responsePct)}%` },
+        { label: t('reports.tile.avgScore'), value: num(d.summary.avg) }
+      ]}
+      extra={(d) => <TopList title={t('reports.satisfaction.distribution')} items={d.summary.distribution.map((x) => ({ name: '★'.repeat(x.score), count: x.count }))} />}
+      columns={[
+        { label: 'reports.col.agent', render: (r) => dash(r.agent) },
+        { label: 'reports.col.answers', className: 'tabular-nums', render: (r) => num(r.answered) },
+        { label: 'reports.col.avgScore', className: 'tabular-nums font-semibold', render: (r) => num(r.avg) },
+        { label: 'reports.col.comments', className: 'tabular-nums', render: (r) => num(r.comments) }
       ]}
     />
   )
