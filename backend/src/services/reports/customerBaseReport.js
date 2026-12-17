@@ -1,0 +1,78 @@
+import { tdb } from '../../config/database.js';
+import { TranslatableError } from '../../i18n/index.js';
+import WaConversation from '../../models/WaConversation.js';
+
+/** Teto de linhas da resposta e da planilha; passando dele, refine o filtro. */
+export const CUSTOMER_REPORT_MAX = 20000;
+
+export const CUSTOMER_COLUMNS = Object.freeze([
+  { header: 'Contrato', field: 'contract' },
+  { header: 'Cliente', field: 'name' },
+  { header: 'Situação', field: 'status' },
+  { header: 'Plano', field: 'plan' },
+  { header: 'Cidade', field: 'city' },
+  { header: 'Login', field: 'login' }
+]);
+
+/** A cidade dentro do JSON de `address_parts` (texto, ou já objeto); vazio se não há. */
+function cityOf(raw) {
+  if (!raw) return '';
+  try {
+    const parts = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    return String(parts?.city ?? '').trim();
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Base de clientes: os contratos sincronizados do SGP, com a situação e o
+ * plano. CPF/CNPJ, telefone e endereço completo ficam de fora de propósito —
+ * a planilha é de gestão, não de contato (para isso há a de Contatos).
+ *
+ * @param {{ status?: string, plan?: string, q?: string }} [filters]
+ */
+export async function customerBaseReport({ status, plan, q } = {}) {
+  const query = tdb('sgp_contacts')
+    .select('contract', 'client_name', 'status_label', 'plan', 'login', 'address_parts')
+    .orderBy('client_name', 'asc')
+    .limit(CUSTOMER_REPORT_MAX + 1);
+  if (status) query.where('status_label', String(status));
+  if (plan) query.where('plan', String(plan));
+  const text = String(q ?? '').trim().toLowerCase();
+  if (text) {
+    // O escape é o do projeto (`!`), que os três bancos aceitam igual: a barra
+    // invertida em `escape '\\'` é erro de sintaxe no MySQL.
+    const like = `%${WaConversation.likeTerm(text)}%`;
+    query.where((b) => b.whereRaw(`lower(client_name) like ? ${WaConversation.LIKE_ESCAPE}`, [like])
+      .orWhereRaw(`lower(contract) like ? ${WaConversation.LIKE_ESCAPE}`, [like]));
+  }
+  const found = await query;
+  if (found.length > CUSTOMER_REPORT_MAX) {
+    throw new TranslatableError('reports.exportTooLarge', null, { status: 413, code: 'export_too_large' });
+  }
+  const rows = found.map((r) => ({
+    contract: r.contract ?? '',
+    name: r.client_name ?? '',
+    status: r.status_label ?? '',
+    plan: r.plan ?? '',
+    city: cityOf(r.address_parts),
+    login: r.login ?? ''
+  }));
+  const byStatus = {};
+  const byPlan = new Map();
+  for (const row of rows) {
+    const s = row.status || '—';
+    byStatus[s] = (byStatus[s] || 0) + 1;
+    const p = row.plan || '—';
+    byPlan.set(p, (byPlan.get(p) || 0) + 1);
+  }
+  return {
+    summary: {
+      total: rows.length,
+      byStatus,
+      byPlan: [...byPlan].map(([name, count]) => ({ plan: name, count })).sort((a, b) => b.count - a.count)
+    },
+    rows
+  };
+}

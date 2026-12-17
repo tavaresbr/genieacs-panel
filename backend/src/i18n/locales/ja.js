@@ -1167,6 +1167,10 @@ export default {
   'settings.validation.genieAcsAuthUsername': 'basic 認証にはユーザー名が必要です',
 
   'audit.listed': '監査ログを取得しました',
+  'reports.listed': 'Reports loaded',
+  'reports.failed': 'Could not build the report',
+  'reports.exportTooLarge': 'Result too large to export: narrow the filter',
+  'reports.unknown': 'Report not found',
   'audit.listFailed': '監査ログを読み取れませんでした',
 
   'tenant.exportFailed': 'プロバイダーのデータをエクスポートできませんでした',

@@ -1170,6 +1170,10 @@ export default {
   'settings.validation.genieAcsAuthUsername': 'basic 인증에는 사용자 이름이 필요합니다',
 
   'audit.listed': '감사 로그를 가져왔습니다',
+  'reports.listed': 'Reports loaded',
+  'reports.failed': 'Could not build the report',
+  'reports.exportTooLarge': 'Result too large to export: narrow the filter',
+  'reports.unknown': 'Report not found',
   'audit.listFailed': '감사 로그를 읽지 못했습니다',
 
   'tenant.exportFailed': '사업자 데이터를 내보내지 못했습니다',

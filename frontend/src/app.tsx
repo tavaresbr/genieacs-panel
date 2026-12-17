@@ -31,6 +31,7 @@ const DeviceDetailPage = lazy(() => import('@/pages/device-detail'))
 const NetworkMapPage = lazy(() => import('@/pages/network-map'))
 const SettingsPage = lazy(() => import('@/pages/settings'))
 const AuditPage = lazy(() => import('@/pages/audit'))
+const ReportsPage = lazy(() => import('@/pages/reports'))
 const WhatsAppPage = lazy(() => import('@/pages/whatsapp'))
 const MessengerPage = lazy(() => import('@/pages/messenger'))
 const TelegramChatPage = lazy(() => import('@/pages/telegram-chat'))
@@ -466,6 +467,11 @@ function ProviderRoutes() {
                       nenhum. */}
                   <Route element={<PermissionRoute permission="audit.read" />}>
                     <Route path="/audit" element={<AuditPage />} />
+                  </Route>
+                  {/* Os relatórios: a capacidade é a da leitura que a tela faz ao abrir. */}
+                  <Route element={<PermissionRoute permission="reports.read" />}>
+                    <Route path="/reports" element={<ReportsPage />} />
+                    <Route path="/reports/:id" element={<ReportsPage />} />
                   </Route>
                   <Route element={<PermissionRoute permission="settings.read" />}>
                     <Route path="/settings" element={<SettingsPage />} />

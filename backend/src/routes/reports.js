@@ -1,0 +1,17 @@
+import express from 'express';
+import ReportsController from '../controllers/reportsController.js';
+import { authenticateToken, requirePermission } from '../middleware/auth.js';
+
+const router = express.Router();
+
+// Só leitura. Listam assinantes e valores: capacidade própria, `reports.read`.
+// A guarda vai escrita em cada rota, e não num `router.use`, porque o inventário
+// de rotas (`route-coverage.test.js`) só enxerga o que está na linha da rota.
+const guard = [authenticateToken, requirePermission('reports.read')];
+
+router.get('/', ...guard, ReportsController.catalog);
+router.get('/delinquency', ...guard, ReportsController.delinquency);
+router.get('/customers', ...guard, ReportsController.customers);
+router.get('/weak-signal', ...guard, ReportsController.weakSignal);
+
+export default router;

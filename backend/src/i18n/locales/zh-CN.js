@@ -1167,6 +1167,10 @@ export default {
   'settings.validation.genieAcsAuthUsername': 'basic 认证需要用户名',
 
   'audit.listed': '已获取审计日志',
+  'reports.listed': 'Reports loaded',
+  'reports.failed': 'Could not build the report',
+  'reports.exportTooLarge': 'Result too large to export: narrow the filter',
+  'reports.unknown': 'Report not found',
   'audit.listFailed': '无法读取审计日志',
 
   'tenant.exportFailed': '无法导出服务商数据',

@@ -1167,6 +1167,10 @@ export default {
   'settings.validation.genieAcsAuthUsername': 'Basic authentication needs a username',
 
   'audit.listed': 'Audit trail retrieved',
+  'reports.listed': 'Reports loaded',
+  'reports.failed': 'Could not build the report',
+  'reports.exportTooLarge': 'Result too large to export: narrow the filter',
+  'reports.unknown': 'Report not found',
   'audit.listFailed': 'Failed to read the audit trail',
 
   'tenant.exportFailed': 'Failed to export the provider data',

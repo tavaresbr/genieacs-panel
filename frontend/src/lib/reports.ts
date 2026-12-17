@@ -1,0 +1,70 @@
+import type { TranslationKey } from '@/lib/i18n/dictionary'
+
+/**
+ * O catálogo dos relatórios — a ÚNICA lista do que existe, como `screens.ts` é
+ * a do que há no menu. O backend só responde pelos que têm `available` (e
+ * `href` vazio); os de `href` são atalhos para telas que já existiam, e os
+ * demais aparecem como "em breve" sem link.
+ */
+export type ReportGroup = 'customers' | 'billing' | 'equipment' | 'service'
+
+export type ReportId =
+  | 'customers' | 'churn' | 'noDevice'
+  | 'delinquency' | 'receipts' | 'forecast' | 'dunning'
+  | 'inventory' | 'weakSignal' | 'offline' | 'models' | 'swaps'
+  | 'bot' | 'sales' | 'nps' | 'outages' | 'audit'
+
+export type ReportEntry = {
+  id: ReportId
+  group: ReportGroup
+  /** Abre dentro de `/reports/<slug>`. */
+  slug?: string
+  /** Atalho para uma tela que já existe. */
+  href?: string
+  available: boolean
+}
+
+export const REPORT_GROUP_ORDER: readonly ReportGroup[] = ['customers', 'billing', 'equipment', 'service']
+
+export const REPORTS: readonly ReportEntry[] = [
+  { id: 'customers', group: 'customers', slug: 'customers', available: true },
+  { id: 'churn', group: 'customers', available: false },
+  { id: 'noDevice', group: 'customers', available: false },
+  { id: 'delinquency', group: 'billing', slug: 'delinquency', available: true },
+  { id: 'receipts', group: 'billing', available: false },
+  { id: 'forecast', group: 'billing', available: false },
+  { id: 'dunning', group: 'billing', available: false },
+  { id: 'inventory', group: 'equipment', href: '/devices', available: true },
+  { id: 'weakSignal', group: 'equipment', slug: 'weak-signal', available: true },
+  { id: 'offline', group: 'equipment', available: false },
+  { id: 'models', group: 'equipment', available: false },
+  { id: 'swaps', group: 'equipment', available: false },
+  { id: 'bot', group: 'service', href: '/whatsapp', available: true },
+  { id: 'sales', group: 'service', href: '/whatsapp', available: true },
+  { id: 'nps', group: 'service', available: false },
+  { id: 'outages', group: 'service', available: false },
+  { id: 'audit', group: 'service', href: '/audit', available: true }
+]
+
+export const reportLabelKey = (id: ReportId) => `reports.item.${id}` as TranslationKey
+export const reportDescriptionKey = (id: ReportId) => `reports.item.${id}Desc` as TranslationKey
+
+export function groupReports(): { group: ReportGroup, items: ReportEntry[] }[] {
+  return REPORT_GROUP_ORDER.map((group) => ({ group, items: REPORTS.filter((r) => r.group === group) }))
+}
+
+/** O relatório que mora em `/reports/<slug>`, se houver. */
+export const reportBySlug = (slug: string | undefined) =>
+  (slug ? REPORTS.find((r) => r.slug === slug && r.available) : undefined)
+
+/** Centavos em reais ("R$ 99,90"); `null` — valor que a origem não guarda — é "—". */
+export function formatCents(cents: number | null | undefined): string {
+  if (cents === null || cents === undefined || !Number.isFinite(cents)) return '—'
+  return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(cents / 100)
+}
+
+/** Quanto dos contratos do SGP já foi consultado, de 0 a 100. */
+export function coveragePercent(checked: number, contracts: number): number {
+  if (!contracts || contracts <= 0) return 0
+  return Math.min(100, Math.round((checked / contracts) * 100))
+}

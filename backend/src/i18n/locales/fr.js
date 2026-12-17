@@ -1163,6 +1163,10 @@ export default {
   'settings.validation.genieAcsAuthUsername': 'L\'authentification basic exige un nom d\'utilisateur',
 
   'audit.listed': 'Journal d\'audit récupéré',
+  'reports.listed': 'Reports loaded',
+  'reports.failed': 'Could not build the report',
+  'reports.exportTooLarge': 'Result too large to export: narrow the filter',
+  'reports.unknown': 'Report not found',
   'audit.listFailed': 'Impossible de lire le journal d\'audit',
 
   'tenant.exportFailed': 'Impossible d\u2019exporter les données du fournisseur',

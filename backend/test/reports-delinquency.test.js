@@ -1,0 +1,98 @@
+import { after, before, describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { authHeaders, call, getDb, runInTenant, startTestServers, stopTestServers } from './helpers/harness.js';
+
+const { tinsert } = await import('../src/config/database.js');
+const { delinquencyReport, rangeOf } = await import('../src/services/reports/delinquencyReport.js');
+
+const HOJE = '2026-12-16';
+let panelUrl; let token; let alfa; let beta;
+const cobranca = (asaas_id, due_date, value_cents, status = 'OVERDUE', extra = {}) => ({
+  asaas_id, customer_asaas_id: 'cus_1', document: '11122233344', status, due_date, value_cents, deleted: false, ...extra
+});
+
+before(async () => {
+  ({ panelUrl } = await startTestServers());
+  const setup = await call(`${panelUrl}/api/auth/setup`, {
+    method: 'POST', body: { username: 'dona', password: 'senha-da-dona-1', email: 'dona@exemplo.test' }
+  });
+  token = setup.body.data.token;
+  const db = getDb();
+  alfa = (await db('tenants').orderBy('id', 'asc').first()).id;
+  await db('tenants').insert({ slug: 'beta', name: 'Provedor Beta', status: 'active' });
+  beta = (await db('tenants').where({ slug: 'beta' }).first()).id;
+  await runInTenant(alfa, async () => {
+    await tinsert('asaas_customers', { asaas_id: 'cus_1', name: 'Maria Souza', document: '11122233344' });
+    await tinsert('asaas_charges', cobranca('pay_1', '2026-12-10', 9990));
+    await tinsert('asaas_charges', cobranca('pay_2', '2026-11-02', 5000, 'PENDING'));
+    await tinsert('asaas_charges', cobranca('pay_3', '2026-11-01', 7000, 'RECEIVED'));
+    await tinsert('asaas_charges', cobranca('pay_4', '2026-11-01', 7000, 'OVERDUE', { deleted: true }));
+    await tinsert('asaas_charges', cobranca('pay_5', '2026-12-20', 7000, 'PENDING'));
+    await tinsert('sgp_contacts', { contract: '700', client_name: 'João Lima', status_label: 'Ativo' });
+    await tinsert('sgp_contacts', { contract: '701', client_name: 'Ana Dias', status_label: 'Ativo' });
+    await tinsert('sgp_billing_status', { contract: '700', oldest_due_date: '2026-11-20' });
+    await tinsert('sgp_billing_status', { contract: '701', oldest_due_date: '2026-12-30' });
+  });
+  await runInTenant(beta, () => tinsert('asaas_charges', cobranca('pay_b', '2026-10-01', 123456)));
+});
+after(async () => { await stopTestServers(); });
+
+describe('rangeOf', () => {
+  it('as faixas padrão', () => {
+    assert.deepEqual([1, 7, 8, 30, 31, 60, 61].map(rangeOf), ['1-7', '1-7', '8-30', '8-30', '31-60', '31-60', '60+']);
+  });
+});
+
+describe('delinquencyReport', () => {
+  it('Asaas vencido entra com valor; pago, apagado e a vencer ficam de fora', async () => {
+    const r = await runInTenant(alfa, () => delinquencyReport({ today: HOJE }));
+    const asaas = r.rows.filter((x) => x.source === 'asaas');
+    assert.deepEqual(asaas.map((x) => [x.daysLate, x.cents, x.name]), [[44, 5000, 'Maria Souza'], [6, 9990, 'Maria Souza']]);
+    assert.equal(r.summary.openCents, 14990);
+  });
+
+  it('SGP entra sem valor, com a cobertura dos contratos consultados', async () => {
+    const r = await runInTenant(alfa, () => delinquencyReport({ today: HOJE }));
+    const sgp = r.rows.filter((x) => x.source === 'sgp');
+    assert.deepEqual(sgp.map((x) => [x.contract, x.daysLate, x.cents, x.name]), [['700', 26, null, 'João Lima']]);
+    assert.deepEqual(r.coverage, { contracts: 2, checked: 2 });
+    assert.equal(r.summary.openCents, 14990, 'o SGP não guarda valor: não pode somar');
+  });
+
+  it('por faixa, e o filtro de faixa', async () => {
+    const r = await runInTenant(alfa, () => delinquencyReport({ today: HOJE }));
+    assert.deepEqual(r.summary.byRange['1-7'], { count: 1, cents: 9990 });
+    assert.deepEqual(r.summary.byRange['8-30'], { count: 1, cents: 0 });
+    assert.deepEqual(r.summary.byRange['31-60'], { count: 1, cents: 5000 });
+    const so = await runInTenant(alfa, () => delinquencyReport({ today: HOJE, range: '31-60' }));
+    assert.equal(so.rows.length, 1);
+  });
+
+  it('o outro provedor não aparece', async () => {
+    const b = await runInTenant(beta, () => delinquencyReport({ today: HOJE }));
+    assert.deepEqual(b.rows.map((x) => x.cents), [123456]);
+    assert.equal(b.sources.sgp, false);
+  });
+
+  it('sem Asaas e sem SGP: vazio e fontes falsas, sem erro', async () => {
+    await getDb()('tenants').insert({ slug: 'vazio', name: 'Vazio', status: 'active' });
+    const id = (await getDb()('tenants').where({ slug: 'vazio' }).first()).id;
+    const r = await runInTenant(id, () => delinquencyReport({ today: HOJE }));
+    assert.deepEqual(r.sources, { asaas: false, sgp: false });
+    assert.deepEqual(r.rows, []);
+    assert.equal(r.summary.avgDaysLate, 0);
+  });
+});
+
+describe('GET /api/reports/delinquency', () => {
+  it('JSON e planilha (valor com vírgula, vazio para o SGP)', async () => {
+    const json = await call(`${panelUrl}/api/reports/delinquency`, { headers: authHeaders(token) });
+    assert.equal(json.status, 200);
+    assert.ok(json.body.data.rows.length >= 3);
+    const res = await fetch(`${panelUrl}/api/reports/delinquency?format=csv`, { headers: authHeaders(token) });
+    const [cab, ...linhas] = (await res.text()).replace(/^\uFEFF/, '').trim().split('\r\n');
+    assert.ok(cab.startsWith('Origem;Cliente;Documento;Contrato;Vencimento;Dias de atraso;Valor (R$)'));
+    assert.ok(linhas.some((l) => l.endsWith(';99,90')), linhas.join('|'));
+    assert.ok(linhas.some((l) => l.startsWith('sgp;') && l.endsWith(';')), linhas.join('|'));
+  });
+});

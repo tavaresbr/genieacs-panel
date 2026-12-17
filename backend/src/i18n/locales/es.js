@@ -1164,6 +1164,10 @@ export default {
   'settings.validation.genieAcsAuthUsername': 'La autenticación basic necesita un usuario',
 
   'audit.listed': 'Registro de auditoría obtenido',
+  'reports.listed': 'Reports loaded',
+  'reports.failed': 'Could not build the report',
+  'reports.exportTooLarge': 'Result too large to export: narrow the filter',
+  'reports.unknown': 'Report not found',
   'audit.listFailed': 'No se pudo leer el registro de auditoría',
 
   'tenant.exportFailed': 'No se pudieron exportar los datos del proveedor',

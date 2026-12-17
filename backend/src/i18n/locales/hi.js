@@ -1168,6 +1168,10 @@ export default {
   'settings.validation.genieAcsAuthUsername': 'बेसिक प्रमाणीकरण के लिए उपयोगकर्ता नाम आवश्यक है',
 
   'audit.listed': 'ऑडिट ट्रेल प्राप्त हुआ',
+  'reports.listed': 'Reports loaded',
+  'reports.failed': 'Could not build the report',
+  'reports.exportTooLarge': 'Result too large to export: narrow the filter',
+  'reports.unknown': 'Report not found',
   'audit.listFailed': 'ऑडिट ट्रेल नहीं पढ़ा जा सका',
 
   'tenant.exportFailed': 'प्रदाता का डेटा निर्यात नहीं किया जा सका',

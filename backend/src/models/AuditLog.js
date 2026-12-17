@@ -223,6 +223,8 @@ class AuditLog {
     // A lista de equipamentos saiu numa planilha. Quantas linhas e o recorte
     // (estado, foco, se houve busca) — nunca o texto buscado nem uma linha.
     DEVICES_EXPORTED: 'devices.exported',
+    // Um relatório saiu em planilha. Qual relatório e quantas linhas — nunca uma linha.
+    REPORT_EXPORTED: 'reports.exported',
     // A assinatura mudou de plano ou de estado. Gravada NO provedor, com
     // `actorKind: 'platform'`, pelo mesmo motivo da suspensão: quem vai
     // perguntar "por que meu painel ficou só leitura" é o ISP, e a resposta
