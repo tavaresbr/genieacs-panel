@@ -1,6 +1,7 @@
 import { tdb } from '../../config/database.js';
 import { hojeNoFuso } from '../../utils/wa/waCobranca.js';
 import { TranslatableError } from '../../i18n/index.js';
+import { cityOf } from './customerBaseReport.js';
 
 export const DELINQUENCY_MAX = 20000;
 export const RANGES = Object.freeze(['1-7', '8-30', '31-60', '60+']);
@@ -13,7 +14,9 @@ export const DELINQUENCY_COLUMNS = Object.freeze([
   { header: 'Contrato', field: 'contract' },
   { header: 'Vencimento', field: 'dueDate' },
   { header: 'Dias de atraso', field: 'daysLate' },
-  { header: 'Valor (R$)', field: 'amount' }
+  { header: 'Valor (R$)', field: 'amount' },
+  { header: 'Cidade', field: 'city' },
+  { header: 'Plano', field: 'plan' }
 ]);
 
 /** A faixa de atraso (1–7, 8–30, 31–60, +60 dias) de quem está `days` dias atrasado. */
@@ -52,9 +55,9 @@ export const amountText = (cents) => (cents === null || cents === undefined
  *   contagem de clientes e por faixa, com valor nulo, e `coverage` diz quantos
  *   contratos foram consultados — a lista do SGP é um piso, nunca o total.
  *
- * @param {{ today?: string, range?: string, q?: string }} [options] `today` = AAAA-MM-DD
+ * @param {{ today?: string, range?: string, q?: string, city?: string, plan?: string }} [options] `today` = AAAA-MM-DD
  */
-export async function delinquencyReport({ today, range, q } = {}) {
+export async function delinquencyReport({ today, range, q, city, plan } = {}) {
   const hoje = /^\d{4}-\d{2}-\d{2}$/.test(String(today ?? '')) ? today : hojeNoFuso(new Date());
   const rows = [];
 
@@ -80,15 +83,28 @@ export async function delinquencyReport({ today, range, q } = {}) {
   const snapshots = await tdb('sgp_billing_status').select('contract', 'oldest_due_date').limit(DELINQUENCY_MAX + 1);
   const late = snapshots.filter((s) => s.oldest_due_date && String(s.oldest_due_date).slice(0, 10) < hoje);
   const contactNames = new Map();
-  for (const c of await inBatches(late.map((s) => s.contract), (chunk) => tdb('sgp_contacts').whereIn('contract', chunk).select('contract', 'client_name', 'document'))) {
+  for (const c of await inBatches(late.map((s) => s.contract), (chunk) => tdb('sgp_contacts').whereIn('contract', chunk).select('contract', 'client_name', 'document', 'plan', 'address_parts'))) {
     contactNames.set(String(c.contract), c);
   }
   for (const s of late) {
     const contact = contactNames.get(String(s.contract));
     rows.push({
       source: 'sgp', name: contact?.client_name ?? '', document: contact?.document ?? '', contract: String(s.contract),
-      dueDate: String(s.oldest_due_date).slice(0, 10), daysLate: daysBetween(s.oldest_due_date, hoje), cents: null
+      dueDate: String(s.oldest_due_date).slice(0, 10), daysLate: daysBetween(s.oldest_due_date, hoje), cents: null,
+      city: cityOf(contact?.address_parts), plan: contact?.plan ?? ''
     });
+  }
+  // A cobrança do Asaas acha cidade e plano pelo CPF/CNPJ, quando ele também é contrato do SGP.
+  const documents = [...new Set(rows.filter((r) => r.source === 'asaas' && r.document).map((r) => r.document))];
+  const byDocument = new Map();
+  for (const c of await inBatches(documents, (chunk) => tdb('sgp_contacts').whereIn('document', chunk).select('document', 'plan', 'address_parts'))) {
+    if (!byDocument.has(String(c.document))) byDocument.set(String(c.document), c);
+  }
+  for (const r of rows) {
+    if (r.source !== 'asaas') continue;
+    const c = byDocument.get(String(r.document));
+    r.city = cityOf(c?.address_parts);
+    r.plan = c?.plan ?? '';
   }
   if (rows.length > DELINQUENCY_MAX) {
     throw new TranslatableError('reports.exportTooLarge', null, { status: 413, code: 'export_too_large' });
@@ -98,8 +114,12 @@ export async function delinquencyReport({ today, range, q } = {}) {
   const [{ n: asaasCount }] = await tdb('asaas_charges').count({ n: '*' });
 
   const text = String(q ?? '').trim().toLowerCase();
+  const wantedCity = String(city ?? '').trim();
+  const wantedPlan = String(plan ?? '').trim();
   const kept = rows
     .filter((r) => (!RANGES.includes(range) || rangeOf(r.daysLate) === range))
+    .filter((r) => !wantedCity || r.city === wantedCity)
+    .filter((r) => !wantedPlan || r.plan === wantedPlan)
     .filter((r) => !text || `${r.name} ${r.contract} ${r.document}`.toLowerCase().includes(text))
     .sort((a, b) => b.daysLate - a.daysLate);
 
@@ -112,6 +132,7 @@ export async function delinquencyReport({ today, range, q } = {}) {
     if (r.cents !== null) { slot.cents += r.cents; openCents += r.cents; }
     customers.add(r.document || `${r.source}:${r.contract || r.name}`);
   }
+  const distinct = (field) => [...new Set(rows.map((r) => r[field]).filter(Boolean))].sort((a, b) => a.localeCompare(b));
   return {
     sources: { asaas: Number(asaasCount) > 0, sgp: snapshots.length > 0 },
     coverage: { contracts: Number(contracts), checked: snapshots.length },
@@ -119,7 +140,9 @@ export async function delinquencyReport({ today, range, q } = {}) {
       openCents,
       customers: customers.size,
       avgDaysLate: kept.length ? Math.round(kept.reduce((s, r) => s + r.daysLate, 0) / kept.length) : 0,
-      byRange
+      byRange,
+      cities: distinct('city'),
+      plans: distinct('plan')
     },
     rows: kept
   };

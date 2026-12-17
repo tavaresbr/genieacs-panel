@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { CustomerBaseReport } from '@/lib/api'
 import { useTranslation } from '@/contexts/language-context'
-import { EmptyRows, ReportShell, Tile } from '@/components/reports/report-shell'
+import { BarList, EmptyRows, ReportShell, Tile } from '@/components/reports/report-shell'
 import { useReport, useReportExport } from '@/components/reports/use-report'
 
 /** Quantas linhas a tabela desenha; a planilha leva todas. */
@@ -12,6 +12,8 @@ const VISIBLE_ROWS = 200
 export function CustomersReportView() {
   const { t, intlLocale } = useTranslation()
   const [status, setStatus] = useState('')
+  const [city, setCity] = useState('')
+  const [plan, setPlan] = useState('')
   const [search, setSearch] = useState('')
   const [q, setQ] = useState('')
   useEffect(() => {
@@ -24,9 +26,14 @@ export function CustomersReportView() {
   const num = (n: number) => new Intl.NumberFormat(intlLocale).format(n)
   // As situações vêm da própria resposta sem filtro de situação; guardá-las evita o seletor encolher ao filtrar.
   const [statuses, setStatuses] = useState<string[]>([])
+  const [cities, setCities] = useState<string[]>([])
+  const [plans, setPlans] = useState<string[]>([])
   useEffect(() => {
-    if (data && !status) setStatuses(Object.keys(data.summary.byStatus))
-  }, [data, status])
+    if (!data) return
+    if (!status) setStatuses(Object.keys(data.summary.byStatus))
+    if (!city) setCities(data.summary.byCity.map((c) => c.city).filter((c) => c !== '—').sort((a, b) => a.localeCompare(b)))
+    if (!plan) setPlans(data.summary.byPlan.map((p) => p.plan).filter((p) => p !== '—').sort((a, b) => a.localeCompare(b)))
+  }, [data, status, city, plan])
 
   return (
     <ReportShell
@@ -38,6 +45,14 @@ export function CustomersReportView() {
           <select className="modern-input sm:w-56" value={status} onChange={(e) => setStatus(e.target.value)} aria-label={t('reports.customers.status')}>
             <option value="">{t('reports.all')}</option>
             {statuses.map((s) => <option key={s} value={s}>{s}</option>)}
+          </select>
+          <select className="modern-input sm:w-48" value={city} onChange={(e) => setCity(e.target.value)} aria-label={t('reports.col.city')}>
+            <option value="">{t('reports.customers.allCities')}</option>
+            {cities.map((c) => <option key={c} value={c}>{c}</option>)}
+          </select>
+          <select className="modern-input sm:w-48" value={plan} onChange={(e) => setPlan(e.target.value)} aria-label={t('reports.col.plan')}>
+            <option value="">{t('reports.customers.allPlans')}</option>
+            {plans.map((p) => <option key={p} value={p}>{p}</option>)}
           </select>
           <input className="modern-input sm:w-72" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('reports.search')} aria-label={t('reports.search')} />
         </>
@@ -51,16 +66,8 @@ export function CustomersReportView() {
               <Tile key={name} label={name} value={num(count)} />
             ))}
           </div>
-          {data.summary.byPlan.length > 0 && (
-            <div className="modern-card p-5">
-              <h3 className="section-heading">{t('reports.customers.byPlan')}</h3>
-              <ul className="mt-3 grid gap-1 text-sm sm:grid-cols-2">
-                {data.summary.byPlan.slice(0, 10).map((p) => (
-                  <li key={p.plan} className="flex justify-between gap-3"><span className="wrap-anywhere">{p.plan}</span><span className="tabular-nums">{num(p.count)}</span></li>
-                ))}
-              </ul>
-            </div>
-          )}
+          <BarList title={t('reports.customers.byPlan')} items={data.summary.byPlan.slice(0, 10).map((p) => ({ name: p.plan, value: p.count, text: num(p.count) }))} />
+          <BarList title={t('reports.customers.byCity')} items={data.summary.byCity.slice(0, 10).map((c) => ({ name: c.city, value: c.count, text: num(c.count) }))} />
           {data.rows.length === 0 ? <EmptyRows /> : (
             <div className="modern-card overflow-x-auto p-4 sm:p-5">
               <table className="w-full min-w-176 text-sm">

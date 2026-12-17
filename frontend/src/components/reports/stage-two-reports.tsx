@@ -6,6 +6,7 @@ import type {
 } from '@/lib/api'
 import { useTranslation } from '@/contexts/language-context'
 import { formatCents } from '@/lib/reports'
+import { BarList } from '@/components/reports/report-shell'
 import { TableReport, type ParamSelect } from '@/components/reports/table-report'
 
 const dash = (v: string) => v || '—'
@@ -13,19 +14,9 @@ const dash = (v: string) => v || '—'
 /** `AAAA-MM-DD` como `DD/MM/AAAA`, sem passar por Date: o fuso não pode mover o dia. */
 const plainDay = (v: string) => v.split('-').reverse().join('/')
 
-/** Lista curta "nome — número", para os blocos de motivos e de pontos mais frequentes. */
+/** Lista de barras para os blocos de motivos, pontos mais frequentes, formas de pagamento e notas. */
 function TopList({ title, items }: { title: string; items: { name: string; count: number; text?: string }[] }): ReactNode {
-  if (items.length === 0) return null
-  return (
-    <div className="modern-card p-5">
-      <h3 className="section-heading">{title}</h3>
-      <ul className="mt-3 grid gap-1 text-sm sm:grid-cols-2">
-        {items.map((i) => (
-          <li key={i.name} className="flex justify-between gap-3"><span className="wrap-anywhere">{i.name}</span><span className="tabular-nums">{i.text ?? i.count}</span></li>
-        ))}
-      </ul>
-    </div>
-  )
+  return <BarList title={title} items={items.map((i) => ({ name: i.name, value: i.count, text: i.text }))} />
 }
 
 export function OfflineReportView() {
@@ -276,7 +267,7 @@ export function ReceiptsReportView() {
           {d.summary.firstPayment && (
             <p className="modern-card p-4 text-sm text-muted-foreground">{t('reports.receipts.since', { date: plainDay(d.summary.firstPayment) })}</p>
           )}
-          <TopList title={t('reports.receipts.byType')} items={d.summary.byType.map((x) => ({ name: x.type, count: 0, text: formatCents(x.cents) }))} />
+          <TopList title={t('reports.receipts.byType')} items={d.summary.byType.map((x) => ({ name: x.type, count: x.cents, text: formatCents(x.cents) }))} />
         </>
       )}
       columns={[

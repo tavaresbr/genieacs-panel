@@ -30,6 +30,18 @@ before(async () => {
 });
 after(async () => { await stopTestServers(); });
 
+describe('customerBaseReport: cidade', () => {
+  it('filtra por cidade e agrupa por cidade, com "—" para quem não tem', async () => {
+    const todos = await runInTenant(alfa, () => customerBaseReport());
+    assert.deepEqual(todos.summary.byCity, [{ city: 'Marabá', count: 2 }, { city: '—', count: 1 }]);
+    const mar = await runInTenant(alfa, () => customerBaseReport({ city: 'Marabá' }));
+    assert.deepEqual(mar.rows.map((r) => r.contract), ['101', '100']);
+    assert.equal(mar.summary.total, 2);
+    const mesmoPlano = await runInTenant(alfa, () => customerBaseReport({ city: 'Marabá', plan: '300 Mega' }));
+    assert.deepEqual(mesmoPlano.rows.map((r) => r.contract), ['101']);
+  });
+});
+
 describe('customerBaseReport', () => {
   it('cada provedor vê só os seus contratos', async () => {
     const a = await runInTenant(alfa, () => customerBaseReport());

@@ -49,10 +49,10 @@ class ReportsController {
     }
   }
 
-  /** Base de clientes. Filtros: `status`, `plan`, `q`; `?format=csv` baixa. */
+  /** Base de clientes. Filtros: `status`, `plan`, `city`, `q`; `?format=csv` baixa. */
   static async customers(req, res) {
     try {
-      const report = await customerBaseReport({ status: req.query?.status, plan: req.query?.plan, q: req.query?.q });
+      const report = await customerBaseReport({ status: req.query?.status, plan: req.query?.plan, city: req.query?.city, q: req.query?.q });
       if (req.query?.format === 'csv') {
         const csv = toCsvWith(CUSTOMER_COLUMNS, report.rows);
         return await sendReportCsv(req, res, { report: 'base-de-clientes', count: report.rows.length, csv });
@@ -63,10 +63,10 @@ class ReportsController {
     }
   }
 
-  /** Inadimplência. Filtros: `range` (1-7, 8-30, 31-60, 60+), `q`; `?format=csv` baixa. */
+  /** Inadimplência. Filtros: `range` (1-7, 8-30, 31-60, 60+), `city`, `plan`, `q`; `?format=csv` baixa. */
   static async delinquency(req, res) {
     try {
-      const report = await delinquencyReport({ range: req.query?.range, q: req.query?.q });
+      const report = await delinquencyReport({ range: req.query?.range, q: req.query?.q, city: req.query?.city, plan: req.query?.plan });
       if (req.query?.format === 'csv') {
         const csv = toCsvWith(DELINQUENCY_COLUMNS, report.rows.map(delinquencyCsvRow));
         return await sendReportCsv(req, res, { report: 'inadimplencia', count: report.rows.length, csv });

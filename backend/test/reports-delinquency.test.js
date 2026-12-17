@@ -28,8 +28,8 @@ before(async () => {
     await tinsert('asaas_charges', cobranca('pay_3', '2026-11-01', 7000, 'RECEIVED'));
     await tinsert('asaas_charges', cobranca('pay_4', '2026-11-01', 7000, 'OVERDUE', { deleted: true }));
     await tinsert('asaas_charges', cobranca('pay_5', '2026-12-20', 7000, 'PENDING'));
-    await tinsert('sgp_contacts', { contract: '700', client_name: 'João Lima', status_label: 'Ativo' });
-    await tinsert('sgp_contacts', { contract: '701', client_name: 'Ana Dias', status_label: 'Ativo' });
+    await tinsert('sgp_contacts', { contract: '700', client_name: 'João Lima', status_label: 'Ativo', plan: '300', address_parts: JSON.stringify({ city: 'Imperatriz' }) });
+    await tinsert('sgp_contacts', { contract: '701', client_name: 'Ana Dias', status_label: 'Ativo', plan: '500', document: '11122233344', address_parts: JSON.stringify({ city: 'Marabá' }) });
     await tinsert('sgp_billing_status', { contract: '700', oldest_due_date: '2026-11-20' });
     await tinsert('sgp_billing_status', { contract: '701', oldest_due_date: '2026-12-30' });
   });
@@ -40,6 +40,25 @@ after(async () => { await stopTestServers(); });
 describe('rangeOf', () => {
   it('as faixas padrão', () => {
     assert.deepEqual([1, 7, 8, 30, 31, 60, 61].map(rangeOf), ['1-7', '1-7', '8-30', '8-30', '31-60', '31-60', '60+']);
+  });
+});
+
+describe('delinquencyReport: cidade e plano', () => {
+  it('o SGP traz cidade e plano do contrato; o Asaas, pelo documento', async () => {
+    const r = await runInTenant(alfa, () => delinquencyReport({ today: HOJE }));
+    assert.deepEqual(r.rows.map((x) => [x.source, x.city, x.plan]),
+      [['asaas', 'Marabá', '500'], ['sgp', 'Imperatriz', '300'], ['asaas', 'Marabá', '500']]);
+    assert.deepEqual(r.summary.cities, ['Imperatriz', 'Marabá']);
+    assert.deepEqual(r.summary.plans, ['300', '500']);
+  });
+  it('filtra por cidade e por plano, e os totais acompanham', async () => {
+    const mar = await runInTenant(alfa, () => delinquencyReport({ today: HOJE, city: 'Marabá' }));
+    assert.equal(mar.rows.length, 2);
+    assert.equal(mar.summary.openCents, 14990);
+    const imp = await runInTenant(alfa, () => delinquencyReport({ today: HOJE, city: 'Imperatriz', plan: '300' }));
+    assert.deepEqual(imp.rows.map((x) => x.contract), ['700']);
+    const nada = await runInTenant(alfa, () => delinquencyReport({ today: HOJE, city: 'Marabá', plan: '300' }));
+    assert.equal(nada.rows.length, 0);
   });
 });
 
@@ -91,8 +110,8 @@ describe('GET /api/reports/delinquency', () => {
     assert.ok(json.body.data.rows.length >= 3);
     const res = await fetch(`${panelUrl}/api/reports/delinquency?format=csv`, { headers: authHeaders(token) });
     const [cab, ...linhas] = (await res.text()).replace(/^\uFEFF/, '').trim().split('\r\n');
-    assert.ok(cab.startsWith('Origem;Cliente;Documento;Contrato;Vencimento;Dias de atraso;Valor (R$)'));
-    assert.ok(linhas.some((l) => l.endsWith(';99,90')), linhas.join('|'));
-    assert.ok(linhas.some((l) => l.startsWith('sgp;') && l.endsWith(';')), linhas.join('|'));
+    assert.ok(cab.startsWith('Origem;Cliente;Documento;Contrato;Vencimento;Dias de atraso;Valor (R$);Cidade;Plano'));
+    assert.ok(linhas.some((l) => l.includes(';99,90;')), linhas.join('|'));
+    assert.ok(linhas.some((l) => l.startsWith('sgp;') && l.includes(';;Imperatriz;300')), linhas.join('|'));
   });
 });
