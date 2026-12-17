@@ -14,16 +14,26 @@ const VISIBLE_ROWS = 200
 export function DelinquencyReportView() {
   const { t, intlLocale } = useTranslation()
   const [range, setRange] = useState('')
+  const [city, setCity] = useState('')
+  const [plan, setPlan] = useState('')
   const [search, setSearch] = useState('')
   const [q, setQ] = useState('')
   useEffect(() => {
     const id = setTimeout(() => setQ(search.trim()), 300)
     return () => clearTimeout(id)
   }, [search])
-  const params = useMemo(() => ({ range: range || undefined, q: q || undefined }), [range, q])
+  const params = useMemo(() => ({ range: range || undefined, city: city || undefined, plan: plan || undefined, q: q || undefined }), [range, city, plan, q])
   const { data, error, loading } = useReport<DelinquencyReport>('delinquency', params)
   const exporter = useReportExport('delinquency', params)
   const num = (n: number) => new Intl.NumberFormat(intlLocale).format(n)
+  // Cidades e planos vêm da resposta inteira (antes dos filtros): guardá-los evita o seletor esvaziar enquanto carrega.
+  const [cities, setCities] = useState<string[]>([])
+  const [plans, setPlans] = useState<string[]>([])
+  useEffect(() => {
+    if (!data) return
+    setCities(data.summary.cities)
+    setPlans(data.summary.plans)
+  }, [data])
   const maxRange = data ? Math.max(1, ...RANGES.map((r) => data.summary.byRange[r].count)) : 1
 
   return (
@@ -36,6 +46,14 @@ export function DelinquencyReportView() {
           <select className="modern-input sm:w-56" value={range} onChange={(e) => setRange(e.target.value)} aria-label={t('reports.delinq.byRange')}>
             <option value="">{t('reports.all')}</option>
             {RANGES.map((r) => <option key={r} value={r}>{t(`reports.delinq.range.${r}` as TranslationKey)}</option>)}
+          </select>
+          <select className="modern-input sm:w-48" value={city} onChange={(e) => setCity(e.target.value)} aria-label={t('reports.col.city')}>
+            <option value="">{t('reports.customers.allCities')}</option>
+            {cities.map((c) => <option key={c} value={c}>{c}</option>)}
+          </select>
+          <select className="modern-input sm:w-48" value={plan} onChange={(e) => setPlan(e.target.value)} aria-label={t('reports.col.plan')}>
+            <option value="">{t('reports.customers.allPlans')}</option>
+            {plans.map((p) => <option key={p} value={p}>{p}</option>)}
           </select>
           <input className="modern-input sm:w-72" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('reports.search')} aria-label={t('reports.search')} />
         </>
@@ -77,6 +95,8 @@ export function DelinquencyReportView() {
                   <tr className="text-left text-xs uppercase tracking-wide text-muted-foreground">
                     <th className="py-2 pe-3 font-medium">{t('reports.col.customer')}</th>
                     <th className="py-2 pe-3 font-medium">{t('reports.col.source')}</th>
+                    <th className="py-2 pe-3 font-medium">{t('reports.col.city')}</th>
+                    <th className="py-2 pe-3 font-medium">{t('reports.col.plan')}</th>
                     <th className="py-2 pe-3 font-medium">{t('reports.col.contract')}</th>
                     <th className="py-2 pe-3 font-medium">{t('reports.col.dueDate')}</th>
                     <th className="py-2 pe-3 font-medium">{t('reports.col.daysLate')}</th>
@@ -88,6 +108,8 @@ export function DelinquencyReportView() {
                     <tr key={`${r.source}-${r.contract}-${r.dueDate}-${i}`} className="border-t border-border">
                       <td className="py-2 pe-3 wrap-anywhere">{r.name || '—'}</td>
                       <td className="py-2 pe-3">{r.source === 'asaas' ? t('reports.delinq.sourceAsaas') : t('reports.delinq.sourceSgp')}</td>
+                      <td className="py-2 pe-3">{r.city || '—'}</td>
+                      <td className="py-2 pe-3">{r.plan || '—'}</td>
                       <td className="py-2 pe-3">{r.contract || '—'}</td>
                       <td className="py-2 pe-3 tabular-nums">{r.dueDate}</td>
                       <td className="py-2 pe-3 tabular-nums font-semibold text-[hsl(var(--status-danger))]">{r.daysLate}</td>

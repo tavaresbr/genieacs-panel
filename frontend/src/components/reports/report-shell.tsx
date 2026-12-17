@@ -59,3 +59,29 @@ export function EmptyRows() {
   const { t } = useTranslation()
   return <p className="modern-card p-5 text-sm text-muted-foreground">{t('reports.empty')}</p>
 }
+
+export type BarItem = { name: string; value: number; text?: string }
+
+/** Barras horizontais em CSS puro: o nome, o número (ou `text`) e uma barra proporcional ao maior. */
+export function BarList({ title, items }: { title: string; items: BarItem[] }) {
+  if (items.length === 0) return null
+  const max = Math.max(1, ...items.map((i) => i.value))
+  return (
+    <div className="modern-card p-5">
+      <h3 className="section-heading">{title}</h3>
+      <ul className="mt-3 grid gap-3 sm:grid-cols-2">
+        {items.map((i) => (
+          <li key={i.name}>
+            <div className="flex justify-between gap-3 text-sm">
+              <span className="wrap-anywhere">{i.name}</span>
+              <span className="tabular-nums">{i.text ?? i.value}</span>
+            </div>
+            <div className="mt-1 h-2 rounded-full bg-[hsl(var(--surface-subtle))]" aria-hidden="true">
+              <div className="h-2 rounded-full bg-[hsl(var(--primary))]" style={{ width: `${(i.value / max) * 100}%` }} />
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}

@@ -1468,7 +1468,12 @@ export interface WeakSignalReport {
 }
 
 export interface CustomerBaseReport {
-  summary: { total: number; byStatus: Record<string, number>; byPlan: { plan: string; count: number }[] }
+  summary: {
+    total: number
+    byStatus: Record<string, number>
+    byPlan: { plan: string; count: number }[]
+    byCity: { city: string; count: number }[]
+  }
   rows: { contract: string; name: string; status: string; plan: string; city: string; login: string }[]
 }
 
@@ -1482,8 +1487,13 @@ export interface DelinquencyReport {
     customers: number
     avgDaysLate: number
     byRange: Record<DelinquencyRange, { count: number; cents: number }>
+    cities: string[]
+    plans: string[]
   }
-  rows: { source: 'asaas' | 'sgp'; name: string; document: string; contract: string; dueDate: string; daysLate: number; cents: number | null }[]
+  rows: {
+    source: 'asaas' | 'sgp'; name: string; document: string; contract: string; dueDate: string; daysLate: number
+    cents: number | null; city: string; plan: string
+  }[]
 }
 
 export interface OfflineReport {

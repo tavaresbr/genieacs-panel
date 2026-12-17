@@ -15,7 +15,7 @@ export const CUSTOMER_COLUMNS = Object.freeze([
 ]);
 
 /** A cidade dentro do JSON de `address_parts` (texto, ou já objeto); vazio se não há. */
-function cityOf(raw) {
+export function cityOf(raw) {
   if (!raw) return '';
   try {
     const parts = typeof raw === 'string' ? JSON.parse(raw) : raw;
@@ -30,9 +30,9 @@ function cityOf(raw) {
  * plano. CPF/CNPJ, telefone e endereço completo ficam de fora de propósito —
  * a planilha é de gestão, não de contato (para isso há a de Contatos).
  *
- * @param {{ status?: string, plan?: string, q?: string }} [filters]
+ * @param {{ status?: string, plan?: string, city?: string, q?: string }} [filters]
  */
-export async function customerBaseReport({ status, plan, q } = {}) {
+export async function customerBaseReport({ status, plan, city, q } = {}) {
   const query = tdb('sgp_contacts')
     .select('contract', 'client_name', 'status_label', 'plan', 'login', 'address_parts')
     .orderBy('client_name', 'asc')
@@ -51,6 +51,7 @@ export async function customerBaseReport({ status, plan, q } = {}) {
   if (found.length > CUSTOMER_REPORT_MAX) {
     throw new TranslatableError('reports.exportTooLarge', null, { status: 413, code: 'export_too_large' });
   }
+  const wantedCity = String(city ?? '').trim();
   const rows = found.map((r) => ({
     contract: r.contract ?? '',
     name: r.client_name ?? '',
@@ -58,10 +59,13 @@ export async function customerBaseReport({ status, plan, q } = {}) {
     plan: r.plan ?? '',
     city: cityOf(r.address_parts),
     login: r.login ?? ''
-  }));
+  })).filter((r) => !wantedCity || r.city === wantedCity);
   const byStatus = {};
   const byPlan = new Map();
+  const byCity = new Map();
   for (const row of rows) {
+    const c = row.city || '—';
+    byCity.set(c, (byCity.get(c) || 0) + 1);
     const s = row.status || '—';
     byStatus[s] = (byStatus[s] || 0) + 1;
     const p = row.plan || '—';
@@ -71,7 +75,8 @@ export async function customerBaseReport({ status, plan, q } = {}) {
     summary: {
       total: rows.length,
       byStatus,
-      byPlan: [...byPlan].map(([name, count]) => ({ plan: name, count })).sort((a, b) => b.count - a.count)
+      byPlan: [...byPlan].map(([name, count]) => ({ plan: name, count })).sort((a, b) => b.count - a.count),
+      byCity: [...byCity].map(([name, count]) => ({ city: name, count })).sort((a, b) => b.count - a.count)
     },
     rows
   };
