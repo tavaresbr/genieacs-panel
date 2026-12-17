@@ -90,6 +90,6 @@ describe('as rotas', () => {
       assert.ok(t.startsWith(cab), t.slice(0, 40));
     }
     const { body } = await call(`${panelUrl}/api/reports`, { headers: authHeaders(token) });
-    assert.equal(body.data.filter((r) => r.available).length, 11);
+    assert.equal(body.data.filter((r) => r.available).length, 13);
   });
 });
