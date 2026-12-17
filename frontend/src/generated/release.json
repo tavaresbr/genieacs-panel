@@ -1,76 +1,46 @@
 {
-  "version": "1.104.0",
-  "build": 2331,
-  "sourceCommit": "e2734ff0bc97",
+  "version": "1.105.0",
+  "build": 2342,
+  "sourceCommit": "b4b45d168c90",
   "releasedAt": "2026-12-17",
-  "basedOnTag": "v1.103.0",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/2a6ca22b3ef8...e2734ff0bc97",
+  "basedOnTag": "v1.104.0",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/9c2e809caf22...b4b45d168c90",
   "changes": [
     {
-      "shortHash": "4602a2dd",
-      "date": "2026-12-16",
-      "title": "Filtros da lista viram quatro seletores (situação, equipamento, cadastro, cobrança)",
+      "shortHash": "1502f8de",
+      "date": "2026-12-17",
+      "title": "Offline, modelos e firmwares, trocas, sem equipamento, novos e cancelamentos, quedas",
       "category": "New"
     },
     {
-      "shortHash": "4afa7659",
-      "date": "2026-12-16",
-      "title": "Desenho do menu Relatórios (etapa 1)",
+      "shortHash": "722e44f2",
+      "date": "2026-12-17",
+      "title": "Dependências: fixa o glob numa versão corrigida para zerar o npm audit do backend",
       "category": "Maintenance"
     },
     {
-      "shortHash": "86631cd8",
-      "date": "2026-12-16",
-      "title": "Plano do menu Relatórios (etapa 1)",
+      "shortHash": "4b8d6419",
+      "date": "2026-12-17",
+      "title": "Telas da etapa 2 (offline, modelos, trocas, sem equipamento, novos e cancelamentos, quedas)",
+      "category": "New"
+    },
+    {
+      "shortHash": "b2496f53",
+      "date": "2026-12-17",
+      "title": "Eficiência da régua de cobrança e satisfação do atendimento (etapa 3)",
+      "category": "New"
+    },
+    {
+      "shortHash": "bce364ee",
+      "date": "2026-12-17",
+      "title": "Recebimentos e previsão de receita pela conta Asaas (etapa 4)",
+      "category": "New"
+    },
+    {
+      "shortHash": "49f507d9",
+      "date": "2026-12-17",
+      "title": "O catálogo não tem mais relatório em breve; o slug inexistente é outro",
       "category": "Maintenance"
-    },
-    {
-      "shortHash": "4f790e6c",
-      "date": "2026-12-16",
-      "title": "Permissão reports.read e rota-base",
-      "category": "New"
-    },
-    {
-      "shortHash": "4515fa5e",
-      "date": "2026-12-16",
-      "title": "Sinal óptico fora do padrão",
-      "category": "New"
-    },
-    {
-      "shortHash": "f216ae2f",
-      "date": "2026-12-16",
-      "title": "Base de clientes",
-      "category": "New"
-    },
-    {
-      "shortHash": "c101e028",
-      "date": "2026-12-16",
-      "title": "Inadimplência",
-      "category": "New"
-    },
-    {
-      "shortHash": "4f285d75",
-      "date": "2026-12-16",
-      "title": "Menu, catálogo e telas dos relatórios",
-      "category": "New"
-    },
-    {
-      "shortHash": "0f008db5",
-      "date": "2026-12-16",
-      "title": "Mapa do painel",
-      "category": "Maintenance"
-    },
-    {
-      "shortHash": "532a2c5f",
-      "date": "2026-12-16",
-      "title": "Guarda de sessão escrita em cada rota",
-      "category": "Fixed"
-    },
-    {
-      "shortHash": "33b719c7",
-      "date": "2026-12-16",
-      "title": "Busca da base de clientes com LIKE portátil (MySQL)",
-      "category": "Fixed"
     }
   ]
 }

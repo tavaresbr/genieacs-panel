@@ -7,6 +7,22 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.105.0] - 2026-12-17
+
+### New
+
+- Offline, modelos e firmwares, trocas, sem equipamento, novos e cancelamentos, quedas (`1502f8de`)
+- Telas da etapa 2 (offline, modelos, trocas, sem equipamento, novos e cancelamentos, quedas) (`4b8d6419`)
+- Eficiência da régua de cobrança e satisfação do atendimento (etapa 3) (`b2496f53`)
+- Recebimentos e previsão de receita pela conta Asaas (etapa 4) (`bce364ee`)
+
+### Maintenance
+
+- Dependências: fixa o glob numa versão corrigida para zerar o npm audit do backend (`722e44f2`)
+- O catálogo não tem mais relatório em breve; o slug inexistente é outro (`49f507d9`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/9c2e809caf22...b4b45d168c90)
+
 ## [1.104.0] - 2026-12-17
 
 ### New
