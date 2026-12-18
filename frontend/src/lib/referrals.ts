@@ -400,11 +400,23 @@ export function resellerCsv(
     header: string[]
     /** Cabeçalho da seção de clientes: cliente, situação, vencimento, dias em atraso. */
     clientHeader: string[]
+    /** Título, data, filtro ativo e totais no topo do arquivo (opcional). */
+    report?: { title: string; generated: string; filter: string; tiles: string[]; noEntries: string }
   },
   formatDate: (iso: string) => string
 ): string {
   const reais = (cents: number) => (cents / 100).toFixed(2).replace('.', ',')
-  const lines: string[] = [labels.clientHeader.map(csvCell).join(';')]
+  const lines: string[] = []
+  const report = labels.report
+  if (report) {
+    lines.push(csvCell(report.title), csvCell(report.generated))
+    if (report.filter) lines.push(csvCell(report.filter))
+    const s = data.summary
+    const values = [s?.linkCount ?? data.links.length, s?.lateCount ?? 0, reais(s?.dueCents ?? 0), reais(s?.paidCents ?? 0)]
+    report.tiles.forEach((tile, i) => lines.push([tile, values[i]].map(csvCell).join(';')))
+    lines.push('')
+  }
+  lines.push(labels.clientHeader.map(csvCell).join(';'))
   for (const link of data.links) {
     lines.push([
       link.displayName, labels.state(link.state), link.dueDate ? formatDate(link.dueDate) : '', link.daysLate || 0,
@@ -412,6 +424,7 @@ export function resellerCsv(
   }
   lines.push('')
   lines.push(labels.header.map(csvCell).join(';'))
+  if (report && !(data.statement ?? []).length) lines.push(csvCell(report.noEntries))
   for (const entry of data.statement ?? []) {
     lines.push([
       entry.client, labels.kind(entry.kind), labels.status(entry.status), reais(entry.amountCents), formatDate(entry.createdAt),

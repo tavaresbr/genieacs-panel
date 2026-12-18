@@ -7618,6 +7618,7 @@ const it: Dictionary = {
   "portal.reseller.report.csv": "Download CSV",
   "portal.reseller.report.title": "Reseller report",
   "portal.reseller.report.generated": "Generated on {date}",
+  "portal.reseller.report.noEntries": "Nessun movimento nel periodo.",
   "portal.reseller.statement.title": "Commission statement",
   "portal.reseller.statement.empty": "No entries yet.",
   "portal.reseller.statement.total": "Statement total",

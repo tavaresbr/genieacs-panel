@@ -7612,6 +7612,7 @@ const ptBR: Dictionary = {
   "portal.reseller.report.csv": "Baixar CSV",
   "portal.reseller.report.title": "Relatório da revenda",
   "portal.reseller.report.generated": "Gerado em {date}",
+  "portal.reseller.report.noEntries": "Sem lançamentos no período.",
   "portal.reseller.statement.title": "Extrato de comissões",
   "portal.reseller.statement.empty": "Nenhum lançamento ainda.",
   "portal.reseller.statement.total": "Total do extrato",
