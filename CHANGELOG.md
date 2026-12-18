@@ -7,6 +7,20 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.108.0] - 2026-12-18
+
+### New
+
+- Avisos de pagamento do SGP em Recebimentos (`6529531d`)
+- Aba Contatos do WhatsApp abre em Ativos, como o menu Contatos (`40c51649`)
+
+### Maintenance
+
+- Corrige PDF em branco e CSV vazio no relatório da revenda (`70ed1644`)
+- Relatório da revenda (PDF e CSV) (`74c6cfe7`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/54fb47190973...105e60da625e)
+
 ## [1.107.0] - 2026-12-18
 
 ### New
