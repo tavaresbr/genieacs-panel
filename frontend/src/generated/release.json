@@ -1,15 +1,21 @@
 {
-  "version": "1.106.0",
-  "build": 2346,
-  "sourceCommit": "51690c78bd4f",
-  "releasedAt": "2026-12-17",
-  "basedOnTag": "v1.105.0",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/5b6deefd2140...51690c78bd4f",
+  "version": "1.107.0",
+  "build": 2350,
+  "sourceCommit": "a2b4abb513d1",
+  "releasedAt": "2026-12-18",
+  "basedOnTag": "v1.106.0",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/57214622669c...a2b4abb513d1",
   "changes": [
     {
-      "shortHash": "c1d348c6",
+      "shortHash": "91ed4b15",
       "date": "2026-12-17",
-      "title": "Filtros de cidade e plano e barras nos resumos (etapa 5)",
+      "title": "Registro único dos relatórios com planilha",
+      "category": "Changed"
+    },
+    {
+      "shortHash": "84c882a4",
+      "date": "2026-12-17",
+      "title": "Enviar relatório por e-mail, semanal ou mensal",
       "category": "New"
     }
   ]

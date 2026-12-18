@@ -7,6 +7,18 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.107.0] - 2026-12-18
+
+### New
+
+- Enviar relatório por e-mail, semanal ou mensal (`84c882a4`)
+
+### Changed
+
+- Registro único dos relatórios com planilha (`91ed4b15`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/57214622669c...a2b4abb513d1)
+
 ## [1.106.0] - 2026-12-17
 
 ### New
