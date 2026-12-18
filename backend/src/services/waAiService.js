@@ -851,7 +851,13 @@ class WaAiService {
 
   /** O contrato da conversa, pelo cadastro ou pelo que já foi ligado nela. */
   static async linkDe(conversation) {
-    if (conversation.contract) return { contract: conversation.contract, device_id: conversation.device_id ?? null };
+    if (conversation.contract) {
+      return {
+        contract: conversation.contract,
+        device_id: conversation.device_id ?? null,
+        restrito: await WaConversationService.isUntrustedDocumentBinding(conversation)
+      };
+    }
     // Desvinculada à mão pelo atendente: o telefone não a liga de novo.
     if (conversation.unlinked_at) return null;
     try {
@@ -993,8 +999,21 @@ class WaAiService {
     return fim({ texto: null, anexos, intent, transferiu: false });
   }
 
+  /** O que o modelo lê de uma fatura que o servidor vai anexar. */
+  static textoFaturaParaModelo(link, partes) {
+    if (link?.restrito) {
+      return 'Há fatura em aberto, mas esta conversa foi ligada só pelo CPF/CNPJ digitado e o número não é o cadastrado no contrato: por segurança NENHUM código de pagamento nem link é enviado. O servidor anexa logo depois da sua resposta o aviso com valor e vencimento. Não repita nem tente enviar códigos; ofereça transferir para um atendente.';
+    }
+    return `Fatura encontrada. O valor, o vencimento e os códigos de pagamento (PIX, linha digitável, link) serão enviados logo depois da sua resposta, em mensagens separadas. Não os escreva nem repita; só diga que estão logo abaixo. Resumo: ${resumoDaFatura(partes[0])}`;
+  }
+
   /** Uma ferramenta: o texto para o modelo ler, e o que o servidor anexa. */
-  static async executar(chamada, { conversation, link }) {
+  static async executar(chamada, { conversation, link: linkRecebido }) {
+    // A restrição é recalculada AQUI, do banco, a cada ferramenta: o modelo não a
+    // escolhe nem a desliga, e um vínculo feito neste mesmo turno já conta.
+    const link = linkRecebido?.contract
+      ? { ...linkRecebido, restrito: await WaConversationService.isUntrustedDocumentBinding(conversation) }
+      : linkRecebido;
     try {
       switch (chamada.name) {
         case 'consultar_fatura': {
@@ -1019,12 +1038,16 @@ class WaAiService {
             };
           }
           if (pedido.intent === 'noOpenInvoice') return { paraModelo: `Sem fatura em aberto. Diga ao cliente: ${pedido.partes[0]}`, intent: 'noOpenInvoice' };
+          // Outro contrato do cadastro, ainda fora do prazo: só o aviso, sem oferta (o "sim" valeria para o contrato vinculado).
+          if (pedido.intent === 'invoiceNotYet' && pedido.semOferta) {
+            return { paraModelo: `Esse contrato não tem fatura no prazo de envio. Diga ao cliente: ${pedido.partes[0]}`, intent: 'noOpenInvoice' };
+          }
           if (pedido.intent === 'invoiceNotYet') return await this.faturaAntecipada({ conversation, link, pedido });
           const partes = pedido.partes;
           return {
             // O modelo lê só o resumo (valor e vencimento): PIX, linha digitável e
             // link são anexados pelo servidor e não passam pelo provedor de IA.
-            paraModelo: `Fatura encontrada. O valor, o vencimento e os códigos de pagamento (PIX, linha digitável, link) serão enviados logo depois da sua resposta, em mensagens separadas. Não os escreva nem repita; só diga que estão logo abaixo. Resumo: ${resumoDaFatura(partes[0])}`,
+            paraModelo: this.textoFaturaParaModelo(link, partes),
             anexo: partes,
             intent: 'fatura'
           };
@@ -1155,7 +1178,7 @@ class WaAiService {
     const liberada = await WaBotService.pedidoDeFatura(link, { confirmado: true });
     if (liberada.intent !== 'fatura') return { paraModelo: `Sem fatura em aberto. Diga ao cliente: ${liberada.partes[0]}`, intent: 'noOpenInvoice' };
     return {
-      paraModelo: `Fatura encontrada. O valor, o vencimento e os códigos de pagamento (PIX, linha digitável, link) serão enviados logo depois da sua resposta, em mensagens separadas. Não os escreva nem repita; só diga que estão logo abaixo. Resumo: ${resumoDaFatura(liberada.partes[0])}`,
+      paraModelo: this.textoFaturaParaModelo(link, liberada.partes),
       anexo: liberada.partes,
       intent: 'fatura'
     };
@@ -1169,6 +1192,11 @@ class WaAiService {
    * mensagem do cliente) não pode liberar sozinho.
    */
   static async liberar({ conversation, link }) {
+    // Ação que muda o contrato: não para quem só digitou o CPF de outra pessoa.
+    // Nem o pedido de confirmação é feito — não há o que confirmar.
+    if (link?.restrito) {
+      return { paraModelo: 'Por segurança, esta conversa foi ligada só pelo CPF/CNPJ digitado e o número não é o cadastrado no contrato: não é possível liberar por aqui. Explique isso ao cliente e ofereça transferir para um atendente.' };
+    }
     // "Depois do pedido" é por id de mensagem, não por horário: o horário tem
     // precisão de segundo no MySQL, e um "sim" logo em seguida empataria.
     const ultimaDoCliente = () => tdb('wa_messages')
@@ -1209,16 +1237,13 @@ class WaAiService {
   static async identificar(conversation, { documento, contrato }) {
     const agora = Date.now();
     const janela = conversation.bot_doc_window_at ? new Date(conversation.bot_doc_window_at).getTime() : 0;
-    let tentativas = agora - janela < WaBotService.JANELA_TENTATIVAS_MS ? Number(conversation.bot_doc_attempts || 0) : 0;
-    if (tentativas >= WaBotService.TENTATIVAS_DOCUMENTO) {
+    const lidas = agora - janela < WaBotService.JANELA_TENTATIVAS_MS ? Number(conversation.bot_doc_attempts || 0) : 0;
+    if (lidas >= WaBotService.TENTATIVAS_DOCUMENTO) {
       return { transferir: true, texto: null, paraModelo: 'Tentativas esgotadas.' };
     }
+    // Uma tentativa a mais, contada num UPDATE condicional só (sem ler-e-gravar).
     const falhou = async (motivo) => {
-      tentativas += 1;
-      await WaBotService.gravarPasso(conversation, {
-        bot_doc_attempts: tentativas,
-        bot_doc_window_at: tentativas === 1 ? new Date(agora) : new Date(janela || agora)
-      });
+      const tentativas = await WaBotService.contarTentativaDeDocumento(conversation);
       if (tentativas >= WaBotService.TENTATIVAS_DOCUMENTO) return { transferir: true, texto: null, paraModelo: motivo };
       return { paraModelo: motivo };
     };
@@ -1231,6 +1256,10 @@ class WaAiService {
       .whereNotNull('body').orderBy('id', 'desc').limit(10).pluck('body');
     if (!documentoDigitado(falas, digitos)) return { paraModelo: 'Esse documento não foi digitado pelo cliente. Peça que ele escreva o CPF ou CNPJ do titular na conversa.' };
     if (!SgpService.isReady(await SgpService.getConfig())) return { paraModelo: 'Não é possível consultar o cadastro agora. Ofereça transferir para um atendente.' };
+    // O teto por documento, entre conversas: o mesmo do bot de menu.
+    if (await WaBotService.documentoEsgotado(conversation, digitos)) {
+      return { transferir: true, texto: null, paraModelo: 'Este documento já foi consultado por conversas demais hoje. Transfira para um atendente.' };
+    }
 
     const contratos = await SgpService.lookupContacts({ document: digitos });
     if (contratos.length === 0) return falhou('Nenhum contrato encontrado para esse documento. Peça para conferir.');
@@ -1241,11 +1270,7 @@ class WaAiService {
       // Endereço mascarado, e a consulta conta como tentativa (o vínculo zera o contador).
       const lista = contratos.slice(0, WaBotService.MAX_CONTRATOS_NA_LISTA)
         .map((c) => `- contrato ${c.contract}${c.address ? ` (${mascararEndereco(c.address)})` : ''}`).join('\n');
-      tentativas += 1;
-      await WaBotService.gravarPasso(conversation, {
-        bot_doc_attempts: tentativas,
-        bot_doc_window_at: tentativas === 1 ? new Date(agora) : new Date(janela || agora)
-      });
+      const tentativas = await WaBotService.contarTentativaDeDocumento(conversation);
       if (tentativas >= WaBotService.TENTATIVAS_DOCUMENTO) return { transferir: true, texto: null, paraModelo: 'Tentativas esgotadas.' };
       return { paraModelo: `Esse documento tem mais de um contrato. Pergunte qual deles e chame identificar_cliente de novo com o contrato:\n${lista}` };
     }
@@ -1254,10 +1279,13 @@ class WaAiService {
       bot_step: null, bot_step_data: null, bot_step_at: null, bot_doc_attempts: 0, bot_doc_window_at: null
     });
     const link = { contract: ligada?.contract || escolhido, device_id: ligada?.device_id ?? null };
+    link.restrito = await WaConversationService.isUntrustedDocumentBinding(ligada || conversation);
     return {
       link,
       intent: 'identified',
-      paraModelo: `Cliente identificado: contrato ${link.contract}. Agora você pode consultar fatura e conexão.`
+      paraModelo: link.restrito
+        ? `Cliente identificado pelo documento: contrato ${link.contract}. ATENÇÃO: este número não é o cadastrado no contrato; por segurança o servidor NÃO envia códigos de pagamento nem links e NÃO libera nada. Só valor e vencimento da fatura podem ser informados. Diga isso ao cliente e ofereça transferir para um atendente.`
+        : `Cliente identificado: contrato ${link.contract}. Agora você pode consultar fatura e conexão.`
     };
   }
 }
