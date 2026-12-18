@@ -13,6 +13,8 @@ import { receiptsReport, RECEIPTS_COLUMNS, receiptsCsvRow } from './receiptsRepo
 import { forecastReport, FORECAST_COLUMNS, forecastCsvRow } from './forecastReport.js';
 import { outagesReport, OUTAGES_COLUMNS, outagesCsvRow } from './outagesReport.js';
 import { intParam } from './dates.js';
+import { withPrevious, daysAgo, shiftDay, monthsBack } from './compare.js';
+import { hojeNoFuso } from '../../utils/wa/waCobranca.js';
 
 /** Aparelhos como a planilha do inventário os lê (sem criar conta de assinante). */
 const fleet = async () => (await DeviceService.getDevicesForExport({})).devices;
@@ -64,23 +66,43 @@ export const REPORT_RUNNERS = Object.freeze({
   },
   churn: {
     name: 'novos-e-cancelamentos', columns: CHURN_COLUMNS, csvRow: identity,
-    run: (q = {}) => churnReport({ months: intParam(q.months, { def: 12, min: 1, max: 36 }) })
+    run: (q = {}) => {
+      const months = intParam(q.months, { def: 12, min: 1, max: 36 });
+      const hoje = hojeNoFuso(new Date());
+      return withPrevious(q, churnReport({ months, today: hoje }), () => churnReport({ months, today: monthsBack(hoje, months) }));
+    }
   },
   outages: {
     name: 'quedas', columns: OUTAGES_COLUMNS, csvRow: outagesCsvRow,
-    run: (q = {}) => outagesReport({ days: intParam(q.days, { def: 30, min: 1, max: 365 }) })
+    run: (q = {}) => {
+      const days = intParam(q.days, { def: 30, min: 1, max: 365 });
+      const now = new Date();
+      return withPrevious(q, outagesReport({ days, now }), () => outagesReport({ days, now: daysAgo(now, days) }));
+    }
   },
   dunning: {
     name: 'eficiencia-da-regua', columns: DUNNING_COLUMNS, csvRow: dunningCsvRow,
-    run: (q = {}) => dunningReport({ days: intParam(q.days, { def: 90, min: 1, max: 365 }) })
+    run: (q = {}) => {
+      const days = intParam(q.days, { def: 90, min: 1, max: 365 });
+      const now = new Date();
+      return withPrevious(q, dunningReport({ days, now }), () => dunningReport({ days, now: daysAgo(now, days) }));
+    }
   },
   satisfaction: {
     name: 'satisfacao-do-atendimento', columns: SATISFACTION_COLUMNS, csvRow: identity,
-    run: (q = {}) => satisfactionReport({ days: intParam(q.days, { def: 90, min: 1, max: 365 }) })
+    run: (q = {}) => {
+      const days = intParam(q.days, { def: 90, min: 1, max: 365 });
+      const now = new Date();
+      return withPrevious(q, satisfactionReport({ days, now }), () => satisfactionReport({ days, now: daysAgo(now, days) }));
+    }
   },
   receipts: {
     name: 'recebimentos', columns: RECEIPTS_COLUMNS, csvRow: receiptsCsvRow,
-    run: (q = {}) => receiptsReport({ days: intParam(q.days, { def: 30, min: 1, max: 365 }) })
+    run: (q = {}) => {
+      const days = intParam(q.days, { def: 30, min: 1, max: 365 });
+      const hoje = hojeNoFuso(new Date());
+      return withPrevious(q, receiptsReport({ days, today: hoje }), () => receiptsReport({ days, today: shiftDay(hoje, -days) }));
+    }
   },
   forecast: {
     name: 'previsao-de-receita', columns: FORECAST_COLUMNS, csvRow: forecastCsvRow,

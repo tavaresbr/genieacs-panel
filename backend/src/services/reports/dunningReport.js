@@ -25,6 +25,7 @@ export async function dunningReport({ days = 90, now = new Date() } = {}) {
   const since = new Date(now.getTime() - days * 86_400_000);
   const found = await tdb('wa_dunning_sends')
     .where('created_at', '>=', since)
+    .where('created_at', '<', now)
     .select('kind', 'step_offset', 'status', 'paid_at', 'amount');
   const byStep = new Map();
   let paidCents = 0;
