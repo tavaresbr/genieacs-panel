@@ -23,6 +23,7 @@ describe('relatório da revenda: impressão', () => {
     expect(tab).toMatch(/if \(wasDark\) root\.classList\.add\('dark'\)/)
   })
   it('força texto escuro no relatório impresso', () => {
-    expect(css).toMatch(/data-printing='true'\]\s*\*\s*\{\s*color: #111 !important/)
+    expect(css).toMatch(/#print-root \*\s*\{\s*color: #111 !important/)
+    expect(css).toMatch(/body\.printing-report > \*:not\(#print-root\)\s*\{\s*display: none !important/)
   })
 })
