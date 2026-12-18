@@ -9,6 +9,10 @@ import { formatCents } from '@/lib/reports'
 import { BarList } from '@/components/reports/report-shell'
 import { TableReport, type ParamSelect } from '@/components/reports/table-report'
 
+/** Variação de um número contra `previous` (só existe com a comparação ligada). */
+const dl = (cur: number, prev: number | undefined, prevText: string, lowerIsBetter?: boolean) =>
+  (prev === undefined ? undefined : { cur, prev, prevText, lowerIsBetter })
+
 const dash = (v: string) => v || '—'
 
 /** `AAAA-MM-DD` como `DD/MM/AAAA`, sem passar por Date: o fuso não pode mover o dia. */
@@ -137,11 +141,11 @@ export function ChurnReportView() {
   }
   return (
     <TableReport<ChurnReport, ChurnReport['rows'][number]>
-      slug="churn" title={t('reports.item.churn')} description={t('reports.item.churnDesc')} selects={[months]}
+      slug="churn" title={t('reports.item.churn')} description={t('reports.item.churnDesc')} selects={[months]} compare
       tiles={(d) => [
-        { label: t('reports.tile.added'), value: num(d.summary.added) },
-        { label: t('reports.tile.cancelled'), value: num(d.summary.cancelled) },
-        { label: t('reports.tile.net'), value: num(d.summary.net) }
+        { label: t('reports.tile.added'), value: num(d.summary.added), delta: dl(d.summary.added, d.previous?.added, num(d.previous?.added ?? 0)) },
+        { label: t('reports.tile.cancelled'), value: num(d.summary.cancelled), delta: dl(d.summary.cancelled, d.previous?.cancelled, num(d.previous?.cancelled ?? 0), true) },
+        { label: t('reports.tile.net'), value: num(d.summary.net), delta: dl(d.summary.net, d.previous?.net, num(d.previous?.net ?? 0)) }
       ]}
       extra={(d) => (
         <>
@@ -170,12 +174,12 @@ export function OutagesReportView() {
   }
   return (
     <TableReport<OutagesReport, OutagesReport['rows'][number]>
-      slug="outages" title={t('reports.item.outages')} description={t('reports.item.outagesDesc')} selects={[days]}
+      slug="outages" title={t('reports.item.outages')} description={t('reports.item.outagesDesc')} selects={[days]} compare
       tiles={(d) => [
-        { label: t('reports.tile.outages'), value: num(d.summary.total) },
+        { label: t('reports.tile.outages'), value: num(d.summary.total), delta: dl(d.summary.total, d.previous?.total, num(d.previous?.total ?? 0), true) },
         { label: t('reports.tile.outagesOpen'), value: num(d.summary.open) },
-        { label: t('reports.tile.avgMinutes'), value: t('reports.tile.minutes', { count: num(d.summary.avgMinutes) }) },
-        { label: t('reports.tile.affected'), value: num(d.summary.devices) }
+        { label: t('reports.tile.avgMinutes'), value: t('reports.tile.minutes', { count: num(d.summary.avgMinutes) }), delta: dl(d.summary.avgMinutes, d.previous?.avgMinutes, t('reports.tile.minutes', { count: num(d.previous?.avgMinutes ?? 0) }), true) },
+        { label: t('reports.tile.affected'), value: num(d.summary.devices), delta: dl(d.summary.devices, d.previous?.devices, num(d.previous?.devices ?? 0), true) }
       ]}
       extra={(d) => <TopList title={t('reports.outages.byNode')} items={d.summary.byNode.map((n) => ({ name: n.node, count: n.count }))} />}
       columns={[
@@ -199,11 +203,11 @@ export function DunningReportView() {
   }
   return (
     <TableReport<DunningReport, DunningReport['rows'][number]>
-      slug="dunning" title={t('reports.item.dunning')} description={t('reports.dunning.hint')} selects={[days]}
+      slug="dunning" title={t('reports.item.dunning')} description={t('reports.dunning.hint')} selects={[days]} compare
       tiles={(d) => [
-        { label: t('reports.tile.sent'), value: num(d.summary.sent) },
-        { label: t('reports.tile.paidAfter'), value: num(d.summary.paid) },
-        { label: t('reports.tile.rate'), value: `${num(d.summary.ratePct)}%` },
+        { label: t('reports.tile.sent'), value: num(d.summary.sent), delta: dl(d.summary.sent, d.previous?.sent, num(d.previous?.sent ?? 0)) },
+        { label: t('reports.tile.paidAfter'), value: num(d.summary.paid), delta: dl(d.summary.paid, d.previous?.paid, num(d.previous?.paid ?? 0)) },
+        { label: t('reports.tile.rate'), value: `${num(d.summary.ratePct)}%`, delta: dl(d.summary.ratePct, d.previous?.ratePct, `${num(d.previous?.ratePct ?? 0)}%`) },
         { label: t('reports.col.skipped'), value: num(d.summary.skipped) }
       ]}
       columns={[
@@ -229,12 +233,12 @@ export function SatisfactionReportView() {
   }
   return (
     <TableReport<ServiceSatisfactionReport, ServiceSatisfactionReport['rows'][number]>
-      slug="satisfaction" title={t('reports.item.satisfaction')} description={t('reports.item.satisfactionDesc')} selects={[days]}
+      slug="satisfaction" title={t('reports.item.satisfaction')} description={t('reports.item.satisfactionDesc')} selects={[days]} compare
       tiles={(d) => [
         { label: t('reports.tile.asked'), value: num(d.summary.asked) },
-        { label: t('reports.tile.answered'), value: num(d.summary.answered) },
+        { label: t('reports.tile.answered'), value: num(d.summary.answered), delta: dl(d.summary.answered, d.previous?.answered, num(d.previous?.answered ?? 0)) },
         { label: t('reports.tile.responseRate'), value: `${num(d.summary.responsePct)}%` },
-        { label: t('reports.tile.avgScore'), value: num(d.summary.avg) }
+        { label: t('reports.tile.avgScore'), value: num(d.summary.avg), delta: dl(d.summary.avg, d.previous?.avg, num(d.previous?.avg ?? 0)) }
       ]}
       extra={(d) => <TopList title={t('reports.satisfaction.distribution')} items={d.summary.distribution.map((x) => ({ name: '★'.repeat(x.score), count: x.count }))} />}
       columns={[
@@ -256,11 +260,11 @@ export function ReceiptsReportView() {
   }
   return (
     <TableReport<ReceiptsReport, ReceiptsReport['rows'][number]>
-      slug="receipts" title={t('reports.item.receipts')} description={t('reports.item.receiptsDesc')} selects={[days]}
+      slug="receipts" title={t('reports.item.receipts')} description={t('reports.item.receiptsDesc')} selects={[days]} compare
       tiles={(d) => [
-        { label: t('reports.tile.received'), value: formatCents(d.summary.totalCents) },
-        { label: t('reports.tile.payments'), value: num(d.summary.count) },
-        { label: t('reports.tile.ticket'), value: formatCents(d.summary.avgCents) }
+        { label: t('reports.tile.received'), value: formatCents(d.summary.totalCents), delta: dl(d.summary.totalCents, d.previous?.totalCents, formatCents(d.previous?.totalCents ?? 0)) },
+        { label: t('reports.tile.payments'), value: num(d.summary.count), delta: dl(d.summary.count, d.previous?.count, num(d.previous?.count ?? 0)) },
+        { label: t('reports.tile.ticket'), value: formatCents(d.summary.avgCents), delta: dl(d.summary.avgCents, d.previous?.avgCents, formatCents(d.previous?.avgCents ?? 0)) }
       ]}
       extra={(d) => (
         <>
