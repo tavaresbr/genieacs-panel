@@ -434,6 +434,8 @@ export default {
   'portal.twoFactorSent': 'Codice inviato al tuo WhatsApp.',
   'portal.twoFactorNotRequired': 'Non è richiesto alcun codice di verifica.',
   'portal.twoFactorFailed': 'Impossibile inviare il codice.',
+  'portal.initialPasswordLocked': "Disponibile dopo aver creato la tua password del portale.",
+  'portal.initialNoChannel': "Non abbiamo trovato un WhatsApp registrato a cui inviare il codice di conferma. Contatta il tuo provider per reimpostare la password del portale.",
   'whatsapp.portal.otp': 'Il tuo codice di verifica del portale è {code}. Vale 5 minuti. Non condividerlo con nessuno.',
   'whatsapp.portal.wifiChanged': 'Ciao! Il Wi-Fi del tuo router è stato modificato tramite il portale dell’abbonato. Se non sei stato tu, contatta il tuo provider.',
   'portal.newPasswordFormat': 'La nuova password deve avere da 10 a 32 lettere e numeri, senza spazi né simboli.',

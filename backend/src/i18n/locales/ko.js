@@ -437,6 +437,8 @@ export default {
   'portal.twoFactorSent': 'WhatsApp으로 코드를 보냈습니다.',
   'portal.twoFactorNotRequired': '인증 코드가 필요하지 않습니다.',
   'portal.twoFactorFailed': '코드를 보낼 수 없습니다.',
+  'portal.initialPasswordLocked': "나만의 포털 비밀번호를 만든 뒤에 사용할 수 있습니다.",
+  'portal.initialNoChannel': "확인 코드를 보낼 등록된 WhatsApp이 없습니다. 통신사에 문의하여 포털 비밀번호를 재설정하세요.",
   'whatsapp.portal.otp': '포털 인증 코드는 {code}입니다. 5분간 유효합니다. 다른 사람에게 알려주지 마세요.',
   'whatsapp.portal.wifiChanged': '안녕하세요! 가입자 포털에서 공유기의 Wi-Fi가 변경되었습니다. 본인이 아니라면 통신사에 문의하세요.',
   'portal.newPasswordFormat': '새 비밀번호는 공백과 기호 없이 영문자와 숫자 10~32자여야 합니다.',

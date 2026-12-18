@@ -433,6 +433,8 @@ export default {
   'portal.twoFactorSent': 'Código enviado a su WhatsApp.',
   'portal.twoFactorNotRequired': 'No se requiere código de verificación.',
   'portal.twoFactorFailed': 'No se pudo enviar el código.',
+  'portal.initialPasswordLocked': "Disponible después de que crees tu propia contraseña del portal.",
+  'portal.initialNoChannel': "No encontramos un WhatsApp registrado para enviar el código de confirmación. Contacta a tu proveedor para restablecer la contraseña del portal.",
   'whatsapp.portal.otp': 'Su código de verificación del portal es {code}. Vale por 5 minutos. No lo comparta con nadie.',
   'whatsapp.portal.wifiChanged': '¡Hola! El Wi-Fi de su router fue cambiado desde el portal del abonado. Si no fue usted, contacte a su proveedor.',
   'portal.newPasswordFormat': 'La nueva contraseña debe tener de 10 a 32 letras y números, sin espacios ni símbolos.',

@@ -436,6 +436,8 @@ export default {
   'portal.twoFactorSent': 'Code envoyé sur votre WhatsApp.',
   'portal.twoFactorNotRequired': 'Aucun code de vérification n’est requis.',
   'portal.twoFactorFailed': 'Le code n’a pas pu être envoyé.',
+  'portal.initialPasswordLocked': "Disponible une fois que vous avez créé votre propre mot de passe du portail.",
+  'portal.initialNoChannel': "Aucun numéro WhatsApp enregistré pour envoyer le code de confirmation. Contactez votre fournisseur pour réinitialiser le mot de passe du portail.",
   'whatsapp.portal.otp': 'Votre code de vérification du portail est {code}. Il est valable 5 minutes. Ne le partagez avec personne.',
   'whatsapp.portal.wifiChanged': 'Bonjour ! Le Wi-Fi de votre routeur a été modifié via le portail de l’abonné. Si ce n’était pas vous, contactez votre fournisseur.',
   'portal.newPasswordFormat': 'Le nouveau mot de passe doit comporter de 10 à 32 lettres et chiffres, sans espaces ni symboles.',

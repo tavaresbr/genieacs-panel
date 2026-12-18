@@ -435,6 +435,8 @@ export default {
   'portal.twoFactorSent': 'تم إرسال الرمز إلى واتساب الخاص بك.',
   'portal.twoFactorNotRequired': 'لا حاجة إلى رمز تحقق.',
   'portal.twoFactorFailed': 'تعذّر إرسال الرمز.',
+  'portal.initialPasswordLocked': "متاح بعد إنشاء كلمة مرور البوابة الخاصة بك.",
+  'portal.initialNoChannel': "لم نجد رقم WhatsApp مسجلاً لإرسال رمز التأكيد. تواصل مع مزوّد الخدمة لإعادة تعيين كلمة مرور البوابة.",
   'whatsapp.portal.otp': 'رمز التحقق الخاص ببوابتك هو {code}. صالح لمدة 5 دقائق. لا تشاركه مع أحد.',
   'whatsapp.portal.wifiChanged': 'مرحبًا! تم تغيير Wi-Fi الخاص بجهاز التوجيه لديك عبر بوابة المشترك. إذا لم تكن أنت، تواصل مع مزوّد الخدمة.',
   'portal.newPasswordFormat': 'يجب أن تتكون كلمة المرور الجديدة من 10 إلى 32 حرفًا وأرقامًا، دون مسافات أو رموز.',

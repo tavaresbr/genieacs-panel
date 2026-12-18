@@ -435,6 +435,8 @@ export default {
   'portal.twoFactorSent': '驗證碼已傳送到您的 WhatsApp。',
   'portal.twoFactorNotRequired': '無需驗證碼。',
   'portal.twoFactorFailed': '無法傳送驗證碼。',
+  'portal.initialPasswordLocked': "建立您自己的入口網站密碼後即可使用。",
+  'portal.initialNoChannel': "找不到可傳送確認碼的已登記 WhatsApp。請聯絡您的服務商重設入口網站密碼。",
   'whatsapp.portal.otp': '您的入口網站驗證碼是 {code}，5 分鐘內有效。請勿告訴任何人。',
   'whatsapp.portal.wifiChanged': '您好！您路由器的 Wi-Fi 已透過用戶入口網站變更。如果不是您本人操作，請聯絡您的服務商。',
   'portal.newPasswordFormat': '新密碼必須為 10 到 32 位英文字母和數字，不含空格或符號。',

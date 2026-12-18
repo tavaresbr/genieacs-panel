@@ -434,6 +434,8 @@ export default {
   'portal.twoFactorSent': 'कोड आपके WhatsApp पर भेजा गया।',
   'portal.twoFactorNotRequired': 'सत्यापन कोड आवश्यक नहीं है।',
   'portal.twoFactorFailed': 'कोड भेजा नहीं जा सका।',
+  'portal.initialPasswordLocked': "अपना खुद का पोर्टल पासवर्ड बनाने के बाद उपलब्ध।",
+  'portal.initialNoChannel': "पुष्टि कोड भेजने के लिए कोई पंजीकृत WhatsApp नहीं मिला। पोर्टल पासवर्ड रीसेट करने के लिए अपने प्रदाता से संपर्क करें।",
   'whatsapp.portal.otp': 'आपके पोर्टल का सत्यापन कोड {code} है। यह 5 मिनट तक मान्य है। इसे किसी से साझा न करें।',
   'whatsapp.portal.wifiChanged': 'नमस्ते! आपके राउटर का Wi-Fi ग्राहक पोर्टल से बदला गया है। अगर यह आपने नहीं किया, तो अपने प्रदाता से संपर्क करें।',
   'portal.newPasswordFormat': 'नया पासवर्ड 10 से 32 अक्षरों और अंकों का होना चाहिए, बिना स्पेस या चिह्नों के।',

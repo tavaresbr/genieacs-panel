@@ -436,6 +436,8 @@ export default {
   'portal.twoFactorSent': 'Code an Ihr WhatsApp gesendet.',
   'portal.twoFactorNotRequired': 'Es ist kein Bestätigungscode erforderlich.',
   'portal.twoFactorFailed': 'Der Code konnte nicht gesendet werden.',
+  'portal.initialPasswordLocked': "Verfügbar, nachdem Sie Ihr eigenes Portal-Passwort erstellt haben.",
+  'portal.initialNoChannel': "Wir haben keine hinterlegte WhatsApp-Nummer für den Bestätigungscode gefunden. Wenden Sie sich an Ihren Anbieter, um das Portal-Passwort zurückzusetzen.",
   'whatsapp.portal.otp': 'Ihr Portal-Bestätigungscode lautet {code}. Er gilt 5 Minuten. Geben Sie ihn niemandem weiter.',
   'whatsapp.portal.wifiChanged': 'Hallo! Das WLAN Ihres Routers wurde über das Teilnehmerportal geändert. Falls Sie das nicht waren, wenden Sie sich an Ihren Anbieter.',
   'portal.newPasswordFormat': 'Das neue Passwort muss aus 10 bis 32 Buchstaben und Ziffern bestehen, ohne Leer- oder Sonderzeichen.',

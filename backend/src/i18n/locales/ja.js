@@ -435,6 +435,8 @@ export default {
   'portal.twoFactorSent': 'WhatsAppにコードを送信しました。',
   'portal.twoFactorNotRequired': '確認コードは不要です。',
   'portal.twoFactorFailed': 'コードを送信できませんでした。',
+  'portal.initialPasswordLocked': "ご自身のポータルパスワードを作成すると利用できます。",
+  'portal.initialNoChannel': "確認コードを送信できる登録済みの WhatsApp が見つかりません。プロバイダーに連絡してポータルのパスワードをリセットしてください。",
   'whatsapp.portal.otp': 'ポータルの確認コードは {code} です。5分間有効です。他人に教えないでください。',
   'whatsapp.portal.wifiChanged': 'こんにちは。ご利用のルーターのWi-Fiが加入者ポータルから変更されました。心当たりがない場合はプロバイダーへご連絡ください。',
   'portal.newPasswordFormat': '新しいパスワードは、スペースや記号を含まない英数字10〜32文字にしてください。',
