@@ -5,7 +5,7 @@ import {
 } from './helpers/harness.js';
 
 const { tinsert } = await import('../src/config/database.js');
-const { receiptsReport } = await import('../src/services/reports/receiptsReport.js');
+const { receiptsReport, receiptsCsvRow, toCents } = await import('../src/services/reports/receiptsReport.js');
 const { forecastReport, forecastCsvRow } = await import('../src/services/reports/forecastReport.js');
 
 let panelUrl; let token; let alfa; let beta;
@@ -32,6 +32,16 @@ before(async () => {
     await tinsert('asaas_charges', charge(7, { due_date: '2027-02-10', value_cents: 20000 }));
     await tinsert('asaas_charges', charge(8, { status: 'REFUNDED', payment_date: '2026-12-10' }));
   });
+  const ev = (n, extra) => ({ dedupe_key: `ev-${n}`, source: 'webhook', type: 'payment_confirmed', status: 'ignored', contract: `c${n}`, occurred_at: new Date('2026-12-15T15:00:00Z'), received_at: new Date('2026-12-15T15:00:01Z'), payload: JSON.stringify({ valor: '89,90' }), ...extra });
+  await runInTenant(alfa, async () => {
+    await tinsert('sgp_events', ev(1));
+    await tinsert('sgp_events', ev(2, { contract: 'c1', dedupe_key: 'ev-2' })); // mesmo contrato, dia e valor: o mesmo pagamento
+    await tinsert('sgp_events', ev(3, { occurred_at: new Date('2026-12-14T15:00:00Z'), payload: JSON.stringify({ dados: { valor_pago: 120.5 } }) }));
+    await tinsert('sgp_events', ev(4, { occurred_at: new Date('2026-12-13T15:00:00Z'), payload: '{}' }));
+    await tinsert('sgp_events', ev(5, { occurred_at: new Date('2026-09-01T15:00:00Z'), received_at: new Date('2026-09-01T15:00:00Z') }));
+    await tinsert('sgp_events', ev(6, { type: 'blocked' }));
+  });
+  await runInTenant(beta, () => tinsert('sgp_events', ev(7)));
   await runInTenant(beta, () => tinsert('asaas_charges', charge(9, { status: 'RECEIVED', payment_date: '2026-12-15' })));
 });
 after(async () => { await stopTestServers(); });
@@ -44,9 +54,24 @@ describe('receiptsReport', () => {
     assert.equal(r.summary.avgCents, 10000);
     assert.equal(r.summary.firstPayment, '2026-10-01');
     assert.deepEqual(r.summary.byType, [{ type: 'PIX', cents: 15000 }, { type: 'BOLETO', cents: 5000 }]);
-    assert.deepEqual(r.rows, [{ date: '2026-12-15', count: 2, totalCents: 20000 }]);
+    assert.deepEqual(r.summary.sgp, { count: 3, withAmount: 2, totalCents: 8990 + 12050 });
+    assert.deepEqual(r.rows.map((x) => [x.date, x.count, x.totalCents, x.sgpCount, x.sgpTotalCents]), [
+      ['2026-12-15', 2, 20000, 1, 8990], ['2026-12-14', 0, 0, 1, 12050], ['2026-12-13', 0, 0, 1, 0]
+    ]);
+    assert.equal(receiptsCsvRow(r.rows[0]).sgpTotalText, '89,90');
     const longa = await runInTenant(alfa, () => receiptsReport({ days: 120, today: TODAY }));
     assert.equal(longa.summary.count, 3);
+  });
+});
+
+describe('toCents', () => {
+  it('lê valor em texto brasileiro, em texto simples e em número', () => {
+    assert.equal(toCents('1.234,56'), 123456);
+    assert.equal(toCents('89.90'), 8990);
+    assert.equal(toCents(12.5), 1250);
+    assert.equal(toCents('R$ 10,00'), 1000);
+    assert.equal(toCents('abc'), null);
+    assert.equal(toCents(-3), null);
   });
 });
 

@@ -1527,8 +1527,8 @@ export interface ChurnReport {
 }
 
 export interface ReceiptsReport {
-  summary: { count: number; totalCents: number; avgCents: number; firstPayment: string | null; byType: { type: string; cents: number }[] }
-  rows: { date: string; count: number; totalCents: number }[]
+  summary: { count: number; totalCents: number; avgCents: number; firstPayment: string | null; byType: { type: string; cents: number }[]; sgp: { count: number; withAmount: number; totalCents: number } }
+  rows: { date: string; count: number; totalCents: number; sgpCount: number; sgpTotalCents: number }[]
 }
 
 export interface ForecastReport {

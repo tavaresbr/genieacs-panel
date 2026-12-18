@@ -267,13 +267,20 @@ export function ReceiptsReportView() {
           {d.summary.firstPayment && (
             <p className="modern-card p-4 text-sm text-muted-foreground">{t('reports.receipts.since', { date: plainDay(d.summary.firstPayment) })}</p>
           )}
+          {d.summary.sgp.count > 0 && (
+            <p className="modern-card p-4 text-sm text-muted-foreground">
+              {t('reports.receipts.sgp', { count: num(d.summary.sgp.count), withAmount: num(d.summary.sgp.withAmount), total: formatCents(d.summary.sgp.totalCents) })}
+            </p>
+          )}
           <TopList title={t('reports.receipts.byType')} items={d.summary.byType.map((x) => ({ name: x.type, count: x.cents, text: formatCents(x.cents) }))} />
         </>
       )}
       columns={[
         { label: 'reports.col.date', className: 'tabular-nums', render: (r) => plainDay(r.date) },
         { label: 'reports.col.payments', className: 'tabular-nums', render: (r) => num(r.count) },
-        { label: 'reports.col.total', className: 'tabular-nums font-semibold', render: (r) => formatCents(r.totalCents) }
+        { label: 'reports.col.total', className: 'tabular-nums font-semibold', render: (r) => formatCents(r.totalCents) },
+        { label: 'reports.col.sgpPayments', className: 'tabular-nums', render: (r) => num(r.sgpCount) },
+        { label: 'reports.col.sgpTotal', className: 'tabular-nums', render: (r) => (r.sgpTotalCents ? formatCents(r.sgpTotalCents) : '—') }
       ]}
     />
   )
