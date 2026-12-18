@@ -77,6 +77,8 @@ export const SCOPED_TABLES = new Set([
   // assinante cobrado, e quando pagou. Dado de assinante, de um provedor só.
   'wa_dunning_sends',
   'wa_dunning_pauses',
+  // Os relatórios agendados por e-mail: qual relatório vai para qual e-mail da equipe. De um provedor só.
+  'report_schedules',
   // As indicações dos clientes: nome e telefone de quem foi indicado, e o
   // contrato de quem indicou. Dado de pessoa, de um provedor só.
   'customer_referrals',

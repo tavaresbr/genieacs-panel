@@ -1326,6 +1326,31 @@ export const casos = [
     tabela: 'refresh_tokens',
     coluna: 'family_id'
   },
+  // Os relatórios agendados por e-mail (0170): o id é de `report_schedules`,
+  // escopada. Os dois provedores têm a mesma combinação relatório + frequência
+  // + destinatário; o do vizinho responde 404 e a linha dele fica intacta.
+  {
+    chave: 'reportSchedule',
+    label: 'PATCH /api/reports/schedules/:id',
+    method: 'PATCH',
+    path: (id) => `/api/reports/schedules/${id}`,
+    body: { enabled: false },
+    tabela: 'report_schedules'
+  },
+  {
+    chave: 'reportSchedule',
+    label: 'POST /api/reports/schedules/:id/send',
+    method: 'POST',
+    path: (id) => `/api/reports/schedules/${id}/send`,
+    tabela: 'report_schedules'
+  },
+  {
+    chave: 'reportSchedule',
+    label: 'DELETE /api/reports/schedules/:id',
+    method: 'DELETE',
+    path: (id) => `/api/reports/schedules/${id}`,
+    tabela: 'report_schedules'
+  },
   // A conta do WhatsApp por último: apagá-la leva as conversas junto, e os
   // casos acima precisam delas de pé.
   {

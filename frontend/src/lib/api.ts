@@ -1563,7 +1563,30 @@ const reportQuery = (params: ReportParams, extra: ReportParams = {}) => {
 export const reportsAPI = {
   get: <T>(slug: string, params: ReportParams = {}) => apiClient.get<T>(`/reports/${slug}${reportQuery(params)}`),
   exportCsv: (slug: string, params: ReportParams = {}) =>
-    apiClient.getBlob(`/reports/${slug}${reportQuery(params, { format: 'csv' })}`)
+    apiClient.getBlob(`/reports/${slug}${reportQuery(params, { format: 'csv' })}`),
+  schedules: () => apiClient.get<ReportSchedulesPayload>('/reports/schedules'),
+  createSchedule: (body: { report: string; frequency: ReportFrequency; recipient: string }) =>
+    apiClient.post<ReportSchedule>('/reports/schedules', body),
+  updateSchedule: (id: number, enabled: boolean) => apiClient.patch<ReportSchedule>(`/reports/schedules/${id}`, { enabled }),
+  deleteSchedule: (id: number) => apiClient.delete<ReportSchedule>(`/reports/schedules/${id}`),
+  sendSchedule: (id: number) => apiClient.post<{ status: string }>(`/reports/schedules/${id}/send`)
+}
+
+export type ReportFrequency = 'weekly' | 'monthly'
+export interface ReportSchedule {
+  id: number
+  report: string
+  frequency: ReportFrequency
+  recipient: string
+  enabled: boolean
+  lastSentAt: string | null
+  lastStatus: 'sent' | 'failed' | 'no_mail' | null
+}
+export interface ReportSchedulesPayload {
+  schedules: ReportSchedule[]
+  recipients: { email: string; username: string }[]
+  max: number
+  mailConfigured: boolean
 }
 
 /** O que quem abre um link de convite vê antes de decidir. */

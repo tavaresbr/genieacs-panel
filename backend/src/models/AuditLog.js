@@ -225,6 +225,8 @@ class AuditLog {
     DEVICES_EXPORTED: 'devices.exported',
     // Um relatório saiu em planilha. Qual relatório e quantas linhas — nunca uma linha.
     REPORT_EXPORTED: 'reports.exported',
+    // Um relatório agendado por e-mail foi criado, ligado/desligado, enviado agora ou apagado (detail: op, report, frequency).
+    REPORT_SCHEDULE_CHANGED: 'reports.schedule_changed',
     // A assinatura mudou de plano ou de estado. Gravada NO provedor, com
     // `actorKind: 'platform'`, pelo mesmo motivo da suspensão: quem vai
     // perguntar "por que meu painel ficou só leitura" é o ISP, e a resposta

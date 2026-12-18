@@ -395,6 +395,12 @@ async function semear(tenantId, slug) {
       gateway_charge_id: `pay_${slug}_0001`
     });
 
+    // O relatório agendado: mesma combinação nos dois provedores, que é o
+    // que o índice único por provedor precisa permitir.
+    alvo.reportSchedule = await semearLinha('report_schedules', {
+      report: 'customers', frequency: 'weekly', recipient: 'equipe@exemplo.com', enabled: true
+    });
+
     return alvo;
   });
 }
