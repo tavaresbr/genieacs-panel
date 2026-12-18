@@ -652,25 +652,23 @@ html[data-tabbar='on'] { --tabbar-h: calc(4rem + env(safe-area-inset-bottom)); }
   }
 }
 
-/* Relatório da revenda: ao imprimir / salvar PDF só ele sai (marcado por quem pediu a impressão). */
+/* Relatório da revenda: ao imprimir / salvar PDF sai só uma cópia solta no <body>
+   (#print-root), sem o resto da página nem o diálogo que o contém. */
+#print-root {
+  display: none;
+}
 @media print {
-  body:has([data-testid='reseller-report'][data-printing='true']) * {
-    visibility: hidden;
+  #print-root {
+    display: block;
   }
-  [data-testid='reseller-report'][data-printing='true'],
-  [data-testid='reseller-report'][data-printing='true'] * {
-    visibility: visible;
+  body.printing-report > *:not(#print-root) {
+    display: none !important;
   }
-  [data-testid='reseller-report'][data-printing='true'],
-  [data-testid='reseller-report'][data-printing='true'] * {
+  #print-root,
+  #print-root * {
     color: #111 !important;
     background: transparent !important;
     border-color: #bbb !important;
-  }
-  [data-testid='reseller-report'][data-printing='true'] {
-    position: absolute;
-    inset-inline: 0;
-    top: 0;
-    margin: 0;
+    box-shadow: none !important;
   }
 }

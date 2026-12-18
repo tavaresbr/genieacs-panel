@@ -33,7 +33,6 @@ export function ResellerPortalTab({ data, onRemind, className = '' }: {
   const setFilter = <K extends keyof ResellerFilters>(key: K, value: ResellerFilters[K]) => setFilters((current) => ({ ...current, [key]: value }))
   const toast = useToast()
   const [busyId, setBusyId] = useState<number | null>(null)
-  const [printing, setPrinting] = useState(false)
   const [notes, setNotes] = useState<Record<number, { ok: boolean; text: string }>>({})
 
   const remind = async (link: PortalResellerLink) => {
@@ -104,37 +103,34 @@ export function ResellerPortalTab({ data, onRemind, className = '' }: {
 
   const printReport = () => {
     // O portal abre no tema escuro do aparelho: o texto claro sumia no papel
-    // branco (PDF em branco). Imprime no tema claro e devolve o escuro depois.
+    // branco. Imprime no tema claro e devolve o escuro depois.
+    const source = document.querySelector('[data-testid="reseller-report"]')
+    if (!source || document.getElementById('print-root')) return
+    // Imprime uma cópia solta no <body>: dentro do diálogo do administrador
+    // (fixo e rolável) o conteúdo saía recortado e as folhas ficavam em branco.
     const root = document.documentElement
     const wasDark = root.classList.contains('dark')
+    const copy = document.createElement('div')
+    copy.id = 'print-root'
+    copy.appendChild(source.cloneNode(true))
     root.classList.remove('dark')
-    setPrinting(true)
-    // Espera o atributo chegar ao DOM antes de abrir o diálogo de impressão.
+    document.body.appendChild(copy)
+    document.body.classList.add('printing-report')
+    const done = () => {
+      window.removeEventListener('afterprint', done)
+      document.body.classList.remove('printing-report')
+      copy.remove()
+      if (wasDark) root.classList.add('dark')
+    }
+    window.addEventListener('afterprint', done)
     window.setTimeout(() => {
-      const done = () => {
-        setPrinting(false)
-        if (wasDark) root.classList.add('dark')
-        window.removeEventListener('afterprint', done)
+      try {
+        window.print()
+      } finally {
+        // Alguns navegadores de celular não avisam o fim da impressão: não deixa a página escondida.
+        window.setTimeout(() => { if (document.getElementById('print-root')) done() }, 60000)
       }
-      window.addEventListener('afterprint', done)
-      window.print()
     }, 50)
-  }
-
-  const downloadCsv = () => {
-    const csv = resellerCsv(view, {
-      state: (state) => t(resellerStateLabelKey(state)),
-      kind: kindLabel,
-      status: statusLabel,
-      clientHeader: [t('portal.reseller.col.client'), t('portal.reseller.col.clientState'), t('portal.reseller.col.due'), t('portal.reseller.col.daysLate')],
-      header: [t('portal.reseller.col.client'), t('portal.reseller.col.kind'), t('portal.reseller.col.status'), t('portal.reseller.col.amount'), t('portal.reseller.col.date')],
-    }, (iso) => formatDate(iso))
-    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
-    const a = document.createElement('a')
-    a.href = url
-    a.download = 'relatorio-revenda.csv'
-    a.click()
-    URL.revokeObjectURL(url)
   }
 
   const filterText = [
@@ -144,6 +140,32 @@ export function ResellerPortalTab({ data, onRemind, className = '' }: {
     filters.clientState !== 'all' ? t(resellerStateLabelKey(filters.clientState)) : '',
     filters.query.trim(),
   ].filter(Boolean).join(' · ')
+  const downloadCsv = () => {
+    const csv = resellerCsv(view, {
+      state: (state) => t(resellerStateLabelKey(state)),
+      kind: kindLabel,
+      status: statusLabel,
+      clientHeader: [t('portal.reseller.col.client'), t('portal.reseller.col.clientState'), t('portal.reseller.col.due'), t('portal.reseller.col.daysLate')],
+      header: [t('portal.reseller.col.client'), t('portal.reseller.col.kind'), t('portal.reseller.col.status'), t('portal.reseller.col.amount'), t('portal.reseller.col.date')],
+      report: {
+        title: t('portal.reseller.report.title'),
+        generated: t('portal.reseller.report.generated', { date: formatDate(new Date().toISOString()) }),
+        filter: filtered ? t('portal.reseller.filter.active', { text: filterText }) : '',
+        tiles: [t('portal.reseller.tile.links'), t('portal.reseller.tile.late'), t('portal.reseller.tile.due'), t('portal.reseller.tile.paid')],
+        noEntries: t('portal.reseller.report.noEntries'),
+      },
+    }, (iso) => formatDate(iso))
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = 'relatorio-revenda.csv'
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    // Soltar o endereço na mesma hora pode cancelar o download em alguns navegadores.
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
+
   const presets: Array<{ key: string; label: string; patch: Partial<ResellerFilters>; active: boolean }> = [
     { key: 'all', label: t('portal.reseller.filter.preset.all'), patch: {}, active: !filtered },
     { key: 'toReceive', label: t('portal.reseller.filter.preset.toReceive'), patch: { entryStatus: 'accrued' }, active: filters.entryStatus === 'accrued' },
@@ -160,7 +182,7 @@ export function ResellerPortalTab({ data, onRemind, className = '' }: {
   ]
 
   return (
-    <section className={`modern-card mt-5 p-4 sm:p-6 ${className}`} aria-labelledby="portal-reseller-title" data-testid="reseller-report" data-printing={printing ? 'true' : undefined}>
+    <section className={`modern-card mt-5 p-4 sm:p-6 ${className}`} aria-labelledby="portal-reseller-title" data-testid="reseller-report">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 id="portal-reseller-title" className="text-lg font-bold">{t('portal.reseller.title')}</h2>
