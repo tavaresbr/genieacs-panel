@@ -1524,11 +1524,15 @@ export interface LinkGapsReport {
 export interface ChurnReport {
   summary: { added: number; cancelled: number; net: number; unreadable: number; byReason: { reason: string; count: number }[] }
   rows: { month: string; added: number; cancelled: number; net: number }[]
+  /** Resumo do período anterior, do mesmo tamanho; só com `compare=1`. */
+  previous?: ChurnReport['summary']
 }
 
 export interface ReceiptsReport {
   summary: { count: number; totalCents: number; avgCents: number; firstPayment: string | null; byType: { type: string; cents: number }[]; sgp: { count: number; withAmount: number; totalCents: number } }
   rows: { date: string; count: number; totalCents: number; sgpCount: number; sgpTotalCents: number }[]
+  /** Resumo do período anterior, do mesmo tamanho; só com `compare=1`. */
+  previous?: ReceiptsReport['summary']
 }
 
 export interface ForecastReport {
@@ -1539,16 +1543,22 @@ export interface ForecastReport {
 export interface DunningReport {
   summary: { sent: number; paid: number; paidCents: number; skipped: number; ratePct: number }
   rows: { kind: 'step' | 'thanks'; offset: number; step: string; sent: number; paid: number; skipped: number; ratePct: number | null }[]
+  /** Resumo do período anterior, do mesmo tamanho; só com `compare=1`. */
+  previous?: DunningReport['summary']
 }
 
 export interface ServiceSatisfactionReport {
   summary: { asked: number; answered: number; responsePct: number; avg: number; distribution: { score: number; count: number }[] }
   rows: { agent: string; answered: number; avg: number; comments: number }[]
+  /** Resumo do período anterior, do mesmo tamanho; só com `compare=1`. */
+  previous?: ServiceSatisfactionReport['summary']
 }
 
 export interface OutagesReport {
   summary: { total: number; open: number; avgMinutes: number; devices: number; byNode: { node: string; count: number }[] }
   rows: { startedAt: string; resolvedAt: string; node: string; open: boolean; minutes: number | null; devices: number }[]
+  /** Resumo do período anterior, do mesmo tamanho; só com `compare=1`. */
+  previous?: OutagesReport['summary']
 }
 
 export type ReportParams = Record<string, string | undefined>

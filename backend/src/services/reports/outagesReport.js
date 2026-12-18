@@ -18,6 +18,7 @@ export async function outagesReport({ days = 30, now = new Date() } = {}) {
   const since = new Date(now.getTime() - days * 86_400_000);
   const incidents = await tdb('outage_incidents')
     .where('started_at', '>=', since)
+    .where('started_at', '<', now)
     .orderBy('started_at', 'desc')
     .limit(OUTAGES_MAX)
     .select('id', 'node_id', 'node_name', 'status', 'started_at', 'resolved_at');

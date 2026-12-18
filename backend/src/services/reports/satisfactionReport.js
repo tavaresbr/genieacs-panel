@@ -15,10 +15,10 @@ const round1 = (n) => Math.round(n * 10) / 10;
  */
 export async function satisfactionReport({ days = 90, now = new Date() } = {}) {
   const since = new Date(now.getTime() - days * 86_400_000);
-  const asked = await tdb('wa_satisfaction').where('asked_at', '>=', since).select('agent_user_id', 'status', 'score');
+  const asked = await tdb('wa_satisfaction').where('asked_at', '>=', since).where('asked_at', '<', now).select('agent_user_id', 'status', 'score');
   const answered = asked.filter((r) => r.status === 'answered' && Number(r.score) >= 1);
   const distribution = [1, 2, 3, 4, 5].map((score) => ({ score, count: answered.filter((r) => Number(r.score) === score).length }));
-  const comments = await tdb('wa_satisfaction').where('asked_at', '>=', since).whereNotNull('comment')
+  const comments = await tdb('wa_satisfaction').where('asked_at', '>=', since).where('asked_at', '<', now).whereNotNull('comment')
     .where('comment', '<>', '').select('agent_user_id');
   const commentsBy = new Map();
   for (const c of comments) commentsBy.set(c.agent_user_id ?? 0, (commentsBy.get(c.agent_user_id ?? 0) ?? 0) + 1);
