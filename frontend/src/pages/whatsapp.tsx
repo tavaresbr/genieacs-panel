@@ -1787,6 +1787,7 @@ export default function WhatsAppPage() {
               setHandOver((current) => ({ conversation, seq: (current?.seq ?? 0) + 1 }))
               setTab('inbox')
             }}
+            defaultState="active"
           />
         )}
         {tab === 'billing' && <DunningSection />}
