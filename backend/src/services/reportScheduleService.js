@@ -16,6 +16,16 @@ export const MAX_SCHEDULES = 10;
 const RECIPIENT_ROLES = ['owner', 'admin'];
 /** Uma tentativa por dia civil basta; este piso evita duas passadas concorrentes enviarem duas vezes. */
 const CLAIM_GUARD_MS = 20 * 3_600_000;
+/** "Enviar agora" repetido dentro deste prazo é o mesmo clique duas vezes, e não um segundo pedido. */
+const MANUAL_GUARD_MS = 2 * 60_000;
+/**
+ * Falhas que não se resolvem sozinhas: o destinatário saiu da equipe, perdeu o
+ * papel, trocou o e-mail sem provar o novo, ou o relatório passou do teto de
+ * linhas. Tentar de novo toda semana só repete a falha em silêncio, então o
+ * agendamento é desligado e o motivo fica em `last_status` (a tela mostra).
+ * SMTP fora do ar ou ACS lento NÃO entram aqui: esses passam sozinhos.
+ */
+export const DISABLING_STATUSES = Object.freeze(['recipient_gone', 'unverified', 'too_large']);
 
 const asIso = (v) => (v ? new Date(v).toISOString() : null);
 const view = (r) => ({
@@ -46,12 +56,27 @@ const view = (r) => ({
  *   a seguinte data devida, e não um laço de reenvio a cada minuto.
  */
 class ReportScheduleService {
-  /** A equipe que pode receber: dono e administrador com e-mail cadastrado. */
-  static async recipients() {
-    const equipe = await TenantUser.listForTenant(currentTenantId());
+  /**
+   * Dono e administrador com e-mail cadastrado, e se o endereço foi provado.
+   *
+   * `users.email_verified_at` existe em toda edição (a verificação é da conta,
+   * não do plano) e volta a nulo a cada troca de e-mail. Só quem provou o
+   * endereço (`POST /api/auth/email/verify`, que depende do mesmo SMTP que este
+   * recurso já exige) pode receber a planilha: um endereço digitado errado, ou
+   * trocado por alguém com a sessão aberta, não vira canal de saída de dados.
+   */
+  static async team() {
+    const equipe = await TenantUser.listForTenant(currentTenantId(), { withVerification: true });
     return equipe
       .filter((p) => RECIPIENT_ROLES.includes(p.role) && p.email)
-      .map((p) => ({ email: String(p.email), username: p.username }));
+      .map((p) => ({ email: String(p.email), username: p.username, verified: Boolean(p.email_verified_at) }));
+  }
+
+  /** Quem pode receber agora: a equipe elegível com o e-mail verificado. */
+  static async recipients() {
+    return (await this.team())
+      .filter((p) => p.verified)
+      .map(({ email, username }) => ({ email, username }));
   }
 
   static async list() {
@@ -64,9 +89,12 @@ class ReportScheduleService {
       throw new TranslatableError('reports.schedule.invalid', null, { status: 400, code: 'invalid_schedule' });
     }
     const wanted = String(recipient ?? '').trim().toLowerCase();
-    const allowed = (await this.recipients()).find((p) => p.email.toLowerCase() === wanted);
+    const allowed = (await this.team()).find((p) => p.email.toLowerCase() === wanted);
     if (!allowed) {
       throw new TranslatableError('reports.schedule.recipientNotAllowed', null, { status: 400, code: 'recipient_not_allowed' });
+    }
+    if (!allowed.verified) {
+      throw new TranslatableError('reports.schedule.recipientUnverified', null, { status: 400, code: 'recipient_unverified' });
     }
     const [{ n }] = await tdb('report_schedules').count({ n: '*' });
     if (Number(n) >= MAX_SCHEDULES) {
@@ -109,17 +137,27 @@ class ReportScheduleService {
   }
 
   /**
-   * Monta o relatório e manda. Devolve `sent`, `failed` ou `no_mail`, e grava
-   * na trilha qual relatório saiu, quantas linhas e por qual canal.
+   * Monta o relatório e manda. Devolve `sent`, `failed`, `no_mail` ou um dos
+   * motivos de `DISABLING_STATUSES`, e grava na trilha qual relatório saiu,
+   * quantas linhas, por qual canal e quem pediu (`req` no envio manual; sem
+   * ele, o agendador, como `system`).
    */
-  static async deliver(schedule, { now = new Date() } = {}) {
+  static async deliver(schedule, { now = new Date(), req = null } = {}) {
     const runner = REPORT_RUNNERS[schedule.report];
     if (!runner) return 'failed';
     if (!mailConfigured()) return 'no_mail';
-    // Quem saiu da equipe, ou perdeu o papel, deixa de receber sem apagar nada.
-    const still = (await this.recipients()).some((p) => p.email.toLowerCase() === String(schedule.recipient).toLowerCase());
-    if (!still) return 'failed';
-    const report = await runner.run({});
+    // Quem saiu da equipe, perdeu o papel ou trocou de e-mail sem provar o novo
+    // deixa de receber sem apagar nada — e o agendamento é desligado pelo chamador.
+    const mine = (await this.team()).find((p) => p.email.toLowerCase() === String(schedule.recipient).toLowerCase());
+    if (!mine) return 'recipient_gone';
+    if (!mine.verified) return 'unverified';
+    let report;
+    try {
+      report = await runner.run({});
+    } catch (error) {
+      if (error?.code === 'export_too_large') return 'too_large';
+      throw error;
+    }
     const csv = toCsvWith(runner.columns, report.rows.map(runner.csvRow));
     const day = hojeNoFuso(now);
     const vars = { report: runner.name, count: report.rows.length, date: day };
@@ -129,24 +167,58 @@ class ReportScheduleService {
       text: translate(DEFAULT_LOCALE, 'reports.schedule.mailBody', vars),
       attachments: [{ filename: `${runner.name}-${day}.csv`, content: csv, contentType: 'text/csv; charset=utf-8' }]
     });
-    await AuditLog.record({
+    const entry = {
       action: AuditLog.ACTIONS.REPORT_EXPORTED,
-      actorKind: 'system',
       subjectType: 'report',
       subjectId: runner.name,
-      detail: { report: runner.name, count: report.rows.length, channel: 'email', delivered: Boolean(ok) }
-    });
+      detail: {
+        report: runner.name, count: report.rows.length, channel: 'email', delivered: Boolean(ok), trigger: req ? 'manual' : 'schedule'
+      }
+    };
+    if (req) await AuditLog.fromRequest(req, entry);
+    else await AuditLog.record({ ...entry, actorKind: 'system' });
     return ok ? 'sent' : 'failed';
   }
 
-  /** Manda agora, a pedido de quem agendou — o botão "Enviar agora". */
-  static async sendNow(id, { now = new Date() } = {}) {
+  /** Grava o resultado; um motivo permanente desliga o agendamento e fica em `last_status`. */
+  static async settle(id, status, extra = {}) {
+    await tdb('report_schedules').where({ id }).update({
+      last_status: status,
+      ...(DISABLING_STATUSES.includes(status) ? { enabled: false } : {}),
+      ...extra,
+      updated_at: new Date()
+    });
+  }
+
+  /**
+   * Manda agora, a pedido de quem agendou — o botão "Enviar agora".
+   *
+   * - Agendamento desligado não envia (409): desligar é "não mande".
+   * - A linha é reivindicada de forma atômica, como no agendador, com um piso
+   *   curto (2 min): dois cliques seguidos mandam um e-mail, e o segundo recebe 409.
+   * - Falha não gasta o dia: o `last_sent_at` anterior volta, e o envio
+   *   automático da segunda continua devido.
+   */
+  static async sendNow(id, { now = new Date(), req = null } = {}) {
     const row = await tdb('report_schedules').where({ id: Number(id) }).first();
     if (!row) throw new TranslatableError('reports.schedule.notFound', null, { status: 404, code: 'schedule_not_found' });
-    const status = await this.deliver(row, { now });
-    await tdb('report_schedules').where({ id: row.id }).update({
-      last_status: status, ...(status === 'no_mail' ? {} : { last_sent_at: now }), updated_at: now
-    });
+    if (!row.enabled) throw new TranslatableError('reports.schedule.disabled', null, { status: 409, code: 'schedule_disabled' });
+    const won = await tdb('report_schedules').where({ id: row.id, enabled: true })
+      .where((q) => q.whereNull('last_sent_at').orWhere('last_sent_at', '<', new Date(now.getTime() - MANUAL_GUARD_MS)))
+      .update({ last_sent_at: now, updated_at: now });
+    if (!won) throw new TranslatableError('reports.schedule.busy', null, { status: 409, code: 'schedule_busy' });
+    let status = 'failed';
+    try {
+      status = await this.deliver(row, { now, req });
+    } finally {
+      if (status === 'sent') {
+        await this.settle(row.id, status);
+      } else {
+        // Devolve o carimbo anterior, e só se ainda for o nosso (outra passada pode ter reivindicado depois).
+        await tdb('report_schedules').where({ id: row.id, last_sent_at: now }).update({ last_sent_at: row.last_sent_at ?? null });
+        await this.settle(row.id, status);
+      }
+    }
     return status;
   }
 
@@ -180,7 +252,7 @@ class ReportScheduleService {
         status = 'failed';
       }
       // eslint-disable-next-line no-await-in-loop
-      await tdb('report_schedules').where({ id: row.id }).update({ last_status: status, updated_at: new Date() });
+      await this.settle(row.id, status);
       if (status === 'sent') sent += 1;
     }
     return { sent };

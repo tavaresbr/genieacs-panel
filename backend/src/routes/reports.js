@@ -1,6 +1,7 @@
 import express from 'express';
 import ReportsController from '../controllers/reportsController.js';
 import { authenticateToken, requirePermission } from '../middleware/auth.js';
+import { reportSendLimiter } from '../middleware/rateLimit.js';
 
 const router = express.Router();
 
@@ -23,7 +24,7 @@ router.get('/schedules', ...guard, ReportsController.schedules);
 router.post('/schedules', ...guard, ReportsController.createSchedule);
 router.patch('/schedules/:id', ...guard, ReportsController.updateSchedule);
 router.delete('/schedules/:id', ...guard, ReportsController.deleteSchedule);
-router.post('/schedules/:id/send', ...guard, ReportsController.sendSchedule);
+router.post('/schedules/:id/send', ...guard, reportSendLimiter, ReportsController.sendSchedule);
 router.get('/receipts', ...guard, ReportsController.receipts);
 router.get('/forecast', ...guard, ReportsController.forecast);
 router.get('/dunning', ...guard, ReportsController.dunning);
