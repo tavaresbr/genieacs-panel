@@ -4904,7 +4904,7 @@ const ptBR: Dictionary = {
   'reports.schedule.status.failed': "Falhou",
   'reports.schedule.status.no_mail': "E-mail não configurado",
   'reports.schedule.status.recipient_gone': "Destinatário não é mais da equipe — desligado",
-  'reports.schedule.status.unverified': "E-mail do destinatário não verificado — desligado",
+  'reports.schedule.status.unverified': "E-mail do destinatário não verificado — não enviado",
   'reports.schedule.status.too_large': "Relatório grande demais para enviar — desligado",
   'reports.schedule.disabledAuto': "Desligado automaticamente. Corrija o motivo e ligue de novo.",
   'reports.schedule.verifyHint': "Só e-mails verificados recebem relatórios. Confirme o seu em Minha conta.",

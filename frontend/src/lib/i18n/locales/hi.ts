@@ -4912,7 +4912,7 @@ const hi: Dictionary = {
   'reports.schedule.status.failed': "Failed",
   'reports.schedule.status.no_mail': "No email configured",
   'reports.schedule.status.recipient_gone': "Recipient is no longer on the team — turned off",
-  'reports.schedule.status.unverified': "Recipient email not verified — turned off",
+  'reports.schedule.status.unverified': "Recipient email not verified — not sent",
   'reports.schedule.status.too_large': "Report too large to send — turned off",
   'reports.schedule.disabledAuto': "Turned off automatically. Fix the cause, then turn it on again.",
   'reports.schedule.verifyHint': "Only verified emails receive reports. Confirm yours in My account.",

@@ -1194,7 +1194,7 @@ export default {
   'reports.schedule.disabled': 'This schedule is turned off. Turn it on to send.',
   'reports.schedule.busy': 'This report was just sent. Wait a moment before sending again.',
   'reports.schedule.recipient_gone': 'The recipient is no longer an owner or administrator of this provider, or their email changed. The schedule was turned off.',
-  'reports.schedule.unverified': 'The recipient\'s email is not verified. The schedule was turned off.',
+  'reports.schedule.unverified': 'The recipient\'s email is not verified, so the report was not sent.',
   'reports.schedule.too_large': 'The report exceeded the row limit for export. The schedule was turned off.',
   'reports.schedule.mailSubject': '{report} — {date}',
   'reports.schedule.mailBody': 'The report "{report}" for {date} is attached as a CSV file ({count} rows).\n\nSent automatically by the scheduled reports. You can change or remove the schedule under Reports.',

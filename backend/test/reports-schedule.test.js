@@ -186,7 +186,7 @@ describe('e-mail não verificado não recebe', () => {
     await marcarVerificado(true);
   });
 
-  it('e o envio revalida: e-mail trocado depois desliga o agendamento com o motivo', async () => {
+  it('e o envio revalida: e-mail trocado depois não envia e mostra o motivo, sem desligar', async () => {
     ligarSmtp();
     await limpar();
     const criado = await api('/schedules', { method: 'POST', body: { report: 'customers', frequency: 'weekly', recipient: DONA } });
@@ -198,9 +198,9 @@ describe('e-mail não verificado não recebe', () => {
     assert.equal(recebidas.length, 0);
     const linha = await emAlfa(() => tdb('report_schedules').where({ id: criado.body.data.id }).first());
     assert.equal(linha.last_status, 'unverified');
-    assert.ok(!linha.enabled, 'o agendamento deveria ter sido desligado');
+    assert.ok(linha.enabled, 'volta a enviar sozinho quando o e-mail for verificado');
     const visto = (await api('/schedules')).body.data.schedules[0];
-    assert.equal(visto.enabled, false);
+    assert.equal(visto.enabled, true);
     assert.equal(visto.lastStatus, 'unverified');
     await marcarVerificado(true);
     await limpar();

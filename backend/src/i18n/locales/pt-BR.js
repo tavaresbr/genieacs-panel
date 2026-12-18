@@ -1190,7 +1190,7 @@ export default {
   'reports.schedule.disabled': 'Este agendamento está desligado. Ligue-o para enviar.',
   'reports.schedule.busy': 'Este relatório acabou de ser enviado. Aguarde um instante antes de enviar de novo.',
   'reports.schedule.recipient_gone': 'O destinatário não é mais dono ou administrador deste provedor, ou o e-mail dele mudou. O agendamento foi desligado.',
-  'reports.schedule.unverified': 'O e-mail do destinatário não está verificado. O agendamento foi desligado.',
+  'reports.schedule.unverified': 'O e-mail do destinatário não está verificado, então o relatório não foi enviado.',
   'reports.schedule.too_large': 'O relatório passou do limite de linhas para exportar. O agendamento foi desligado.',
   'reports.schedule.mailSubject': '{report} — {date}',
   'reports.schedule.mailBody': 'O relatório "{report}" de {date} segue em anexo, em CSV ({count} linhas).\n\nEnviado automaticamente pelos relatórios agendados. Você pode alterar ou remover o agendamento em Relatórios.',

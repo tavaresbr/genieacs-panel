@@ -20,12 +20,13 @@ const CLAIM_GUARD_MS = 20 * 3_600_000;
 const MANUAL_GUARD_MS = 2 * 60_000;
 /**
  * Falhas que não se resolvem sozinhas: o destinatário saiu da equipe, perdeu o
- * papel, trocou o e-mail sem provar o novo, ou o relatório passou do teto de
- * linhas. Tentar de novo toda semana só repete a falha em silêncio, então o
+ * papel, ou o relatório passou do teto de linhas. E-mail ainda não verificado
+ * (`unverified`) NÃO desliga: só não envia, e volta a enviar sozinho assim que
+ * a pessoa confirma o endereço. Tentar de novo toda semana só repete a falha em silêncio, então o
  * agendamento é desligado e o motivo fica em `last_status` (a tela mostra).
  * SMTP fora do ar ou ACS lento NÃO entram aqui: esses passam sozinhos.
  */
-export const DISABLING_STATUSES = Object.freeze(['recipient_gone', 'unverified', 'too_large']);
+export const DISABLING_STATUSES = Object.freeze(['recipient_gone', 'too_large']);
 
 const asIso = (v) => (v ? new Date(v).toISOString() : null);
 const view = (r) => ({
@@ -203,6 +204,8 @@ class ReportScheduleService {
     const row = await tdb('report_schedules').where({ id: Number(id) }).first();
     if (!row) throw new TranslatableError('reports.schedule.notFound', null, { status: 404, code: 'schedule_not_found' });
     if (!row.enabled) throw new TranslatableError('reports.schedule.disabled', null, { status: 409, code: 'schedule_disabled' });
+    // Sem milissegundos: a coluna pode não guardá-los, e a devolução abaixo compara o carimbo.
+    now = new Date(Math.floor(now.getTime() / 1000) * 1000);
     const won = await tdb('report_schedules').where({ id: row.id, enabled: true })
       .where((q) => q.whereNull('last_sent_at').orWhere('last_sent_at', '<', new Date(now.getTime() - MANUAL_GUARD_MS)))
       .update({ last_sent_at: now, updated_at: now });

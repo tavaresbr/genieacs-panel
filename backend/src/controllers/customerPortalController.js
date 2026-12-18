@@ -301,12 +301,12 @@ class CustomerPortalController {
       }
       await AccountLockout.clear(tentativa.subject);
       for (const { candidate, conta } of porConta) {
+        // Conta do mesmo documento com OUTRA senha não leva falha: a senha
+        // digitada abriu uma conta legítima, e somar erro nas demais travaria
+        // o titular de dois contratos pelo próprio uso normal.
         if (matches.some((m) => m.account.id === candidate.account.id)) {
           // eslint-disable-next-line no-await-in-loop -- poucas contas
           await AccountLockout.clear(conta.subject);
-        } else {
-          // eslint-disable-next-line no-await-in-loop -- poucas contas
-          await AccountLockout.failure(conta);
         }
       }
 

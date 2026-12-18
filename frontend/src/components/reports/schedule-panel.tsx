@@ -102,7 +102,7 @@ export function SchedulePanel() {
                   {s.lastSentAt ? t('reports.schedule.lastSent', { date: new Date(s.lastSentAt).toLocaleDateString(intlLocale) }) : t('reports.schedule.never')}
                   {s.lastStatus ? ` · ${t(`reports.schedule.status.${s.lastStatus}` as TranslationKey)}` : ''}
                 </span>
-                {!s.enabled && s.lastStatus && ['recipient_gone', 'unverified', 'too_large'].includes(s.lastStatus) && (
+                {!s.enabled && s.lastStatus && ['recipient_gone', 'too_large'].includes(s.lastStatus) && (
                   <span className="block text-xs text-amber-600" role="status" data-testid={`schedule-reason-${s.id}`}>
                     {t('reports.schedule.disabledAuto')}
                   </span>
