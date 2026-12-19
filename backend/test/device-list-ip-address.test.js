@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import './helpers/harness.js';
 const { default: DeviceService } = await import('../src/services/deviceService.js');
-const { WAN_IP_FALLBACK_PATHS } = await import('../src/services/deviceParameterFallbacks.js');
+const { WAN_IP_FALLBACK_PATHS, WAN_IP_TR181_PATHS, wanIpPathsFromPppoe } = await import('../src/services/deviceParameterFallbacks.js');
 
 const vp = {};
 
@@ -41,12 +41,55 @@ describe('lista de equipamentos: ipAddress', () => {
     }
   });
 
-  it('a projeção da lista pede só as folhas ExternalIPAddress', () => {
+  it('a projeção da lista pede só folhas, nunca a subárvore WAN', () => {
     const projection = DeviceService.buildDeviceListProjection({});
     for (const path of WAN_IP_FALLBACK_PATHS) {
       assert.ok(projection.includes(path), path);
       assert.ok(path.endsWith('.ExternalIPAddress'));
     }
+    for (const path of WAN_IP_TR181_PATHS) assert.ok(projection.includes(path), path);
     assert.ok(!projection.includes('InternetGatewayDevice.WANDevice'));
+    assert.ok(!projection.includes('Device.IP.Interface'));
+  });
+
+  it('o catálogo vai até a conexão 4 (Internet em objeto separado, ZTE série F)', () => {
+    const row = DeviceService.processDeviceData({ _id: 'F', ...wan(4, 'WANPPPConnection', '198.51.100.7') }, vp);
+    assert.equal(row.ipAddress, '198.51.100.7');
+    assert.ok(WAN_IP_FALLBACK_PATHS.includes(
+      'InternetGatewayDevice.WANDevice.1.WANConnectionDevice.4.WANPPPConnection.1.ExternalIPAddress'
+    ));
+  });
+
+  it('o IP é pedido onde o login PPPoE foi aprendido, fora do catálogo', () => {
+    const learned = ['InternetGatewayDevice.WANDevice.2.WANConnectionDevice.7.WANPPPConnection.1.Username'];
+    assert.deepEqual(wanIpPathsFromPppoe(learned), [
+      'InternetGatewayDevice.WANDevice.2.WANConnectionDevice.7.WANPPPConnection.1.ExternalIPAddress'
+    ]);
+    assert.deepEqual(wanIpPathsFromPppoe(['Device.PPP.Interface.1.Username', 'x']), []);
+    const projection = DeviceService.buildDeviceListProjection({}, [], learned);
+    assert.ok(projection.includes(wanIpPathsFromPppoe(learned)[0]));
+    const item = {
+      _id: 'G',
+      InternetGatewayDevice: { WANDevice: { 2: { WANConnectionDevice: { 7: { WANPPPConnection: { 1: { ExternalIPAddress: { _value: '203.0.113.77' } } } } } } } }
+    };
+    assert.equal(DeviceService.processDeviceData(item, vp).ipAddress, '203.0.113.77');
+  });
+
+  it('lê o IP de ONT TR-181, ignorando ponte/LAN e loopback', () => {
+    const iface = (name, ip) => ({ Name: { _value: name }, IPv4Address: { 1: { IPAddress: { _value: ip } } } });
+    const item = { _id: 'H', Device: { IP: { Interface: {
+      1: iface('br0', '192.168.1.1'),
+      2: iface('lo', '127.0.0.1'),
+      3: iface('ppp0', '100.64.1.2')
+    } } } };
+    assert.equal(DeviceService.processDeviceData(item, vp).ipAddress, '100.64.1.2');
+    delete item.Device.IP.Interface[3];
+    assert.equal(DeviceService.processDeviceData(item, vp).ipAddress, null);
+  });
+
+  it('TR-098 vale antes de TR-181', () => {
+    const item = { _id: 'I', ...wan(1, 'WANPPPConnection', '203.0.113.5'),
+      Device: { IP: { Interface: { 1: { Name: { _value: 'ppp0' }, IPv4Address: { 1: { IPAddress: { _value: '10.9.9.9' } } } } } } } };
+    assert.equal(DeviceService.processDeviceData(item, vp).ipAddress, '203.0.113.5');
   });
 });

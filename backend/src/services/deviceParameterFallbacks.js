@@ -43,19 +43,91 @@ export const PPPOE_FALLBACK_PATHS = Object.freeze([
 
 /**
  * O IP WAN do ONT, para a coluna de IP da lista. Só as folhas
- * `ExternalIPAddress` das conexões 1–2 (PPPoE antes do IP roteado: a ordem é a
- * preferência) — nunca a subárvore WAN inteira, porque a lista lê a frota toda.
- * O TR-181 (`Device.IP.Interface.{i}.IPv4Address`) fica de fora de propósito:
- * só pelo caminho não dá para distinguir a interface WAN da LAN/bridge.
+ * `ExternalIPAddress` — nunca a subárvore WAN inteira, porque a lista lê a
+ * frota toda. Cobre as conexões 1–4 (a ZTE série F põe TR-069, VoIP e Internet
+ * em objetos separados, e a Internet fica acima da 2), PPPoE antes do IP
+ * roteado: a ordem do catálogo é a preferência.
  */
 export const WAN_IP_FALLBACK_PATHS = Object.freeze(
-  ['WANPPPConnection', 'WANIPConnection'].flatMap((kind) =>
-    [1, 2].map((connection) =>
-      `InternetGatewayDevice.WANDevice.1.WANConnectionDevice.${connection}`
-      + `.${kind}.1.ExternalIPAddress`
-    )
-  )
+  [1, 2, 3, 4].flatMap((connection) => [
+    ['WANPPPConnection', 1],
+    ['WANPPPConnection', 2],
+    ['WANIPConnection', 1]
+  ].map(([kind, instance]) =>
+    `InternetGatewayDevice.WANDevice.1.WANConnectionDevice.${connection}`
+    + `.${kind}.${instance}.ExternalIPAddress`
+  ))
 );
+
+/**
+ * O mesmo IP nas ONTs TR-181 (`Device.`). A interface WAN não se distingue da
+ * LAN só pelo caminho, então o nome vem junto e `findWanIpAddress` descarta a
+ * ponte/LAN/loopback.
+ */
+export const WAN_IP_TR181_PATHS = Object.freeze(
+  [1, 2, 3, 4].flatMap((iface) => [
+    `Device.IP.Interface.${iface}.Name`,
+    `Device.IP.Interface.${iface}.IPv4Address.1.IPAddress`
+  ])
+);
+
+const TR098_PPP_LOGIN = /^(InternetGatewayDevice\.WANDevice\.\d+\.WANConnectionDevice\.\d+\.WANPPPConnection\.\d+)\.Username$/;
+
+/**
+ * O IP mora no mesmo objeto do login PPPoE. Onde o login foi aprendido fora do
+ * catálogo (conexão acima da 4, outra WANDevice), o IP é pedido no mesmo lugar.
+ */
+export function wanIpPathsFromPppoe(pppoePaths = []) {
+  const out = new Set();
+  for (const path of pppoePaths) {
+    const match = TR098_PPP_LOGIN.exec(String(path));
+    if (match) out.add(`${match[1]}.ExternalIPAddress`);
+  }
+  return [...out];
+}
+
+const LAN_INTERFACE = /lan|^br|^lo$|loopback/i;
+
+function ipv4(value) {
+  const ip = String(value ?? '').trim();
+  const octets = ip.split('.');
+  const valid = octets.length === 4 && octets.every((o) => /^\d{1,3}$/.test(o) && Number(o) <= 255);
+  return valid && ip !== '0.0.0.0' ? ip : null;
+}
+
+const leaf = (node) => (node && typeof node === 'object' && '_value' in node ? node._value : node);
+const numbered = (node) => Object.entries(node && typeof node === 'object' ? node : {})
+  .filter(([key, value]) => /^\d+$/.test(key) && value && typeof value === 'object')
+  .sort(([a], [b]) => Number(a) - Number(b))
+  .map(([, value]) => value);
+
+/**
+ * O primeiro IPv4 WAN que a linha trouxe: percorre o que a projeção devolveu,
+ * então vale para o catálogo e para o que foi aprendido. PPPoE antes do IP
+ * roteado, TR-098 antes de TR-181; 0.0.0.0 e texto que não é IPv4 não contam.
+ */
+export function findWanIpAddress(item) {
+  const wanDevices = numbered(item?.InternetGatewayDevice?.WANDevice);
+  for (const kind of ['WANPPPConnection', 'WANIPConnection']) {
+    for (const wanDevice of wanDevices) {
+      for (const connectionDevice of numbered(wanDevice?.WANConnectionDevice)) {
+        for (const conn of numbered(connectionDevice?.[kind])) {
+          const ip = ipv4(leaf(conn?.ExternalIPAddress));
+          if (ip) return ip;
+        }
+      }
+    }
+  }
+  for (const iface of numbered(item?.Device?.IP?.Interface)) {
+    const name = leaf(iface?.Name);
+    if (name && LAN_INTERFACE.test(String(name))) continue;
+    for (const entry of numbered(iface?.IPv4Address)) {
+      const ip = ipv4(leaf(entry?.IPAddress));
+      if (ip) return ip;
+    }
+  }
+  return null;
+}
 
 /**
  * Optical RX power as the ONT vendors expose it. GPON diagnostics never made
@@ -497,6 +569,9 @@ export function pppoeLoginLeaves(item) {
 export default {
   PPPOE_FALLBACK_PATHS,
   WAN_IP_FALLBACK_PATHS,
+  WAN_IP_TR181_PATHS,
+  wanIpPathsFromPppoe,
+  findWanIpAddress,
   RX_POWER_FALLBACK_PATHS,
   TEMPERATURE_FALLBACK_PATHS,
   findPppoeUsername,
