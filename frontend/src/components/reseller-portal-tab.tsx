@@ -293,6 +293,23 @@ export function ResellerPortalTab({ data, onRemind, className = '' }: {
           </div>
         ))}
       </dl>
+      {(data.pending?.length ?? 0) > 0 && (
+        <div className="mt-4 rounded-xl border border-border p-3" data-testid="reseller-pending">
+          <h3 className="text-sm font-semibold">{t('portal.reseller.pending.title', { count: data.summary.pendingCount ?? data.pending?.length ?? 0 })}</h3>
+          <p className="text-xs text-muted-foreground">{t('portal.reseller.pending.hint')}</p>
+          <ul className="mt-2 divide-y divide-border">
+            {data.pending?.map((item) => (
+              <li key={item.id} className="flex items-center justify-between gap-2 py-2 text-sm">
+                <span>
+                  <span className="font-medium">{item.name}</span>
+                  <span className="ms-2 text-xs text-muted-foreground">{formatDate(item.createdAt)}</span>
+                </span>
+                <span className="modern-badge">{t(item.status === 'contacted' ? 'portal.reseller.pending.contacted' : 'portal.reseller.pending.new')}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {links.length === 0 ? (
         <p className="mt-4 text-sm text-muted-foreground">{filtered ? t('portal.reseller.filter.noResults') : t('portal.reseller.empty')}</p>
       ) : (

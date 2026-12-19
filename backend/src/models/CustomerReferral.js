@@ -47,6 +47,28 @@ class CustomerReferral {
       .select('id', 'name', 'status', 'created_at');
   }
 
+  /** As indicações de UM indicador que ainda não viraram cliente (novas ou em contato). */
+  static async listPendingByReferrer(referrerContract, limit = 50) {
+    return tdb('customer_referrals')
+      .where({ referrer_contract: String(referrerContract) })
+      .whereNull('confirmed_at')
+      .whereIn('status', ['new', 'contacted'])
+      .orderBy('id', 'desc')
+      .limit(limit)
+      .select('id', 'name', 'status', 'created_at');
+  }
+
+  /** Quantas indicações de UM indicador seguem em andamento (sem o teto da lista). */
+  static async countPendingByReferrer(referrerContract) {
+    const row = await tdb('customer_referrals')
+      .where({ referrer_contract: String(referrerContract) })
+      .whereNull('confirmed_at')
+      .whereIn('status', ['new', 'contacted'])
+      .count({ total: '*' })
+      .first();
+    return Number(row?.total ?? 0);
+  }
+
   /**
    * Desfaz uma indicação recém-criada (o lançamento manual que não confirmou).
    * Só apaga a que continua sem confirmação: uma indicação confirmada já tem
