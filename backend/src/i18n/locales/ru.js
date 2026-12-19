@@ -444,6 +444,7 @@ export default {
   'portal.newPasswordWeak': 'Этот пароль слишком легко угадать. Выберите другой.',
   'portal.newPasswordSame': 'Новый пароль должен отличаться от текущего.',
   'portal.passwordChanged': 'Пароль изменён.',
+  'portal.resellerOnly': 'This action is for resellers only.',
   'portal.passwordChangeFailed': 'Не удалось изменить пароль.',
   'portal.wifiPasswordRevealFailed': 'Не удалось показать пароль Wi-Fi. Повторите попытку чуть позже.',
   'portal.billingUnavailable': 'На этом портале просмотр счетов недоступен',
