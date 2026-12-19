@@ -123,14 +123,39 @@ async function passTwoFactor(req, res, { force = false } = {}) {
 }
 
 /**
+ * Esta SESSÃO foi aberta com a senha inicial? A restrição é do cookie
+ * (`ini`, ver `signPortalSession`), nunca da conta: o CPF não é segredo, e se a
+ * conta carregasse a marca, quem entrasse com o CPF rebaixaria as sessões do
+ * titular que entrou com a senha de verdade.
+ */
+function sessionRestricted(req) {
+  return req.portalInitial === true;
+}
+
+/** O sujeito da trava do login por CPF/e-mail (e da reconfirmação da sessão restrita) numa conta. */
+function identityAccountSubject(customerId) {
+  return AccountLockout.forIdentifier(`portal-identity:${currentTenantId()}:${customerId}`);
+}
+
+/**
  * A sessão da senha inicial (CPF + 5 dígitos) só vê o básico: o que entrega
  * dinheiro, desbloqueio ou o canal do cliente fica para depois da senha
  * própria. Responde 403 e devolve `true` quando a ação deve parar.
  */
 function refuseWhileInitial(req, res) {
-  if (!PortalIdentityLoginService.inUse(req.customer)) return false;
+  if (!sessionRestricted(req)) return false;
   res.status(403).json(createErrorResponse(req.t('portal.initialPasswordLocked'), null, 'own_password_required'));
   return true;
+}
+
+function minimalContract(contract) {
+  if (!contract) return contract;
+  return {
+    contract: contract.contract,
+    plan: contract.plan,
+    status: contract.status,
+    statusLabel: contract.statusLabel
+  };
 }
 
 class CustomerPortalController {
@@ -261,15 +286,18 @@ class CustomerPortalController {
         await AccountLockout.failure(tentativa);
         return invalid();
       }
-      // Além do sujeito digitado (ID, CPF e cada e-mail teriam um orçamento
-      // cada), conta contra a CONTA resolvida: o mesmo sujeito do login por ID
-      // e da confirmação de senha dentro da sessão. Identificador que não
-      // existe não chega aqui e segue só com o orçamento do próprio sujeito.
+      // Além do sujeito digitado (CPF e cada e-mail teriam um orçamento cada),
+      // conta contra a CONTA resolvida, num sujeito PRÓPRIO do login por
+      // CPF/e-mail (`portal-identity:`): o teto por conta vale entre
+      // identificadores, mas não trava o login por ID nem a reconfirmação de
+      // senha dentro da sessão, que quem só sabe o CPF não pode esgotar.
+      // Identificador que não existe não chega aqui e segue só com o orçamento
+      // do próprio sujeito.
       const porConta = [];
       for (const candidate of candidates) {
         // eslint-disable-next-line no-await-in-loop -- poucas contas, contadas uma a uma
         const conta = await AccountLockout.attempt(
-          AccountLockout.forIdentifier(`portal:${currentTenantId()}:${candidate.account.customer_id}`),
+          identityAccountSubject(candidate.account.customer_id),
           Date.now(),
           { address: ipKey(req) }
         );
@@ -285,8 +313,15 @@ class CustomerPortalController {
               ip: req.ip ?? null
             });
           }
+          // A trava é da CONTA resolvida, e quem digitou outro identificador
+          // (um e-mail, por exemplo) não pode descobrir por ela que o
+          // identificador é dessa conta: responde como identificador
+          // desconhecido/senha errada responderia agora (mesmo corpo, mesmo
+          // custo de bcrypt) e soma a falha no sujeito DIGITADO. O 429 só vem
+          // quando o próprio sujeito digitado está travado (acima).
           await CustomerPortalPasswordService.rejectUnknownAccount(password);
-          return AccountLockout.lockedResponse(req, res, conta);
+          await AccountLockout.failure(tentativa);
+          return invalid();
         }
         porConta.push({ candidate, conta });
       }
@@ -344,7 +379,8 @@ class CustomerPortalController {
       await CustomerAccount.markInitialUsed(account.id);
       await auditPortal(req, AuditLog.ACTIONS.PORTAL_CUSTOMER_INITIAL_LOGIN, {}, account).catch(() => {});
     }
-    res.cookie(PORTAL_COOKIE_NAME, signPortalSession(account), portalCookieOptions(req));
+    // Só a sessão aberta com a senha inicial leva a restrição.
+    res.cookie(PORTAL_COOKIE_NAME, signPortalSession(account, { initial: viaInitial === true }), portalCookieOptions(req));
     return res.json(createResponse(req.t('portal.loginSuccess'), {
       kind: 'customer',
       customerId: account.customer_id,
@@ -512,7 +548,7 @@ class CustomerPortalController {
       kind: req.reseller ? 'reseller' : 'customer',
       customerId: req.customer?.customer_id ?? null,
       // Entrou com a senha inicial (5 primeiros dígitos do CPF): o portal convida a criar a própria.
-      initialPassword: PortalIdentityLoginService.inUse(req.customer),
+      initialPassword: sessionRestricted(req),
       // O portal escreve as datas como o painel do provedor.
       dateFormat: await readDateFormat().catch(() => 'auto')
     }, 'session_active'));
@@ -534,7 +570,7 @@ class CustomerPortalController {
         req.customer.id
       );
       const allowed = await allowedWifiIndexes();
-      const data = {
+      let data = {
         ...deviceData,
         wifi: deviceData.wifi.filter((network) => !allowed || allowed.has(Number(network.index))).map((network) => ({
           ...network,
@@ -543,6 +579,12 @@ class CustomerPortalController {
           )
         }))
       };
+      if (sessionRestricted(req)) {
+        // Sessão da senha inicial: sem a lista de aparelhos da casa e sem o
+        // número de série da ONT, que identificam o cliente e o equipamento.
+        const { clients: _clients, ...rest } = data;
+        data = { ...rest, ont: { ...rest.ont, serialNumber: null } };
+      }
       return res.json(createResponse(req.t('portal.overviewReady'), {
         customerId: req.customer.customer_id,
         ...data
@@ -561,7 +603,7 @@ class CustomerPortalController {
   }
 
   static async updateWifi(req, res) {
-    if (PortalIdentityLoginService.inUse(req.customer)) {
+    if (sessionRestricted(req)) {
       return res.status(403).json(createErrorResponse(req.t('portal.ownPasswordRequired'), null, 'own_password_required'));
     }
     try {
@@ -651,7 +693,7 @@ class CustomerPortalController {
    * compartilhado). A conferência passa pela mesma trava por conta do login.
    */
   static async revealWifiPassword(req, res) {
-    if (PortalIdentityLoginService.inUse(req.customer)) {
+    if (sessionRestricted(req)) {
       return res.status(403).json(createErrorResponse(req.t('portal.ownPasswordRequired'), null, 'own_password_required'));
     }
     try {
@@ -718,9 +760,11 @@ class CustomerPortalController {
       // Sessão da senha inicial: só a lista (vencimento, valor, situação). PIX,
       // linha digitável, código de barras, link do boleto e o id do SGP ficam
       // para depois da senha própria.
-      const locked = PortalIdentityLoginService.inUse(req.customer);
+      const locked = sessionRestricted(req);
       return res.json(createResponse(req.t('portal.invoicesReady'), {
-        contract: SgpService.portalLink(link),
+        // Restrita: só o que a tela precisa (contrato, plano, situação); sem
+        // nome, documento nem login PPPoE.
+        contract: locked ? minimalContract(SgpService.portalLink(link)) : SgpService.portalLink(link),
         invoices: locked
           ? invoices.map((invoice) => ({
             id: invoice.id,
@@ -797,6 +841,7 @@ class CustomerPortalController {
 
   /** `GET /api/customer/referral/mine` — o link de indicação do assinante da sessão e quem ele indicou. */
   static async myReferrals(req, res) {
+    if (refuseWhileInitial(req, res)) return undefined;
     try {
       const contract = await sessionResellerContract(req);
       return res.json(createResponse('ok', await CustomerReferralService.mine(contract)));
@@ -892,8 +937,13 @@ class CustomerPortalController {
     try {
       const current = String(req.body?.currentPassword ?? '').trim().toUpperCase();
       const next = String(req.body?.newPassword ?? '').trim().toUpperCase();
+      // A sessão restrita reconfirma no sujeito do login por CPF: errar aqui
+      // não pode travar a reconfirmação do titular nas sessões dele.
+      const restricted = sessionRestricted(req);
       const tentativa = await AccountLockout.attempt(
-        AccountLockout.forIdentifier(`portal:${currentTenantId()}:${req.customer.customer_id}`),
+        restricted
+          ? identityAccountSubject(req.customer.customer_id)
+          : AccountLockout.forIdentifier(`portal:${currentTenantId()}:${req.customer.customer_id}`),
         Date.now(),
         { address: ipKey(req) }
       );
@@ -901,7 +951,7 @@ class CustomerPortalController {
         await CustomerPortalPasswordService.rejectUnknownAccount(current);
         return AccountLockout.lockedResponse(req, res, tentativa);
       }
-      const currentIsInitial = PortalIdentityLoginService.inUse(req.customer)
+      const currentIsInitial = restricted
         && (await PortalIdentityLoginService.matchesInitialOf(req.customer, current));
       if (!currentIsInitial && (!/^[A-Z0-9]{6,32}$/.test(current) || !(await CustomerPortalPasswordService.verify(req.customer, current)))) {
         await AccountLockout.failure(tentativa);
@@ -910,7 +960,7 @@ class CustomerPortalController {
       await AccountLockout.clear(tentativa.subject);
       // Criar a senha própria a partir da inicial exige o código no WhatsApp do
       // cadastro, mesmo com o 2FA do provedor desligado; sem canal, não troca.
-      if (!(await passTwoFactor(req, res, { force: PortalIdentityLoginService.inUse(req.customer) }))) return undefined;
+      if (!(await passTwoFactor(req, res, { force: restricted }))) return undefined;
 
       if (!/^[A-Z0-9]{10,32}$/.test(next)) {
         return res.status(400).json(createErrorResponse(req.t('portal.newPasswordFormat'), null, 'invalid_new_password'));
@@ -924,7 +974,9 @@ class CustomerPortalController {
 
       await CustomerPortalPasswordService.setChosen(req.customer.id, next);
       const fresh = await CustomerAccount.getById(req.customer.id);
-      res.cookie(PORTAL_COOKIE_NAME, signPortalSession(fresh), portalCookieOptions(req));
+      // Cookie novo SEM a restrição: quem criou a própria senha segue dentro,
+      // já com o portal inteiro, sem entrar de novo.
+      res.cookie(PORTAL_COOKIE_NAME, signPortalSession(fresh, { initial: false }), portalCookieOptions(req));
       await auditPortal(req, AuditLog.ACTIONS.PORTAL_CUSTOMER_PASSWORD_CHANGED, {});
       return res.json(createResponse(req.t('portal.passwordChanged'), null, 'password_changed'));
     } catch (error) {
@@ -941,12 +993,12 @@ class CustomerPortalController {
    */
   static async sendTwoFactor(req, res) {
     try {
-      const forced = PortalIdentityLoginService.inUse(req.customer);
+      const forced = sessionRestricted(req);
       if (!forced && !(await PortalTwoFactorService.isEnabled())) {
         return res.json(createResponse(req.t('portal.twoFactorNotRequired'), { required: false }, 'two_factor_off'));
       }
-      const result = await PortalTwoFactorService.send(req.customer);
-      if (result.status === 'unavailable' && forced) {
+      const result = await PortalTwoFactorService.send(req.customer, Date.now(), { restricted: forced });
+      if ((result.status === 'unavailable' || result.status === 'capped') && forced) {
         await auditPortal(req, AuditLog.ACTIONS.PORTAL_CUSTOMER_2FA_FAILED, { result: 'no_channel' });
         return res.status(403).json(createErrorResponse(req.t('portal.initialNoChannel'), null, 'initial_no_channel'));
       }

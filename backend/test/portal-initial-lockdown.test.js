@@ -11,6 +11,9 @@ const { default: CustomerPortalPasswordService } = await import('../src/services
 const { default: PortalTwoFactorService } = await import('../src/services/portalTwoFactorService.js');
 const { default: SgpService } = await import('../src/services/sgpService.js');
 const { default: CustomerAccount } = await import('../src/models/CustomerAccount.js');
+const { default: DeviceService } = await import('../src/services/deviceService.js');
+const { default: WaConversation } = await import('../src/models/WaConversation.js');
+const { default: WaSendService } = await import('../src/services/waSendService.js');
 
 /**
  * A sessão da senha inicial (CPF + 5 dígitos) só vê o básico: não troca a
@@ -30,7 +33,7 @@ const cookieDe = (response) => response.headers.getSetCookie().find((c) => c.sta
 
 async function conta(chave, n, { contract, document }) {
   const { password, record } = await CustomerPortalPasswordService.createRecord();
-  const customerId = `CSG-${chave.toUpperCase().padEnd(7, 'X')}-77777${n}`;
+  const customerId = `CSG-${chave.toUpperCase().padEnd(7, 'X')}-${'77777'.slice(0, 6 - String(n).length)}${n}`;
   const id = await insertReturningId('customer_accounts', {
     customer_id: customerId,
     device_id: `lock-device-${n}`,
@@ -73,20 +76,31 @@ before(async () => {
   await conta('duo5', 8, { contract: '8008', document: '81281281281' });
   await conta('duo6', 9, { contract: '8009', document: '81281281281' });
   await conta('trv', 7, { contract: '8007', document: '71271271271' });
+  await conta('sonda', 21, { contract: '8010', document: '12012012012' });
+  await conta('hol', 22, { contract: '8011', document: '14014014014' });
+  await conta('chg', 23, { contract: '8012', document: '13013013013' });
+  await conta('lim', 24, { contract: '8013', document: '15015015015' });
+  await conta('otp', 25, { contract: '8014', document: '16016016016' });
   await getDb()('sgp_clients').insert({
     tenant_id: 1, sgp_client_id: 'c-trv', document: '71271271271', name: 'TRAVA', emails: JSON.stringify([{ email: 'trava@exemplo.com' }])
   });
+  await getDb()('sgp_clients').insert({
+    tenant_id: 1, sgp_client_id: 'c-sonda', document: '12012012012', name: 'SONDA', emails: JSON.stringify([{ email: 'sonda@exemplo.com' }])
+  });
 
   for (const name of ['getConfig', 'isReady', 'resolveDeviceContract', 'listInvoices', 'requestTrustUnlock']) original[name] = SgpService[name];
+  original.getCustomerPortalOverview = DeviceService.getCustomerPortalOverview;
   SgpService.getConfig = async () => ({ portalBilling: true, portalUnlock: true });
   SgpService.isReady = () => true;
-  SgpService.resolveDeviceContract = async (deviceId) => ({ link: { contract: deviceId === 'lock-device-1' ? '8001' : '8002', plan: '500 Mega', document: '31231231231' } });
+  SgpService.resolveDeviceContract = async (deviceId) => ({ link: { contract: deviceId === 'lock-device-1' ? '8001' : '8002', plan: '500 Mega', document: '31231231231', client_name: 'FULANO DA SILVA', login: 'pppoe-fulano', status: 'active', status_label: 'Ativo' } });
   SgpService.listInvoices = async () => ({ invoices: [{ ...FATURA }] });
   SgpService.requestTrustUnlock = async () => { unlockCalls += 1; return { message: 'ok' }; };
 });
 
 after(async () => {
-  Object.assign(SgpService, original);
+  const { getCustomerPortalOverview, ...sgp } = original;
+  Object.assign(SgpService, sgp);
+  DeviceService.getCustomerPortalOverview = getCustomerPortalOverview;
   await stopTestServers();
 });
 
@@ -146,7 +160,7 @@ describe('sessão da senha inicial: criar a própria senha exige código', () =>
 describe('sessão da senha inicial: só o básico', () => {
   it('a fatura vem sem PIX, linha, código de barras, link nem id do SGP, e sem desbloqueio', async () => {
     await getDb()('customer_accounts').where({ id: accounts.pro.id }).update({ initial_password_off: false, initial_password_used: true });
-    const { cookie } = await sessaoDireta('pro');
+    const { cookie } = await sessaoDireta('pro', { initial: true });
     const r = await api('/billing', cookie);
     assert.equal(r.status, 200, JSON.stringify(r.body));
     assert.equal(r.body.data.paymentLocked, true);
@@ -161,7 +175,7 @@ describe('sessão da senha inicial: só o básico', () => {
   });
 
   it('desbloqueio, Messenger e revenda respondem 403 own_password_required', async () => {
-    const { cookie } = await sessaoDireta('pro');
+    const { cookie } = await sessaoDireta('pro', { initial: true });
     const antes = unlockCalls;
     const checks = [
       api('/billing/trust-unlock', cookie, { method: 'POST' }),
@@ -177,14 +191,15 @@ describe('sessão da senha inicial: só o básico', () => {
   });
 
   it('o histórico pago (sem códigos) e a visão geral seguem abertos', async () => {
-    const { cookie } = await sessaoDireta('pro');
+    const { cookie } = await sessaoDireta('pro', { initial: true });
     const pago = await api('/billing/paid', cookie);
     assert.equal(pago.status, 200);
     assert.equal((await api('/session', cookie)).status, 200);
   });
 
   it('com a senha própria nada disso é bloqueado', async () => {
-    await getDb()('customer_accounts').where({ id: accounts.pro.id }).update({ initial_password_off: true, initial_password_used: false });
+    // Nem a marca na conta restringe: a restrição vem do cookie.
+    await getDb()('customer_accounts').where({ id: accounts.pro.id }).update({ initial_password_off: false, initial_password_used: true });
     const { cookie } = await sessaoDireta('pro');
     const billing = await api('/billing', cookie);
     assert.equal(billing.status, 200, JSON.stringify(billing.body));
@@ -201,10 +216,10 @@ describe('sessão da senha inicial: só o básico', () => {
 });
 
 /** Cookie de sessão de uma conta, assinado como o login assina (a conta fica como está no banco). */
-async function sessaoDireta(chave) {
+async function sessaoDireta(chave, { initial = false } = {}) {
   const { signPortalSession } = await import('../src/middleware/portalAuth.js');
   const row = await getDb()('customer_accounts').where({ id: accounts[chave].id }).first();
-  return { cookie: `skygp_portal_session=${signPortalSession(row)}` };
+  return { cookie: `skygp_portal_session=${signPortalSession(row, { initial })}` };
 }
 
 describe('passe de escolha de contrato', () => {
@@ -253,38 +268,230 @@ describe('passe de escolha de contrato', () => {
 });
 
 describe('trava por conta no login por CPF/e-mail', () => {
-  it('ID, CPF e e-mail da mesma conta dividem o mesmo orçamento', async () => {
-    const errado = '00000';
+  const errado = '00000';
+
+  it('palpites por CPF/e-mail não travam o login por ID nem a reconfirmação dentro da sessão', async () => {
     for (let i = 0; i < 5; i += 1) assert.equal((await entrar({ identifier: '71271271271', password: errado })).status, 401);
     for (let i = 0; i < 5; i += 1) assert.equal((await entrar({ identifier: 'trava@exemplo.com', password: errado })).status, 401);
-    // Cada sujeito digitado só gastou 5 de 10, mas a conta já gastou 10.
-    const cpf = await entrar({ identifier: '71271271271', password: errado });
-    assert.equal(cpf.status, 429, JSON.stringify(cpf.body));
-    assert.equal(cpf.body.code, 'account_locked');
+    // O teto por conta (somando os identificadores) já foi gasto: nem a senha certa por e-mail entra...
     const email = await entrar({ identifier: 'trava@exemplo.com', password: '71271' });
-    assert.equal(email.status, 429, 'a senha certa também fica travada');
+    assert.notEqual(email.status, 200);
+    assert.equal(cookieDe(email.response), undefined);
+    // ...mas o titular segue entrando por ID, e reconfirma a senha na sessão.
     const porId = await entrar({ customerId: accounts.trv.customerId, password: accounts.trv.password });
-    assert.equal(porId.status, 429);
+    assert.equal(porId.status, 200, JSON.stringify(porId.body));
+    const revelar = await api('/wifi/1/password', cookieDe(porId.response), { method: 'POST', body: { password: accounts.trv.password } });
+    assert.equal(revelar.status, 404, JSON.stringify(revelar.body));
+    assert.equal(revelar.body.code, 'wifi_password_not_saved');
   });
 
-  it('identificador desconhecido responde como o conhecido, também depois da trava', async () => {
+  it('e-mail digitado responde igual com a conta travada ou não: sem oráculo de enumeração', async () => {
+    const desconhecido = await entrar({ identifier: 'naoexiste@exemplo.com', password: errado });
+    assert.equal(desconhecido.status, 401);
+    for (let i = 0; i < 5; i += 1) assert.equal((await entrar({ identifier: '12012012012', password: errado })).status, 401);
+    for (let i = 0; i < 5; i += 1) assert.equal((await entrar({ identifier: 'sonda@exemplo.com', password: errado })).status, 401);
+    // A conta resolvida está travada; o e-mail digitado tem só 5 falhas próprias.
+    const certa = await entrar({ identifier: 'sonda@exemplo.com', password: '12012' });
+    assert.equal(certa.status, 401, 'a senha certa também é recusada, como senha errada');
+    assert.equal(cookieDe(certa.response), undefined);
+    assert.equal(certa.body.code, desconhecido.body.code);
+    assert.equal(certa.body.message, desconhecido.body.message);
+    // Cada sondagem soma falha no e-mail DIGITADO: 5 + 5 = 10, e só então o próprio sujeito trava (429).
+    for (let i = 0; i < 4; i += 1) {
+      const r = await entrar({ identifier: 'sonda@exemplo.com', password: errado });
+      assert.equal(r.status, 401);
+      assert.equal(r.body.code, desconhecido.body.code);
+    }
+    const propria = await entrar({ identifier: 'sonda@exemplo.com', password: errado });
+    assert.equal(propria.status, 429);
+    assert.equal(propria.body.code, 'account_locked');
+    // O titular segue entrando por ID.
+    assert.equal((await entrar({ customerId: accounts.sonda.customerId, password: accounts.sonda.password })).status, 200);
+  });
+
+  it('identificador desconhecido trava o próprio sujeito e responde como o conhecido', async () => {
     const respostas = [];
     for (let i = 0; i < 12; i += 1) {
       // eslint-disable-next-line no-await-in-loop -- a ordem importa para a contagem
-      const r = await entrar({ identifier: '00000000191', password: '00000' });
-      respostas.push(r);
+      respostas.push(await entrar({ identifier: '00000000191', password: '00000' }));
     }
     assert.equal(respostas[0].status, 401);
     assert.equal(respostas[11].status, 429);
-    const conhecida = await entrar({ identifier: '71271271271', password: '00000' });
-    assert.equal(conhecida.status, respostas[11].status);
-    assert.equal(conhecida.body.code, respostas[11].body.code);
-    assert.equal(conhecida.body.message, respostas[11].body.message);
-    // E fora da trava: conhecido e desconhecido têm o mesmo corpo de recusa.
     const errada = await entrar({ identifier: '31231231231', password: '99999' });
     const inexistente = await entrar({ identifier: '99999999999', password: '99999' });
     assert.equal(errada.status, inexistente.status);
     assert.equal(errada.body.code, inexistente.body.code);
     assert.equal(errada.body.message, inexistente.body.message);
+  });
+});
+
+describe('a restrição da senha inicial é da sessão, não da conta', () => {
+  const channelFor = PortalTwoFactorService.channelFor;
+  after(() => { PortalTwoFactorService.channelFor = channelFor; });
+
+  it('um terceiro entrar com o CPF não rebaixa a sessão do titular', async () => {
+    const titular = await entrar({ customerId: accounts.hol.customerId, password: accounts.hol.password });
+    assert.equal(titular.status, 200, JSON.stringify(titular.body));
+    const cookieTitular = cookieDe(titular.response);
+    const cookieTerceiro = await entrarInicial('hol');
+    const marca = await getDb()('customer_accounts').where({ id: accounts.hol.id }).first();
+    assert.equal(Boolean(marca.initial_password_used), true, 'a conta guarda que a senha inicial foi usada');
+
+    assert.equal((await api('/session', cookieTitular)).body.data.initialPassword, false);
+    assert.equal((await api('/session', cookieTerceiro)).body.data.initialPassword, true);
+    const doTitular = await api('/billing', cookieTitular);
+    assert.equal(doTitular.body.data.paymentLocked, false);
+    assert.equal(doTitular.body.data.invoices[0].pix, FATURA.pix);
+    const antes = unlockCalls;
+    assert.equal((await api('/billing/trust-unlock', cookieTitular, { method: 'POST' })).status, 200);
+    assert.equal(unlockCalls, antes + 1);
+    const doTerceiro = await api('/billing', cookieTerceiro);
+    assert.equal(doTerceiro.body.data.paymentLocked, true);
+    assert.equal(doTerceiro.body.data.invoices[0].pix, undefined);
+    assert.equal((await api('/billing/trust-unlock', cookieTerceiro, { method: 'POST' })).status, 403);
+    // O titular que entra por CPF/e-mail com a senha dele também não é restrito.
+    const porCpf = await entrar({ identifier: '14014014014', password: accounts.hol.password });
+    assert.equal(porCpf.status, 200);
+    assert.equal(porCpf.body.data.initialPassword, false);
+    assert.equal((await api('/session', cookieDe(porCpf.response))).body.data.initialPassword, false);
+  });
+
+  it('criar a própria senha emite cookie sem a restrição, sem entrar de novo', async () => {
+    PortalTwoFactorService.channelFor = async () => ({ phone: '5593999990000', wa: { id: 1 } });
+    const cookie = await entrarInicial('chg');
+    assert.equal((await api('/billing', cookie)).body.data.paymentLocked, true);
+    await asTenant(() => CustomerAccount.setOtp(accounts.chg.id, {
+      hash: crypto.createHash('sha256').update('654321').digest('hex'), expiresAt: new Date(Date.now() + 60_000), sentAt: new Date()
+    }));
+    const troca = await api('/password', cookie, {
+      method: 'POST', body: { currentPassword: '13013', newPassword: 'minha7senha8nova', twoFactorCode: '654321' }
+    });
+    assert.equal(troca.status, 200, JSON.stringify(troca.body));
+    const novo = cookieDe(troca.response);
+    assert.ok(novo && novo !== cookie, 'a resposta traz um cookie novo');
+    assert.equal((await api('/session', novo)).body.data.initialPassword, false);
+    const billing = await api('/billing', novo);
+    assert.equal(billing.body.data.paymentLocked, false);
+    assert.equal(billing.body.data.invoices[0].pix, FATURA.pix);
+  });
+});
+
+describe('o que a sessão restrita enxerga', () => {
+  const overviewOriginal = () => original.getCustomerPortalOverview;
+  const visao = {
+    status: 'online', lastInform: null, lastBoot: null, registered: null,
+    ont: { manufacturer: 'ZTE', model: 'F670', serialNumber: 'ZTEGSERIAL001', hardwareVersion: null, softwareVersion: null, uptimeSeconds: 10 },
+    optical: { rxPower: -20, temperature: 40 }, connectedDevices: 1, wifi: [],
+    clients: [{ name: 'iPhone da Maria', connection: 'wifi', active: true }], generatedAt: new Date().toISOString()
+  };
+  before(() => { DeviceService.getCustomerPortalOverview = async () => structuredClone(visao); });
+  after(() => { DeviceService.getCustomerPortalOverview = overviewOriginal(); });
+
+  it('/referral/mine é recusado à sessão restrita e segue aberto à normal', async () => {
+    const restrita = await sessaoDireta('hol', { initial: true });
+    const r = await api('/referral/mine', restrita.cookie);
+    assert.equal(r.status, 403, JSON.stringify(r.body));
+    assert.equal(r.body.code, 'own_password_required');
+    const normal = await sessaoDireta('hol');
+    assert.notEqual((await api('/referral/mine', normal.cookie)).status, 403);
+  });
+
+  it('/billing restrito leva o contrato mínimo: sem nome, documento nem login PPPoE', async () => {
+    const restrita = await sessaoDireta('hol', { initial: true });
+    const r = await api('/billing', restrita.cookie);
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.deepEqual(Object.keys(r.body.data.contract).sort(), ['contract', 'plan', 'status', 'statusLabel']);
+    const texto = JSON.stringify(r.body);
+    for (const dado of ['FULANO', 'pppoe-fulano', '31231231231']) assert.ok(!texto.includes(dado), dado);
+    const normal = await sessaoDireta('hol');
+    const completo = await api('/billing', normal.cookie);
+    assert.equal(completo.body.data.contract.clientName, 'FULANO DA SILVA');
+    assert.equal(completo.body.data.contract.login, 'pppoe-fulano');
+  });
+
+  it('/overview restrito sem a lista de aparelhos nem o número de série', async () => {
+    const restrita = await sessaoDireta('hol', { initial: true });
+    const r = await api('/overview', restrita.cookie);
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.equal('clients' in r.body.data, false);
+    assert.equal(r.body.data.ont.serialNumber, null);
+    assert.ok(!JSON.stringify(r.body).includes('ZTEGSERIAL001'));
+    const normal = await sessaoDireta('hol');
+    const completo = await api('/overview', normal.cookie);
+    assert.equal(completo.body.data.clients.length, 1);
+    assert.equal(completo.body.data.ont.serialNumber, 'ZTEGSERIAL001');
+  });
+});
+
+describe('orçamentos e códigos da sessão restrita', () => {
+  const channelFor = PortalTwoFactorService.channelFor;
+  const ensure = WaConversation.ensure;
+  const enqueue = WaSendService.enqueue;
+  after(() => {
+    PortalTwoFactorService.channelFor = channelFor;
+    WaConversation.ensure = ensure;
+    WaSendService.enqueue = enqueue;
+  });
+
+  it('a sessão restrita esgota o próprio balde, não o do titular', async () => {
+    PortalTwoFactorService.channelFor = async () => null;
+    const restrita = await sessaoDireta('lim', { initial: true });
+    const titular = await sessaoDireta('lim');
+    // O teto é 3 por 15 min, ×10 no teste.
+    let ultima;
+    for (let i = 0; i < 31; i += 1) {
+      // eslint-disable-next-line no-await-in-loop -- a ordem importa para a contagem
+      ultima = await api('/2fa/send', restrita.cookie, { method: 'POST' });
+    }
+    assert.equal(ultima.status, 429, 'a restrita bateu no teto do balde dela');
+    const doTitular = await api('/2fa/send', titular.cookie, { method: 'POST' });
+    assert.equal(doTitular.status, 200, JSON.stringify(doTitular.body));
+  });
+
+  it('tentativas do código são gastas num UPDATE condicional: em paralelo, no máximo 5', async () => {
+    const hash = crypto.createHash('sha256').update('111111').digest('hex');
+    await asTenant(() => CustomerAccount.setOtp(accounts.otp.id, { hash, expiresAt: new Date(Date.now() + 60_000), sentAt: new Date() }));
+    const conta = await getDb()('customer_accounts').where({ id: accounts.otp.id }).first();
+    const resultados = await asTenant(() => Promise.all(
+      Array.from({ length: 20 }, () => PortalTwoFactorService.verify(conta, '000000'))
+    ));
+    assert.ok(resultados.filter((r) => r === 'invalid').length <= 5, JSON.stringify(resultados));
+    // Nem o código certo vale depois do teto.
+    await asTenant(() => CustomerAccount.setOtp(accounts.otp.id, { hash, expiresAt: new Date(Date.now() + 60_000), sentAt: new Date() }));
+    const certos = await asTenant(() => Promise.all(
+      Array.from({ length: 6 }, () => PortalTwoFactorService.verify(conta, '111111'))
+    ));
+    assert.equal(certos.filter((r) => r === 'ok').length, 1, 'uso único também sob corrida');
+  });
+
+  it('a sessão restrita não sobrescreve código válido e tem teto de códigos por dia', async () => {
+    PortalTwoFactorService.channelFor = async () => ({ phone: '5593999990000', wa: { id: 1 } });
+    WaConversation.ensure = async () => ({ id: 1 });
+    let enviados = 0;
+    WaSendService.enqueue = async () => { enviados += 1; };
+    await getDb()('app_state').where('key', 'like', 'portal_otp_ini:%').del();
+    const hash = crypto.createHash('sha256').update('222222').digest('hex');
+    const base = Date.now();
+    const ler = () => getDb()('customer_accounts').where({ id: accounts.otp.id }).first();
+    await asTenant(() => CustomerAccount.setOtp(accounts.otp.id, { hash, expiresAt: new Date(base + 120_000), sentAt: new Date(base - 120_000) }));
+    // Código do titular ainda válido: a restrita não o troca (e nada vai ao WhatsApp).
+    const barrado = await asTenant(async () => PortalTwoFactorService.send(await ler(), base, { restricted: true }));
+    assert.equal(barrado.status, 'throttled');
+    assert.equal((await ler()).otp_hash, hash);
+    assert.equal(enviados, 0);
+    // Vencido, vale pedir: cinco por janela de 24 h, a sexta é recusada.
+    const status = [];
+    for (let i = 1; i <= 6; i += 1) {
+      // eslint-disable-next-line no-await-in-loop -- a ordem importa para a contagem
+      status.push((await asTenant(async () => PortalTwoFactorService.send(await ler(), base + i * 10 * 60_000, { restricted: true }))).status);
+    }
+    assert.deepEqual(status, ['sent', 'sent', 'sent', 'sent', 'sent', 'capped']);
+    assert.equal(enviados, 5);
+    // A sessão normal não sofre o teto.
+    const normal = await asTenant(async () => PortalTwoFactorService.send(await ler(), base + 7 * 10 * 60_000));
+    assert.equal(normal.status, 'sent');
+    // Passada a janela, a restrita volta a poder pedir.
+    const depois = await asTenant(async () => PortalTwoFactorService.send(await ler(), base + 25 * 3_600_000, { restricted: true }));
+    assert.equal(depois.status, 'sent');
   });
 });

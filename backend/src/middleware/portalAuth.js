@@ -93,7 +93,7 @@ function sessionMatchesPassword(decoded, account) {
  * filter would turn a replayed cookie into a working one. Signing the provider
  * makes the refusal a fact about the cookie instead.
  */
-export function signPortalSession(account) {
+export function signPortalSession(account, { initial = false } = {}) {
   return jwt.sign(
     {
       accountId: account.id,
@@ -103,6 +103,12 @@ export function signPortalSession(account) {
       pwd: passwordFingerprint(account),
       // Ver `CustomerAccount.bumpSession`: o "sair" encerra este cookie.
       sv: Number(account.session_version ?? 0),
+      // A restrição da senha inicial é da SESSÃO, não da conta: só o cookie
+      // aberto com os 5 dígitos do CPF a leva. Quem entra com a senha de
+      // verdade tem acesso inteiro, mesmo que um terceiro tenha usado a
+      // senha inicial da mesma conta (o CPF não é segredo). Sempre explícito
+      // (`false` também): a ausência marca cookie de antes do campo.
+      ini: initial === true,
       tokenType: 'customer'
     },
     portalSecret,
@@ -229,6 +235,12 @@ async function authenticatePortalSession(req, res, next, allowReseller) {
       });
     }
     req.customer = account;
+    // Sessão aberta com a senha inicial: restrita. Cookie de antes do campo
+    // (sem `ini`) herda o estado da conta, que era a regra até aqui; some em
+    // meia hora, quando o último deles vencer.
+    req.portalInitial = decoded.ini === undefined
+      ? Boolean(account.initial_password_used) && !account.initial_password_off
+      : decoded.ini === true;
     // Depois da sessão do assinante, pelo mesmo motivo do painel: quem não tem
     // sessão recebe 401 e nunca aprende nada sobre a fatura do provedor. E
     // `past_due` passa por aqui inteiro — o assinante não é quem deve.
