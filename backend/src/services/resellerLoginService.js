@@ -75,6 +75,11 @@ class ResellerLoginService {
     return password;
   }
 
+  /** Grava a senha que a própria revenda escolheu (só o hash) e encerra as outras sessões. */
+  static async setChosen(resellerId, password) {
+    await Reseller.setPassword(resellerId, await bcrypt.hash(password, BCRYPT_ROUNDS));
+  }
+
   /**
    * A revenda ATIVA cujo documento é `digits` e que já tem senha. Documento
    * repetido em duas revendas não entra: ficaria ambíguo quem está entrando.

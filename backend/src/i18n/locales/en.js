@@ -444,6 +444,7 @@ export default {
   'portal.newPasswordWeak': 'This password is too easy to guess. Choose another one.',
   'portal.newPasswordSame': 'The new password must be different from the current one.',
   'portal.passwordChanged': 'Password changed.',
+  'portal.resellerOnly': 'This action is for resellers only.',
   'portal.passwordChangeFailed': 'The password could not be changed.',
   'portal.wifiPasswordRevealFailed': 'The WiFi password could not be revealed. Try again in a moment.',
   'portal.billingUnavailable': 'Invoice lookup is not available on this portal',

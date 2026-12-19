@@ -443,6 +443,7 @@ export default {
   'portal.newPasswordWeak': 'كلمة المرور هذه سهلة التخمين. اختر كلمة أخرى.',
   'portal.newPasswordSame': 'يجب أن تختلف كلمة المرور الجديدة عن الحالية.',
   'portal.passwordChanged': 'تم تغيير كلمة المرور.',
+  'portal.resellerOnly': 'This action is for resellers only.',
   'portal.passwordChangeFailed': 'تعذّر تغيير كلمة المرور.',
   'portal.wifiPasswordRevealFailed': 'تعذّر إظهار كلمة مرور Wi-Fi. أعد المحاولة بعد قليل.',
   'portal.billingUnavailable': 'استعلام الفواتير غير متاح في هذه البوابة',

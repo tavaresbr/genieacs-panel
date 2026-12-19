@@ -7593,6 +7593,7 @@ const it: Dictionary = {
   "audit.action.whatsappResellerUpdated": "Reseller updated",
   "audit.action.whatsappResellerEnded": "Reseller ended",
   "audit.action.whatsappResellerPasswordReset": "Password del rivenditore generata",
+  "audit.action.portalResellerCredentialChanged": "Il rivenditore ha cambiato la password del portale",
   "audit.action.whatsappResellerPaid": "Reseller payment recorded",
   "audit.action.whatsappResellerPreviewed": "Viewed a reseller panel",
   "audit.action.whatsappResellerDefaultsSaved": "Reseller defaults saved",
