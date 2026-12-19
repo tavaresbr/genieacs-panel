@@ -5,6 +5,7 @@ import SgpLink from '../models/SgpLink.js';
 import VendorService from './vendorService.js';
 import {
   PPPOE_FALLBACK_PATHS,
+  WAN_IP_FALLBACK_PATHS,
   RX_POWER_FALLBACK_PATHS,
   TEMPERATURE_FALLBACK_PATHS,
   WAN_SERVICE_NAMES,
@@ -710,6 +711,7 @@ class DeviceService {
       // to be asked for even when the VirtualParameters do answer — whether
       // they did is only known once the response is in hand.
       ...PPPOE_FALLBACK_PATHS,
+      ...WAN_IP_FALLBACK_PATHS,
       ...learnedPppoePaths,
       ...RX_POWER_FALLBACK_PATHS,
       ...learnedRxPaths,
@@ -1485,6 +1487,20 @@ class DeviceService {
     }));
   }
 
+  /** Primeiro IPv4 público/válido reportado pelo catálogo WAN; PPPoE vem antes. */
+  static resolveWanIpAddress(item) {
+    for (const path of WAN_IP_FALLBACK_PATHS) {
+      const value = this.getParameterValue(item, path);
+      if (!this.hasReportedValue(value)) continue;
+      const ip = String(value).trim();
+      const octets = ip.split('.');
+      const valid = octets.length === 4
+        && octets.every((o) => /^\d{1,3}$/.test(o) && Number(o) <= 255);
+      if (valid && ip !== '0.0.0.0') return ip;
+    }
+    return null;
+  }
+
   static processDeviceData(item, virtualParams, learnedRxPaths = [], learnedTemperaturePaths = []) {
     const pppsecret = this.resolvePppoeUsername(item, virtualParams).value;
     const wanbridge = this.getParameterValue(item, virtualParams.vpWanBridge);
@@ -1522,6 +1538,7 @@ class DeviceService {
       rxpower: rxpower,
       temperature: gettemp,
       activedevices: activedevices,
+      ipAddress: this.resolveWanIpAddress(item),
       ssid1: ssid1,
       ssid2: ssid2,
       ssid3: ssid3,

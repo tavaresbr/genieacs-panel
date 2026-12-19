@@ -26,6 +26,7 @@ import { loginsDiffer } from '@/lib/sgp'
 import { useTranslation } from '@/contexts/language-context'
 import { formatDate } from '@/lib/utils'
 import { RX_BAND_STYLE, rxBand } from '@/lib/rx-signal'
+import { DeviceIpLink } from '@/components/devices/device-ip-link'
 import { SignalMeter } from '@/components/ui/signal-meter'
 import { useAuth } from '@/contexts/auth-context'
 import { DeviceBatchBar } from '@/components/device-batch-bar'
@@ -42,6 +43,7 @@ import { summonDeferredMessage } from '@/lib/device-actions'
 
 /** A linha como a lista a devolve: com o contrato do SGP quando a integração está ligada. */
 interface ListedDevice extends Device {
+  ipAddress?: string | null
   sgpLink?: SgpLinkRow | null
 }
 
@@ -678,6 +680,7 @@ export default function DevicesPage() {
                           <th>{t('devices.table.subscriber')}</th>
                           <th className="hidden 3xl:table-cell">{t('devices.table.customerId')}</th>
                           {sgpAvailable && <th className="hidden 3xl:table-cell">{t('devices.sgp.column')}</th>}
+                          <th>{t('devices.table.ip')}</th>
                           <th>{t('devices.table.opticalRx')}</th>
                           <th className="hidden 3xl:table-cell">{t('devices.table.lastInform')}</th>
                           <th><span className="sr-only">{t('common.actions')}</span></th>
@@ -724,6 +727,7 @@ export default function DevicesPage() {
                               </td>
                               <td className="hidden font-mono text-xs font-semibold 3xl:table-cell">{device.customerId || t('devices.notGenerated')}</td>
                               {sgpAvailable && <td className="hidden max-w-56 3xl:table-cell">{renderSgpCell(device)}</td>}
+                              <td><DeviceIpLink ip={device.ipAddress} /></td>
                               <td>
                                 <SignalMeter value={device.rxpower} noReading={t('common.na')} />
                                 <span className="mt-0.5 block text-[0.68rem] text-muted-foreground">{signalInfo.label}</span>
@@ -781,6 +785,7 @@ export default function DevicesPage() {
                           <div className="min-w-0"><dt className="text-xs text-muted-foreground">PPPoE</dt><dd className="mt-1 truncate font-mono text-xs">{device.pppoe || t('devices.notReported')}</dd></div>
                           <div className="min-w-0"><dt className="text-xs text-muted-foreground">{t('devices.table.customerId')}</dt><dd className="mt-1 truncate font-mono text-xs font-semibold">{device.customerId || t('devices.notGenerated')}</dd></div>
                           {sgpAvailable && <div className="col-span-2 min-w-0"><dt className="text-xs text-muted-foreground">{t('devices.sgp.column')}</dt><dd className="mt-1">{renderSgpCell(device)}</dd></div>}
+                          <div className="min-w-0"><dt className="text-xs text-muted-foreground">{t('devices.table.ip')}</dt><dd className="mt-1"><DeviceIpLink ip={device.ipAddress} /></dd></div>
                           <div><dt className="text-xs text-muted-foreground">{t('devices.table.opticalRx')}</dt><dd className={`mt-1 font-mono text-xs font-semibold ${signalInfo.color}`}>{device.rxpower ?? t('common.na')}{device.rxpower !== null && device.rxpower !== undefined ? ' dBm' : ''}</dd></div>
                           <div className="col-span-2"><dt className="text-xs text-muted-foreground">{t('devices.table.lastInform')}</dt><dd className="mt-1 text-xs">{formatDate(device._lastInform)}</dd></div>
                         </dl>
