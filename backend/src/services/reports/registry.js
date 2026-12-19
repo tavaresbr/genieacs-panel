@@ -15,6 +15,7 @@ import { outagesReport, OUTAGES_COLUMNS, outagesCsvRow } from './outagesReport.j
 import { intParam } from './dates.js';
 import { withPrevious, daysAgo, shiftDay, monthsBack } from './compare.js';
 import { hojeNoFuso } from '../../utils/wa/waCobranca.js';
+import { TranslatableError } from '../../i18n/index.js';
 
 /** Aparelhos como a planilha do inventário os lê (sem criar conta de assinante). */
 const fleet = async () => (await DeviceService.getDevicesForExport({})).devices;
@@ -98,10 +99,16 @@ export const REPORT_RUNNERS = Object.freeze({
   },
   receipts: {
     name: 'recebimentos', columns: RECEIPTS_COLUMNS, csvRow: receiptsCsvRow,
-    run: (q = {}) => {
+    run: async (q = {}) => {
       const days = intParam(q.days, { def: 30, min: 1, max: 365 });
       const hoje = hojeNoFuso(new Date());
-      return withPrevious(q, receiptsReport({ days, today: hoje }), () => receiptsReport({ days, today: shiftDay(hoje, -days) }));
+      const report = await withPrevious(q, receiptsReport({ days, today: hoje }), () => receiptsReport({ days, today: shiftDay(hoje, -days) }));
+      // Na tela, o corte avisa (`summary.truncated`); na planilha e no e-mail
+      // agendado um total abaixo do real seguiria como se fosse inteiro.
+      if (report.summary.truncated && q.format === 'csv') {
+        throw new TranslatableError('reports.exportTooLarge', null, { status: 413, code: 'export_too_large' });
+      }
+      return report;
     }
   },
   forecast: {

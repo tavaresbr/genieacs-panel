@@ -1176,6 +1176,7 @@ export default {
   'reports.exportTooLarge': 'Result too large to export: narrow the filter',
   'reports.unknown': 'Report not found',
   'reports.schedule.invalid': 'Pick a report and a frequency (weekly or monthly).',
+  'reports.schedule.invalidEnabled': 'Send enabled as true or false.',
   'reports.schedule.recipientNotAllowed': 'The recipient must be the email of an owner or administrator of this provider.',
   'reports.schedule.limit': 'A provider can have at most {max} scheduled reports.',
   'reports.schedule.duplicate': 'This report is already scheduled with this frequency for this recipient.',

@@ -673,7 +673,8 @@ class DeviceService {
   }
 
   /**
-   * Fabricante, modelo e firmware: texto exato, sem caixa e sem acento. O
+   * Fabricante, modelo e firmware: texto exato (caixa e acento contam, as pontas
+   * são aparadas), igual ao agrupamento do relatório. A busca livre não passa por aqui. O
    * travessão (`—`) é "vazio" e casa o aparelho cujo campo não veio.
    */
   static deviceMatchesModelFilter(device, { manufacturer = '', model = '', firmware = '' } = {}) {
@@ -682,7 +683,10 @@ class DeviceService {
       if (!alvo) return true;
       const atual = String(valor ?? '').trim();
       if (alvo === this.DEVICE_MODEL_FILTER_EMPTY) return atual === '';
-      return this.normalizeSearchText(atual) === this.normalizeSearchText(alvo);
+      // Exato (só as pontas aparadas): é como o relatório agrupa. Com caixa e
+      // acento soltos, o link de uma linha abriria uma lista com mais
+      // aparelhos do que a contagem da linha.
+      return atual === alvo;
     };
     return confere(manufacturer, device?.manufacturer)
       && confere(model, device?.productclass)

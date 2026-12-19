@@ -39,6 +39,16 @@ const view = (r) => ({
   lastStatus: r.last_status ?? null
 });
 
+/** O id da URL como inteiro positivo; qualquer outra coisa é "não existe" (404), sem chegar ao banco. */
+export function scheduleId(raw) {
+  const text = String(raw ?? '');
+  const n = Number(text);
+  if (!/^\d{1,9}$/.test(text) || !Number.isSafeInteger(n) || n < 1) {
+    throw new TranslatableError('reports.schedule.notFound', null, { status: 404, code: 'schedule_not_found' });
+  }
+  return n;
+}
+
 /**
  * Relatórios mandados por e-mail em dia certo: toda segunda (`weekly`) ou todo
  * dia 1 (`monthly`), no dia civil de São Paulo, como o provedor conta.
@@ -115,13 +125,13 @@ class ReportScheduleService {
   }
 
   static async setEnabled(id, enabled) {
-    const n = await tdb('report_schedules').where({ id: Number(id) }).update({ enabled: Boolean(enabled), updated_at: new Date() });
+    const n = await tdb('report_schedules').where({ id: scheduleId(id) }).update({ enabled: Boolean(enabled), updated_at: new Date() });
     if (!n) throw new TranslatableError('reports.schedule.notFound', null, { status: 404, code: 'schedule_not_found' });
-    return view(await tdb('report_schedules').where({ id: Number(id) }).first());
+    return view(await tdb('report_schedules').where({ id: scheduleId(id) }).first());
   }
 
   static async remove(id) {
-    const row = await tdb('report_schedules').where({ id: Number(id) }).first();
+    const row = await tdb('report_schedules').where({ id: scheduleId(id) }).first();
     if (!row) throw new TranslatableError('reports.schedule.notFound', null, { status: 404, code: 'schedule_not_found' });
     await tdb('report_schedules').where({ id: row.id }).del();
     return view(row);
@@ -154,7 +164,7 @@ class ReportScheduleService {
     if (!mine.verified) return 'unverified';
     let report;
     try {
-      report = await runner.run({});
+      report = await runner.run({ format: 'csv' });
     } catch (error) {
       if (error?.code === 'export_too_large') return 'too_large';
       throw error;
@@ -201,7 +211,7 @@ class ReportScheduleService {
    *   automático da segunda continua devido.
    */
   static async sendNow(id, { now = new Date(), req = null } = {}) {
-    const row = await tdb('report_schedules').where({ id: Number(id) }).first();
+    const row = await tdb('report_schedules').where({ id: scheduleId(id) }).first();
     if (!row) throw new TranslatableError('reports.schedule.notFound', null, { status: 404, code: 'schedule_not_found' });
     if (!row.enabled) throw new TranslatableError('reports.schedule.disabled', null, { status: 409, code: 'schedule_disabled' });
     // Sem milissegundos: a coluna pode não guardá-los, e a devolução abaixo compara o carimbo.

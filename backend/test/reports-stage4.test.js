@@ -54,7 +54,8 @@ describe('receiptsReport', () => {
     assert.equal(r.summary.avgCents, 10000);
     assert.equal(r.summary.firstPayment, '2026-10-01');
     assert.deepEqual(r.summary.byType, [{ type: 'PIX', cents: 15000 }, { type: 'BOLETO', cents: 5000 }]);
-    assert.deepEqual(r.summary.sgp, { count: 3, withAmount: 2, totalCents: 8990 + 12050 });
+    assert.deepEqual(r.summary.sgp, { count: 3, withAmount: 2, totalCents: 8990 + 12050, coveredSince: '2026-09-17', partial: false });
+    assert.equal(r.summary.truncated, false);
     assert.deepEqual(r.rows.map((x) => [x.date, x.count, x.totalCents, x.sgpCount, x.sgpTotalCents]), [
       ['2026-12-15', 2, 20000, 1, 8990], ['2026-12-14', 0, 0, 1, 12050], ['2026-12-13', 0, 0, 1, 0]
     ]);
