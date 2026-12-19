@@ -9,6 +9,7 @@ import { useLoading } from '@/components/ui/loading'
 import { devicesAPI, sgpAPI, whatsappAPI, type SgpContractLink, type SgpInvoice } from '@/lib/api'
 import { formatDate } from '@/lib/utils'
 import { copyToClipboard, formatBrl, isSafeExternalUrl, sgpBadge } from '@/lib/sgp'
+import { DeviceIpLink } from '@/components/devices/device-ip-link'
 import { Icon } from '@/components/ui/icon'
 import { ProvisioningCard } from '@/components/provisioning-card'
 import { SgpContractPicker } from '@/components/sgp-contract-picker'
@@ -1397,6 +1398,7 @@ export default function DeviceDetailPage() {
   const vp = device.virtualParameters || {}
   const deviceInfo = device.deviceInfo || {}
   const primaryWAN = (device.wan && device.wan.length > 0) ? device.wan[0] : null
+  const equipmentIp = primaryWAN?.ipAddress || device.wan?.find((wan) => wan.ipAddress)?.ipAddress || null
   const signalInfo = getSignalStrengthInfo(vp.rxpower?.value);
   const wifiNetworks = device.wifi ?? []
   const wifiEnabledCount = wifiNetworks.filter((ssid) => ssid.enable === true).length
@@ -1812,6 +1814,10 @@ export default function DeviceDetailPage() {
                 <div className={KV_ROW}>
                   <span className="text-gray-600 dark:text-gray-400">{t('detail.info.lastRegistered')}:</span>
                   <span>{formatDate(device._registered)}</span>
+                </div>
+                <div className={KV_ROW}>
+                  <span className="text-gray-600 dark:text-gray-400">{t('detail.info.ipAddress')}:</span>
+                  <DeviceIpLink ip={equipmentIp} />
                 </div>
               </div>
             </div>

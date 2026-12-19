@@ -42,6 +42,22 @@ export const PPPOE_FALLBACK_PATHS = Object.freeze([
 ]);
 
 /**
+ * O IP WAN do ONT, para a coluna de IP da lista. Só as folhas
+ * `ExternalIPAddress` das conexões 1–2 (PPPoE antes do IP roteado: a ordem é a
+ * preferência) — nunca a subárvore WAN inteira, porque a lista lê a frota toda.
+ * O TR-181 (`Device.IP.Interface.{i}.IPv4Address`) fica de fora de propósito:
+ * só pelo caminho não dá para distinguir a interface WAN da LAN/bridge.
+ */
+export const WAN_IP_FALLBACK_PATHS = Object.freeze(
+  ['WANPPPConnection', 'WANIPConnection'].flatMap((kind) =>
+    [1, 2].map((connection) =>
+      `InternetGatewayDevice.WANDevice.1.WANConnectionDevice.${connection}`
+      + `.${kind}.1.ExternalIPAddress`
+    )
+  )
+);
+
+/**
  * Optical RX power as the ONT vendors expose it. GPON diagnostics never made
  * it into TR-098, so every vendor put the reading under its own extension
  * object; TR-181 finally standardized it as
@@ -480,6 +496,7 @@ export function pppoeLoginLeaves(item) {
 
 export default {
   PPPOE_FALLBACK_PATHS,
+  WAN_IP_FALLBACK_PATHS,
   RX_POWER_FALLBACK_PATHS,
   TEMPERATURE_FALLBACK_PATHS,
   findPppoeUsername,
