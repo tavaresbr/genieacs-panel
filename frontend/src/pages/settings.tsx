@@ -368,6 +368,7 @@ export default function Settings() {
     bulkDailyLimit: 300,
     markReadMode: 'off' as 'off' | 'open' | 'reply',
     showGroups: false,
+    signAgentName: false,
     // 0 is forever, and it is what an installation that never touches this
     // field keeps. Anything else is a day count after which a stored
     // attachment is deleted off the disk.
@@ -554,6 +555,7 @@ export default function Settings() {
         bulkDailyLimit: config.bulkDailyLimit ?? 300,
         markReadMode: config.markReadMode ?? 'off',
         showGroups: config.showGroups === true,
+        signAgentName: config.signAgentName === true,
         // Defaulted here rather than trusted: a panel talking to a backend
         // from before this field existed answers without it, and `undefined`
         // in a number input makes it uncontrolled from that point on. The
@@ -713,6 +715,7 @@ export default function Settings() {
         bulkDailyLimit: waForm.bulkDailyLimit,
         markReadMode: waForm.markReadMode,
         showGroups: waForm.showGroups,
+        signAgentName: waForm.signAgentName,
         mediaRetentionDays: waForm.mediaRetentionDays,
         messageRetentionDays: waForm.messageRetentionDays,
         // Same rule as the SGP token: only send a key the operator typed.
@@ -3289,6 +3292,20 @@ export default function Settings() {
                             </label>
                             <p id="wa-show-groups-hint" className="field-hint">
                               {t('settings.whatsapp.showGroupsHint')}
+                            </p>
+                          </div>
+                          <div>
+                            <label className="flex items-center gap-2 text-sm font-semibold">
+                              <input
+                                type="checkbox"
+                                checked={waForm.signAgentName}
+                                aria-describedby="wa-sign-agent-hint"
+                                onChange={(event) => setWaForm((current) => ({ ...current, signAgentName: event.target.checked }))}
+                              />
+                              {t('settings.whatsapp.signAgentName')}
+                            </label>
+                            <p id="wa-sign-agent-hint" className="field-hint">
+                              {t('settings.whatsapp.signAgentNameHint')}
                             </p>
                           </div>
                           <div>

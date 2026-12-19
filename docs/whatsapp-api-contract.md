@@ -2225,3 +2225,15 @@ conversa (até 8; mesma busca do Módulo SGP, a partir do vínculo da conversa �
   `fatura` (envio).
 - IA: `consultar_fatura` ganha `contrato` e `todos`; o servidor confere que o contrato é do cadastro da conversa
   (`contractNotInRegistry` → nada sai) e os códigos continuam anexados pelo servidor, sem passar pelo provedor de IA.
+
+## Nome de quem mandou cada mensagem
+
+Toda mensagem de saída devolvida pela API leva `sentByName` (nome do usuário do painel que mandou, só quando foi uma pessoa)
+e `origin`: `user` (pessoa do painel), `phone` (digitada no celular da empresa: o eco chega com `external_id` e sem
+`sent_by`), `bot`, `campaign`, `alert` ou `system`. O balão mostra o nome ou o rótulo.
+
+Ajuste `signAgentName` (`PUT /api/whatsapp/config`, padrão `false`): ligado, o texto digitado por uma pessoa do painel
+sai ao cliente como `*Nome:*\ntexto`. A assinatura é montada só no envio (`WaSendService.dispatch`), nunca gravada em
+`body`. Não levam nome: nota, bot, campanha, alerta, cobrança, modelo da Meta, áudio e grupo; mídia só assina a legenda
+existente; texto que passaria de 4096 (legenda: 1000) sai sem assinatura. O nome perde `* _ ~` e crase, quebras de linha e
+passa de 40 caracteres. O eco do servidor com a assinatura adota a linha do painel (`WaMessage.adoptEcho`), sem duplicar.

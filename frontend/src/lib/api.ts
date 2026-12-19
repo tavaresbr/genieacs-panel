@@ -5627,6 +5627,8 @@ export interface WhatsAppConfig {
   botEnabled: boolean
   /** O bot pedir a liberação em confiança ao SGP. Desligado por padrão. */
   botUnlockEnabled: boolean
+  /** Assinar com o nome do atendente o texto que ele digita no painel. Desligado por padrão. */
+  signAgentName?: boolean
   /** Avisar o WhatsApp de que a conversa foi lida: desligado, ao abrir ou ao responder. */
   markReadMode: 'off' | 'open' | 'reply'
   /** Mostrar os grupos do WhatsApp nas Conversas (só Evolution v2). Desligado por padrão. */
@@ -6849,6 +6851,10 @@ export interface WhatsAppMessage {
    */
   nextAttemptAt: string | null
   sentBy: number | null
+  /** Nome de quem mandou (só de uma pessoa do painel). */
+  sentByName?: string | null
+  /** De onde veio a saída: pessoa do painel, celular da empresa, bot, campanha ou alerta. */
+  origin?: 'user' | 'phone' | 'bot' | 'campaign' | 'alert' | 'system' | null
   /** `template` quando saiu como modelo aprovado da Meta, fora da janela. */
   sentAs?: 'text' | 'template' | null
   readAt: string | null

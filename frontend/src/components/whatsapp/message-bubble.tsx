@@ -10,6 +10,7 @@ import type { TranslationKey } from '@/lib/i18n'
 import { formatDayMonth, getActiveDateFormat, toDate } from '@/lib/date-format'
 import { isAudioType } from '@/lib/wa-audio'
 import { playExclusive, stoppedPlaying } from '@/lib/exclusive-audio'
+import { originLabel } from '@/lib/message-origin'
 
 type DeliveryStatus = NonNullable<WhatsAppMessage['deliveryStatus']>
 
@@ -375,6 +376,7 @@ export function MessageBubble({ message, onResend, resending, onReply, onForward
   }
 
   const inbound = message.direction === 'in'
+  const origin = originLabel(message)
   const failed = message.deliveryStatus === 'failed'
 
   const quote = message.replyTo && (
@@ -407,6 +409,24 @@ export function MessageBubble({ message, onResend, resending, onReply, onForward
             {message.senderName || senderNumber(message.senderPhone as string)}
             {message.senderName && message.senderPhone && (
               <span className="ms-1.5 font-mono font-normal text-muted-foreground">{senderNumber(message.senderPhone)}</span>
+            )}
+          </p>
+        )}
+        {origin && (
+          <p
+            className="mb-0.5 flex items-center gap-1.5 truncate text-xs font-bold"
+            data-testid="message-origin"
+            data-origin={origin.kind}
+            title={origin.kind === 'user' ? origin.name : undefined}
+          >
+            {origin.kind === 'user' ? (
+              <>
+                {/* A cor só no ponto: o nome em texto normal mantém o contraste nos dois temas. */}
+                <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ backgroundColor: senderColor(origin.name) }} />
+                <span className="truncate text-foreground">{origin.name}</span>
+              </>
+            ) : (
+              <span className="font-semibold text-muted-foreground">{t(`whatsapp.msg.origin.${origin.kind}` as TranslationKey)}</span>
             )}
           </p>
         )}

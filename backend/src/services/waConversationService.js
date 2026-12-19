@@ -878,10 +878,11 @@ class WaConversationService {
       const found = await tdb('wa_messages').whereIn('id', ids).where({ conversation_id: conversation.id });
       for (const row of found) citadas.set(row.id, row);
     }
+    const nomes = await WaSendService.namesFor(rows);
     return {
       conversation: await this.decorate(conversation),
       messages: rows.map((row) => {
-        const message = WaSendService.publicMessage(row);
+        const message = WaSendService.publicMessage(row, nomes);
         const original = row.reply_to_id ? citadas.get(row.reply_to_id) : null;
         message.replyTo = original
           ? {
