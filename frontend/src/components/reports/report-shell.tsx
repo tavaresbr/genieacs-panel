@@ -85,3 +85,50 @@ export function BarList({ title, items }: { title: string; items: BarItem[] }) {
     </div>
   )
 }
+
+export type ColumnPoint = { label: string; values: number[]; text: string }
+export type ColumnSeries = { name: string; className: string }
+
+/**
+ * Colunas verticais em CSS puro, uma por ponto (dia ou mês), com uma ou duas
+ * séries lado a lado. `text` é o que o ponto diz ao passar o mouse e ao leitor
+ * de tela; os rótulos do eixo aparecem só nas pontas, para não amontoar.
+ */
+export function ColumnChart({ title, points, series }: { title: string; points: ColumnPoint[]; series: ColumnSeries[] }) {
+  if (points.length === 0) return null
+  const max = Math.max(1, ...points.flatMap((p) => p.values))
+  return (
+    <div className="modern-card p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="section-heading">{title}</h3>
+        {series.length > 1 && (
+          <ul className="flex gap-3 text-xs text-muted-foreground">
+            {series.map((s) => (
+              <li key={s.name} className="flex items-center gap-1.5">
+                <span className={`inline-block size-2.5 rounded-sm ${s.className}`} aria-hidden="true" />
+                {s.name}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      <div className="mt-4 flex h-40 items-end gap-px" role="img" aria-label={title}>
+        {points.map((p) => (
+          <div key={p.label} className="flex h-full min-w-0 flex-1 items-end justify-center gap-px" title={`${p.label}: ${p.text}`}>
+            {p.values.map((v, i) => (
+              <div
+                key={series[i]?.name ?? i}
+                className={`min-h-px w-full max-w-4 rounded-t-sm ${series[i]?.className ?? 'bg-primary'}`}
+                style={{ height: `${(v / max) * 100}%`, opacity: v === 0 ? 0.25 : 1 }}
+              />
+            ))}
+          </div>
+        ))}
+      </div>
+      <div className="mt-1 flex justify-between text-xs tabular-nums text-muted-foreground" aria-hidden="true">
+        <span>{points[0].label}</span>
+        <span>{points[points.length - 1].label}</span>
+      </div>
+    </div>
+  )
+}

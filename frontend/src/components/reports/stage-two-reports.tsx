@@ -8,7 +8,8 @@ import { Link } from 'react-router'
 import { useTranslation } from '@/contexts/language-context'
 import { modelDevicesPath } from '@/lib/device-filters'
 import { formatCents } from '@/lib/reports'
-import { BarList } from '@/components/reports/report-shell'
+import { BarList, ColumnChart } from '@/components/reports/report-shell'
+import { fillDays } from '@/components/reports/series'
 import { TableReport, type ParamSelect } from '@/components/reports/table-report'
 
 /** Variação de um número contra `previous` (só existe com a comparação ligada). */
@@ -168,6 +169,11 @@ export function ChurnReportView() {
           {d.summary.unreadable > 0 && (
             <p className="modern-card p-4 text-sm text-muted-foreground">{t('reports.churn.unreadable', { count: num(d.summary.unreadable) })}</p>
           )}
+          <ColumnChart
+            title={t('reports.chart.churn')}
+            series={[{ name: t('reports.tile.added'), className: 'bg-[hsl(var(--status-success))]' }, { name: t('reports.tile.cancelled'), className: 'bg-[hsl(var(--status-danger))]' }]}
+            points={d.rows.map((r) => ({ label: r.month, values: [r.added, r.cancelled], text: `+${num(r.added)} / −${num(r.cancelled)}` }))}
+          />
           <TopList title={t('reports.churn.byReason')} items={d.summary.byReason.map((r) => ({ name: r.reason, count: r.count }))} />
         </>
       )}
@@ -197,7 +203,16 @@ export function OutagesReportView() {
         { label: t('reports.tile.avgMinutes'), value: t('reports.tile.minutes', { count: num(d.summary.avgMinutes) }), delta: dl(d.summary.avgMinutes, d.previous?.avgMinutes, t('reports.tile.minutes', { count: num(d.previous?.avgMinutes ?? 0) }), true) },
         { label: t('reports.tile.affected'), value: num(d.summary.devices), delta: dl(d.summary.devices, d.previous?.devices, num(d.previous?.devices ?? 0), true) }
       ]}
-      extra={(d) => <TopList title={t('reports.outages.byNode')} items={d.summary.byNode.map((n) => ({ name: n.node, count: n.count }))} />}
+      extra={(d) => (
+        <>
+          <ColumnChart
+            title={t('reports.chart.outages')}
+            series={[{ name: t('reports.tile.outages'), className: 'bg-[hsl(var(--status-danger))]' }]}
+            points={d.summary.daily.map((x) => ({ label: plainDay(x.date), values: [x.count], text: num(x.count) }))}
+          />
+          <TopList title={t('reports.outages.byNode')} items={d.summary.byNode.map((n) => ({ name: n.node, count: n.count }))} />
+        </>
+      )}
       columns={[
         { label: 'reports.col.start', className: 'whitespace-nowrap', render: (r) => formatDateTime(r.startedAt) },
         { label: 'reports.col.end', className: 'whitespace-nowrap', render: (r) => (r.resolvedAt ? formatDateTime(r.resolvedAt) : '—') },
@@ -298,6 +313,11 @@ export function ReceiptsReportView() {
           {(d.summary.sgp.partial || d.previous?.sgp?.partial) && d.summary.sgp.coveredSince && (
             <p role="note" className="modern-card p-4 text-sm text-muted-foreground">{t('reports.receipts.sgpPartial', { date: plainDay(d.summary.sgp.coveredSince) })}</p>
           )}
+          <ColumnChart
+            title={t('reports.chart.receipts')}
+            series={[{ name: t('reports.tile.received'), className: 'bg-[hsl(var(--primary))]' }]}
+            points={fillDays(d.summary.period.from, d.summary.period.to, new Map(d.rows.map((r) => [r.date, r.totalCents]))).map((x) => ({ label: plainDay(x.date), values: [x.value], text: formatCents(x.value) }))}
+          />
           <TopList title={t('reports.receipts.byType')} items={d.summary.byType.map((x) => ({ name: x.type, count: x.cents, text: formatCents(x.cents) }))} />
         </>
       )}

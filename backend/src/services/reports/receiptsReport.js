@@ -200,6 +200,7 @@ export async function receiptsReport({ days = 30, today, max = RECEIPTS_MAX } = 
       totalCents: total,
       avgCents: found.length ? Math.round(total / found.length) : 0,
       firstPayment: first?.d ?? null,
+      period: { from: since, to: hoje },
       truncated,
       sgp: {
         count: sgpCount, withAmount: sgpWithAmount, totalCents: sgpCents,
