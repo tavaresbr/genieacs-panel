@@ -7,6 +7,8 @@ import {
   deviceListQuery,
   filtersFromQuery,
   filtersToQuery,
+  hasModelFilter,
+  modelDevicesPath,
   focusFromQuery,
   NO_FILTERS,
   pageFromQuery,
@@ -36,7 +38,8 @@ describe('a query lida', () => {
 
   it('e o recorte inteiro, quando há mais de um', () => {
     expect(filtersFromQuery(q('search=ONT-9&status=offline&sgp=blocked&page=3'))).toEqual({
-      search: 'ONT-9', status: 'offline', sgp: 'blocked', focus: 'all', page: 3
+      search: 'ONT-9', status: 'offline', sgp: 'blocked', focus: 'all',
+      manufacturer: '', model: '', firmware: '', page: 3
     })
   })
 
@@ -111,10 +114,12 @@ describe('a query escrita', () => {
     // plantão poderia abrir outra coisa.
     const casos: DeviceFilters[] = [
       NO_FILTERS,
-      { search: 'ONT-9', status: 'offline', sgp: 'unlinked', focus: 'all', page: 2 },
-      { search: '', status: 'online', sgp: 'all', focus: 'hot', page: 1 },
-      { search: 'a b&c=d', status: 'all', sgp: 'cancelled', focus: 'many-clients', page: 11 },
-      { search: '', status: 'offline', sgp: 'all', focus: 'weak-signal', page: 2 }
+      { search: 'ONT-9', status: 'offline', sgp: 'unlinked', focus: 'all', manufacturer: '', model: '', firmware: '', page: 2 },
+      { search: '', status: 'online', sgp: 'all', focus: 'hot', manufacturer: '', model: '', firmware: '', page: 1 },
+      { search: 'a b&c=d', status: 'all', sgp: 'cancelled', focus: 'many-clients', manufacturer: '', model: '', firmware: '', page: 11 },
+      { search: '', status: 'offline', sgp: 'all', focus: 'weak-signal', manufacturer: '', model: '', firmware: '', page: 2 },
+      { ...NO_FILTERS, manufacturer: 'Huawei', model: 'HG8245H', firmware: 'V3R017&x=1' },
+      { ...NO_FILTERS, manufacturer: '—', model: '—', firmware: '—', page: 2 }
     ]
     for (const caso of casos) {
       expect(filtersFromQuery(filtersToQuery(caso)), JSON.stringify(caso)).toEqual(caso)
@@ -168,5 +173,24 @@ describe('a query de uma página da lista', () => {
     const tela = readFileSync(join(__dirname, '..', 'src', 'pages', 'devices.tsx'), 'utf8')
     expect(tela).toMatch(/sgp: filterSgp/)
     expect(tela).not.toContain('visibleDevices')
+  })
+})
+
+describe('fabricante, modelo e firmware', () => {
+  it('viajam na lista, na planilha e na URL, e o vazio some', () => {
+    const f = { manufacturer: 'Huawei', model: 'HG8245H', firmware: '—' }
+    expect(deviceListQuery(f).toString()).toBe('manufacturer=Huawei&model=HG8245H&firmware=%E2%80%94')
+    expect(deviceExportQuery({ search: '', status: 'all', focus: 'all', sgp: 'all', ...f }).get('firmware')).toBe('—')
+    expect(deviceListQuery({ manufacturer: '' }).toString()).toBe('')
+    expect(hasModelFilter(f)).toBe(true)
+    expect(hasModelFilter(NO_FILTERS)).toBe(false)
+  })
+
+  it('o link do relatório leva a linha como está e volta igual', () => {
+    const row = { manufacturer: 'Huawei', model: '—', firmware: 'V5 R020' }
+    const path = modelDevicesPath(row)
+    expect(path.startsWith('/devices?')).toBe(true)
+    const back = filtersFromQuery(new URLSearchParams(path.split('?')[1]))
+    expect(back).toMatchObject(row)
   })
 })

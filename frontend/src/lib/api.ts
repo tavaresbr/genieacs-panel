@@ -3663,6 +3663,10 @@ export interface DeviceListParams {
   focus?: 'all' | 'new24h' | 'weak-signal' | 'hot' | 'many-clients'
   /** O contrato do SGP — aplicado no servidor, antes de paginar. */
   sgp?: SgpFilter
+  /** Texto exato (sem caixa/acento); `—` = campo vazio. */
+  manufacturer?: string
+  model?: string
+  firmware?: string
 }
 
 export interface DeviceListResponse<T> {

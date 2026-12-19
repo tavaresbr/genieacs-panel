@@ -4,7 +4,9 @@ import type { ReactNode } from 'react'
 import type {
   ChurnReport, DunningReport, ForecastReport, LinkGapKind, LinkGapsReport, ModelsReport, OfflineReport, OutagesReport, ReceiptsReport, ServiceSatisfactionReport, SwapsReport
 } from '@/lib/api'
+import { Link } from 'react-router'
 import { useTranslation } from '@/contexts/language-context'
+import { modelDevicesPath } from '@/lib/device-filters'
 import { formatCents } from '@/lib/reports'
 import { BarList } from '@/components/reports/report-shell'
 import { TableReport, type ParamSelect } from '@/components/reports/table-report'
@@ -63,8 +65,19 @@ export function ModelsReportView() {
       columns={[
         { label: 'reports.col.manufacturer', render: (r) => dash(r.manufacturer) },
         { label: 'reports.col.model', render: (r) => r.model },
-        { label: 'reports.col.firmware', render: (r) => r.firmware },
-        { label: 'reports.col.count', className: 'tabular-nums', render: (r) => num(r.count) },
+        {
+          label: 'reports.col.firmware',
+          render: (r) => (
+            <Link to={modelDevicesPath(r)} title={t('reports.models.viewDevices')} className="font-medium text-primary underline-offset-2 hover:underline">{r.firmware}</Link>
+          )
+        },
+        {
+          label: 'reports.col.count',
+          className: 'tabular-nums',
+          render: (r) => (
+            <Link to={modelDevicesPath(r)} title={t('reports.models.viewDevices')} className="font-medium text-primary underline-offset-2 hover:underline">{num(r.count)}</Link>
+          )
+        },
         {
           label: 'reports.col.status',
           render: (r) => (r.dominant ? t('reports.models.dominant') : <span className="font-semibold text-[hsl(var(--status-danger))]">{t('reports.models.divergent')}</span>)

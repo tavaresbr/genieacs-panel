@@ -176,7 +176,11 @@ class DeviceController {
           status: filters.status,
           focus: filters.focus,
           sgp: filters.sgp,
-          search: Boolean(filters.search)
+          search: Boolean(filters.search),
+          // Dados de modelo, não de assinante: o texto pode ir para a trilha.
+          ...(filters.manufacturer ? { manufacturer: filters.manufacturer } : {}),
+          ...(filters.model ? { model: filters.model } : {}),
+          ...(filters.firmware ? { firmware: filters.firmware } : {})
         }
       });
       res.setHeader('Content-Type', 'text/csv; charset=utf-8');
