@@ -130,7 +130,7 @@ describe('GET /api/customer/reseller', () => {
     assert.ok(Array.isArray(d.statement) && d.statement.length > 0);
     assert.deepEqual(Object.keys(d.statement[0]).sort(), ['amountCents', 'client', 'createdAt', 'id', 'kind', 'paidAt', 'status']);
     assert.equal(d.statement.reduce((t, e) => t + e.amountCents, 0) >= 0, true);
-    assert.deepEqual(d.summary, { linkCount: 4, lateCount: 1, dueCents: 5500, paidCents: 900 });
+    assert.deepEqual(d.summary, { linkCount: 4, lateCount: 1, dueCents: 5500, paidCents: 900, pendingCount: 0 });
     // started_at descendente
     assert.deepEqual(d.links.map((l) => l.displayName), ['Carla D.', 'Bruno', 'Ana S.', 'Dani R.']);
     const [none, ok, late, ended] = d.links;

@@ -190,9 +190,13 @@ export type PortalReseller = {
   link?: string | null
   rates?: { bonusCents: number; commissionBp: number; windowMonths: number }
   statement?: PortalResellerEntry[]
-  summary: { linkCount: number; lateCount: number; dueCents: number; paidCents: number }
+  summary: { linkCount: number; lateCount: number; dueCents: number; paidCents: number; pendingCount?: number }
+  /** Indicações que ainda não viraram cliente: só primeiro nome e situação. */
+  pending?: PortalResellerPending[]
   links: PortalResellerLink[]
 }
+
+export type PortalResellerPending = { id: number; name: string; status: 'new' | 'contacted' | string; createdAt: string }
 
 /** A chave do selo de situação. "Sem informação" (`none`) não é "em dia". */
 export function resellerStateLabelKey(state: string): TranslationKey {
