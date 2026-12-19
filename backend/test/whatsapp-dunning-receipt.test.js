@@ -7,6 +7,7 @@ const { default: SgpService } = await import('../src/services/sgpService.js');
 const { default: WhatsAppConfigService } = await import('../src/services/whatsappConfigService.js');
 const { default: WhatsAppAccount } = await import('../src/models/WhatsAppAccount.js');
 const { default: WaConversation } = await import('../src/models/WaConversation.js');
+const { default: WaConversationService } = await import('../src/services/waConversationService.js');
 const { default: WaDunningService, pareceComprovante } = await import('../src/services/waDunningService.js');
 
 /**
@@ -232,6 +233,61 @@ describe('o comprovante pausa a régua', () => {
     const res = await evento('RECEIPT-IMG', { imageMessage: { mimetype: 'image/png' }, base64: PNG_BASE64 });
     assert.equal(res.status, 200);
     assert.equal((await asTenant(() => WaDunningService.pausedContracts())).has('C-WEBHOOK'), true);
+  });
+});
+
+describe('o comprovante de quem só sabe o CPF', () => {
+  const ESTRANHO = '5593981130098';
+  const evento = (id, message, tipo = 'imageMessage') => call(`${panelUrl}/api/whatsapp-webhook?t=token-webhook`, {
+    method: 'POST',
+    body: {
+      event: 'messages.upsert',
+      instance: 'painel-comprovante',
+      data: {
+        key: { remoteJid: `${ESTRANHO}@s.whatsapp.net`, fromMe: false, id },
+        pushName: 'Curioso',
+        message,
+        messageType: tipo,
+        messageTimestamp: 1739990000
+      }
+    }
+  });
+
+  it('vínculo só por documento, de número que não é do contrato, não pausa a régua', async () => {
+    const now = new Date();
+    await asTenant(() => getDb()('sgp_links').insert({
+      device_id: 'ont-estranho', contract: 'C-ESTRANHO', client_name: 'Titular', document: '12345678909',
+      state: 'active', link_mode: 'auto', phone_e164: '5593981130097', created_at: now, updated_at: now
+    }));
+    await evento('ESTRANHO-TXT', { conversation: 'oi' }, 'conversation');
+    const conversa = await conversaDe(ESTRANHO);
+    await asTenant(() => WaConversationService.bindByDocument(conversa, { contract: 'C-ESTRANHO' }));
+    assert.equal(await asTenant(() => WaConversationService.isUntrustedDocumentBinding(conversa)), true);
+
+    const res = await evento('ESTRANHO-IMG', { imageMessage: { mimetype: 'image/png' }, base64: PNG_BASE64 });
+    assert.equal(res.status, 200);
+    assert.equal((await asTenant(() => WaDunningService.pausedContracts())).has('C-ESTRANHO'), false, 'o estranho pausou a cobrança do titular');
+    const notas = await asTenant(() => getDb()('wa_messages').where({ conversation_id: conversa.id, is_note: true }));
+    assert.equal(notas.length, 0, 'sem nota de comprovante');
+  });
+
+  it('o mesmo contrato, vindo do telefone cadastrado, continua pausando', async () => {
+    const res = await call(`${panelUrl}/api/whatsapp-webhook?t=token-webhook`, {
+      method: 'POST',
+      body: {
+        event: 'messages.upsert',
+        instance: 'painel-comprovante',
+        data: {
+          key: { remoteJid: '5593981130097@s.whatsapp.net', fromMe: false, id: 'TITULAR-IMG' },
+          pushName: 'Titular',
+          message: { imageMessage: { mimetype: 'image/png' }, base64: PNG_BASE64 },
+          messageType: 'imageMessage',
+          messageTimestamp: 1739990000
+        }
+      }
+    });
+    assert.equal(res.status, 200);
+    assert.equal((await asTenant(() => WaDunningService.pausedContracts())).has('C-ESTRANHO'), true);
   });
 });
 

@@ -10,8 +10,14 @@ const LINHA = /(?<!\d)(?:\d[\s.]?){46,47}\d(?!\d)/g;
 // PIX copia-e-cola (EMV): começa em 000201.
 const PIX = /000201[0-9A-Za-z./:@_ -]{40,}/g;
 
+// Dígitos de largura total ("１２３…") passam por dígito para quem lê e escapam
+// de `\d`: viram ASCII antes de qualquer máscara.
+const DIGITOS_LARGOS = /[\uFF10-\uFF19]/g;
+const paraAscii = (c) => String.fromCharCode(c.charCodeAt(0) - 0xFF10 + 0x30);
+
 export function mascararSensivel(texto) {
   return String(texto ?? '')
+    .replace(DIGITOS_LARGOS, paraAscii)
     .replace(PIX, '[PIX omitido]')
     .replace(LINHA, '[linha digitável omitida]')
     .replace(CNPJ, '[documento omitido]')
@@ -24,7 +30,12 @@ export function mascararSensivel(texto) {
 // toca. Já o aprendizado manda a conversa a um provedor de IA e a sugestão
 // aprovada vai para a base servida a OUTROS clientes: ali, contato e endereço
 // de uma pessoa nunca podem entrar.
-const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/g;
+// Cada parte tem limite (RFC 5321: 64 no local, 63 por rótulo): sem ele, um texto
+// longo sem "@" custa tempo quadrático — 65 mil caracteres levavam ~2 s.
+const EMAIL = /[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]{1,63}(?:\.[A-Za-z0-9-]{1,63}){1,8}/g;
+// Entrada máxima da máscara ampla: uma mensagem do aprendizado já é cortada em
+// poucas centenas de caracteres depois; mascarar um texto enorme só custa CPU.
+const MAX_ENTRADA_APRENDIZADO = 2000;
 // CEP: 12345-678 ou 12.345-678; sem hífen, só quando a palavra CEP vem antes.
 const CEP = /(?<!\d)\d{2}\.?\d{3}-\d{3}(?!\d)/g;
 const CEP_COM_PALAVRA = /\b(CEP\b[\s:.-]*)\d{8}(?!\d)/gi;
@@ -48,7 +59,9 @@ const LOGRADOURO = /(?<![\p{L}\d])(?:R\.|Rua|Av\.|Avenida|Av(?=\s)|Tv\.|Travessa
  * Preço ("R$ 99,90"), velocidade ("500 mega") e data não são tocados.
  */
 export function mascararParaAprendizado(texto) {
-  return mascararSensivel(texto)
+  // Corta ANTES de mascarar e normaliza (NFKC: largura total, ligaduras).
+  const limitado = String(texto ?? '').slice(0, MAX_ENTRADA_APRENDIZADO).normalize('NFKC');
+  return mascararSensivel(limitado)
     .replace(EMAIL, '[e-mail omitido]')
     .replace(CEP, '[CEP omitido]')
     .replace(CEP_COM_PALAVRA, '$1[CEP omitido]')

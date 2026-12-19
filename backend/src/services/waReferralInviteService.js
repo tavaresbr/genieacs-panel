@@ -1,3 +1,4 @@
+import WaConversationService from './waConversationService.js';
 import CustomerReferralService from './customerReferralService.js';
 import SgpContact from '../models/SgpContact.js';
 import Tenant from '../models/Tenant.js';
@@ -44,7 +45,13 @@ class WaReferralInviteService {
     const provider = (await Tenant.findPortalContactById(currentTenantId()))?.name || '';
     const t = translatorFor(DEFAULT_LOCALE);
 
-    if (conversation.contract) {
+    // Vínculo só por CPF/CNPJ digitado, de um número que não é do contrato: o
+    // nome do titular e o link pessoal dele não vão para quem só sabe o
+    // documento. Cai no convite geral (ou nenhum, se não houver).
+    const naoConfiavel = conversation.contract
+      && await WaConversationService.isUntrustedDocumentBinding(conversation);
+
+    if (conversation.contract && !naoConfiavel) {
       const base = await CustomerReferralService.baseUrl();
       const link = base ? CustomerReferralService.buildLink(base, conversation.contract) : null;
       if (!link) return unavailable('no_base_url');

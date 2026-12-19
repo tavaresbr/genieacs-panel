@@ -25,7 +25,6 @@ import { tdb, tinsert } from '../config/database.js';
 import { DEFAULT_LOCALE, translate } from '../i18n/index.js';
 import { comoDataBr, comoReal, faturaParaPedido } from '../utils/wa/waCobranca.js';
 import { CONFIRMACAO, NEGACAO } from '../utils/wa/confirmacao.js';
-import { mascararEndereco } from '../utils/wa/sensivel.js';
 import { variantesTelefoneBr } from '../utils/wa/waDestino.js';
 import { normalizarTexto, pedeSaida } from '../utils/wa/waOptOutTexto.js';
 import { isValidCnpj, isValidCpf, normalizeTaxId } from '../utils/taxId.js';
@@ -685,6 +684,10 @@ async function responderSinal(link) {
  * perguntou passa a contar como avisado e recebe o "normalizado" no fim.
  */
 async function responderQueda(link, conversation) {
+  // Vínculo só por CPF/CNPJ digitado: não marca o titular como avisado, não
+  // grava o telefone de quem escreve na linha do incidente e não conta o nó
+  // nem a previsão. Quem chama responde com a recusa genérica.
+  if (link?.restrito) return null;
   const incidente = await OutageIncidentService.openForDevice(link.device_id);
   if (!incidente) return null;
   await OutageIncidentService.markAsked(incidente.affected_id, conversation?.wa_phone_e164);
@@ -699,6 +702,8 @@ async function responderQueda(link, conversation) {
  * da queda: não mandar reiniciar o roteador à toa.
  */
 async function responderManutencao(link, conversation) {
+  // Mesma regra de `responderQueda`: restrito não marca, não revela.
+  if (link?.restrito) return null;
   const janela = await MaintenanceService.activeForDevice(link.device_id);
   if (!janela) return null;
   await MaintenanceService.markAsked(janela.affected_id, conversation?.wa_phone_e164);
@@ -1181,7 +1186,11 @@ class WaBotService {
         resposta = pedido.partes;
         intencaoRespondida = pedido.intent;
       }
-      else if (intencao === 'sinal') {
+      else if (intencao === 'sinal' && link.restrito) {
+        // Estado do equipamento, queda e manutenção são do titular: quem só
+        // sabe o documento é encaminhado ao atendente.
+        resposta = t('whatsapp.bot.restrictedAction');
+      } else if (intencao === 'sinal') {
         const manutencao = link.device_id ? await responderManutencao(link, conversation) : null;
         if (manutencao) {
           await this.responderCom(conversation, manutencao);
@@ -1279,25 +1288,56 @@ class WaBotService {
   /**
    * O teto por DOCUMENTO, entre conversas: no máximo `MAX_CONVERSAS_POR_DOCUMENTO`
    * conversas (números) diferentes tentam o mesmo CPF/CNPJ por dia. Guardado só
-   * o HMAC do documento e os ids das conversas — o documento nunca é gravado.
+   * o HMAC do documento e o id da conversa — o documento nunca é gravado.
    * Devolve `true` quando esta conversa passou do teto e não deve prosseguir.
-   * (Leitura e gravação não são uma operação só: duas conversas novas ao mesmo
-   * tempo podem passar juntas uma vez; o teto fecha na tentativa seguinte.)
+   *
+   * Uma linha de `app_state` POR (documento, conversa): `wa_doc_cap:<hmac>:<id>`.
+   * Gravar a própria linha com `insertIfMissing` é atômico (o índice único
+   * decide a corrida da MESMA conversa) e não há ler-alterar-gravar de um
+   * documento JSON compartilhado. Duas conversas novas ao mesmo tempo podem
+   * passar da contagem juntas; por isso, depois de gravar, relê as linhas na
+   * ordem (`updated_at`, `key`) — igual para todos — e quem ficou além das
+   * primeiras `MAX` apaga a própria linha e é barrado. O teto nunca passa de MAX.
+   * Linhas mais velhas que a janela são apagadas aqui mesmo (limpeza oportunista).
+   *
+   * Quem escreve de um telefone que consta no contrato nunca chega aqui: o
+   * reconhecimento pelo telefone (`resolveSubscriber`) vem antes de pedir o
+   * documento. A checagem abaixo só cobre o resto — esgotar o teto de propósito
+   * não pode tirar o autoatendimento do titular que escreve do número dele.
    */
   static async documentoEsgotado(conversation, digitos) {
-    const segredo = process.env.SECRET_BOX_KEY || process.env.JWT_SECRET || 'wa-doc-cap-development';
-    const chave = `wa_doc_cap:${createHmac('sha256', segredo).update(`wa-doc-cap:${digitos}`).digest('hex').slice(0, 48)}`;
-    const agora = Date.now();
-    let estado = null;
-    try { estado = JSON.parse(await AppState.get(chave) || 'null'); } catch { estado = null; }
-    if (!estado || !Array.isArray(estado.ids) || agora - Number(estado.desde) >= JANELA_DOCUMENTO_MS) {
-      estado = { desde: agora, ids: [] };
+    if (!conversation.unlinked_at) {
+      const { link } = await WaConversationService.resolveSubscriber(conversation.wa_phone_e164);
+      if (link) return false;
     }
-    if (estado.ids.includes(conversation.id)) return false;
-    if (estado.ids.length >= MAX_CONVERSAS_POR_DOCUMENTO) return true;
-    estado.ids.push(conversation.id);
-    await AppState.upsert(chave, JSON.stringify(estado));
-    return false;
+    const segredo = process.env.SECRET_BOX_KEY || process.env.JWT_SECRET || 'wa-doc-cap-development';
+    const hmac = createHmac('sha256', segredo).update(`wa-doc-cap:${digitos}`).digest('hex').slice(0, 48);
+    const prefixo = `wa_doc_cap:${hmac}:`;
+    const propria = `${prefixo}${conversation.id}`;
+    const agora = Date.now();
+    const corte = new Date(agora - JANELA_DOCUMENTO_MS);
+
+    await tdb('app_state')
+      .where('key', 'like', 'wa_doc_cap:%')
+      .where('updated_at', '<', corte)
+      .del()
+      .catch(() => {});
+
+    if ((await AppState.get(propria)) !== null) return false;
+    const contar = () => tdb('app_state').where('key', 'like', `${prefixo}%`).where('updated_at', '>=', corte);
+    const [{ total }] = await contar().count({ total: '*' });
+    if (Number(total) >= MAX_CONVERSAS_POR_DOCUMENTO) return true;
+
+    try {
+      await AppState.insertIfMissing(propria, new Date(agora).toISOString());
+    } catch {
+      return false; // a mesma conversa gravou ao mesmo tempo: já conta
+    }
+    const primeiras = await contar().orderBy([{ column: 'updated_at', order: 'asc' }, { column: 'key', order: 'asc' }])
+      .limit(MAX_CONVERSAS_POR_DOCUMENTO).pluck('key');
+    if (primeiras.includes(propria)) return false;
+    await tdb('app_state').where({ key: propria }).del();
+    return true;
   }
 
   /** Um documento digitado: tentativa contada, conferência e consulta ao SGP. */
@@ -1342,11 +1382,11 @@ class WaBotService {
     if (contratos.length === 1) return this.vincular(conversation, contratos[0].contract);
 
     // Só contrato e rótulo: o documento que o assinante digitou não é guardado.
-    // O endereço sai mascarado, e a consulta conta como tentativa: quem só sabe um
+    // Sem endereço (nem mascarado: quem só sabe o documento não o confirma), e a consulta conta como tentativa: quem só sabe um
     // CPF não pode listar contratos e endereços sem limite (vincular zera o contador).
     const opcoes = contratos.slice(0, MAX_CONTRATOS_NA_LISTA).map((c) => ({
       contract: c.contract,
-      label: [mascararEndereco(c.address), c.statusLabel || c.status].filter(Boolean).join(' · ')
+      label: [c.statusLabel || c.status].filter(Boolean).join(' · ')
     }));
     const tentativas = await this.contarTentativaDeDocumento(conversation);
     if (tentativas >= TENTATIVAS_DOCUMENTO) return esgotou();

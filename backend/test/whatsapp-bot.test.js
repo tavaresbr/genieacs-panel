@@ -1,4 +1,4 @@
-import { after, afterEach, before, describe, it } from 'node:test';
+import { after, afterEach, before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import {
@@ -1678,6 +1678,139 @@ describe('quem só digitou o CPF de outra pessoa não recebe código, link nem l
     });
   });
 
+  describe('queda, manutenção e cidade: quem só sabe o CPF não ganha nem marca nada', () => {
+    const NOME_DO_NO = 'NO-SEGREDO-77';
+    const PREVISAO = 'previsão-secreta-18h';
+    let marcadas;
+    let originais;
+    const executar = async (name, args = {}, link = null) => {
+      const { default: WaAiService } = await import('../src/services/waAiService.js');
+      const conversation = await conversaDe(DESCONHECIDO);
+      return asTenant(() => WaAiService.executar({ name, arguments: args }, { conversation, link: link || { contract: conversation.contract, device_id: 'ont-x', restrito: false } }));
+    };
+    const vazou = (texto) => /NO-SEGREDO|previsão-secreta/.test(String(texto));
+
+    beforeEach(async () => {
+      const { default: OutageIncidentService } = await import('../src/services/outageIncidentService.js');
+      const { default: MaintenanceService } = await import('../src/services/maintenanceService.js');
+      originais = {
+        OutageIncidentService, MaintenanceService,
+        o: [OutageIncidentService.openForDevice, OutageIncidentService.markAsked],
+        m: [MaintenanceService.activeForDevice, MaintenanceService.markAsked, MaintenanceService.textos]
+      };
+      marcadas = [];
+      OutageIncidentService.openForDevice = async () => ({ affected_id: 11, node_name: NOME_DO_NO, node_id: 1, eta_text: PREVISAO });
+      OutageIncidentService.markAsked = async (id, fone) => { marcadas.push(['queda', id, fone]); };
+      MaintenanceService.activeForDevice = async () => ({ affected_id: 22 });
+      MaintenanceService.markAsked = async (id, fone) => { marcadas.push(['manutencao', id, fone]); };
+      MaintenanceService.textos = async () => ({ bot: `manutenção ${NOME_DO_NO} ${PREVISAO}` });
+    });
+    afterEach(() => {
+      const { OutageIncidentService, MaintenanceService, o, m } = originais;
+      [OutageIncidentService.openForDevice, OutageIncidentService.markAsked] = o;
+      [MaintenanceService.activeForDevice, MaintenanceService.markAsked, MaintenanceService.textos] = m;
+    });
+
+    it('menu "2" restrito: recusa genérica, sem markAsked, sem nó nem previsão', async () => {
+      const conversa = await ligadaPorCpf();
+      await getDb()('wa_conversations').where({ id: conversa.id }).update({ device_id: 'ont-x' });
+      await receber(DESCONHECIDO, '2');
+      const texto = await ultima(DESCONHECIDO);
+      assert.match(texto, /telefone cadastrado/);
+      assert.ok(!vazou(await todasAsSaidas(DESCONHECIDO)));
+      assert.deepEqual(marcadas, []);
+    });
+
+    it('texto livre restrito ("estou sem internet"): idem', async () => {
+      const conversa = await ligadaPorCpf();
+      await getDb()('wa_conversations').where({ id: conversa.id }).update({ device_id: 'ont-x' });
+      await receber(DESCONHECIDO, 'estou sem internet, o sinal caiu');
+      assert.ok(!vazou(await todasAsSaidas(DESCONHECIDO)));
+      assert.deepEqual(marcadas, []);
+    });
+
+    it('ferramenta consultar_conexao restrita: nada marcado, nada revelado', async () => {
+      await ligadaPorCpf();
+      const saida = await executar('consultar_conexao');
+      assert.ok(!vazou(saida.paraModelo));
+      assert.match(saida.paraModelo, /atendente/);
+      assert.deepEqual(marcadas, []);
+    });
+
+    it('o titular (vínculo de atendente) continua recebendo a queda e marcando', async () => {
+      const conversa = await ligadaPorCpf();
+      await getDb()('wa_conversations').where({ id: conversa.id }).update({ device_id: 'ont-x', bound_via: 'operator' });
+      const saida = await executar('consultar_conexao');
+      assert.ok(vazou(saida.paraModelo), 'o titular deixou de ver a manutenção');
+      assert.ok(marcadas.length >= 1);
+    });
+
+    it('a lista de contratos da IA não leva a cidade quando restrito, e leva quando confiável', async () => {
+      const { default: WaAiService } = await import('../src/services/waAiService.js');
+      const { default: WaBotService } = await import('../src/services/waBotService.js');
+      const original = WaBotService.pedidoDeFaturaDoCadastro;
+      const opcoes = [{ contract: '8001', city: 'Cidade-Secreta', amount: 10, dueDate: '2030-01-01' }];
+      WaBotService.pedidoDeFaturaDoCadastro = async () => ({ intent: 'chooseInvoice', opcoes, partes: [] });
+      try {
+        const conversa = await ligadaPorCpf();
+        const restrito = await executar('consultar_fatura');
+        assert.ok(!restrito.paraModelo.includes('Cidade-Secreta'));
+        assert.ok(restrito.paraModelo.includes('8001'));
+        await getDb()('wa_conversations').where({ id: conversa.id }).update({ bound_via: 'operator' });
+        const confiavel = await executar('consultar_fatura');
+        assert.ok(confiavel.paraModelo.includes('Cidade-Secreta'));
+      } finally {
+        WaBotService.pedidoDeFaturaDoCadastro = original;
+      }
+      assert.ok(WaAiService);
+    });
+
+    it('escolha de contrato pelo documento: contrato e situação, sem endereço', async () => {
+      await limparFio(DESCONHECIDO);
+      await receber(DESCONHECIDO, DOC_DOIS);
+      const texto = await ultima(DESCONHECIDO);
+      assert.ok(texto.includes('7101') && texto.includes('7102'));
+      assert.ok(!/Rua [BC]/.test(texto), texto);
+    });
+  });
+
+  describe('o teto por documento: limpeza e corrida', () => {
+    const chaveDe = async () => getDb()('app_state').where('key', 'like', 'wa_doc_cap:%');
+    const conv = (id, extra = {}) => ({ id, wa_phone_e164: `55930000${String(id).padStart(5, '0')}`, ...extra });
+
+    it('apaga linhas mais velhas que a janela', async () => {
+      await getDb()('app_state').where('key', 'like', 'wa_doc_cap:%').del();
+      await asTenant(() => tinsert('app_state', { key: 'wa_doc_cap:velha:1', value: 'x', updated_at: new Date(Date.now() - 2 * 24 * 3600 * 1000) }));
+      await asTenant(() => WaBotService.documentoEsgotado(conv(9001), '52998224725'));
+      const chaves = (await chaveDe()).map((l) => l.key);
+      assert.ok(!chaves.includes('wa_doc_cap:velha:1'), 'a linha velha ficou');
+      assert.equal(chaves.length, 1);
+    });
+
+    it('conversas simultâneas no mesmo documento: nunca passa de MAX, e as demais são barradas', async () => {
+      await getDb()('app_state').where('key', 'like', 'wa_doc_cap:%').del();
+      const ids = [9101, 9102, 9103, 9104, 9105, 9106];
+      const resultados = await Promise.all(ids.map((id) => asTenant(() => WaBotService.documentoEsgotado(conv(id), '11144477735'))));
+      assert.equal(resultados.filter((r) => r === false).length, WaBotService.MAX_CONVERSAS_POR_DOCUMENTO);
+      assert.equal((await chaveDe()).length, WaBotService.MAX_CONVERSAS_POR_DOCUMENTO);
+      // Quem já está dentro continua passando.
+      const dentro = ids.find((id, i) => resultados[i] === false);
+      assert.equal(await asTenant(() => WaBotService.documentoEsgotado(conv(dentro), '11144477735')), false);
+    });
+
+    it('quem escreve do telefone do contrato nunca é barrado, mesmo com o teto cheio', async () => {
+      await getDb()('app_state').where('key', 'like', 'wa_doc_cap:%').del();
+      for (const id of [9201, 9202, 9203]) {
+        // eslint-disable-next-line no-await-in-loop
+        await asTenant(() => WaBotService.documentoEsgotado(conv(id), '52998224725'));
+      }
+      assert.equal(await asTenant(() => WaBotService.documentoEsgotado(conv(9204), '52998224725')), true);
+      const titular = await getDb()('wa_conversations').where({ wa_phone_e164: ASSINANTE }).first()
+        || { id: 9205, wa_phone_e164: ASSINANTE };
+      assert.equal(await asTenant(() => WaBotService.documentoEsgotado({ ...titular, unlinked_at: null }, '52998224725')), false);
+    });
+  });
+
   describe('o teto por documento, entre conversas', () => {
     const consultas = () => pedidosSgp.filter((p) => p.url.startsWith('/api/ura/consultacliente'));
     const tels = ['5593981118801', '5593981118802', '5593981118803'];
@@ -1713,7 +1846,8 @@ describe('quem só digitou o CPF de outra pessoa não recebe código, link nem l
       const chaves = await getDb()('app_state').where('key', 'like', 'wa_doc_cap:%');
       assert.equal(chaves.length, 1);
       assert.ok(!chaves[0].key.includes(DOC_DOIS) && !chaves[0].value.includes(DOC_DOIS), 'o documento foi guardado');
-      assert.equal(JSON.parse(chaves[0].value).ids.length, 1);
+      // Uma linha por (documento, conversa): `wa_doc_cap:<hmac>:<id da conversa>`.
+      assert.match(chaves[0].key, /^wa_doc_cap:[0-9a-f]{48}:\d+$/);
     });
   });
 
