@@ -579,7 +579,7 @@ class WhatsAppMessageController {
       });
       return res.status(201).json(createResponse(
         req.t('whatsapp.messageQueued'),
-        WaSendService.publicMessage(message)
+        WaSendService.publicMessage(message, await WaSendService.namesFor([message]))
       ));
     } catch (error) {
       return handleError(req, res, error, 'whatsapp.messageSendFailed');
@@ -597,7 +597,7 @@ class WhatsAppMessageController {
         subjectId: message.id,
         detail: { conversationId: message.conversation_id, emoji: message.my_reaction ?? null }
       });
-      return res.json(createResponse(req.t('whatsapp.messageReacted'), WaSendService.publicMessage(message)));
+      return res.json(createResponse(req.t('whatsapp.messageReacted'), WaSendService.publicMessage(message, await WaSendService.namesFor([message]))));
     } catch (error) {
       return handleError(req, res, error, 'whatsapp.messageActionFailed');
     }
@@ -614,7 +614,7 @@ class WhatsAppMessageController {
         // `everyone`: revogada no WhatsApp; `panel`: só some da tela do painel.
         detail: { conversationId: message.conversation_id, direction: message.direction, scope: revokesRemotely(message) ? 'everyone' : 'panel' }
       });
-      return res.json(createResponse(req.t('whatsapp.messageDeleted'), WaSendService.publicMessage(message)));
+      return res.json(createResponse(req.t('whatsapp.messageDeleted'), WaSendService.publicMessage(message, await WaSendService.namesFor([message]))));
     } catch (error) {
       return handleError(req, res, error, 'whatsapp.messageActionFailed');
     }
@@ -656,7 +656,7 @@ class WhatsAppMessageController {
       });
       return res.json(createResponse(
         req.t('whatsapp.messageRequeued'),
-        WaSendService.publicMessage(message)
+        WaSendService.publicMessage(message, await WaSendService.namesFor([message]))
       ));
     } catch (error) {
       return handleError(req, res, error, 'common.internalError');

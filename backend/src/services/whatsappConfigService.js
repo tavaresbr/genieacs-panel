@@ -95,6 +95,9 @@ const DEFAULT_CONFIG = Object.freeze({
   // padrão: é a única ação que o bot faz no serviço do assinante, e ligar é
   // decisão do provedor.
   botUnlockEnabled: false,
+  // Assinar com o nome do atendente o texto que uma pessoa digita no painel ("*Sabrina:* texto").
+  // Desligado por padrão: o cliente passa a ver o nome, e ligar é decisão do provedor.
+  signAgentName: false,
   // Avisar o WhatsApp de que a conversa foi lida: 'off' (padrão), 'open' (ao abrir
   // a conversa) ou 'reply' (quando o atendente responde). Só conexão Evolution v2.
   markReadMode: 'off',
@@ -212,6 +215,7 @@ class WhatsAppConfigService {
       portalPublicUrl: String(stored.portalPublicUrl || ''),
       botEnabled: stored.botEnabled !== false,
       botUnlockEnabled: stored.botUnlockEnabled === true,
+      signAgentName: stored.signAgentName === true,
       markReadMode: normalizeMarkReadMode(stored.markReadMode),
       showGroups: stored.showGroups === true,
       rateLimitPerMin: Number(stored.rateLimitPerMin) > 0
@@ -242,6 +246,7 @@ class WhatsAppConfigService {
       portalPublicUrl: String(stored.portalPublicUrl || ''),
       botEnabled: stored.botEnabled !== false,
       botUnlockEnabled: stored.botUnlockEnabled === true,
+      signAgentName: stored.signAgentName === true,
       markReadMode: normalizeMarkReadMode(stored.markReadMode),
       showGroups: stored.showGroups === true,
       rateLimitPerMin: Number(stored.rateLimitPerMin) > 0
@@ -378,6 +383,9 @@ class WhatsAppConfigService {
       botUnlockEnabled: patch.botUnlockEnabled === undefined
         ? current.botUnlockEnabled
         : patch.botUnlockEnabled === true,
+      signAgentName: patch.signAgentName === undefined
+        ? current.signAgentName === true
+        : patch.signAgentName === true,
       markReadMode: patch.markReadMode === undefined
         ? current.markReadMode
         : normalizeMarkReadMode(patch.markReadMode),

@@ -60,6 +60,9 @@ function requeuePatch() {
  * message is a row whose `delivery_status` walks
  * queued → sending → sent → delivered → read, or → failed.
  */
+/** O texto que o WaSendService assina: `*Nome:*` numa linha e o texto na seguinte. */
+const SIGNED_ECHO = /^\*[^*\n]{1,40}:\*\n([\s\S]+)$/;
+
 class WaMessage {
   static async getById(id) {
     return (await tdb('wa_messages').where({ id }).first()) || null;
@@ -142,7 +145,13 @@ class WaMessage {
       // Uma linha ainda `queued` não saiu: o eco dela não existe. Estas duas são
       // os estados em que o despacho já aconteceu.
       .whereIn('delivery_status', ['sending', 'sent'])
-      .where((q) => (body === null ? q.whereNull('body') : q.where({ body })))
+      .where((q) => {
+        if (body === null) return q.whereNull('body');
+        // Com a assinatura do atendente ligada, o eco traz "*Nome:*\ntexto" e a linha
+        // guarda só "texto": casa com qualquer um dos dois.
+        const semAssinatura = SIGNED_ECHO.exec(body)?.[1];
+        return semAssinatura ? q.whereIn('body', [body, semAssinatura]) : q.where({ body });
+      })
       .orderBy('id', 'asc')
       .first();
     if (!candidata) return null;

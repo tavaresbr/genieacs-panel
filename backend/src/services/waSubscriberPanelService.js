@@ -676,7 +676,7 @@ class WaSubscriberPanelService {
     for (const body of corpos) {
       // eslint-disable-next-line no-await-in-loop -- a ordem das mensagens importa
       const message = await WaSendService.enqueue({ conversationId, body, userId, source: 'operator' });
-      messages.push(WaSendService.publicMessage(message));
+      messages.push(WaSendService.publicMessage(message, await WaSendService.namesFor([message])));
     }
 
     const auditoria = {
