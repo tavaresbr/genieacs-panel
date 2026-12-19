@@ -723,6 +723,7 @@ const hi: Dictionary = {
   'devices.filter.clear': 'फ़िल्टर हटाएँ',
   'devices.filter.model.title': 'Manufacturer · Model · Firmware',
   'devices.filter.model.clear': 'Clear',
+  'devices.filter.model.updateFirmware': 'Update firmware of {count}',
   'reports.models.viewDevices': 'View these devices in the inventory',
   'devices.empty.filteredTitle': 'इन फ़िल्टरों से कोई उपकरण मेल नहीं खाता',
   'devices.empty.filteredCopy': 'परिणाम बढ़ाने के लिए खोज शब्द बदलें या सभी स्थितियाँ दिखाएँ।',

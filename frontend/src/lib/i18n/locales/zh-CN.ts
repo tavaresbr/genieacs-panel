@@ -733,6 +733,7 @@ const zhCN: Dictionary = {
   'devices.filter.clear': '清除筛选',
   'devices.filter.model.title': 'Manufacturer · Model · Firmware',
   'devices.filter.model.clear': 'Clear',
+  'devices.filter.model.updateFirmware': 'Update firmware of {count}',
   'reports.models.viewDevices': 'View these devices in the inventory',
   'devices.empty.filteredTitle': '没有符合筛选条件的设备',
   'devices.empty.filteredCopy': '请修改搜索关键词，或显示全部状态以扩大结果范围。',

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   devicesAPI,
   type DeviceBatchAction,
@@ -10,7 +10,7 @@ import { Icon } from '@/components/ui/icon'
 import { useToast } from '@/components/ui/toast'
 import { useTranslation } from '@/contexts/language-context'
 import type { TranslationKey } from '@/lib/i18n'
-import { BATCH_LIMIT, type Selection } from '@/lib/device-batch'
+import { BATCH_LIMIT, orderFirmwareForModel, type Selection } from '@/lib/device-batch'
 
 const REASON_KEY: Record<NonNullable<DeviceBatchResult['reason']>, TranslationKey> = {
   not_found: 'devices.batch.reason.notFound',
@@ -30,6 +30,8 @@ interface DeviceBatchBarProps {
   selectingAll: boolean
   onSelectAll: () => void
   onClear: () => void
+  /** Muda quando a tela pede para abrir direto a escolha de firmware. */
+  firmwareRequest?: number
 }
 
 /**
@@ -37,7 +39,7 @@ interface DeviceBatchBarProps {
  * confirmação com o total antes de mandar, e o resultado de cada aparelho.
  */
 export function DeviceBatchBar({
-  selection, filter, filterTotal, canSelectAll, selectingAll, onSelectAll, onClear
+  selection, filter, filterTotal, canSelectAll, selectingAll, onSelectAll, onClear, firmwareRequest = 0
 }: DeviceBatchBarProps) {
   const { t } = useTranslation()
   const toast = useToast()
@@ -53,8 +55,6 @@ export function DeviceBatchBar({
   // resultado ainda precisa dizer a série de cada aparelho.
   const [rotulos, setRotulos] = useState<Map<string, string>>(new Map())
 
-  if (selection.size === 0 && !resultado) return null
-
   const abrirFirmware = async () => {
     setConfirmando('firmware')
     setCatalogo(null)
@@ -63,8 +63,9 @@ export function DeviceBatchBar({
     try {
       const res = await devicesAPI.listFirmwareCatalog()
       if (res.success && res.data) {
-        setCatalogo(res.data)
-        setFileId(res.data.files[0]?.id ?? null)
+        const files = orderFirmwareForModel(res.data.files, filter.model)
+        setCatalogo({ ...res.data, files })
+        setFileId(files[0]?.id ?? null)
       } else {
         setCatalogoErro(true)
       }
@@ -72,6 +73,16 @@ export function DeviceBatchBar({
       setCatalogoErro(true)
     }
   }
+
+  // O atalho da faixa do filtro: marca o filtro e pede a escolha de firmware.
+  // O pedido só vale quando há aparelhos marcados.
+  const pedido = firmwareRequest
+  useEffect(() => {
+    if (pedido > 0) void abrirFirmware()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pedido])
+
+  if (selection.size === 0 && !resultado) return null
 
   const enviar = async () => {
     if (!confirmando || (confirmando === 'firmware' && !fileId)) return

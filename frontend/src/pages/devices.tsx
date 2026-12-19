@@ -114,6 +114,7 @@ export default function DevicesPage() {
   const [sgpSyncing, setSgpSyncing] = useState(false)
   const [selected, setSelected] = useState<Map<string, string>>(new Map())
   const [selectingAll, setSelectingAll] = useState(false)
+  const [firmwareRequest, setFirmwareRequest] = useState(0)
 
   // Trocar o filtro limpa a seleção: a trilha registra o recorte usado, e uma
   // seleção feita sob outro filtro diria na trilha um recorte que não é o dela.
@@ -383,11 +384,18 @@ export default function DevicesPage() {
         if (!payload || linhas.length === 0 || pagina >= payload.totalPages) break
       }
       setSelected(next)
+      return next.size > 0
     } catch {
       toast.error(t('devices.batch.selectAllFailed'))
     } finally {
       setSelectingAll(false)
     }
+    return false
+  }
+
+  // O atalho da faixa do modelo: marca todos do filtro e abre a escolha de firmware.
+  const updateFirmwareOfFilter = async () => {
+    if (await selectWholeFilter()) setFirmwareRequest((n) => n + 1)
   }
 
   const DeviceStatus = ({ device }: { device: ProcessedDevice }) => (
@@ -624,9 +632,17 @@ export default function DevicesPage() {
                   <span className="font-semibold">{t('devices.filter.model.title')}: </span>
                   {[filterManufacturer, filterModel, filterFirmware].map((v) => v || '—').join(' · ')}
                 </span>
-                <button type="button" onClick={() => { clearModelFilter(); setPage(1) }} className="font-semibold text-primary hover:underline">
-                  {t('devices.filter.model.clear')}
-                </button>
+                <span className="flex flex-wrap items-center gap-3">
+                  {canBatch && paging.total > 0 && (
+                    <button type="button" disabled={selectingAll} onClick={() => void updateFirmwareOfFilter()} className="modern-button-secondary whitespace-nowrap px-3">
+                      <Icon name="box" size={16} />
+                      {selectingAll ? t('devices.batch.selectingAll') : t('devices.filter.model.updateFirmware', { count: String(Math.min(paging.total, BATCH_LIMIT)) })}
+                    </button>
+                  )}
+                  <button type="button" onClick={() => { clearModelFilter(); setPage(1) }} className="font-semibold text-primary hover:underline">
+                    {t('devices.filter.model.clear')}
+                  </button>
+                </span>
               </div>
             )}
 
@@ -653,6 +669,7 @@ export default function DevicesPage() {
                     canSelectAll={canSelectWholeFilter(paging.total, selected.size)}
                     selectingAll={selectingAll}
                     onSelectAll={() => void selectWholeFilter()}
+                    firmwareRequest={firmwareRequest}
                     onClear={() => setSelected(new Map())}
                   />
                 )}

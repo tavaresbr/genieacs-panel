@@ -733,6 +733,7 @@ const ja: Dictionary = {
   'devices.filter.clear': 'フィルターをクリア',
   'devices.filter.model.title': 'Manufacturer · Model · Firmware',
   'devices.filter.model.clear': 'Clear',
+  'devices.filter.model.updateFirmware': 'Update firmware of {count}',
   'reports.models.viewDevices': 'View these devices in the inventory',
   'devices.empty.filteredTitle': 'この条件に一致する機器はありません',
   'devices.empty.filteredCopy': '検索語を変えるか、すべての状態を表示して条件を広げてください。',

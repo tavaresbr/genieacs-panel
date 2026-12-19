@@ -733,6 +733,7 @@ const zhTW: Dictionary = {
   'devices.filter.clear': '清除篩選',
   'devices.filter.model.title': 'Manufacturer · Model · Firmware',
   'devices.filter.model.clear': 'Clear',
+  'devices.filter.model.updateFirmware': 'Update firmware of {count}',
   'reports.models.viewDevices': 'View these devices in the inventory',
   'devices.empty.filteredTitle': '沒有符合篩選條件的設備',
   'devices.empty.filteredCopy': '請修改搜尋關鍵字，或顯示全部狀態以擴大結果範圍。',

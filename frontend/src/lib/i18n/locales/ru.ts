@@ -734,6 +734,7 @@ const ru: Dictionary = {
   'devices.filter.clear': 'Сбросить фильтры',
   'devices.filter.model.title': 'Manufacturer · Model · Firmware',
   'devices.filter.model.clear': 'Clear',
+  'devices.filter.model.updateFirmware': 'Update firmware of {count}',
   'reports.models.viewDevices': 'View these devices in the inventory',
   'devices.empty.filteredTitle': 'Нет устройств, соответствующих фильтрам',
   'devices.empty.filteredCopy': 'Измените условия поиска или покажите все состояния, чтобы расширить результаты.',
