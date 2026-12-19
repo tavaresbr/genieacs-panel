@@ -221,6 +221,7 @@ export default function Settings() {
     portalWifiChangeNotice: 'false',
     portalTwoFactor: 'false',
     portalInitialPassword: 'true',
+    resellerNotices: 'true',
     // Como as datas aparecem em todo o painel e no portal; `auto` segue o idioma.
     dateFormat: 'auto' as string,
     ...INSTALLER_VIRTUAL_PARAMETERS
@@ -2484,6 +2485,21 @@ export default function Settings() {
                 <span>
                   <span className="block font-semibold">{t('settings.portal.initialPassword')}</span>
                   <span className="mt-1 block text-sm leading-6 text-muted-foreground">{t('settings.portal.initialPasswordHint')}</span>
+                </span>
+              </label>
+              <label className="flex cursor-pointer items-start gap-3">
+                <input
+                  type="checkbox"
+                  className="mt-1 h-5 w-5 shrink-0 accent-[hsl(var(--primary))]"
+                  checked={settings.resellerNotices !== 'false'}
+                  onChange={(event) => setSettings((current) => ({
+                    ...current,
+                    resellerNotices: event.target.checked ? 'true' : 'false'
+                  }))}
+                />
+                <span>
+                  <span className="block font-semibold">{t('settings.portal.resellerNotices')}</span>
+                  <span className="mt-1 block text-sm leading-6 text-muted-foreground">{t('settings.portal.resellerNoticesHint')}</span>
                 </span>
               </label>
             </div>

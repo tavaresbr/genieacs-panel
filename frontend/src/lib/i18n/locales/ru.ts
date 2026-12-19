@@ -1845,6 +1845,8 @@ const ru: Dictionary = {
   'settings.portal.twoFactorHint': 'Запрашивает у абонента 6-значный код из WhatsApp перед показом пароля Wi-Fi, сменой Wi-Fi или пароля портала. По умолчанию выключено. Если у абонента нет номера в карточке или WhatsApp не может доставить, действие продолжается без кода, а пропуск фиксируется в журнале.',
   "settings.portal.initialPassword": "Initial password: first 5 digits of the CPF",
   "settings.portal.initialPasswordHint": "Lets the subscriber sign in with CPF or e-mail and, on first access, the first 5 digits of the CPF. It only works until they create their own password, and meanwhile the portal will not show or change the Wi-Fi. On by default.",
+  "settings.portal.resellerNotices": "Notify the reseller on WhatsApp",
+  "settings.portal.resellerNoticesHint": "Sends the reseller a message when the commission is paid and when one of their customers becomes overdue (once per overdue). Respects opt-outs.",
   'settings.security.title': 'Учётные данные администратора',
   'settings.security.description': 'Изменения относятся к сессии входа в панель, а не к учётным данным устройств или GenieACS.',
   'settings.mfa.title': 'Двухэтапный вход',

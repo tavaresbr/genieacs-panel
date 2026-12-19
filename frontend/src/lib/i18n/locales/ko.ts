@@ -1842,6 +1842,8 @@ const ko: Dictionary = {
   'settings.portal.twoFactorHint': 'Wi-Fi 비밀번호 표시, Wi-Fi 변경, 포털 비밀번호 변경 전에 WhatsApp으로 보낸 6자리 코드를 가입자에게 요구합니다. 기본값은 꺼짐입니다. 등록된 번호가 없거나 WhatsApp으로 전달할 수 없으면 코드 없이 진행하고 생략 사실을 감사 기록에 남깁니다.',
   "settings.portal.initialPassword": "Initial password: first 5 digits of the CPF",
   "settings.portal.initialPasswordHint": "Lets the subscriber sign in with CPF or e-mail and, on first access, the first 5 digits of the CPF. It only works until they create their own password, and meanwhile the portal will not show or change the Wi-Fi. On by default.",
+  "settings.portal.resellerNotices": "Notify the reseller on WhatsApp",
+  "settings.portal.resellerNoticesHint": "Sends the reseller a message when the commission is paid and when one of their customers becomes overdue (once per overdue). Respects opt-outs.",
   'settings.security.title': '관리자 인증 정보',
   'settings.security.description': '여기서의 변경은 패널 로그인 세션에만 적용되며, 장비나 GenieACS의 인증 정보에는 영향을 주지 않습니다.',
   'settings.mfa.title': '2단계 로그인',

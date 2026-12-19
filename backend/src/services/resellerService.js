@@ -1,6 +1,7 @@
 import Reseller, { RESELLER_STATUSES } from '../models/Reseller.js';
 import Setting from '../models/Setting.js';
 import ResellerCommissionService from './resellerCommissionService.js';
+import ResellerNoticeService from './resellerNoticeService.js';
 import WaTemplate from '../models/WaTemplate.js';
 import { WaError } from './whatsappConfigService.js';
 import ResellerLoginService, { contactOfKey, contactsOfKeys } from './resellerLoginService.js';
@@ -224,7 +225,7 @@ class ResellerService {
     if (typeof expectedCents !== 'number' || !Number.isInteger(expectedCents)) {
       throw invalid('whatsapp.reseller.expectedRequired', 'expected_required');
     }
-    return getDb().transaction(async (trx) => {
+    const result = await getDb().transaction(async (trx) => {
       const rows = await Reseller.ledgerOf(reseller.id, { status: 'accrued' }, trx);
       const net = rows.reduce((sum, r) => sum + Number(r.amount_cents), 0);
       if (net !== expectedCents) {
@@ -250,6 +251,9 @@ class ResellerService {
       }
       return { paidCents: net, count };
     });
+    // Avisa a revenda depois de fechar o acerto; o aviso nunca desfaz nem atrasa o pagamento.
+    void ResellerNoticeService.commissionPaid(reseller, result);
+    return result;
   }
 }
 
