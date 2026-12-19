@@ -2505,8 +2505,28 @@ const resellerRemindersTable = (db) => (t) => {
   t.index(['tenant_id', 'link_id', 'created_at'], 'reseller_reminders_link_idx');
 };
 
+/** Aviso à revenda já enviado (cliente atrasado): uma linha por vínculo e atraso, para não repetir. */
+const resellerNoticesTable = (db) => (t) => {
+  t.increments('id').primary();
+  t.integer('tenant_id').unsigned().notNullable()
+    .references('id').inTable('tenants').onDelete('CASCADE');
+  t.integer('reseller_id').unsigned().notNullable()
+    .references('id').inTable('reseller_accounts').onDelete('RESTRICT');
+  t.integer('link_id').unsigned().notNullable()
+    .references('id').inTable('reseller_links').onDelete('RESTRICT');
+  t.string('kind', 16).notNullable();
+  t.string('ref', 64).notNullable();
+  t.timestamp('created_at').notNullable().defaultTo(db.fn.now());
+  t.unique(['tenant_id', 'link_id', 'kind', 'ref'], { indexName: 'reseller_notices_key_uq' });
+  t.index(['tenant_id', 'reseller_id', 'created_at'], 'reseller_notices_reseller_idx');
+};
+
 const RESELLER_REMINDER_TABLES = [
   ['reseller_reminders', resellerRemindersTable]
+];
+
+const RESELLER_NOTICE_TABLES = [
+  ['reseller_notices', resellerNoticesTable]
 ];
 
 /**
@@ -4705,7 +4725,8 @@ export const SCHEMA_TABLES = [
   ...WA_META_EVENT_TABLES,
   ...WA_META_CONTACT_TABLES,
   ...RESELLER_TABLES,
-  ...RESELLER_REMINDER_TABLES
+  ...RESELLER_REMINDER_TABLES,
+  ...RESELLER_NOTICE_TABLES
 ].map(([name]) => name);
 
 /**
@@ -9235,6 +9256,18 @@ export const migrations = [
     async up(db) {
       if (!(await db.schema.hasTable('tenants'))) return;
       await createTableIfMissing(db, 'report_schedules', reportSchedulesTable(db));
+    }
+  },
+  {
+    /** Os avisos à revenda (cliente atrasou) — ver `resellerNoticesTable`. */
+    id: '0171_reseller_notices',
+    async isApplied(db) {
+      if (!(await db.schema.hasTable('reseller_links'))) return true;
+      return db.schema.hasTable('reseller_notices');
+    },
+    async up(db) {
+      if (!(await db.schema.hasTable('reseller_links'))) return;
+      await createTableIfMissing(db, 'reseller_notices', resellerNoticesTable(db));
     }
   }
 ];

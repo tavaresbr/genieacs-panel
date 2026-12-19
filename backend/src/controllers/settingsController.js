@@ -154,6 +154,8 @@ const ALLOWED_SETTING_KEYS = new Set([
   // Exigir código por WhatsApp nas ações sensíveis do portal (2FA).
   'portalTwoFactor',
   'portalInitialPassword',
+  // Avisar a revenda por WhatsApp quando a comissão for paga e quando um cliente dela atrasar.
+  'resellerNotices',
   // Como as datas aparecem em todo o painel e no portal. Ver utils/dateFormat.js.
   'dateFormat'
 ]);
@@ -203,7 +205,7 @@ function validateSetting(key, value) {
     if (!parts.every((item) => /^[1-8]$/.test(item))) return { errorKey: 'settings.validation.portalWifiIndexes' };
     return { value: [...new Set(parts)].sort().join(',') };
   }
-  if ((key === 'portalWifiChangeNotice' || key === 'portalTwoFactor' || key === 'portalInitialPassword') && !['true', 'false'].includes(normalized)) {
+  if ((key === 'portalWifiChangeNotice' || key === 'portalTwoFactor' || key === 'portalInitialPassword' || key === 'resellerNotices') && !['true', 'false'].includes(normalized)) {
     return { errorKey: 'settings.validation.portalContactToggle' };
   }
   if (key === 'portalShowProviderContact' && !['true', 'false'].includes(normalized)) {

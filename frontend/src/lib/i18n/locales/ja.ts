@@ -1833,6 +1833,8 @@ const ja: Dictionary = {
   'settings.portal.twoFactorHint': 'Wi-Fiパスワードの表示、Wi-Fiの変更、ポータルのパスワード変更の前に、WhatsAppで送る6桁のコードを加入者に求めます。初期設定はオフです。電話番号が未登録、またはWhatsAppで届けられない場合は、コードなしで続行し、その記録を監査ログに残します。',
   "settings.portal.initialPassword": "Initial password: first 5 digits of the CPF",
   "settings.portal.initialPasswordHint": "Lets the subscriber sign in with CPF or e-mail and, on first access, the first 5 digits of the CPF. It only works until they create their own password, and meanwhile the portal will not show or change the Wi-Fi. On by default.",
+  "settings.portal.resellerNotices": "Notify the reseller on WhatsApp",
+  "settings.portal.resellerNoticesHint": "Sends the reseller a message when the commission is paid and when one of their customers becomes overdue (once per overdue). Respects opt-outs.",
   'settings.security.title': '管理者の認証情報',
   'settings.security.description': 'この変更はパネルへのログインセッションに適用され、機器や GenieACS の認証情報には影響しません。',
   'settings.mfa.title': '2 段階ログイン',

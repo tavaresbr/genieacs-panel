@@ -11,6 +11,7 @@ import AsaasImportService from './asaasImportService.js';
 import TeiahExportService from './teiahExportService.js';
 import WaDunningService from './waDunningService.js';
 import ResellerCommissionService from './resellerCommissionService.js';
+import ResellerNoticeService from './resellerNoticeService.js';
 import ReportScheduleService from './reportScheduleService.js';
 import { TENANT_JOB_CONCURRENCY, forEachTenant, forEveryTenant } from '../config/tenantJobs.js';
 import { currentTenantId } from '../config/tenantContext.js';
@@ -586,6 +587,12 @@ class SchedulerService {
       // é uma ida ao SGP por contrato, e o serviço recusa a sobreposição.
       void ResellerCommissionService.schedulerPass({}).catch((error) => {
         console.warn(`Reseller commission pass failed: ${error.code || error.message}`);
+      });
+
+      // O aviso à revenda de que um cliente dela passou a atrasar: barato (lê a
+      // foto de cobrança) e limitado a uma volta a cada 6 horas por provedor.
+      void ResellerNoticeService.latePass({}).catch((error) => {
+        console.warn(`Reseller late notice pass failed: ${error.code || error.message}`);
       });
 
       // Os relatórios agendados por e-mail (segunda ou dia 1): barato quando

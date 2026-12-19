@@ -1836,6 +1836,8 @@ const de: Dictionary = {
   'settings.portal.twoFactorHint': 'Fordert vom Teilnehmer einen 6-stelligen WhatsApp-Code, bevor das WLAN-Passwort angezeigt, das WLAN oder das Portal-Passwort geändert wird. Standardmäßig aus. Hat der Teilnehmer keine Nummer hinterlegt oder kann WhatsApp nicht zustellen, läuft die Aktion ohne Code weiter und das Überspringen wird im Prüfprotokoll vermerkt.',
   "settings.portal.initialPassword": "Initial password: first 5 digits of the CPF",
   "settings.portal.initialPasswordHint": "Lets the subscriber sign in with CPF or e-mail and, on first access, the first 5 digits of the CPF. It only works until they create their own password, and meanwhile the portal will not show or change the Wi-Fi. On by default.",
+  "settings.portal.resellerNotices": "Wiederverkäufer per WhatsApp benachrichtigen",
+  "settings.portal.resellerNoticesHint": "Sendet dem Wiederverkäufer eine Nachricht, wenn die Provision gezahlt wird und wenn ein Kunde in Verzug gerät (einmal pro Verzug). Wer keine Nachrichten wünscht, wird respektiert.",
   'settings.security.title': 'Administrator-Zugangsdaten',
   'settings.security.description': 'Die Änderungen gelten für die Panel-Anmeldung, nicht für Geräte- oder GenieACS-Zugangsdaten.',
   'settings.mfa.title': 'Zwei-Schritt-Anmeldung',

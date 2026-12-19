@@ -1833,6 +1833,8 @@ const zhCN: Dictionary = {
   'settings.portal.twoFactorHint': '在显示 Wi-Fi 密码、更改 Wi-Fi 或更改门户密码前，要求用户输入通过 WhatsApp 发送的 6 位验证码。默认关闭。若用户没有登记号码或 WhatsApp 无法送达，操作将不带验证码继续，并在审计记录中留痕。',
   "settings.portal.initialPassword": "Initial password: first 5 digits of the CPF",
   "settings.portal.initialPasswordHint": "Lets the subscriber sign in with CPF or e-mail and, on first access, the first 5 digits of the CPF. It only works until they create their own password, and meanwhile the portal will not show or change the Wi-Fi. On by default.",
+  "settings.portal.resellerNotices": "Notify the reseller on WhatsApp",
+  "settings.portal.resellerNoticesHint": "Sends the reseller a message when the commission is paid and when one of their customers becomes overdue (once per overdue). Respects opt-outs.",
   'settings.security.title': '管理员凭据',
   'settings.security.description': '此处的修改仅作用于面板登录会话，不影响设备或 GenieACS 的凭据。',
   'settings.mfa.title': '两步登录',

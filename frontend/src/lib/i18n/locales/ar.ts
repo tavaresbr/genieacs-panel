@@ -1825,6 +1825,8 @@ const ar: Dictionary = {
   'settings.portal.twoFactorHint': 'يطلب من المشترك رمزًا من 6 أرقام عبر واتساب قبل عرض كلمة مرور Wi-Fi أو تغيير Wi-Fi أو تغيير كلمة مرور البوابة. معطّل افتراضيًا. إذا لم يكن للمشترك رقم مسجّل أو تعذّر التسليم عبر واتساب، يستمر الإجراء دون رمز ويُسجَّل التجاوز في سجل التدقيق.',
   "settings.portal.initialPassword": "Initial password: first 5 digits of the CPF",
   "settings.portal.initialPasswordHint": "Lets the subscriber sign in with CPF or e-mail and, on first access, the first 5 digits of the CPF. It only works until they create their own password, and meanwhile the portal will not show or change the Wi-Fi. On by default.",
+  "settings.portal.resellerNotices": "Notify the reseller on WhatsApp",
+  "settings.portal.resellerNoticesHint": "Sends the reseller a message when the commission is paid and when one of their customers becomes overdue (once per overdue). Respects opt-outs.",
   'settings.security.title': 'بيانات اعتماد المدير',
   'settings.security.description': 'تنطبق التغييرات على جلسة الدخول إلى اللوحة، لا على بيانات اعتماد الأجهزة أو GenieACS.',
   'settings.mfa.title': 'تسجيل الدخول بخطوتين',
