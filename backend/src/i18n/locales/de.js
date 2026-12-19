@@ -442,6 +442,7 @@ export default {
   'portal.newPasswordWeak': 'Dieses Passwort ist zu leicht zu erraten. Wählen Sie ein anderes.',
   'portal.newPasswordSame': 'Das neue Passwort muss sich vom aktuellen unterscheiden.',
   'portal.passwordChanged': 'Passwort geändert.',
+  'portal.resellerOnly': 'Diese Aktion ist nur für Wiederverkäufer.',
   'portal.passwordChangeFailed': 'Das Passwort konnte nicht geändert werden.',
   'portal.wifiPasswordRevealFailed': 'Das WLAN-Passwort konnte nicht angezeigt werden. Versuchen Sie es gleich erneut.',
   'portal.billingUnavailable': 'Die Rechnungsabfrage ist in diesem Portal nicht verfügbar',

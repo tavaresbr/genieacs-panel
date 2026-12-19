@@ -571,10 +571,16 @@ export default function CustomerPortal() {
     setPwSaving(true)
     setPwFeedback(null)
     try {
-      const result = await withTwoFactor((twoFactorCode) => portalRequest('/password', {
-        method: 'POST',
-        body: JSON.stringify({ currentPassword: pwForm.current, newPassword: pwForm.next, twoFactorCode })
-      }))
+      // A revenda sem ONT usa a rota dela e não tem 2FA (o código é por conta de ONT).
+      const result = resellerOnly
+        ? await portalRequest('/reseller/password', {
+          method: 'POST',
+          body: JSON.stringify({ currentPassword: pwForm.current, newPassword: pwForm.next })
+        })
+        : await withTwoFactor((twoFactorCode) => portalRequest('/password', {
+          method: 'POST',
+          body: JSON.stringify({ currentPassword: pwForm.current, newPassword: pwForm.next, twoFactorCode })
+        }))
       if (!result.success) {
         if (isCustomerSessionCode(result.code)) setAuthenticated(false)
         setPwFeedback({ type: 'error', message: result.message || t('portal.error.retry') })
@@ -896,6 +902,60 @@ export default function CustomerPortal() {
     )
   }
 
+  const passwordCard = (visibility: string) => (
+          <section className={`modern-card mt-5 p-4 sm:p-5 ${visibility}`} aria-labelledby="portal-password-title">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 id="portal-password-title" className="section-heading">{t('portal.password.title')}</h2>
+              {!pwOpen && (
+                <button type="button" className="modern-button-secondary" onClick={() => { setPwOpen(true); setPwFeedback(null) }}>
+                  {t('portal.password.title')}
+                </button>
+              )}
+            </div>
+            {pwFeedback && (
+              <p
+                className={`mt-3 rounded-md border p-3 text-sm ${
+                  pwFeedback.type === 'success'
+                    ? 'border-[hsl(var(--status-success))]/40 bg-[hsl(var(--status-success))]/10'
+                    : 'border-destructive/40 bg-destructive/10'
+                }`}
+                role={pwFeedback.type === 'error' ? 'alert' : 'status'}
+              >
+                {pwFeedback.message}
+              </p>
+            )}
+            {pwOpen && (
+              <form className="mt-4 grid gap-4 sm:max-w-md" onSubmit={changePortalPassword}>
+                <div>
+                  <label className="field-label" htmlFor="pw-current">{t('portal.password.current')}</label>
+                  <input id="pw-current" type="password" className="modern-input font-mono" maxLength={32} required
+                    autoComplete="current-password" value={pwForm.current}
+                    onChange={(event) => setPwForm((c) => ({ ...c, current: event.target.value }))} />
+                </div>
+                <div>
+                  <label className="field-label" htmlFor="pw-new">{t('portal.password.new')}</label>
+                  <input id="pw-new" type="password" className="modern-input font-mono" minLength={10} maxLength={32} required
+                    autoComplete="new-password" value={pwForm.next}
+                    onChange={(event) => setPwForm((c) => ({ ...c, next: event.target.value }))} />
+                  <p className="field-hint">{t('portal.password.hint')}</p>
+                </div>
+                <div>
+                  <label className="field-label" htmlFor="pw-confirm">{t('portal.password.confirm')}</label>
+                  <input id="pw-confirm" type="password" className="modern-input font-mono" minLength={10} maxLength={32} required
+                    autoComplete="new-password" value={pwForm.confirm}
+                    onChange={(event) => setPwForm((c) => ({ ...c, confirm: event.target.value }))} />
+                </div>
+                <div className="flex gap-2">
+                  <button type="submit" className="modern-button" disabled={pwSaving}>{t('portal.password.save')}</button>
+                  <button type="button" className="modern-button-secondary" onClick={() => { setPwOpen(false); setPwForm({ current: '', next: '', confirm: '' }) }}>
+                    {t('portal.password.cancel')}
+                  </button>
+                </div>
+              </form>
+            )}
+          </section>
+  )
+
   if (resellerOnly) {
     return (
       <main className="min-h-screen bg-background">
@@ -918,6 +978,7 @@ export default function CustomerPortal() {
           {reseller
             ? <ResellerPortalTab data={reseller} onRemind={remindClient} />
             : <p className="text-sm text-muted-foreground" aria-live="polite">{t('portal.checkingSession')}</p>}
+          {reseller && passwordCard('')}
         </div>
       </main>
     )
@@ -1524,57 +1585,7 @@ export default function CustomerPortal() {
             </section>
           )}
 
-          <section className={`modern-card mt-5 p-4 sm:p-5 ${show('wifi')}`} aria-labelledby="portal-password-title">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 id="portal-password-title" className="section-heading">{t('portal.password.title')}</h2>
-              {!pwOpen && (
-                <button type="button" className="modern-button-secondary" onClick={() => { setPwOpen(true); setPwFeedback(null) }}>
-                  {t('portal.password.title')}
-                </button>
-              )}
-            </div>
-            {pwFeedback && (
-              <p
-                className={`mt-3 rounded-md border p-3 text-sm ${
-                  pwFeedback.type === 'success'
-                    ? 'border-[hsl(var(--status-success))]/40 bg-[hsl(var(--status-success))]/10'
-                    : 'border-destructive/40 bg-destructive/10'
-                }`}
-                role={pwFeedback.type === 'error' ? 'alert' : 'status'}
-              >
-                {pwFeedback.message}
-              </p>
-            )}
-            {pwOpen && (
-              <form className="mt-4 grid gap-4 sm:max-w-md" onSubmit={changePortalPassword}>
-                <div>
-                  <label className="field-label" htmlFor="pw-current">{t('portal.password.current')}</label>
-                  <input id="pw-current" type="password" className="modern-input font-mono" maxLength={32} required
-                    autoComplete="current-password" value={pwForm.current}
-                    onChange={(event) => setPwForm((c) => ({ ...c, current: event.target.value }))} />
-                </div>
-                <div>
-                  <label className="field-label" htmlFor="pw-new">{t('portal.password.new')}</label>
-                  <input id="pw-new" type="password" className="modern-input font-mono" minLength={10} maxLength={32} required
-                    autoComplete="new-password" value={pwForm.next}
-                    onChange={(event) => setPwForm((c) => ({ ...c, next: event.target.value }))} />
-                  <p className="field-hint">{t('portal.password.hint')}</p>
-                </div>
-                <div>
-                  <label className="field-label" htmlFor="pw-confirm">{t('portal.password.confirm')}</label>
-                  <input id="pw-confirm" type="password" className="modern-input font-mono" minLength={10} maxLength={32} required
-                    autoComplete="new-password" value={pwForm.confirm}
-                    onChange={(event) => setPwForm((c) => ({ ...c, confirm: event.target.value }))} />
-                </div>
-                <div className="flex gap-2">
-                  <button type="submit" className="modern-button" disabled={pwSaving}>{t('portal.password.save')}</button>
-                  <button type="button" className="modern-button-secondary" onClick={() => { setPwOpen(false); setPwForm({ current: '', next: '', confirm: '' }) }}>
-                    {t('portal.password.cancel')}
-                  </button>
-                </div>
-              </form>
-            )}
-          </section>
+          {passwordCard(show('wifi'))}
 
           {hasContact(providerContact) && (
             <section className={`modern-card mt-5 p-4 sm:p-5 ${show('help')}`} aria-labelledby="portal-contact-title">

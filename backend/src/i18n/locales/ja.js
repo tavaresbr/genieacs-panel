@@ -441,6 +441,7 @@ export default {
   'portal.newPasswordWeak': 'このパスワードは推測されやすいです。別のものを選んでください。',
   'portal.newPasswordSame': '新しいパスワードは現在のものと異なる必要があります。',
   'portal.passwordChanged': 'パスワードを変更しました。',
+  'portal.resellerOnly': 'This action is for resellers only.',
   'portal.passwordChangeFailed': 'パスワードを変更できませんでした。',
   'portal.wifiPasswordRevealFailed': 'Wi-Fi のパスワードを表示できませんでした。しばらくしてから再試行してください。',
   'portal.billingUnavailable': 'このポータルでは請求書の照会を利用できません',

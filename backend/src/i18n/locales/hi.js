@@ -440,6 +440,7 @@ export default {
   'portal.newPasswordWeak': 'यह पासवर्ड आसानी से अनुमान लगाने योग्य है। कोई और चुनें।',
   'portal.newPasswordSame': 'नया पासवर्ड वर्तमान पासवर्ड से अलग होना चाहिए।',
   'portal.passwordChanged': 'पासवर्ड बदल दिया गया।',
+  'portal.resellerOnly': 'This action is for resellers only.',
   'portal.passwordChangeFailed': 'पासवर्ड बदला नहीं जा सका।',
   'portal.wifiPasswordRevealFailed': 'Wi-Fi पासवर्ड दिखाया नहीं जा सका। थोड़ी देर में फिर कोशिश करें।',
   'portal.billingUnavailable': 'इस पोर्टल पर चालान देखना उपलब्ध नहीं है',

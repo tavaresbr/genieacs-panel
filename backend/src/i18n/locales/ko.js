@@ -443,6 +443,7 @@ export default {
   'portal.newPasswordWeak': '이 비밀번호는 추측하기 쉽습니다. 다른 비밀번호를 선택하세요.',
   'portal.newPasswordSame': '새 비밀번호는 현재 비밀번호와 달라야 합니다.',
   'portal.passwordChanged': '비밀번호를 변경했습니다.',
+  'portal.resellerOnly': 'This action is for resellers only.',
   'portal.passwordChangeFailed': '비밀번호를 변경할 수 없습니다.',
   'portal.wifiPasswordRevealFailed': 'Wi-Fi 비밀번호를 표시하지 못했습니다. 잠시 후 다시 시도하십시오.',
   'portal.billingUnavailable': '이 포털에서는 청구서 조회를 사용할 수 없습니다',

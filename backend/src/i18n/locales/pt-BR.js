@@ -439,6 +439,7 @@ export default {
   'portal.newPasswordWeak': 'Esta senha é fácil de adivinhar. Escolha outra.',
   'portal.newPasswordSame': 'A nova senha deve ser diferente da atual.',
   'portal.passwordChanged': 'Senha alterada.',
+  'portal.resellerOnly': 'Esta ação é só da revenda.',
   'portal.passwordChangeFailed': 'Não foi possível alterar a senha.',
   'portal.wifiPasswordRevealFailed': 'Não foi possível exibir a senha do WiFi. Tente novamente em instantes.',
   'portal.billingUnavailable': 'A consulta de faturas não está disponível neste portal',

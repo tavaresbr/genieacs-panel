@@ -7571,6 +7571,7 @@ const ptBR: Dictionary = {
   "audit.action.whatsappResellerUpdated": "Revenda atualizada",
   "audit.action.whatsappResellerEnded": "Revenda encerrada",
   "audit.action.whatsappResellerPasswordReset": "Senha da revenda gerada",
+  "audit.action.portalResellerCredentialChanged": "Revenda trocou a senha do portal",
   "audit.action.whatsappResellerPaid": "Pagamento de revenda registrado",
   "audit.action.whatsappResellerPreviewed": "Visualizou o painel de uma revenda",
   "audit.action.whatsappResellerDefaultsSaved": "Padrões de revenda salvos",

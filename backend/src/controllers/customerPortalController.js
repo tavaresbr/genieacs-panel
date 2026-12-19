@@ -820,6 +820,64 @@ class CustomerPortalController {
   }
 
   /**
+   * `POST /api/customer/reseller/password`: a revenda troca a própria senha do
+   * portal (a do login por CPF/CNPJ). Só a sessão de revenda: o assinante tem a
+   * dele em `/password`. A atual é conferida na mesma trava por conta do login;
+   * trocar encerra as outras sessões e este aparelho recebe um cookie novo.
+   */
+  static async changeResellerPassword(req, res) {
+    try {
+      if (!req.reseller) {
+        return res.status(403).json(createErrorResponse(req.t('portal.resellerOnly'), null, 'reseller_only'));
+      }
+      const document = normalizeDocument(await ResellerLoginService.documentOf(req.reseller));
+      const current = String(req.body?.currentPassword ?? '').trim().toUpperCase();
+      const next = String(req.body?.newPassword ?? '').trim().toUpperCase();
+      const tentativa = await AccountLockout.attempt(
+        AccountLockout.forIdentifier(`portal-reseller:${currentTenantId()}:${document || req.reseller.id}`),
+        Date.now(),
+        { address: ipKey(req) }
+      );
+      if (!tentativa.allowed) {
+        await ResellerLoginService.rejectUnknown(current);
+        return AccountLockout.lockedResponse(req, res, tentativa);
+      }
+      if (!/^[A-Z0-9]{6,32}$/.test(current) || !(await ResellerLoginService.verify(req.reseller, current))) {
+        await AccountLockout.failure(tentativa);
+        return res.status(401).json(createErrorResponse(req.t('portal.reauthRequired'), null, 'reauth_required'));
+      }
+      await AccountLockout.clear(tentativa.subject);
+
+      if (!/^[A-Z0-9]{10,32}$/.test(next)) {
+        return res.status(400).json(createErrorResponse(req.t('portal.newPasswordFormat'), null, 'invalid_new_password'));
+      }
+      if (newPasswordProblem(next, { username: document || `reseller${req.reseller.id}` })) {
+        return res.status(400).json(createErrorResponse(req.t('portal.newPasswordWeak'), null, 'weak_new_password'));
+      }
+      if (next === current) {
+        return res.status(400).json(createErrorResponse(req.t('portal.newPasswordSame'), null, 'same_password'));
+      }
+
+      await ResellerLoginService.setChosen(req.reseller.id, next);
+      const fresh = await Reseller.getById(req.reseller.id);
+      res.cookie(PORTAL_COOKIE_NAME, signResellerSession(fresh), portalCookieOptions(req));
+      await AuditLog.record({
+        action: AuditLog.ACTIONS.PORTAL_RESELLER_CREDENTIAL_CHANGED,
+        actorKind: 'system',
+        actorUsername: `reseller:${String(document).slice(-4)}`,
+        subjectType: 'reseller',
+        subjectId: req.reseller.id,
+        detail: {},
+        ip: req.ip ?? null
+      });
+      return res.json(createResponse(req.t('portal.passwordChanged'), null, 'password_changed'));
+    } catch (error) {
+      console.error('Customer portal reseller password change error:', error);
+      return res.status(500).json(createErrorResponse(req.t('portal.passwordChangeFailed'), null, 'password_change_failed'));
+    }
+  }
+
+  /**
    * `POST /api/customer/2fa/send`: pede o código. `required:false` quando o
    * provedor não liga o 2FA ou quando não há como entregar (a ação sensível
    * segue sem código); `required:true` quando o código saiu (ou já saiu há

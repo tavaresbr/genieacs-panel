@@ -442,6 +442,7 @@ export default {
   'portal.newPasswordWeak': '此密码太容易被猜到，请选择其他密码。',
   'portal.newPasswordSame': '新密码必须与当前密码不同。',
   'portal.passwordChanged': '密码已更改。',
+  'portal.resellerOnly': 'This action is for resellers only.',
   'portal.passwordChangeFailed': '无法更改密码。',
   'portal.wifiPasswordRevealFailed': '无法显示 Wi-Fi 密码。请稍候重试。',
   'portal.billingUnavailable': '该门户不支持账单查询',

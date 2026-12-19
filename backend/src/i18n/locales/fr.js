@@ -442,6 +442,7 @@ export default {
   'portal.newPasswordWeak': 'Ce mot de passe est trop facile à deviner. Choisissez-en un autre.',
   'portal.newPasswordSame': 'Le nouveau mot de passe doit être différent de l’actuel.',
   'portal.passwordChanged': 'Mot de passe modifié.',
+  'portal.resellerOnly': 'Cette action est réservée aux revendeurs.',
   'portal.passwordChangeFailed': 'Le mot de passe n’a pas pu être modifié.',
   'portal.wifiPasswordRevealFailed': 'Le mot de passe Wi-Fi n’a pas pu être affiché. Réessayez dans un instant.',
   'portal.billingUnavailable': 'La consultation des factures n’est pas disponible sur ce portail',
