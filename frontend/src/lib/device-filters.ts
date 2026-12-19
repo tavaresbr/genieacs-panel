@@ -48,6 +48,14 @@ export interface DeviceFilters {
   status: DeviceStatusFilter
   sgp: SgpFilter
   focus: DeviceFocusFilter
+  /**
+   * Fabricante, modelo e firmware: texto exato, '' = sem filtro. O valor `—`
+   * (travessão) significa "campo vazio" — é o que o relatório de modelos
+   * mostra, e o servidor o entende assim.
+   */
+  manufacturer: string
+  model: string
+  firmware: string
   page: number
 }
 
@@ -56,6 +64,9 @@ export const NO_FILTERS: DeviceFilters = {
   status: 'all',
   sgp: 'all',
   focus: 'all',
+  manufacturer: '',
+  model: '',
+  firmware: '',
   page: 1
 }
 
@@ -90,6 +101,9 @@ export function filtersFromQuery(params: URLSearchParams): DeviceFilters {
     status: statusFromQuery(params.get('status')),
     sgp: sgpFromQuery(params.get('sgp')),
     focus: focusFromQuery(params.get('focus')),
+    manufacturer: params.get('manufacturer') ?? '',
+    model: params.get('model') ?? '',
+    firmware: params.get('firmware') ?? '',
     page: pageFromQuery(params.get('page'))
   }
 }
@@ -107,6 +121,9 @@ export function filtersToQuery(filters: DeviceFilters): URLSearchParams {
   if (filters.status !== 'all') query.set('status', filters.status)
   if (filters.sgp !== 'all') query.set('sgp', filters.sgp)
   if (filters.focus !== 'all') query.set('focus', filters.focus)
+  if (filters.manufacturer) query.set('manufacturer', filters.manufacturer)
+  if (filters.model) query.set('model', filters.model)
+  if (filters.firmware) query.set('firmware', filters.firmware)
   if (filters.page > 1) query.set('page', String(filters.page))
   return query
 }
@@ -125,6 +142,9 @@ export function deviceListQuery(params: {
   status?: DeviceStatusFilter
   focus?: DeviceFocusFilter
   sgp?: SgpFilter
+  manufacturer?: string
+  model?: string
+  firmware?: string
 }): URLSearchParams {
   const query = new URLSearchParams()
   if (params.page !== undefined) query.set('page', String(params.page))
@@ -133,6 +153,9 @@ export function deviceListQuery(params: {
   if (params.status && params.status !== 'all') query.set('status', params.status)
   if (params.focus && params.focus !== 'all') query.set('focus', params.focus)
   if (params.sgp && params.sgp !== 'all') query.set('sgp', params.sgp)
+  if (params.manufacturer) query.set('manufacturer', params.manufacturer)
+  if (params.model) query.set('model', params.model)
+  if (params.firmware) query.set('firmware', params.firmware)
   return query
 }
 
@@ -141,12 +164,37 @@ export function deviceListQuery(params: {
  * filtro do SGP, que o servidor aplica como na lista (e ignora nas mesmas
  * condições). Só a página não entra: a planilha leva todas.
  */
-export function deviceExportQuery(filters: Pick<DeviceFilters, 'search' | 'status' | 'focus' | 'sgp'>): URLSearchParams {
+export function deviceExportQuery(
+  filters: Pick<DeviceFilters, 'search' | 'status' | 'focus' | 'sgp'> & Partial<Pick<DeviceFilters, 'manufacturer' | 'model' | 'firmware'>>
+): URLSearchParams {
   const query = new URLSearchParams()
   const search = filters.search.trim()
   if (search) query.set('search', search)
   if (filters.status !== 'all') query.set('status', filters.status)
   if (filters.focus !== 'all') query.set('focus', filters.focus)
   if (filters.sgp !== 'all') query.set('sgp', filters.sgp)
+  if (filters.manufacturer) query.set('manufacturer', filters.manufacturer)
+  if (filters.model) query.set('model', filters.model)
+  if (filters.firmware) query.set('firmware', filters.firmware)
   return query
+}
+
+/** Há recorte de fabricante/modelo/firmware? */
+export function hasModelFilter(f: Pick<DeviceFilters, 'manufacturer' | 'model' | 'firmware'>): boolean {
+  return Boolean(f.manufacturer || f.model || f.firmware)
+}
+
+/**
+ * O link do relatório "Modelos e firmwares" para o inventário filtrado.
+ * A linha vai como está: o travessão de campo vazio é entendido pelo servidor.
+ */
+export function modelDevicesPath(row: { manufacturer: string; model: string; firmware: string }): string {
+  const query = filtersToQuery({
+    ...NO_FILTERS,
+    manufacturer: row.manufacturer.trim() || '—',
+    model: row.model,
+    firmware: row.firmware
+  })
+  const suffix = query.toString()
+  return `/devices${suffix ? `?${suffix}` : ''}`
 }
