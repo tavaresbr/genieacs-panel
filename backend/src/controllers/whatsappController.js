@@ -235,6 +235,7 @@ class WhatsAppController {
         portalPublicUrl: body.portalPublicUrl,
         botEnabled: body.botEnabled,
         botUnlockEnabled: body.botUnlockEnabled,
+        signAgentName: body.signAgentName,
         markReadMode: body.markReadMode,
         showGroups: body.showGroups,
         rateLimitPerMin: body.rateLimitPerMin,

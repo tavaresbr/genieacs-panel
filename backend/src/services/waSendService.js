@@ -27,6 +27,46 @@ import { destinoWa, normalizarTelefoneBr } from '../utils/wa/waDestino.js';
 import { sign as signMediaToken } from '../utils/wa/waMediaToken.js';
 import WaAssignmentService from './waAssignmentService.js';
 
+/** Teto do texto (WhatsApp) e da legenda de mídia; com a assinatura acima disso, sai sem ela. */
+const TEXT_LIMIT = 4096;
+const CAPTION_LIMIT = 1000;
+const SIGNATURE_NAME_LIMIT = 40;
+
+/**
+ * O nome que vai na assinatura: sem as marcas de formatação do WhatsApp (`*`, `_`,
+ * `~`, crase), sem quebra de linha ou caractere de controle, e curto. Vazio = sem assinatura.
+ */
+export function signatureName(value) {
+  return String(value ?? '')
+    // eslint-disable-next-line no-control-regex -- é exatamente o que se quer tirar
+    .replace(/[\u0000-\u001f\u007f\u2028\u2029*_~`]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, SIGNATURE_NAME_LIMIT)
+    .trim();
+}
+
+/** O texto com a assinatura, ou `null` quando não cabe no limite. */
+export function signedText(text, name, limit) {
+  const clean = signatureName(name);
+  if (!clean || !String(text ?? '').trim()) return null;
+  const signed = `*${clean}:*\n${text}`;
+  return signed.length <= limit ? signed : null;
+}
+
+/**
+ * De onde veio uma mensagem de saída, para o rótulo no balão: `user` (alguém do
+ * painel), `phone` (digitada no celular da empresa: o eco chega com id do
+ * servidor e sem usuário), `bot`, `campaign` ou `alert`. Entrada = `null`.
+ */
+export function originOf(row) {
+  if (!row || row.direction !== 'out') return null;
+  const source = row.source || 'operator';
+  if (source !== 'operator') return source;
+  if (row.sent_by) return 'user';
+  return row.external_id ? 'phone' : 'system';
+}
+
 /** De quanto em quanto tempo um número fora do ar pode ser reconsultado no Evolution. */
 const LIVE_CHECK_MS = 30_000;
 /** id da conta → quando foi a última consulta ao vivo (por processo). */
@@ -259,9 +299,10 @@ class WaSendService {
       const { data } = await sendCloud(() => client.sendOrThrow(sendTemplateRequest(account.name, number, pronto)));
       return { accountId: account.id, externalId: readSentId(data), sentAs: 'template' };
     }
+    const aEnviar = await this.withSignature(message, conversation, config);
     const externalId = WhatsAppAccount.isCloud(account)
-      ? await sendCloud(() => sendThrough(client, account, message, number, config))
-      : await sendThrough(client, account, message, number, config);
+      ? await sendCloud(() => sendThrough(client, account, aEnviar, number, config))
+      : await sendThrough(client, account, aEnviar, number, config);
     return { accountId: account.id, externalId, sentAs: 'text' };
   }
 
@@ -336,13 +377,47 @@ class WaSendService {
     return conversation;
   }
 
+  /** Os nomes de quem mandou estas mensagens (id → nome), para `publicMessage`. */
+  static async namesFor(rows) {
+    const ids = (rows ?? []).map((row) => row?.sent_by).filter(Boolean);
+    if (!ids.length) return new Map();
+    try {
+      return await WaAssignmentService.names(ids);
+    } catch (error) {
+      console.warn(`waSend: nomes de quem mandou: ${error?.message || error}`);
+      return new Map();
+    }
+  }
+
+  /**
+   * A mensagem como o cliente a recebe: com o nome do atendente quando o ajuste
+   * está ligado e foi uma pessoa do painel que digitou. Só na hora do envio, e
+   * sem gravar: o corpo guardado continua limpo (busca, resumo, IA). Nota,
+   * bot, campanha, alerta, modelo da Meta, áudio e grupo nunca levam nome.
+   */
+  static async withSignature(message, conversation, config) {
+    try {
+      if (config?.signAgentName !== true) return message;
+      if (message.is_note || (message.source || 'operator') !== 'operator' || !message.sent_by) return message;
+      if (conversation?.is_group || message.meta_template) return message;
+      if (message.attachment_path && mediaKind(message.attachment_type) === 'audio') return message;
+      const names = await this.namesFor([message]);
+      const signed = signedText(message.body, names.get(Number(message.sent_by)), message.attachment_path ? CAPTION_LIMIT : TEXT_LIMIT);
+      return signed ? { ...message, body: signed } : message;
+    } catch (error) {
+      // A assinatura nunca bloqueia o envio.
+      console.warn(`waSend: assinatura: ${error?.message || error}`);
+      return message;
+    }
+  }
+
   /**
    * The message shape the browser may see.
    *
    * Built field by field like `publicAccount`, and for the same reason: a
    * column added later must not reach the browser by default.
    */
-  static publicMessage(row) {
+  static publicMessage(row, names = null) {
     if (!row) return null;
     return {
       id: row.id,
@@ -374,6 +449,9 @@ class WaSendService {
       // one yet. NULL is a row with nothing to wait for: never tried, or done.
       nextAttemptAt: row.next_attempt_at || null,
       sentBy: row.sent_by ?? null,
+      // Quem mandou, em texto (só de uma pessoa do painel) e de onde a mensagem veio.
+      sentByName: row.sent_by && names ? (names.get(Number(row.sent_by)) ?? null) : null,
+      origin: originOf(row),
       // The column is NOT NULL, so the fallback is only for a row a test or a
       // fixture built by hand; the browser's type has no null in it.
       source: row.source || 'operator',
