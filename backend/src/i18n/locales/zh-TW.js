@@ -443,6 +443,7 @@ export default {
   'portal.newPasswordWeak': '此密碼太容易被猜到，請選擇其他密碼。',
   'portal.newPasswordSame': '新密碼必須與目前密碼不同。',
   'portal.passwordChanged': '密碼已變更。',
+  'portal.resellerOnly': 'This action is for resellers only.',
   'portal.passwordChangeFailed': '無法變更密碼。',
   'portal.wifiPasswordRevealFailed': '無法顯示 Wi-Fi 密碼。請稍候重試。',
   'portal.billingUnavailable': '該入口網站不支援帳單查詢',

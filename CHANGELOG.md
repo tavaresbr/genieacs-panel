@@ -7,6 +7,18 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.110.0] - 2026-12-19
+
+### New
+
+- Do relatório de modelos e firmwares para os aparelhos (`0f4f8965`)
+
+### Maintenance
+
+- Portal da revenda: indicações em andamento (`f056d5ee`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/411a0b3c383b...ad01d48da49e)
+
 ## [1.109.0] - 2026-12-19
 
 ### New

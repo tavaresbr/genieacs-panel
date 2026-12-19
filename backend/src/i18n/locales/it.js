@@ -442,6 +442,7 @@ export default {
   'portal.newPasswordWeak': 'Questa password è troppo facile da indovinare. Scegline un’altra.',
   'portal.newPasswordSame': 'La nuova password deve essere diversa da quella attuale.',
   'portal.passwordChanged': 'Password modificata.',
+  'portal.resellerOnly': 'Questa azione è solo per i rivenditori.',
   'portal.passwordChangeFailed': 'Non è stato possibile modificare la password.',
   'portal.wifiPasswordRevealFailed': 'Non è stato possibile mostrare la password del WiFi. Riprova tra poco.',
   'portal.billingUnavailable': 'La consultazione delle fatture non è disponibile su questo portale',

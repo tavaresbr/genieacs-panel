@@ -1,64 +1,22 @@
 {
-  "version": "1.109.0",
-  "build": 2372,
-  "sourceCommit": "acc320d212cd",
+  "version": "1.110.0",
+  "build": 2377,
+  "sourceCommit": "ad01d48da49e",
   "releasedAt": "2026-12-19",
-  "basedOnTag": "v1.108.0",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/4fe5c3de6b2a...acc320d212cd",
+  "basedOnTag": "v1.109.0",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/411a0b3c383b...ad01d48da49e",
   "changes": [
     {
-      "shortHash": "ac88d53a",
-      "date": "2026-12-18",
-      "title": "Período anterior no backend, CLAUDE.md com a regra dos subagentes",
+      "shortHash": "f056d5ee",
+      "date": "2026-12-19",
+      "title": "Portal da revenda: indicações em andamento",
+      "category": "Maintenance"
+    },
+    {
+      "shortHash": "0f4f8965",
+      "date": "2026-12-19",
+      "title": "Do relatório de modelos e firmwares para os aparelhos",
       "category": "New"
-    },
-    {
-      "shortHash": "42ca7207",
-      "date": "2026-12-18",
-      "title": "Comparar com o período anterior nos resumos",
-      "category": "New"
-    },
-    {
-      "shortHash": "6e88509e",
-      "date": "2026-12-18",
-      "title": "Sessão da senha inicial vê só o básico e criar senha exige código",
-      "category": "Fixed"
-    },
-    {
-      "shortHash": "94c2d05f",
-      "date": "2026-12-18",
-      "title": "Explicar o que a senha inicial bloqueia e guiar a criação da senha",
-      "category": "New"
-    },
-    {
-      "shortHash": "77778382",
-      "date": "2026-12-18",
-      "title": "Mascara celular sem DDD, com espaços e endereço de rua no aprendizado",
-      "category": "Fixed"
-    },
-    {
-      "shortHash": "28a25c31",
-      "date": "2026-12-18",
-      "title": "Conversa ligada só por CPF digitado não recebe código de pagamento nem libera",
-      "category": "Fixed"
-    },
-    {
-      "shortHash": "a17de4ea",
-      "date": "2026-12-18",
-      "title": "Agendados por e-mail também rodam em provedor sem SGP",
-      "category": "Fixed"
-    },
-    {
-      "shortHash": "7b36e9b6",
-      "date": "2026-12-18",
-      "title": "Endurece envio agendado e audita leitura de relatório com dado pessoal",
-      "category": "New"
-    },
-    {
-      "shortHash": "e7297c21",
-      "date": "2026-12-18",
-      "title": "Ajustes de revisão em portal, relatórios agendados e testes do bot",
-      "category": "Fixed"
     }
   ]
 }

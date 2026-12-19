@@ -7589,6 +7589,7 @@ const fr: Dictionary = {
   "audit.action.whatsappResellerUpdated": "Reseller updated",
   "audit.action.whatsappResellerEnded": "Reseller ended",
   "audit.action.whatsappResellerPasswordReset": "Mot de passe du revendeur généré",
+  "audit.action.portalResellerCredentialChanged": "Le revendeur a changé son mot de passe du portail",
   "audit.action.whatsappResellerPaid": "Reseller payment recorded",
   "audit.action.whatsappResellerPreviewed": "Viewed a reseller panel",
   "audit.action.whatsappResellerDefaultsSaved": "Reseller defaults saved",

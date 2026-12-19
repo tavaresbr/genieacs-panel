@@ -108,6 +108,13 @@ router.post(
   CustomerPortalController.remindReseller
 );
 router.post(
+  '/reseller/password',
+  authenticatePortalCustomerOrReseller,
+  portalAccountLimiter,
+  portalMutationLimiter,
+  CustomerPortalController.changeResellerPassword
+);
+router.post(
   '/billing/trust-unlock',
   authenticatePortalCustomer,
   portalAccountLimiter,
