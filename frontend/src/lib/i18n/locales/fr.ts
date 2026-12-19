@@ -733,6 +733,7 @@ const fr: Dictionary = {
   'devices.filter.clear': 'Effacer les filtres',
   'devices.filter.model.title': 'Manufacturer · Model · Firmware',
   'devices.filter.model.clear': 'Clear',
+  'devices.filter.model.updateFirmware': 'Update firmware of {count}',
   'reports.models.viewDevices': 'View these devices in the inventory',
   'devices.empty.filteredTitle': 'Aucun équipement ne correspond à ces filtres',
   'devices.empty.filteredCopy': 'Modifiez les termes de recherche ou affichez tous les états pour élargir les résultats.',

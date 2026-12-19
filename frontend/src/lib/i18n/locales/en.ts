@@ -735,6 +735,7 @@ const en = {
   'devices.filter.clear': 'Clear filters',
   'devices.filter.model.title': 'Manufacturer · Model · Firmware',
   'devices.filter.model.clear': 'Clear',
+  'devices.filter.model.updateFirmware': 'Update firmware of {count}',
   'reports.models.viewDevices': 'View these devices in the inventory',
   'devices.empty.filteredTitle': 'No devices match these filters',
   'devices.empty.filteredCopy': 'Change the search terms or show every status to widen the results.',

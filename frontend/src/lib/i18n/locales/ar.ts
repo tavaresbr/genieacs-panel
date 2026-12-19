@@ -723,6 +723,7 @@ const ar: Dictionary = {
   'devices.filter.clear': 'مسح عوامل التصفية',
   'devices.filter.model.title': 'Manufacturer · Model · Firmware',
   'devices.filter.model.clear': 'Clear',
+  'devices.filter.model.updateFirmware': 'Update firmware of {count}',
   'reports.models.viewDevices': 'View these devices in the inventory',
   'devices.empty.filteredTitle': 'لا توجد أجهزة مطابقة لعوامل التصفية',
   'devices.empty.filteredCopy': 'غيّر كلمات البحث أو اعرض جميع الحالات لتوسيع النتائج.',

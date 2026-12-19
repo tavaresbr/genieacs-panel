@@ -1,3 +1,4 @@
+import { orderFirmwareForModel } from '../src/lib/device-batch'
 import { describe, expect, it } from 'vitest'
 
 import {
@@ -65,5 +66,20 @@ describe('"selecionar todos os N do filtro"', () => {
     expect(canSelectWholeFilter(BATCH_LIMIT + 1, 0)).toBe(false)
     expect(canSelectWholeFilter(37, 37)).toBe(false)
     expect(canSelectWholeFilter(0, 0)).toBe(false)
+  })
+})
+
+describe('o firmware do modelo filtrado vem primeiro', () => {
+  const files = [
+    { id: 'a', productClass: 'F670L' },
+    { id: 'b', productClass: 'HG8145' },
+    { id: 'c', productClass: null },
+    { id: 'd', productClass: 'hg8145 ' }
+  ]
+  it('põe os do modelo na frente, sem ligar para caixa', () => {
+    expect(orderFirmwareForModel(files, 'HG8145').map((f) => f.id)).toEqual(['b', 'd', 'a', 'c'])
+  })
+  it('sem modelo, mantém a ordem', () => {
+    expect(orderFirmwareForModel(files, undefined)).toEqual(files)
   })
 })

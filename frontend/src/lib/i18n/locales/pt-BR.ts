@@ -733,6 +733,7 @@ const ptBR: Dictionary = {
   'devices.filter.clear': 'Limpar filtros',
   'devices.filter.model.title': 'Fabricante · Modelo · Firmware',
   'devices.filter.model.clear': 'limpar',
+  'devices.filter.model.updateFirmware': 'Atualizar firmware de {count}',
   'reports.models.viewDevices': 'Ver estes aparelhos no inventário',
   'devices.empty.filteredTitle': 'Nenhum equipamento corresponde a estes filtros',
   'devices.empty.filteredCopy': 'Altere os termos da busca ou exiba todos os status para ampliar o resultado.',

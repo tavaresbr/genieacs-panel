@@ -733,6 +733,7 @@ const ko: Dictionary = {
   'devices.filter.clear': '필터 지우기',
   'devices.filter.model.title': 'Manufacturer · Model · Firmware',
   'devices.filter.model.clear': 'Clear',
+  'devices.filter.model.updateFirmware': 'Update firmware of {count}',
   'reports.models.viewDevices': 'View these devices in the inventory',
   'devices.empty.filteredTitle': '이 필터 조건에 해당하는 장비가 없습니다',
   'devices.empty.filteredCopy': '검색어를 변경하거나 모든 상태를 표시하여 결과 범위를 넓히십시오.',

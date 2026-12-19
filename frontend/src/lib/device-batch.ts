@@ -62,3 +62,14 @@ export function togglePage(selection: Selection, rows: readonly SelectableRow[])
 export function canSelectWholeFilter(total: number, selectedSize: number): boolean {
   return total > 0 && total <= BATCH_LIMIT && selectedSize < total
 }
+
+/**
+ * A lista de firmwares do lote com os do modelo filtrado primeiro: quem filtrou
+ * por modelo quer o firmware dele, e o primeiro da lista já vem marcado.
+ */
+export function orderFirmwareForModel<T extends { productClass: string | null }>(files: T[], model: string | undefined): T[] {
+  if (!model) return files
+  const alvo = model.trim().toLowerCase()
+  const serve = (f: T) => (f.productClass ?? '').trim().toLowerCase() === alvo
+  return [...files.filter(serve), ...files.filter((f) => !serve(f))]
+}
