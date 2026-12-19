@@ -1,7 +1,7 @@
 import { createResponse, createErrorResponse } from '../utils/helpers.js';
 import { REPORT_CATALOG } from '../services/reports/catalog.js';
 import { REPORT_RUNNERS } from '../services/reports/registry.js';
-import { reportError, sendReportCsv } from '../services/reports/respond.js';
+import { reportError, sendReportCsv, auditReportViewed } from '../services/reports/respond.js';
 import { toCsvWith } from '../utils/csv.js';
 import AuditLog from '../models/AuditLog.js';
 import ReportScheduleService, { MAX_SCHEDULES, FREQUENCIES } from '../services/reportScheduleService.js';
@@ -33,6 +33,7 @@ class ReportsController {
         const csv = toCsvWith(runner.columns, report.rows.map(runner.csvRow));
         return await sendReportCsv(req, res, { report: runner.name, count: report.rows.length, csv });
       }
+      await auditReportViewed(req, { slug, report: runner.name, count: report.rows.length });
       return res.json(createResponse(req.t('reports.listed'), report));
     } catch (error) {
       return reportError(req, res, error);
@@ -98,7 +99,7 @@ class ReportsController {
   /** Manda agora. 200 com `status`: o resultado do envio é parte da resposta, não um erro de rota. */
   static async sendSchedule(req, res) {
     try {
-      const status = await ReportScheduleService.sendNow(req.params.id);
+      const status = await ReportScheduleService.sendNow(req.params.id, { req });
       return res.json(createResponse(req.t(`reports.schedule.${status === 'no_mail' ? 'noMail' : status}`), { status }));
     } catch (error) {
       return reportError(req, res, error);

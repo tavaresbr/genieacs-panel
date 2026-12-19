@@ -833,3 +833,16 @@ export const affiliateLoginLimiter = limiter({
   keyGenerator: ipKey,
   message: limitMessage('rateLimit.attempts', 'rate_limited_login')
 });
+
+/**
+ * `POST /api/reports/schedules/:id/send`: manda o relatório por e-mail agora.
+ * Cada chamada monta o relatório inteiro (até 20 mil linhas) e abre uma conexão
+ * SMTP, e o destinatário é uma caixa de verdade: por pessoa, dez por quarto de
+ * hora é folga para uso humano e não deixa um laço de cliques virar spam.
+ */
+export const reportSendLimiter = limiter({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  keyGenerator: (req) => (req.user?.userId ? `user:${req.user.userId}` : `ip:${ipKey(req)}`),
+  message: limitMessage('rateLimit.requests', 'rate_limited')
+});

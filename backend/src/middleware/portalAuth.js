@@ -58,7 +58,7 @@ function parseCookies(header) {
  * um bcrypt: o payload do JWT é legível por quem tem o cookie, e isto não
  * serve para nada fora desta comparação.
  */
-function passwordFingerprint(account) {
+export function passwordFingerprint(account) {
   const hash = account?.password_hash;
   if (!hash) return null;
   return crypto.createHash('sha256').update(String(hash)).digest('base64url').slice(0, 22);

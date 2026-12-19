@@ -13,6 +13,7 @@ import {
 import {
   deviceExportQuery,
   filtersFromQuery,
+  hasModelFilter,
   filtersToQuery,
   type DeviceFocusFilter,
   type DeviceStatusFilter,
@@ -89,6 +90,9 @@ export default function DevicesPage() {
   const [page, setPage] = useState(inicial.page)
   const [filterSgp, setFilterSgp] = useState<SgpFilter>(inicial.sgp)
   const [filterFocus, setFilterFocus] = useState<DeviceFocusFilter>(inicial.focus)
+  const [filterManufacturer, setFilterManufacturer] = useState(inicial.manufacturer)
+  const [filterModel, setFilterModel] = useState(inicial.model)
+  const [filterFirmware, setFilterFirmware] = useState(inicial.firmware)
   const [sgpAvailable, setSgpAvailable] = useState(false)
   const [loadError, setLoadError] = useState('')
   const [refreshNonce, setRefreshNonce] = useState(0)
@@ -115,7 +119,7 @@ export default function DevicesPage() {
   // seleção feita sob outro filtro diria na trilha um recorte que não é o dela.
   useEffect(() => {
     setSelected(new Map())
-  }, [searchTerm, filterStatus, filterFocus, filterSgp])
+  }, [searchTerm, filterStatus, filterFocus, filterSgp, filterManufacturer, filterModel, filterFirmware])
 
   /**
    * A URL acompanha os filtros.
@@ -136,11 +140,14 @@ export default function DevicesPage() {
         status: filterStatus,
         sgp: filterSgp,
         focus: filterFocus,
+        manufacturer: filterManufacturer,
+        model: filterModel,
+        firmware: filterFirmware,
         page
       }),
       { replace: true }
     )
-  }, [searchTerm, filterStatus, filterSgp, filterFocus, page, setSearchParams])
+  }, [searchTerm, filterStatus, filterSgp, filterFocus, filterManufacturer, filterModel, filterFirmware, page, setSearchParams])
 
   // A faixa sai de `lib/rx-signal`, a mesma leitura e os mesmos limiares do
   // backend que conta o painel. Esta tela tinha uma cópia própria, com
@@ -234,6 +241,9 @@ export default function DevicesPage() {
           search: searchTerm,
           status: filterStatus,
           focus: filterFocus,
+          manufacturer: filterManufacturer,
+          model: filterModel,
+          firmware: filterFirmware,
           // Sempre, e o servidor decide: sem a integração (ou sem `sgp.read`)
           // ele ignora o filtro, e a resposta diz `sgpAvailable: false`.
           sgp: filterSgp
@@ -279,7 +289,7 @@ export default function DevicesPage() {
     fetchDevices()
 
     return () => { cancelled = true }
-  }, [page, searchTerm, filterStatus, filterFocus, filterSgp, refreshNonce, t])
+  }, [page, searchTerm, filterStatus, filterFocus, filterSgp, filterManufacturer, filterModel, filterFirmware, refreshNonce, t])
 
   const processedDevices = useMemo<ProcessedDevice[]>(() => {
     const now = new Date()
@@ -306,12 +316,19 @@ export default function DevicesPage() {
     return links
   }, [devices])
 
+  const clearModelFilter = () => {
+    setFilterManufacturer('')
+    setFilterModel('')
+    setFilterFirmware('')
+  }
+
   const clearFilters = () => {
     setSearchInput('')
     setSearchTerm('')
     setFilterStatus('all')
     setFilterSgp('all')
     setFilterFocus('all')
+    clearModelFilter()
     setPage(1)
   }
 
@@ -328,11 +345,13 @@ export default function DevicesPage() {
 
   // O filtro do SGP só conta com a integração ligada: sem ela o servidor o
   // ignora, e a lista que voltou não está filtrada por ele.
+  const modelFiltering = hasModelFilter({ manufacturer: filterManufacturer, model: filterModel, firmware: filterFirmware })
   const sgpFiltering = sgpAvailable && filterSgp !== 'all'
   const hasFilters = Boolean(searchInput)
     || filterStatus !== 'all'
     || sgpFiltering
     || filterFocus !== 'all'
+    || modelFiltering
   const rangeFrom = paging.total === 0 ? 0 : (paging.page - 1) * paging.pageSize + 1
   const rangeTo = (paging.page - 1) * paging.pageSize + processedDevices.length
   const pageRows: SelectableRow[] = processedDevices.map((device) => ({ id: device._id, label: device.SerialNumber || device._id }))
@@ -341,7 +360,10 @@ export default function DevicesPage() {
     ...(searchTerm ? { search: searchTerm } : {}),
     ...(filterStatus !== 'all' ? { status: filterStatus } : {}),
     ...(filterFocus !== 'all' ? { focus: filterFocus } : {}),
-    ...(sgpFiltering ? { sgp: filterSgp } : {})
+    ...(sgpFiltering ? { sgp: filterSgp } : {}),
+    ...(filterManufacturer ? { manufacturer: filterManufacturer } : {}),
+    ...(filterModel ? { model: filterModel } : {}),
+    ...(filterFirmware ? { firmware: filterFirmware } : {})
   }
 
   // "Todos os N do filtro": busca os ids página a página, no maior tamanho que
@@ -351,7 +373,7 @@ export default function DevicesPage() {
     try {
       const next = new Map(selected)
       for (let pagina = 1; next.size < Math.min(paging.total, BATCH_LIMIT); pagina += 1) {
-        const res = await devicesAPI.getDevices({ page: pagina, pageSize: 100, search: searchTerm, status: filterStatus, focus: filterFocus, sgp: filterSgp })
+        const res = await devicesAPI.getDevices({ page: pagina, pageSize: 100, search: searchTerm, status: filterStatus, focus: filterFocus, sgp: filterSgp, manufacturer: filterManufacturer, model: filterModel, firmware: filterFirmware })
         const payload = res.success ? (res.data as DeviceListResponse<Device>) : null
         const linhas = payload?.devices ?? []
         for (const device of linhas) {
@@ -406,7 +428,7 @@ export default function DevicesPage() {
   const exportSheet = async () => {
     setExporting(true)
     try {
-      const res = await devicesAPI.exportSheet(deviceExportQuery({ search: searchTerm, status: filterStatus, focus: filterFocus, sgp: filterSgp }))
+      const res = await devicesAPI.exportSheet(deviceExportQuery({ search: searchTerm, status: filterStatus, focus: filterFocus, sgp: filterSgp, manufacturer: filterManufacturer, model: filterModel, firmware: filterFirmware }))
       if (!res.success || !res.blob) {
         toast.error(res.message || t('devices.export.failed'))
         return
@@ -595,6 +617,18 @@ export default function DevicesPage() {
                 )}
               </div>
             </section>
+
+            {modelFiltering && (
+              <div className="modern-card flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm">
+                <span>
+                  <span className="font-semibold">{t('devices.filter.model.title')}: </span>
+                  {[filterManufacturer, filterModel, filterFirmware].map((v) => v || '—').join(' · ')}
+                </span>
+                <button type="button" onClick={() => { clearModelFilter(); setPage(1) }} className="font-semibold text-primary hover:underline">
+                  {t('devices.filter.model.clear')}
+                </button>
+              </div>
+            )}
 
             {processedDevices.length === 0 ? (
               <section className="modern-card empty-state">
