@@ -1,4 +1,4 @@
-import { tdb, tinsertReturningId, isUniqueViolation } from '../config/database.js';
+import { getDb, tdb, tinsertReturningId, isUniqueViolation } from '../config/database.js';
 import { variantesTelefoneBr } from '../utils/wa/waDestino.js';
 import WaMetaContact from './WaMetaContact.js';
 
@@ -8,6 +8,29 @@ const PHONE_DOMAIN = '@s.whatsapp.net';
 class WaConversation {
   static async getById(id) {
     return (await tdb('wa_conversations').where({ id }).first()) || null;
+  }
+
+  /**
+   * Conta uma tentativa de documento errada, ATOMICAMENTE: um único UPDATE
+   * condicional abre a janela (quando não há ou venceu) ou soma um. Ler o
+   * contador, somar em memória e gravar deixava duas mensagens simultâneas
+   * gastarem uma tentativa só — e quem tenta CPFs em rajada ganhava tentativas
+   * grátis. A ordem das atribuições importa no MySQL (a segunda enxerga a
+   * primeira): o contador lê a janela ANTES de ela ser reaberta.
+   *
+   * @returns {Promise<{ attempts: number, windowAt: Date|null }>}
+   */
+  static async countDocumentAttempt(id, { windowMs, now = new Date() } = {}) {
+    const db = getDb();
+    const cutoff = new Date(now.getTime() - windowMs);
+    const vencida = 'bot_doc_window_at IS NULL OR bot_doc_window_at < ?';
+    await tdb('wa_conversations').where({ id }).update({
+      bot_doc_attempts: db.raw(`CASE WHEN ${vencida} THEN 1 ELSE COALESCE(bot_doc_attempts, 0) + 1 END`, [cutoff]),
+      bot_doc_window_at: db.raw(`CASE WHEN ${vencida} THEN ? ELSE bot_doc_window_at END`, [cutoff, now]),
+      updated_at: now
+    });
+    const row = await this.getById(id);
+    return { attempts: Number(row?.bot_doc_attempts || 0), windowAt: row?.bot_doc_window_at ?? null };
   }
 
   static async getByThread(accountId, externalThreadId) {

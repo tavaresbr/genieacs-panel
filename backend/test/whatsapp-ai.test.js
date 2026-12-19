@@ -1187,7 +1187,9 @@ describe('a IA atendendo', () => {
     await receber(DESCONHECIDO, `meu cpf é ${DOC}, quero a fatura`);
     const saidas = await respostas(DESCONHECIDO);
     assert.match(saidas[0] ?? '', /^Sua fatura é de R\$ 119,90/, JSON.stringify(saidas));
-    assert.ok(saidas.includes(PIX));
+    // Número que o cadastro não conhece, ligado só pelo CPF digitado: o valor
+    // sai, o código de pagamento não.
+    assert.ok(!saidas.join('\n').includes(PIX), 'o Pix não vai para quem só digitou o CPF');
   });
 
   it('pedido de senha: a resposta fixa, sem chamar a IA', async () => {

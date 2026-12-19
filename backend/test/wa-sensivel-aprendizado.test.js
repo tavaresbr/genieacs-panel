@@ -20,7 +20,7 @@ describe('mascararParaAprendizado', () => {
 
   it('mascara e-mail e CEP com marcadores próprios', () => {
     assert.equal(mascararParaAprendizado('manda para joao.silva+net@gmail.com.br ok'), 'manda para [e-mail omitido] ok');
-    assert.equal(mascararParaAprendizado('moro na Rua A, 10, CEP 68000-000'), 'moro na Rua A, 10, CEP [CEP omitido]');
+    assert.equal(mascararParaAprendizado('moro na Rua A, 10, CEP 68000-000'), 'moro na [endereço omitido], CEP [CEP omitido]');
     assert.equal(mascararParaAprendizado('CEP: 68000000'), 'CEP: [CEP omitido]');
     assert.equal(mascararParaAprendizado('68.000-000'), '[CEP omitido]');
   });
@@ -47,5 +47,37 @@ describe('mascararParaAprendizado', () => {
   it('a máscara estreita segue sem mexer em telefone e e-mail (o assistente ao vivo precisa deles)', () => {
     const texto = 'meu e-mail é a@b.com e meu zap (11) 99999-8888, CEP 68000-000';
     assert.equal(mascararSensivel(texto), texto);
+  });
+});
+
+describe('mascararParaAprendizado: celular sem DDD, com espaços e endereço de rua', () => {
+  it('mascara celular sem DDD ou com espaço entre todos os grupos', () => {
+    for (const tel of ['99999 8888', '11 9 9999 8888', '(11) 9 9999-8888', '+55 11 9 9999 8888', '99999.8888']) {
+      const saida = mascararParaAprendizado(`zap ${tel} obrigado`);
+      assert.equal(saida, 'zap [telefone omitido] obrigado', tel);
+    }
+  });
+
+  it('mascara endereço de rua com número e complemento', () => {
+    assert.equal(mascararParaAprendizado('moro na Rua das Flores, 123, apto 4 ok'), 'moro na [endereço omitido] ok');
+    assert.equal(mascararParaAprendizado('Avenida Paulista, nº 1000'), '[endereço omitido]');
+    assert.equal(mascararParaAprendizado('Av. Brasil 45 bloco B'), '[endereço omitido]');
+    assert.equal(mascararParaAprendizado('Travessa Dom Pedro 12'), '[endereço omitido]');
+    assert.equal(mascararParaAprendizado('Alameda dos Anjos, 7'), '[endereço omitido]');
+    assert.equal(mascararParaAprendizado('Rodovia Santos Dumont, 2000'), '[endereço omitido]');
+    assert.equal(mascararParaAprendizado('Estrada Velha 55'), '[endereço omitido]');
+  });
+
+  it('não toca preço, velocidade, data, protocolo nem número solto', () => {
+    const intactos = [
+      'plano de 500 mega por R$ 99,90',
+      'fatura de R$ 1.299,90 com vencimento 10/05/2026',
+      'protocolo 20261234 aberto',
+      'em 2026 2027 e 500 mega 2 pontos',
+      'são 12 roteadores e 3 câmeras na rua',
+      'a rua está ok',
+      'segunda via 2 do boleto'
+    ];
+    for (const texto of intactos) assert.equal(mascararParaAprendizado(texto), texto);
   });
 });

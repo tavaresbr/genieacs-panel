@@ -57,3 +57,22 @@ describe('GET /api/reports', () => {
     assert.equal(status, 401);
   });
 });
+
+describe('leitura em JSON de relatório com dado pessoal é auditada', () => {
+  it('grava reports.viewed uma vez por janela, e não nos relatórios sem dado pessoal', async () => {
+    const { resetReportViewThrottle } = await import('../src/services/reports/respond.js');
+    resetReportViewThrottle();
+    const db = getDb();
+    await db('audit_log').where({ action: 'reports.viewed' }).del();
+    const headers = authHeaders(token);
+    for (let i = 0; i < 3; i += 1) {
+      assert.equal((await call(`${panelUrl}/api/reports/customers`, { headers })).status, 200);
+    }
+    assert.equal((await call(`${panelUrl}/api/reports/delinquency`, { headers })).status, 200);
+    assert.equal((await call(`${panelUrl}/api/reports/no-device`, { headers })).status, 200);
+    assert.equal((await call(`${panelUrl}/api/reports/churn`, { headers })).status, 200);
+    const trilha = await db('audit_log').where({ action: 'reports.viewed' }).orderBy('id', 'asc');
+    assert.deepEqual(trilha.map((t) => t.subject_id).sort(), ['base-de-clientes', 'clientes-sem-equipamento', 'inadimplencia']);
+    assert.ok(trilha.every((t) => t.actor_username === 'a-dona'));
+  });
+});

@@ -587,13 +587,15 @@ class SchedulerService {
       void ResellerCommissionService.schedulerPass({}).catch((error) => {
         console.warn(`Reseller commission pass failed: ${error.code || error.message}`);
       });
-
-      // Os relatórios agendados por e-mail (segunda ou dia 1): barato quando
-      // não é o dia, e o envio é reivindicado na linha antes de sair.
-      void ReportScheduleService.schedulerPass({}).catch((error) => {
-        console.warn(`Report schedule pass failed: ${error.code || error.message}`);
-      });
     }
+
+    // Os relatórios agendados por e-mail (segunda ou dia 1): barato quando
+    // não é o dia, e o envio é reivindicado na linha antes de sair. Fora do
+    // bloco do SGP de propósito: o relatório não fala com o ERP, e um provedor
+    // sem SGP configurado também recebe o que agendou.
+    void ReportScheduleService.schedulerPass({}).catch((error) => {
+      console.warn(`Report schedule pass failed: ${error.code || error.message}`);
+    });
 
     return summary;
   }

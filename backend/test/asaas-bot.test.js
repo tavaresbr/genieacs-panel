@@ -109,6 +109,8 @@ async function respostas() {
   return getDb()('wa_messages').where({ conversation_id: c.id, direction: 'out' }).whereNull('external_id').orderBy('id').pluck('body');
 }
 async function limpar() {
+  // O teto por documento é do dia e os testes reusam os mesmos CPFs.
+  await getDb()('app_state').where('key', 'like', 'wa_doc_cap:%').del();
   const c = await conversa();
   if (!c) return;
   await getDb()('wa_messages').where({ conversation_id: c.id }).del();
@@ -117,9 +119,9 @@ async function limpar() {
 
 const dentro = (fn) => asTenant(fn);
 
-async function semearAsaas(document, charges) {
+async function semearAsaas(document, charges, { telefone = null } = {}) {
   await dentro(async () => {
-    await AsaasCustomer.upsertFromAsaas({ id: `cus_${document}`, name: 'Cliente Asaas', document }, { seenAt: new Date() });
+    await AsaasCustomer.upsertFromAsaas({ id: `cus_${document}`, name: 'Cliente Asaas', document, mobilePhone: telefone }, { seenAt: new Date() });
     for (const c of charges) {
       await AsaasCharge.upsertFromAsaas({
         id: c.id, customerId: `cus_${document}`, status: 'PENDING', billingType: 'BOLETO',
@@ -207,7 +209,8 @@ describe('assinante com contrato no SGP', () => {
   beforeEach(async () => {
     await getDb()('sgp_contacts').where({ contract: '8001' }).del();
     await getDb()('sgp_contacts').insert({
-      tenant_id: (await getDb()('tenants').first()).id, contract: '8001', document: DOC_SGP, client_name: 'Maria Souza', state: 'active'
+      tenant_id: (await getDb()('tenants').first()).id, contract: '8001', document: DOC_SGP, client_name: 'Maria Souza', state: 'active',
+      phone_e164: FONE
     });
   });
 
@@ -220,6 +223,18 @@ describe('assinante com contrato no SGP', () => {
     assert.ok(texto.includes('R$ 50,00'), texto);
     assert.ok(saidas.includes(PIX_ASAAS) && saidas.includes(LINHA_ASAAS), texto);
     assert.ok(!texto.includes(PIX_SGP), 'misturou o código do SGP com a fatura do Asaas');
+  });
+
+  it('o telefone de quem escreve não está no contrato: valor e vencimento, sem nenhum código', async () => {
+    await getDb()('sgp_contacts').where({ contract: '8001' }).update({ phone_e164: '5511999990000' });
+    await semearAsaas(DOC_SGP, [{ id: 'pay_old', cents: 5000, due: '2026-09-01' }]);
+    await receber(DOC_SGP);
+    await receber('1');
+    const texto = (await respostas()).join('\n---\n');
+    assert.ok(texto.includes('R$ 50,00'), texto);
+    for (const codigo of [PIX_ASAAS, LINHA_ASAAS, PIX_SGP, LINHA_SGP]) {
+      assert.ok(!texto.includes(codigo), `vazou ${codigo.slice(0, 12)}…`);
+    }
   });
 
   it('a mesma dívida nas duas fontes aparece uma vez só, com os códigos do SGP', async () => {
@@ -253,8 +268,14 @@ describe('assinante com contrato no SGP', () => {
 });
 
 describe('CPF que só existe no Asaas', () => {
+  // O contato do grupo anterior guarda o telefone do teste: com ele, quem
+  // escreve já seria reconhecido como o contrato 8001 antes de digitar o CPF.
+  beforeEach(async () => {
+    await getDb()('sgp_contacts').where({ contract: '8001' }).del();
+  });
+
   it('o bot responde a fatura de lá, sem ligar a conversa a contrato nenhum', async () => {
-    await semearAsaas(DOC_SO_ASAAS, [{ id: 'pay_solo', cents: 8990, due: '2026-10-20' }]);
+    await semearAsaas(DOC_SO_ASAAS, [{ id: 'pay_solo', cents: 8990, due: '2026-10-20' }], { telefone: FONE });
     await receber('oi');
     await receber(DOC_SO_ASAAS);
     const saidas = await respostas();
@@ -264,6 +285,17 @@ describe('CPF que só existe no Asaas', () => {
     const c = await conversa();
     assert.equal(c.contract, null);
     assert.equal(c.bot_step, null);
+  });
+
+  it('o telefone de quem escreve não é o do Asaas: valor e vencimento, sem Pix nem linha digitável', async () => {
+    await semearAsaas(DOC_SO_ASAAS, [{ id: 'pay_solo', cents: 8990, due: '2026-10-20' }], { telefone: '5511999990000' });
+    await receber('oi');
+    await receber(DOC_SO_ASAAS);
+    const saidas = await respostas();
+    const texto = saidas.join('\n---\n');
+    assert.ok(texto.includes('R$ 89,90'), texto);
+    assert.ok(!texto.includes(PIX_ASAAS) && !texto.includes(LINHA_ASAAS), 'vazou código do Asaas');
+    assert.ok(!texto.includes('asaas.test/i/'), 'vazou o link da fatura');
   });
 
   it('cliente do Asaas sem fatura em aberto ouve que não há fatura', async () => {

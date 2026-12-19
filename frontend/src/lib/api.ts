@@ -1580,7 +1580,7 @@ export interface ReportSchedule {
   recipient: string
   enabled: boolean
   lastSentAt: string | null
-  lastStatus: 'sent' | 'failed' | 'no_mail' | null
+  lastStatus: 'sent' | 'failed' | 'no_mail' | 'recipient_gone' | 'unverified' | 'too_large' | null
 }
 export interface ReportSchedulesPayload {
   schedules: ReportSchedule[]

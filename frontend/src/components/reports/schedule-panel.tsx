@@ -55,7 +55,7 @@ export function SchedulePanel() {
       {notice && <p className="mt-3 text-sm text-muted-foreground" role="status">{notice}</p>}
 
       {data && data.recipients.length === 0 ? (
-        <p className="mt-4 text-sm text-muted-foreground">{t('reports.schedule.noRecipients')}</p>
+        <p className="mt-4 text-sm text-muted-foreground">{t('reports.schedule.noRecipients')} {t('reports.schedule.verifyHint')}</p>
       ) : (
         <form
           className="mt-4 flex flex-wrap items-end gap-3"
@@ -102,6 +102,11 @@ export function SchedulePanel() {
                   {s.lastSentAt ? t('reports.schedule.lastSent', { date: new Date(s.lastSentAt).toLocaleDateString(intlLocale) }) : t('reports.schedule.never')}
                   {s.lastStatus ? ` · ${t(`reports.schedule.status.${s.lastStatus}` as TranslationKey)}` : ''}
                 </span>
+                {!s.enabled && s.lastStatus && ['recipient_gone', 'too_large'].includes(s.lastStatus) && (
+                  <span className="block text-xs text-amber-600" role="status" data-testid={`schedule-reason-${s.id}`}>
+                    {t('reports.schedule.disabledAuto')}
+                  </span>
+                )}
               </span>
               <span className="flex flex-wrap gap-2">
                 <button type="button" className="modern-button-secondary" disabled={busy} aria-pressed={s.enabled}

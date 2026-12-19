@@ -177,6 +177,11 @@ async function conversaDe(telefone) {
   return getDb()('wa_conversations').where({ wa_phone_e164: telefone }).first();
 }
 
+/** O atendente confirmou o vínculo feito pelo CPF: passa a valer como o do telefone cadastrado. */
+async function confirmarComoAtendente(telefone) {
+  await getDb()('wa_conversations').where({ wa_phone_e164: telefone }).update({ bound_via: 'operator' });
+}
+
 /**
  * What the PANEL put on this contact's thread, oldest first.
  *
@@ -204,8 +209,10 @@ async function respostas(telefone) {
  * clears the thread first — otherwise the per-contact ceiling, which is the
  * point of another test, would silence the ones after it.
  */
-async function limparFio(telefone) {
+async function limparFio(telefone, { manterTeto = false } = {}) {
   const conversa = await conversaDe(telefone);
+  // O teto por documento é do dia, e os testes reusam os mesmos CPFs.
+  if (!manterTeto) await getDb()('app_state').where('key', 'like', 'wa_doc_cap:%').del();
   if (!conversa) return;
   await getDb()('wa_messages').where({ conversation_id: conversa.id }).del();
   await getDb()('wa_opt_outs').where({ conversation_id: conversa.id }).del();
@@ -978,6 +985,12 @@ describe('etapa 2: identificação pelo CPF/CNPJ', () => {
     assert.ok(!menu.includes('4 —'), 'a opção 4 apareceu com a liberação desligada');
     assert.equal((await conversaDe(DESCONHECIDO)).contract, '7001');
 
+    // Quem só digitou o CPF não recebe código nem link (ver o bloco de segurança abaixo).
+    await receber(DESCONHECIDO, '1');
+    assert.ok(!(await ultima(DESCONHECIDO)).includes(LINHA_DIGITAVEL));
+
+    // Confirmado por um atendente, o mesmo pedido traz a fatura inteira.
+    await confirmarComoAtendente(DESCONHECIDO);
     await receber(DESCONHECIDO, '1');
     assert.ok((await ultima(DESCONHECIDO)).includes(LINHA_DIGITAVEL));
 
@@ -1061,6 +1074,7 @@ describe('etapa 2: liberação em confiança pelo bot', () => {
     await ligar(false);
     await limparFio(DESCONHECIDO);
     await receber(DESCONHECIDO, DOC_UM);
+    await confirmarComoAtendente(DESCONHECIDO);
     const antes = liberacoes().length;
     await receber(DESCONHECIDO, '4');
     assert.ok((await ultima(DESCONHECIDO)).includes(LINHA_DIGITAVEL));
@@ -1072,6 +1086,9 @@ describe('etapa 2: liberação em confiança pelo bot', () => {
     try {
       await limparFio(DESCONHECIDO);
       await receber(DESCONHECIDO, DOC_UM);
+      assert.ok(!(await ultima(DESCONHECIDO)).includes('4 —'), 'a opção 4 apareceu para quem só digitou o CPF');
+      await confirmarComoAtendente(DESCONHECIDO);
+      await receber(DESCONHECIDO, 'menu');
       assert.match(await ultima(DESCONHECIDO), /4 — Liberar em confiança/);
 
       const antes = liberacoes().length;
@@ -1099,6 +1116,8 @@ describe('etapa 2: liberação em confiança pelo bot', () => {
       await limparFio(DESCONHECIDO);
       await receber(DESCONHECIDO, DOC_DOIS);
       await receber(DESCONHECIDO, '1');
+      await confirmarComoAtendente(DESCONHECIDO);
+      await receber(DESCONHECIDO, 'menu');
       assert.ok(!(await ultima(DESCONHECIDO)).includes('4 —'));
       const antes = liberacoes().length;
       await receber(DESCONHECIDO, 'quero liberar');
@@ -1115,6 +1134,7 @@ describe('etapa 2: liberação em confiança pelo bot', () => {
     try {
       await limparFio(DESCONHECIDO);
       await receber(DESCONHECIDO, DOC_UM);
+      await confirmarComoAtendente(DESCONHECIDO);
       await receber(DESCONHECIDO, '4');
       assert.match(await ultima(DESCONHECIDO), /Não foi possível liberar/);
     } finally {
@@ -1442,6 +1462,7 @@ describe('vários contratos no mesmo cadastro: o bot olha todos e pergunta qual'
     const saidas = await pedir('segunda via do boleto');
     assert.equal(saidas.length, 3, saidas.join(' | '));
     assert.ok(saidas[0].includes('119,50'));
+    assert.ok(saidas[0].includes(`Contrato #${OUTRO}`), 'a fatura não diz de qual contrato é');
     assert.ok(saidas.includes(LINHA_DIGITAVEL));
     assert.equal((await ultimoEvento()).intent, 'fatura');
   });
@@ -1481,4 +1502,238 @@ describe('vários contratos no mesmo cadastro: o bot olha todos e pergunta qual'
     const passo = await conversaDe(ASSINANTE);
     assert.equal(passo.bot_step, null, 'o passo acabou');
   });
+
+  it('o contrato escolhido com fatura ainda fora do prazo recebe o aviso dele, não "sem fatura"', async () => {
+    titulosPorContrato = { [CONTRACT]: [titulo('129,90')], [OUTRO]: [titulo('119,50')] };
+    await pedir('segunda via do boleto');
+    // Entre a pergunta e a resposta, a fatura do segundo contrato passou a vencer só daqui a 40 dias.
+    titulosPorContrato = { [CONTRACT]: [titulo('129,90')], [OUTRO]: [titulo('119,50', { vencimento: emDias(40) })] };
+    const saidas = await responder('2');
+    assert.equal(saidas.length, 1, saidas.join(' | '));
+    assert.match(saidas[0], /próxima fatura vence/);
+    assert.ok(saidas[0].includes(`Contrato #${OUTRO}`));
+    assert.ok(!saidas[0].includes(LINHA_DIGITAVEL) && !saidas[0].includes(PIX));
+  });
+
+  it('nenhuma fatura no prazo: o aviso do contrato vinculado diz qual é, com a oferta, sem reconsultar o SGP', async () => {
+    titulosPorContrato = { [CONTRACT]: [titulo('129,90', { vencimento: emDias(40) })], [OUTRO]: [] };
+    const antes = pedidosSgp.filter((p) => p.url.startsWith('/api/ura/titulos')).length;
+    const saidas = await pedir('segunda via do boleto');
+    const consultasDeTitulos = pedidosSgp.filter((p) => p.url.startsWith('/api/ura/titulos')).length - antes;
+    assert.equal(saidas.length, 1, saidas.join(' | '));
+    assert.match(saidas[0], /próxima fatura vence/);
+    assert.ok(saidas[0].includes(`Contrato #${CONTRACT}`));
+    assert.match(saidas[0], /Deseja receber a fatura agora/);
+    assert.equal(consultasDeTitulos, 2, 'uma consulta por contrato, e nenhuma repetida');
+  });
 });
+
+describe('quem só digitou o CPF de outra pessoa não recebe código, link nem libera', () => {
+  const ultima = async (telefone) => (await respostas(telefone)).at(-1);
+  const liberacoes = () => pedidosSgp.filter((p) => p.url.startsWith('/api/ura/liberacaopromessa'));
+  const ligar = (valor) => asTenant(() => WhatsAppConfigService.saveConfig({ botUnlockEnabled: valor }));
+  const semCodigos = (texto) => {
+    for (const segredo of [LINHA_DIGITAVEL, PIX, LINK_BOLETO]) {
+      assert.ok(!String(texto).includes(segredo), `vazou ${segredo.slice(0, 12)}…`);
+    }
+  };
+  const todasAsSaidas = async (telefone) => (await respostas(telefone)).join('\n---\n');
+  const ligadaPorCpf = async () => {
+    await limparFio(DESCONHECIDO);
+    await receber(DESCONHECIDO, `meu cpf é ${DOC_UM}`);
+    const conversa = await conversaDe(DESCONHECIDO);
+    assert.equal(conversa.contract, '7001');
+    assert.equal(conversa.bound_via, 'document');
+    return conversa;
+  };
+
+  it('menu: o 1 traz valor e vencimento e o motivo, sem PIX, linha nem link', async () => {
+    await ligadaPorCpf();
+    await receber(DESCONHECIDO, '1');
+    const texto = await ultima(DESCONHECIDO);
+    assert.ok(texto.includes('129,90'));
+    assert.match(texto, /telefone cadastrado/);
+    assert.match(texto, /atendente/);
+    semCodigos(await todasAsSaidas(DESCONHECIDO));
+    assert.equal((await ultimoEventoDe(DESCONHECIDO)).intent, 'fatura');
+  });
+
+  it('o aviso já vem junto com o menu da identificação', async () => {
+    await ligadaPorCpf();
+    assert.match(await ultima(DESCONHECIDO), /este número não é o cadastrado no contrato/);
+  });
+
+  it('texto livre: "segunda via", "pix" e "linha digitável" dão o mesmo', async () => {
+    await ligadaPorCpf();
+    for (const pedido of ['segunda via do boleto', 'manda o pix', 'me passa a linha digitável']) {
+      // eslint-disable-next-line no-await-in-loop
+      await receber(DESCONHECIDO, pedido);
+    }
+    semCodigos(await todasAsSaidas(DESCONHECIDO));
+  });
+
+  it('a liberação em confiança não é pedida ao SGP, nem pelo menu nem por texto', async () => {
+    await ligar(true);
+    try {
+      await ligadaPorCpf();
+      assert.ok(!(await ultima(DESCONHECIDO)).includes('4 —'), 'ofereceu a liberação');
+      const antes = liberacoes().length;
+      await receber(DESCONHECIDO, '4');
+      await receber(DESCONHECIDO, 'quero liberar meu contrato');
+      assert.match(await ultima(DESCONHECIDO), /telefone cadastrado/);
+      assert.equal(liberacoes().length, antes, 'o desbloqueio foi pedido ao SGP');
+      const trilha = await getDb()('audit_log').where({ action: 'whatsapp.bot_trust_unlock', subject_id: '7001' }).first();
+      assert.ok(!trilha, 'a trilha registrou um desbloqueio');
+    } finally {
+      await ligar(false);
+    }
+  });
+
+  it('com a liberação desligada, o "4" também não cai na fatura completa', async () => {
+    await ligar(false);
+    await ligadaPorCpf();
+    await receber(DESCONHECIDO, '4');
+    semCodigos(await todasAsSaidas(DESCONHECIDO));
+  });
+
+  it('a passagem para um atendente continua disponível', async () => {
+    await ligadaPorCpf();
+    await receber(DESCONHECIDO, 'atendente');
+    const conversa = await conversaDe(DESCONHECIDO);
+    assert.ok(new Date(conversa.bot_paused_until).getTime() > Date.now(), 'o bot não pausou');
+  });
+
+  it('o vínculo confirmado por um atendente volta a valer como o do telefone cadastrado', async () => {
+    await ligadaPorCpf();
+    await confirmarComoAtendente(DESCONHECIDO);
+    await receber(DESCONHECIDO, '1');
+    const saidas = await respostas(DESCONHECIDO);
+    assert.ok(saidas.includes(LINHA_DIGITAVEL) && saidas.includes(PIX));
+  });
+
+  it('o telefone cadastrado do contrato, com ou sem o nono dígito, não é restringido', async () => {
+    const { default: WaConversationService } = await import('../src/services/waConversationService.js');
+    const conversa = await ligadaPorCpf();
+    const como = async (telefone, contrato, via) => {
+      await getDb()('wa_conversations').where({ id: conversa.id }).update({ wa_phone_e164: telefone, contract: contrato, bound_via: via });
+      return asTenant(() => WaConversationService.isUntrustedDocumentBinding({ id: conversa.id }));
+    };
+    try {
+      assert.equal(await como(DESCONHECIDO, CONTRACT, 'document'), true, 'outro número, só o CPF');
+      assert.equal(await como(ASSINANTE, CONTRACT, 'document'), false, 'o número cadastrado');
+      assert.equal(await como('559381110001', CONTRACT, 'document'), false, 'o cadastrado, sem o nono dígito');
+      assert.equal(await como(ASSINANTE, '7001', 'document'), true, 'o número é de outro contrato');
+      assert.equal(await como(DESCONHECIDO, CONTRACT, 'operator'), false, 'confirmado por atendente');
+      assert.equal(await como(DESCONHECIDO, CONTRACT, null), false, 'ligado pelo telefone (não por CPF)');
+    } finally {
+      await getDb()('wa_conversations').where({ id: conversa.id }).update({ wa_phone_e164: DESCONHECIDO });
+    }
+  });
+
+  describe('o modelo não consegue contornar', () => {
+    const executar = async (name, args = {}, linkDoModelo = null) => {
+      const { default: WaAiService } = await import('../src/services/waAiService.js');
+      const conversation = await conversaDe(DESCONHECIDO);
+      // O `link` chega da conversa, mas aqui é entregue já "sem restrição": a ferramenta tem de reler do banco.
+      const link = linkDoModelo || { contract: conversation.contract, device_id: null, restrito: false };
+      return asTenant(() => WaAiService.executar({ name, arguments: args }, { conversation, link }));
+    };
+
+    it('consultar_fatura anexa só o aviso, e diz ao modelo que nada de código sai', async () => {
+      await ligadaPorCpf();
+      for (const args of [{}, { todos: true }, { contrato: '7001' }]) {
+        // eslint-disable-next-line no-await-in-loop
+        const saida = await executar('consultar_fatura', args);
+        semCodigos(JSON.stringify(saida));
+        assert.ok(saida.anexo?.join(' ').includes('129,90'));
+        assert.match(saida.paraModelo, /NENHUM código/);
+      }
+    });
+
+    it('liberar_em_confianca não grava passo nem pede ao SGP, nem com o "sim" do cliente', async () => {
+      await ligar(true);
+      try {
+        await ligadaPorCpf();
+        const antes = liberacoes().length;
+        const primeira = await executar('liberar_em_confianca');
+        assert.match(primeira.paraModelo, /não é possível liberar/);
+        await receber(DESCONHECIDO, 'sim');
+        await executar('liberar_em_confianca');
+        assert.equal((await conversaDe(DESCONHECIDO)).bot_step, null, 'gravou o passo de confirmação');
+        assert.equal(liberacoes().length, antes);
+      } finally {
+        await ligar(false);
+      }
+    });
+
+    it('identificar_cliente liga por documento, avisa o modelo e já devolve o link restrito', async () => {
+      await limparFio(DESCONHECIDO);
+      await receber(DESCONHECIDO, 'oi, preciso de ajuda com meu boleto');
+      await receber(DESCONHECIDO, `meu cpf é ${DOC_UM}`);
+      await getDb()('wa_conversations').where({ wa_phone_e164: DESCONHECIDO }).update({ contract: null, device_id: null, bound_via: null });
+      const saida = await executar('identificar_cliente', { documento: DOC_UM }, { contract: null });
+      assert.equal(saida.link.contract, '7001');
+      assert.equal(saida.link.restrito, true);
+      assert.match(saida.paraModelo, /NÃO envia códigos/);
+    });
+  });
+
+  describe('o teto por documento, entre conversas', () => {
+    const consultas = () => pedidosSgp.filter((p) => p.url.startsWith('/api/ura/consultacliente'));
+    const tels = ['5593981118801', '5593981118802', '5593981118803'];
+
+    it('a 4ª conversa diferente no mesmo CPF vai para um atendente, sem consulta ao SGP', async () => {
+      await limparFio(DESCONHECIDO);
+      for (const tel of tels) {
+        // eslint-disable-next-line no-await-in-loop
+        await limparFio(tel, { manterTeto: true });
+        // eslint-disable-next-line no-await-in-loop
+        await receber(tel, DOC_UM);
+        // eslint-disable-next-line no-await-in-loop
+        assert.equal((await conversaDe(tel)).contract, '7001');
+      }
+      const antes = consultas().length;
+      await receber(DESCONHECIDO, DOC_UM);
+      assert.match(await ultima(DESCONHECIDO), /consultado por conversas demais/);
+      assert.equal(consultas().length, antes, 'o 4º número chegou ao SGP');
+      const conversa = await conversaDe(DESCONHECIDO);
+      assert.equal(conversa.contract, null);
+      assert.ok(new Date(conversa.bot_paused_until).getTime() > Date.now());
+      for (const tel of tels) {
+        // eslint-disable-next-line no-await-in-loop
+        await limparFio(tel, { manterTeto: true });
+      }
+    });
+
+    it('a mesma conversa repetindo o documento conta uma vez só, e o teto é por documento', async () => {
+      await limparFio(DESCONHECIDO);
+      await receber(DESCONHECIDO, DOC_DOIS);
+      await getDb()('wa_conversations').where({ wa_phone_e164: DESCONHECIDO }).update({ bot_step: 'aguardando_documento', bot_step_data: null });
+      await receber(DESCONHECIDO, DOC_DOIS);
+      const chaves = await getDb()('app_state').where('key', 'like', 'wa_doc_cap:%');
+      assert.equal(chaves.length, 1);
+      assert.ok(!chaves[0].key.includes(DOC_DOIS) && !chaves[0].value.includes(DOC_DOIS), 'o documento foi guardado');
+      assert.equal(JSON.parse(chaves[0].value).ids.length, 1);
+    });
+  });
+
+  describe('o contador de tentativas é atômico', () => {
+    it('três tentativas simultâneas contam três, e a janela vencida recomeça em 1', async () => {
+      const { default: WaConversation } = await import('../src/models/WaConversation.js');
+      await limparFio(DESCONHECIDO);
+      await receber(DESCONHECIDO, 'oi');
+      const conversa = await conversaDe(DESCONHECIDO);
+      await Promise.all([1, 2, 3].map(() => asTenant(() => WaConversation.countDocumentAttempt(conversa.id, { windowMs: WaBotService.JANELA_TENTATIVAS_MS }))));
+      assert.equal((await conversaDe(DESCONHECIDO)).bot_doc_attempts, 3);
+      await getDb()('wa_conversations').where({ id: conversa.id })
+        .update({ bot_doc_window_at: new Date(Date.now() - WaBotService.JANELA_TENTATIVAS_MS - 60_000) });
+      const { attempts } = await asTenant(() => WaConversation.countDocumentAttempt(conversa.id, { windowMs: WaBotService.JANELA_TENTATIVAS_MS }));
+      assert.equal(attempts, 1);
+    });
+  });
+});
+
+async function ultimoEventoDe(telefone) {
+  const conversa = await conversaDe(telefone);
+  return getDb()('wa_bot_events').where({ conversation_id: conversa.id }).orderBy('id', 'desc').first();
+}
