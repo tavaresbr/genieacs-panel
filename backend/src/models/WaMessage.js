@@ -60,6 +60,9 @@ function requeuePatch() {
  * message is a row whose `delivery_status` walks
  * queued → sending → sent → delivered → read, or → failed.
  */
+/** Quanto tempo depois da tentativa o eco ainda adota uma linha que voltou para a fila. */
+const ECHO_RETRY_WINDOW_MS = 10 * 60 * 1000;
+
 /** O texto que o WaSendService assina: `*Nome:*` numa linha e o texto na seguinte. */
 const SIGNED_ECHO = /^\*[^*\n]{1,40}:\*\n([\s\S]+)$/;
 
@@ -139,12 +142,22 @@ class WaMessage {
    * @returns {Promise<number|null>} o id adotado, ou null para inserir normal.
    */
   static async adoptEcho({ conversationId, body, externalId }) {
+    const desde = new Date(Date.now() - ECHO_RETRY_WINDOW_MS);
     const candidata = await tdb('wa_messages')
       .where({ conversation_id: conversationId, direction: 'out', is_note: false })
       .whereNull('external_id')
-      // Uma linha ainda `queued` não saiu: o eco dela não existe. Estas duas são
-      // os estados em que o despacho já aconteceu.
-      .whereIn('delivery_status', ['sending', 'sent'])
+      .where((q) => q
+        // Estas duas são os estados em que o despacho já aconteceu.
+        .whereIn('delivery_status', ['sending', 'sent'])
+        // Uma linha que voltou para a fila depois de uma falha AMBÍGUA (prazo estourado, conexão
+        // cortada): o servidor pode ter enviado mesmo assim, e o eco é a prova. Adotá-la impede
+        // a nova tentativa, que duplicaria a mensagem (ex.: um PDF para um grupo, enviado 3 vezes).
+        .orWhere((retry) => retry
+          .where({ delivery_status: 'queued' })
+          .where('attempts', '>=', 1)
+          // Só a que falhou de forma ambígua (ver `recordFailure`): uma recusa de verdade não foi enviada.
+          .where('delivery_error', 'like', 'maybe_sent%')
+          .where('claimed_at', '>=', desde)))
       .where((q) => {
         if (body === null) return q.whereNull('body');
         // Com a assinatura do atendente ligada, o eco traz "*Nome:*\ntexto" e a linha
@@ -160,10 +173,18 @@ class WaMessage {
     // escrita, a confirmação de saída pode ter gravado o `external_id`. Aí esta
     // atualização casa zero linhas, quem chamou insere, e o índice único decide
     // — que é o mesmo desenho da garra do outbox.
+    const voltouParaFila = candidata.delivery_status === 'queued';
     const mudou = await tdb('wa_messages')
       .where({ id: candidata.id })
       .whereNull('external_id')
-      .update({ external_id: externalId, updated_at: new Date() });
+      // Se a fila a retomou nesse meio-tempo (já 'sending'), não é mais esta adoção que manda.
+      .modify((q) => { if (voltouParaFila) q.where({ delivery_status: 'queued' }); })
+      .update({
+        external_id: externalId,
+        updated_at: new Date(),
+        // Adotada depois da falha: está enviada, sem nova tentativa nem erro pendurado.
+        ...(voltouParaFila ? { delivery_status: 'sent', delivery_error: null, next_attempt_at: null } : {})
+      });
     return mudou > 0 ? candidata.id : null;
   }
 

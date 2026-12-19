@@ -31,6 +31,12 @@ import WaAssignmentService from './waAssignmentService.js';
 const TEXT_LIMIT = 4096;
 const CAPTION_LIMIT = 1000;
 const SIGNATURE_NAME_LIMIT = 40;
+/**
+ * Prazo do pedido de envio de mídia ao Evolution. O texto cabe nos 15 s do cliente; um PDF para
+ * um grupo, não: o servidor baixa o arquivo, sobe para o WhatsApp e cifra para cada participante.
+ * Estourar o prazo DEPOIS de o servidor enviar era o que reenviava o arquivo pela fila.
+ */
+export const MEDIA_SEND_TIMEOUT_MS = 90_000;
 
 /**
  * O nome que vai na assinatura: sem as marcas de formatação do WhatsApp (`*`, `_`,
@@ -749,16 +755,25 @@ async function sendThrough(client, account, message, number, config) {
     // guessed path is exactly the mistake this integration already paid for.
     const request = sendAudioRequest(flavor, name, { number, url: mediaUrl });
     if (request) {
-      const result = await client.send(request);
+      const result = await client.send({ ...request, timeoutMs: MEDIA_SEND_TIMEOUT_MS });
       // ONLY a non-2xx falls through to sendMedia. Retrying after a 2xx sends
       // the audio twice, and nobody can unsend the second copy. A transport
       // failure or a 401 does not reach here at all: `send` throws on those,
       // and they would fail the same way on the media route.
       if (result.ok) return readSentId(result.data);
+      // 500/504 (ou "timed out") é o servidor que começou e não terminou: o áudio pode ter saído, e
+      // cair para o `sendMedia` abaixo o mandaria de novo. Vira falha ambígua da fila (espera o eco).
+      if (result.status === 500 || result.status === 504 || /time(?:d)?[ _-]?out/i.test(JSON.stringify(result.data ?? ''))) {
+        throw new WaError('whatsapp.error.httpError', {
+          code: 'http_error',
+          status: 502,
+          vars: { status: result.status, body: JSON.stringify(result.data ?? '').slice(0, 300) }
+        });
+      }
     }
   }
 
-  const { data } = await client.sendOrThrow(sendMediaRequest(flavor, name, {
+  const { data } = await client.sendOrThrow({ ...sendMediaRequest(flavor, name, {
     number,
     type: kind,
     url: mediaUrl,
@@ -767,7 +782,7 @@ async function sendThrough(client, account, message, number, config) {
     // O tipo sem parâmetros e só se for um tipo MIME de verdade — a coluna veio
     // de um request. Sem tipo guardado, nada: o servidor deduz como fazia antes.
     mimetype: message.attachment_type ? safeContentType(message.attachment_type) : undefined
-  }));
+  }), timeoutMs: MEDIA_SEND_TIMEOUT_MS });
   return readSentId(data);
 }
 

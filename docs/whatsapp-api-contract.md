@@ -2237,3 +2237,12 @@ sai ao cliente como `*Nome:*\ntexto`. A assinatura é montada só no envio (`WaS
 `body`. Não levam nome: nota, bot, campanha, alerta, cobrança, modelo da Meta, áudio e grupo; mídia só assina a legenda
 existente; texto que passaria de 4096 (legenda: 1000) sai sem assinatura. O nome perde `* _ ~` e crase, quebras de linha e
 passa de 40 caracteres. O eco do servidor com a assinatura adota a linha do painel (`WaMessage.adoptEcho`), sem duplicar.
+
+## Envio de mídia lento e falha ambígua (sem duplicar)
+
+O envio de mídia ao Evolution (documento, imagem, áudio) tem prazo de 90 s (`MEDIA_SEND_TIMEOUT_MS`); o de texto segue em 15 s.
+Uma falha em que o servidor pode ter enviado mesmo assim (prazo estourado, conexão cortada no meio, 500/504, "timed out") é
+**ambígua**: a linha volta à fila com `delivery_error` começando por `maybe_sent | ` e a nova tentativa espera no mínimo 120 s
+(`AMBIGUOUS_RETRY_MS`). Se o eco do envio (`fromMe`) chega nesse tempo, `WaMessage.adoptEcho` adota a linha (mesma conversa e
+mesmo corpo/legenda, tentativa nos últimos 10 min): ela vira `sent` com o `external_id` do eco e a fila não reenvia. Falhas
+comuns (4xx, 502/503, número inválido) seguem no recuo de sempre. Áudio: 500/504 da rota de voz não cai mais para o envio como mídia.
