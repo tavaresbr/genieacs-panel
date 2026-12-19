@@ -162,6 +162,9 @@ export function ChurnReportView() {
       ]}
       extra={(d) => (
         <>
+          {d.previous && (
+            <p className="modern-card p-4 text-sm text-muted-foreground">{t('reports.churn.partialMonth')}</p>
+          )}
           {d.summary.unreadable > 0 && (
             <p className="modern-card p-4 text-sm text-muted-foreground">{t('reports.churn.unreadable', { count: num(d.summary.unreadable) })}</p>
           )}
@@ -281,6 +284,9 @@ export function ReceiptsReportView() {
       ]}
       extra={(d) => (
         <>
+          {d.summary.truncated && (
+            <p role="alert" className="modern-card p-4 text-sm font-semibold text-[hsl(var(--status-danger))]">{t('reports.receipts.truncated')}</p>
+          )}
           {d.summary.firstPayment && (
             <p className="modern-card p-4 text-sm text-muted-foreground">{t('reports.receipts.since', { date: plainDay(d.summary.firstPayment) })}</p>
           )}
@@ -288,6 +294,9 @@ export function ReceiptsReportView() {
             <p className="modern-card p-4 text-sm text-muted-foreground">
               {t('reports.receipts.sgp', { count: num(d.summary.sgp.count), withAmount: num(d.summary.sgp.withAmount), total: formatCents(d.summary.sgp.totalCents) })}
             </p>
+          )}
+          {(d.summary.sgp.partial || d.previous?.sgp?.partial) && d.summary.sgp.coveredSince && (
+            <p role="note" className="modern-card p-4 text-sm text-muted-foreground">{t('reports.receipts.sgpPartial', { date: plainDay(d.summary.sgp.coveredSince) })}</p>
           )}
           <TopList title={t('reports.receipts.byType')} items={d.summary.byType.map((x) => ({ name: x.type, count: x.cents, text: formatCents(x.cents) }))} />
         </>

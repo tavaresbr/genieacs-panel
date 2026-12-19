@@ -17,7 +17,7 @@ class ReportsController {
       return res.json(createResponse(req.t('reports.listed'), REPORT_CATALOG));
     } catch (error) {
       console.error('List reports error:', error);
-      return res.status(500).json(createErrorResponse(req.t('reports.failed'), error.message));
+      return res.status(500).json(createErrorResponse(req.t('reports.failed')));
     }
   }
 
@@ -28,8 +28,10 @@ class ReportsController {
   static async serveReport(slug, req, res) {
     try {
       const runner = REPORT_RUNNERS[slug];
-      const report = await runner.run(req.query ?? {});
-      if (req.query?.format === 'csv') {
+      const csvRequested = req.query?.format === 'csv';
+      // A planilha nunca leva o período anterior: não se calcula.
+      const report = await runner.run(csvRequested ? { ...req.query, compare: '0' } : (req.query ?? {}));
+      if (csvRequested) {
         const csv = toCsvWith(runner.columns, report.rows.map(runner.csvRow));
         return await sendReportCsv(req, res, { report: runner.name, count: report.rows.length, csv });
       }
@@ -78,7 +80,11 @@ class ReportsController {
 
   static async updateSchedule(req, res) {
     try {
-      const schedule = await ReportScheduleService.setEnabled(req.params.id, req.body?.enabled === true);
+      const enabled = req.body?.enabled;
+      if (typeof enabled !== 'boolean') {
+        return res.status(400).json(createErrorResponse(req.t('reports.schedule.invalidEnabled'), null, 'invalid_enabled'));
+      }
+      const schedule = await ReportScheduleService.setEnabled(req.params.id, enabled);
       await ReportsController.scheduleAudit(req, schedule.enabled ? 'enabled' : 'disabled', schedule);
       return res.json(createResponse(req.t('reports.schedule.updated'), schedule));
     } catch (error) {

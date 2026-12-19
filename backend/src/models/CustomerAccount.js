@@ -116,6 +116,28 @@ class CustomerAccount {
     await tdb('customer_accounts').where({ id }).increment('otp_attempts', 1);
   }
 
+  /**
+   * Gasta UMA tentativa do código só se ainda houver — num único UPDATE
+   * condicional, que é atômico nos três bancos. Ler e depois gravar deixava
+   * requisições paralelas passarem todas pelo teto. `true` se gastou.
+   */
+  static async spendOtpAttempt(id, max) {
+    const changed = await tdb('customer_accounts')
+      .where({ id })
+      .whereNotNull('otp_hash')
+      .where('otp_attempts', '<', max)
+      .increment('otp_attempts', 1);
+    return Number(changed) > 0;
+  }
+
+  /** Consome o código: `true` só para quem apagou o hash que conferiu. */
+  static async consumeOtp(id, hash) {
+    const changed = await tdb('customer_accounts')
+      .where({ id, otp_hash: hash })
+      .update({ otp_hash: null, otp_expires_at: null, otp_attempts: 0 });
+    return Number(changed) > 0;
+  }
+
   static async clearOtp(id) {
     await tdb('customer_accounts').where({ id }).update({ otp_hash: null, otp_expires_at: null, otp_attempts: 0 });
   }

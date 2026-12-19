@@ -1181,6 +1181,7 @@ export default {
   'reports.exportTooLarge': 'Resultado grande demais para exportar: refine o filtro',
   'reports.unknown': 'Relatório não encontrado',
   'reports.schedule.invalid': 'Escolha um relatório e a frequência (semanal ou mensal).',
+  'reports.schedule.invalidEnabled': 'Envie enabled como verdadeiro ou falso.',
   'reports.schedule.recipientNotAllowed': 'O destinatário precisa ser o e-mail de um dono ou administrador deste provedor.',
   'reports.schedule.limit': 'Um provedor pode ter no máximo {max} relatórios agendados.',
   'reports.schedule.duplicate': 'Este relatório já está agendado com esta frequência para este destinatário.',

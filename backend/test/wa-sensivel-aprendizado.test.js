@@ -81,3 +81,27 @@ describe('mascararParaAprendizado: celular sem DDD, com espaços e endereço de 
     for (const texto of intactos) assert.equal(mascararParaAprendizado(texto), texto);
   });
 });
+
+describe('entrada longa e dígitos de largura total', () => {
+  const tempo = (fn) => { const t0 = process.hrtime.bigint(); const r = fn(); return { r, ms: Number(process.hrtime.bigint() - t0) / 1e6 }; };
+
+  it('200 mil caracteres sem "@" na máscara ampla leva bem menos de 1 s', () => {
+    for (const lixo of ['a'.repeat(200_000), 'a.'.repeat(100_000), `${'1'.repeat(100_000)} ${'Rua '.repeat(25_000)}`, '0002'.repeat(50_000)]) {
+      const { ms } = tempo(() => mascararParaAprendizado(lixo));
+      assert.ok(ms < 500, `levou ${ms} ms`);
+    }
+  });
+
+  it('o e-mail com partes dentro do limite continua mascarado, mesmo no meio de um texto grande', () => {
+    const saida = mascararParaAprendizado(`${'x '.repeat(5000)}fulano.tal@exemplo.com.br`);
+    assert.ok(!saida.includes('fulano'), 'o e-mail do começo do corte não importa; o do fim foi cortado');
+    assert.equal(mascararParaAprendizado('fale em fulano.tal@exemplo.com.br já'), 'fale em [e-mail omitido] já');
+  });
+
+  it('CPF e telefone em dígitos de largura total são mascarados', () => {
+    const cpf = '１２３.４５６.７８９-０９';
+    assert.equal(mascararSensivel(`cpf ${cpf}`), 'cpf [documento omitido]');
+    assert.equal(mascararParaAprendizado(`cpf ${cpf}`), 'cpf [documento omitido]');
+    assert.equal(mascararParaAprendizado('liga (１１) ９９９９９-８８８８'), 'liga [telefone omitido]');
+  });
+});

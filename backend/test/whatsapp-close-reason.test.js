@@ -148,6 +148,21 @@ describe('convite Indique e Ganhe ao encerrar', () => {
     }
   });
 
+  it('vínculo só por CPF, de número fora do contrato: sem nome nem link pessoal do titular', async () => {
+    await asTenant(() => CustomerReferralService.setBaseUrl('https://tavaresfibra.exemplo'));
+    const now = new Date();
+    await getDb()('sgp_contacts').insert({
+      contract: 'C-TITULAR', client_name: 'MARIA TITULAR', document: '12345678909', phone_e164: '5593900000001',
+      created_at: now, updated_at: now
+    }).catch(() => {});
+    const c = await conversa({ contract: 'C-TITULAR', bound_via: 'document' });
+    // O convite geral, sem o nome do titular nem o link pessoal.
+    await asTenant(() => CustomerReferralService.setGeneralLink('https://tavaresfibra.exemplo/indique'));
+    const p = await previa(c.id);
+    assert.equal(p.body.data.variant, 'general');
+    assert.ok(!/indique\?t=/.test(p.body.data.text) && !/Maria/i.test(p.body.data.text), p.body.data.text);
+  });
+
   it('quem pediu para não receber promoções não recebe convite', async () => {
     await asTenant(() => CustomerReferralService.setGeneralLink('https://tavaresfibra.exemplo/indique'));
     const c = await conversa();

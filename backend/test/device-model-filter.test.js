@@ -63,10 +63,12 @@ const planilha = async (query) => {
 
 describe('deviceMatchesModelFilter', () => {
   const d = { manufacturer: 'ZTE', productclass: 'Zxhn É', softwareId: '' };
-  it('é puro: sem filtro casa tudo, caixa e acento não contam, travessão é vazio', () => {
+  it('é puro: sem filtro casa tudo, texto exato (caixa e acento contam), travessão é vazio', () => {
     const m = (f) => DeviceService.deviceMatchesModelFilter(d, f);
     assert.equal(m({}), true);
-    assert.equal(m({ manufacturer: 'zte', model: 'ZXHN e' }), true);
+    assert.equal(m({ manufacturer: 'ZTE', model: ' Zxhn É ' }), true);
+    assert.equal(m({ manufacturer: 'zte' }), false);
+    assert.equal(m({ model: 'ZXHN e' }), false);
     assert.equal(m({ model: 'Zxhn' }), false);
     assert.equal(m({ firmware: '—' }), true);
     assert.equal(m({ manufacturer: '—' }), false);
@@ -82,12 +84,14 @@ describe('deviceMatchesModelFilter', () => {
 
 describe('a lista e a planilha', () => {
   it('modelo + firmware', async () => {
-    assert.deepEqual(await lista({ model: 'f670l', firmware: 'v2.0.0' }), ['B']);
-    assert.equal(await planilha({ model: 'f670l', firmware: 'v2.0.0' }), 1);
+    assert.deepEqual(await lista({ model: 'F670L', firmware: 'V2.0.0' }), ['B']);
+    assert.equal(await planilha({ model: 'F670L', firmware: 'V2.0.0' }), 1);
   });
 
-  it('acento e caixa', async () => {
-    assert.deepEqual(await lista({ model: 'ZXHN e' }), ['C']);
+  it('exato: caixa e acento contam, como no agrupamento do relatório', async () => {
+    assert.deepEqual(await lista({ model: 'Zxhn É' }), ['C']);
+    assert.deepEqual(await lista({ model: 'ZXHN e' }), []);
+    assert.deepEqual(await lista({ model: 'f670l' }), []);
   });
 
   it('travessão casa o vazio', async () => {

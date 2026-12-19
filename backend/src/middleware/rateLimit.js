@@ -80,8 +80,10 @@ export function tenantIpKey(req) {
  */
 function accountKey(req) {
   if (req.reseller?.id) return `reseller:${req.reseller.id}`;
+  // A sessão aberta com a senha inicial (CPF) tem balde próprio: quem só sabe
+  // o CPF não pode gastar o orçamento do titular, que entrou com a senha dele.
   return req.customer?.id
-    ? `account:${req.customer.id}`
+    ? `account:${req.customer.id}${req.portalInitial === true ? ':ini' : ''}`
     : `ip:${tenantIpKey(req)}`;
 }
 

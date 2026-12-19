@@ -544,7 +544,20 @@ async function depoisDeGravar({ conversation, encerradaNaChegada, dados, mensage
   // nota e etiqueta para alguém conferir no SGP. Nunca lança.
   if (!fromMe && pareceComprovante(anexo?.attachment_type)) {
     const atual = conversation.contract ? conversation : await WaConversation.getById(conversation.id);
-    await WaDunningService.pauseForReceipt({ conversation: atual, messageId, mime: anexo.attachment_type });
+    // Vínculo só por CPF/CNPJ digitado, de um número que não é do contrato:
+    // quem sabe o documento não é o titular e não pode suspender a cobrança
+    // dele mandando uma imagem. Sem pausa, sem nota, sem etiqueta.
+    let naoConfiavel = false;
+    try {
+      naoConfiavel = Boolean(atual?.contract) && await WaConversationService.isUntrustedDocumentBinding(atual);
+    } catch (error) {
+      // Na dúvida, não pausa a régua.
+      naoConfiavel = true;
+      console.warn(`[wa] comprovante: checagem do vínculo falhou: ${error?.message || error}`);
+    }
+    if (!naoConfiavel) {
+      await WaDunningService.pauseForReceipt({ conversation: atual, messageId, mime: anexo.attachment_type });
+    }
   }
 
   // 9. O bot de autoatendimento.

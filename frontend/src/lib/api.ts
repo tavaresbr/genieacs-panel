@@ -1529,7 +1529,14 @@ export interface ChurnReport {
 }
 
 export interface ReceiptsReport {
-  summary: { count: number; totalCents: number; avgCents: number; firstPayment: string | null; byType: { type: string; cents: number }[]; sgp: { count: number; withAmount: number; totalCents: number } }
+  summary: {
+    count: number; totalCents: number; avgCents: number; firstPayment: string | null
+    /** Passou do teto de leitura: os totais estão abaixo do real. */
+    truncated: boolean
+    byType: { type: string; cents: number }[]
+    /** `coveredSince`: desde quando o painel guarda avisos do SGP; `partial`: a janela começa antes disso. */
+    sgp: { count: number; withAmount: number; totalCents: number; coveredSince: string | null; partial: boolean }
+  }
   rows: { date: string; count: number; totalCents: number; sgpCount: number; sgpTotalCents: number }[]
   /** Resumo do período anterior, do mesmo tamanho; só com `compare=1`. */
   previous?: ReceiptsReport['summary']

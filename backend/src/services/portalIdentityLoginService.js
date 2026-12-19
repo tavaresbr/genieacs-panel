@@ -164,11 +164,6 @@ class PortalIdentityLoginService {
       return false;
     }
   }
-
-  /** A conta está com a senha inicial em uso (e portanto com o portal limitado ao básico)? */
-  static inUse(account) {
-    return Boolean(account?.initial_password_used) && !account?.initial_password_off;
-  }
 }
 
 export default PortalIdentityLoginService;

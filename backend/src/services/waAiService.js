@@ -1,6 +1,6 @@
 import { CONFIRMACAO } from '../utils/wa/confirmacao.js';
 import SgpService from './sgpService.js';
-import { mascararEndereco, mascararSensivel, nomeSeguro } from '../utils/wa/sensivel.js';
+import { mascararSensivel, nomeSeguro } from '../utils/wa/sensivel.js';
 
 /** Ferramentas que gastam algo (mensagens, direito mensal): uma vez por atendimento. */
 const UMA_VEZ_POR_TURNO = new Set(['consultar_fatura', 'liberar_em_confianca']);
@@ -1030,7 +1030,7 @@ class WaAiService {
           }
           if (pedido.intent === 'chooseInvoice') {
             const lista = pedido.opcoes
-              .map((o) => `- contrato ${o.contract}${o.city ? ` (${o.city})` : ''}: ${o.amount !== null ? `R$ ${Number(o.amount).toFixed(2).replace('.', ',')}` : 'valor n/d'}, vence em ${String(o.dueDate ?? '').slice(0, 10)}`)
+              .map((o) => `- contrato ${o.contract}${o.city && !link?.restrito ? ` (${o.city})` : ''}: ${o.amount !== null ? `R$ ${Number(o.amount).toFixed(2).replace('.', ',')}` : 'valor n/d'}, vence em ${String(o.dueDate ?? '').slice(0, 10)}`)
               .join('\n');
             return {
               paraModelo: `O cliente tem fatura em aberto em mais de um contrato:\n${lista}\nNenhum código foi enviado. Pergunte qual contrato ele quer (ou se quer todos) e, quando responder, chame consultar_fatura de novo com contrato=<número> ou todos=true.`,
@@ -1054,6 +1054,7 @@ class WaAiService {
         }
         case 'consultar_conexao': {
           if (!link?.device_id) return { paraModelo: 'Não há equipamento (ONT) vinculado a este contrato no painel. Ofereça transferir para um atendente.', intent: 'sinal' };
+          if (link.restrito) return { paraModelo: 'Esta conversa foi ligada só pelo CPF/CNPJ digitado e o número não é o cadastrado no contrato: por segurança não informe estado do equipamento, queda, manutenção nem região. Diga que isso só pode ser feito pelo telefone cadastrado e ofereça transferir para um atendente.', intent: 'sinal' };
           const manutencao = await WaBotService.textoManutencao(link, conversation);
           if (manutencao) return { paraModelo: `Há manutenção programada em andamento na região do cliente: ${manutencao}`, intent: 'maintenance' };
           const queda = await WaBotService.textoQueda(link, conversation);
@@ -1267,9 +1268,9 @@ class WaAiService {
     if (contratos.length === 1) escolhido = contratos[0].contract;
     else if (contrato) escolhido = SgpService.exactContract(contratos, String(contrato).trim())?.contract || null;
     if (!escolhido) {
-      // Endereço mascarado, e a consulta conta como tentativa (o vínculo zera o contador).
+      // Só contrato e situação (sem endereço), e a consulta conta como tentativa (o vínculo zera o contador).
       const lista = contratos.slice(0, WaBotService.MAX_CONTRATOS_NA_LISTA)
-        .map((c) => `- contrato ${c.contract}${c.address ? ` (${mascararEndereco(c.address)})` : ''}`).join('\n');
+        .map((c) => `- contrato ${c.contract}${c.statusLabel || c.status ? ` (${c.statusLabel || c.status})` : ''}`).join('\n');
       const tentativas = await WaBotService.contarTentativaDeDocumento(conversation);
       if (tentativas >= WaBotService.TENTATIVAS_DOCUMENTO) return { transferir: true, texto: null, paraModelo: 'Tentativas esgotadas.' };
       return { paraModelo: `Esse documento tem mais de um contrato. Pergunte qual deles e chame identificar_cliente de novo com o contrato:\n${lista}` };
