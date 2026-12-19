@@ -1843,6 +1843,8 @@ const it: Dictionary = {
   'settings.portal.twoFactorHint': 'Chiede all’abbonato un codice di 6 cifre inviato su WhatsApp prima di mostrare la password Wi-Fi, modificare il Wi-Fi o la password del portale. Disattivato per impostazione predefinita. Senza numero registrato, o se WhatsApp non riesce a consegnare, l’azione prosegue senza codice e la deroga è registrata nell’audit.',
   "settings.portal.initialPassword": "Initial password: first 5 digits of the CPF",
   "settings.portal.initialPasswordHint": "Lets the subscriber sign in with CPF or e-mail and, on first access, the first 5 digits of the CPF. It only works until they create their own password, and meanwhile the portal will not show or change the Wi-Fi. On by default.",
+  "settings.portal.resellerNotices": "Avvisa il rivenditore su WhatsApp",
+  "settings.portal.resellerNoticesHint": "Invia un messaggio al rivenditore quando la commissione è pagata e quando un suo cliente va in ritardo (una volta per ritardo). Rispetta chi ha chiesto di non ricevere.",
   'settings.security.title': 'Credenziali di amministratore',
   'settings.security.description': 'Le modifiche valgono per l’accesso al pannello, non per le credenziali degli apparati o di GenieACS.',
   'settings.mfa.title': 'Accesso in due passaggi',

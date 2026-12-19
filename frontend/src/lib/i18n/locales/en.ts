@@ -1842,6 +1842,8 @@ const en = {
   'settings.portal.twoFactorHint': 'Asks the subscriber for a 6-digit code sent by WhatsApp before showing the Wi-Fi password, changing the Wi-Fi or changing the portal password. Off by default. If the subscriber has no phone number on file, or WhatsApp cannot deliver, the action continues without the code and the skip is recorded in the audit trail.',
   "settings.portal.initialPassword": "Initial password: first 5 digits of the CPF",
   "settings.portal.initialPasswordHint": "Lets the subscriber sign in with CPF or e-mail and, on first access, the first 5 digits of the CPF. It only works until they create their own password, and meanwhile the portal will not show or change the Wi-Fi. On by default.",
+  "settings.portal.resellerNotices": "Notify the reseller on WhatsApp",
+  "settings.portal.resellerNoticesHint": "Sends the reseller a message when the commission is paid and when one of their customers becomes overdue (once per overdue). Respects opt-outs.",
   'settings.security.title': 'Administrator credentials',
   'settings.security.description': 'The changes apply to the panel login session, not to device or GenieACS credentials.',
   'settings.mfa.title': 'Two-step login',

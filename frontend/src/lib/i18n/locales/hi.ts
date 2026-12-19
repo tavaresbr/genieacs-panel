@@ -1832,6 +1832,8 @@ const hi: Dictionary = {
   'settings.portal.twoFactorHint': 'Wi-Fi पासवर्ड दिखाने, Wi-Fi बदलने या पोर्टल पासवर्ड बदलने से पहले ग्राहक से WhatsApp से भेजा 6 अंकों का कोड माँगता है। डिफ़ॉल्ट रूप से बंद है। यदि ग्राहक का नंबर दर्ज नहीं है या WhatsApp पहुँचा नहीं सकता, तो कार्य बिना कोड के जारी रहता है और छूट ऑडिट में दर्ज होती है।',
   "settings.portal.initialPassword": "Initial password: first 5 digits of the CPF",
   "settings.portal.initialPasswordHint": "Lets the subscriber sign in with CPF or e-mail and, on first access, the first 5 digits of the CPF. It only works until they create their own password, and meanwhile the portal will not show or change the Wi-Fi. On by default.",
+  "settings.portal.resellerNotices": "Notify the reseller on WhatsApp",
+  "settings.portal.resellerNoticesHint": "Sends the reseller a message when the commission is paid and when one of their customers becomes overdue (once per overdue). Respects opt-outs.",
   'settings.security.title': 'प्रशासक क्रेडेंशियल',
   'settings.security.description': 'ये बदलाव पैनल के लॉगिन सत्र पर लागू होते हैं, उपकरण या GenieACS के क्रेडेंशियल पर नहीं।',
   'settings.mfa.title': 'दो-चरण लॉगिन',
