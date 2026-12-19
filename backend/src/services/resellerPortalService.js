@@ -5,6 +5,7 @@ import { tdb } from '../config/database.js';
 import { monthsUntil } from './resellerRules.js';
 import ResellerReminderService from './resellerReminderService.js';
 import CustomerReferralService from './customerReferralService.js';
+import CustomerReferral from '../models/CustomerReferral.js';
 import { contactOfKey } from './resellerLoginService.js';
 
 export { monthsUntil };
@@ -136,6 +137,17 @@ class ResellerPortalService {
         createdAt: r.created_at instanceof Date ? r.created_at.toISOString() : r.created_at,
         paidAt: r.paid_at instanceof Date ? r.paid_at.toISOString() : r.paid_at ?? null
       }));
+    // Indicações em andamento: só primeiro nome e situação (nada de telefone, contrato ou nota).
+    const [pendingRows, pendingCount] = await Promise.all([
+      CustomerReferral.listPendingByReferrer(account.contract),
+      CustomerReferral.countPendingByReferrer(account.contract)
+    ]);
+    const pending = pendingRows.map((r) => ({
+      id: r.id,
+      name: shortName(r.name),
+      status: r.status,
+      createdAt: r.created_at instanceof Date ? r.created_at.toISOString() : r.created_at
+    }));
     const self = await contactOfKey(account.contract);
     let link = null;
     try {
@@ -151,8 +163,10 @@ class ResellerPortalService {
         linkCount: links.length,
         lateCount: rows.filter((r) => r.state === 'late').length,
         dueCents: sum('accrued'),
-        paidCents: sum('paid')
+        paidCents: sum('paid'),
+        pendingCount
       },
+      pending,
       links: rows
     };
   }

@@ -1,6 +1,7 @@
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { call, getDb, insertReturningId, startTestServers, stopTestServers } from './helpers/harness.js';
+import crypto from 'node:crypto';
+import { asTenant, call, getDb, insertReturningId, startTestServers, stopTestServers } from './helpers/harness.js';
 
 const { default: CustomerPortalPasswordService } = await import('../src/services/customerPortalPasswordService.js');
 
@@ -131,10 +132,22 @@ describe('fim da senha inicial', () => {
     const r = await entrar({ identifier: '98765432100', password: '98765' });
     assert.equal(r.status, 200, JSON.stringify(r.body));
     const cookie = cookieDe(r.response);
-    const troca = await call(`${portalUrl}/api/customer/password`, {
-      method: 'POST', headers: { Cookie: cookie }, body: { currentPassword: '98765', newPassword: 'minha7senha8nova' }
-    });
-    assert.equal(troca.status, 200, JSON.stringify(troca.body));
+    // Criar a senha própria a partir da inicial pede o código do WhatsApp do cadastro.
+    const { default: PortalTwoFactorService } = await import('../src/services/portalTwoFactorService.js');
+    const { default: CustomerAccount } = await import('../src/models/CustomerAccount.js');
+    const original = PortalTwoFactorService.channelFor;
+    PortalTwoFactorService.channelFor = async () => ({ phone: '5593999990000', wa: { id: 1 } });
+    try {
+      await asTenant(() => CustomerAccount.setOtp(accounts.bia.id, {
+        hash: crypto.createHash('sha256').update('424242').digest('hex'), expiresAt: new Date(Date.now() + 60_000)
+      }));
+      const troca = await call(`${portalUrl}/api/customer/password`, {
+        method: 'POST', headers: { Cookie: cookie }, body: { currentPassword: '98765', newPassword: 'minha7senha8nova', twoFactorCode: '424242' }
+      });
+      assert.equal(troca.status, 200, JSON.stringify(troca.body));
+    } finally {
+      PortalTwoFactorService.channelFor = original;
+    }
     const depois = await entrar({ identifier: '98765432100', password: '98765' });
     assert.equal(depois.status, 401);
     const propria = await entrar({ identifier: '98765432100', password: 'minha7senha8nova' });

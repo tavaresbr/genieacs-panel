@@ -166,6 +166,34 @@ class WaConversationService {
   }
 
   /**
+   * Este telefone é um dos cadastrados para o contrato (SGP, correção manual do
+   * atendente ou cadastro sem ONT), com e sem o nono dígito?
+   */
+  static async phoneOnFile(contract, phone) {
+    const digits = String(phone ?? '').replace(/\D/g, '');
+    if (!digits || !contract) return false;
+    const spellings = [...new Set([digits, ...variantesTelefoneBr(digits)])];
+    const casa = (q) => q.where({ contract: String(contract) })
+      .where((w) => w.whereIn('phone_manual', spellings).orWhereIn('phone_e164', spellings));
+    if (await casa(tdb('sgp_links')).first('id')) return true;
+    return Boolean(await casa(tdb('sgp_contacts')).first('id'));
+  }
+
+  /**
+   * A conversa foi ligada SÓ pelo CPF/CNPJ digitado e quem escreve não é um dos
+   * telefones do contrato? Então é alguém que sabe um documento, não o titular:
+   * não recebe código de pagamento, link nem executa ação (ver `waBotService`).
+   * Vínculo do atendente (`operator`) e o por telefone cadastrado são confiáveis.
+   * Relê a conversa: o chamador pode ter uma cópia anterior ao vínculo.
+   */
+  static async isUntrustedDocumentBinding(conversation) {
+    if (!conversation?.id) return false;
+    const atual = (await WaConversation.getById(conversation.id)) || conversation;
+    if (atual.bound_via !== 'document' || !atual.contract) return false;
+    return !(await this.phoneOnFile(atual.contract, atual.wa_phone_e164));
+  }
+
+  /**
    * `bindSubscriber` for a whole page of the inbox, in two queries.
    *
    * The inbox used to show every thread from before the binding existed — and

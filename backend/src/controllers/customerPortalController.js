@@ -10,6 +10,7 @@ import SgpLink from '../models/SgpLink.js';
 import CustomerReferralService from '../services/customerReferralService.js';
 import SgpService, { SgpError } from '../services/sgpService.js';
 import { portalPickSecret,
+  passwordFingerprint,
   PORTAL_COOKIE_NAME,
   portalClearCookieOptions,
   portalCookieOptions,
@@ -30,6 +31,7 @@ import PortalTwoFactorService from '../services/portalTwoFactorService.js';
 import { newPasswordProblem } from '../utils/passwordPolicy.js';
 import PortalIdentityLoginService from '../services/portalIdentityLoginService.js';
 import jwt from 'jsonwebtoken';
+import crypto from 'node:crypto';
 import ResellerPortalService from '../services/resellerPortalService.js';
 import ResellerReminderService from '../services/resellerReminderService.js';
 import Reseller from '../models/Reseller.js';
@@ -88,10 +90,19 @@ async function allowedWifiIndexes() {
  * Desligado: segue. Ligado e sem como entregar o código (sem número, sem
  * WhatsApp, "não perturbe"): segue e deixa a dispensa na trilha. Ligado e
  * entregável: exige `twoFactorCode` no corpo.
+ *
+ * `force` (a sessão da senha inicial criando a própria senha): vale mesmo com o
+ * 2FA do provedor desligado, e sem canal NÃO segue — recusa com
+ * `initial_no_channel`. Quem sabe só o CPF não pode se passar pelo titular.
  */
-async function passTwoFactor(req, res) {
-  if (!(await PortalTwoFactorService.isEnabled())) return true;
+async function passTwoFactor(req, res, { force = false } = {}) {
+  if (!force && !(await PortalTwoFactorService.isEnabled())) return true;
   if (!(await PortalTwoFactorService.channelFor(req.customer))) {
+    if (force) {
+      await auditPortal(req, AuditLog.ACTIONS.PORTAL_CUSTOMER_2FA_FAILED, { result: 'no_channel' });
+      res.status(403).json(createErrorResponse(req.t('portal.initialNoChannel'), null, 'initial_no_channel'));
+      return false;
+    }
     await auditPortal(req, AuditLog.ACTIONS.PORTAL_CUSTOMER_2FA_SKIPPED, { reason: 'no_channel' });
     return true;
   }
@@ -109,6 +120,17 @@ async function passTwoFactor(req, res) {
     result === 'expired' ? 'two_factor_expired' : 'two_factor_invalid'
   ));
   return false;
+}
+
+/**
+ * A sessão da senha inicial (CPF + 5 dígitos) só vê o básico: o que entrega
+ * dinheiro, desbloqueio ou o canal do cliente fica para depois da senha
+ * própria. Responde 403 e devolve `true` quando a ação deve parar.
+ */
+function refuseWhileInitial(req, res) {
+  if (!PortalIdentityLoginService.inUse(req.customer)) return false;
+  res.status(403).json(createErrorResponse(req.t('portal.initialPasswordLocked'), null, 'own_password_required'));
+  return true;
 }
 
 class CustomerPortalController {
@@ -239,16 +261,68 @@ class CustomerPortalController {
         await AccountLockout.failure(tentativa);
         return invalid();
       }
+      // Além do sujeito digitado (ID, CPF e cada e-mail teriam um orçamento
+      // cada), conta contra a CONTA resolvida: o mesmo sujeito do login por ID
+      // e da confirmação de senha dentro da sessão. Identificador que não
+      // existe não chega aqui e segue só com o orçamento do próprio sujeito.
+      const porConta = [];
+      for (const candidate of candidates) {
+        // eslint-disable-next-line no-await-in-loop -- poucas contas, contadas uma a uma
+        const conta = await AccountLockout.attempt(
+          AccountLockout.forIdentifier(`portal:${currentTenantId()}:${candidate.account.customer_id}`),
+          Date.now(),
+          { address: ipKey(req) }
+        );
+        if (!conta.allowed) {
+          if (conta.justLocked) {
+            await AuditLog.record({
+              action: AuditLog.ACTIONS.PORTAL_CUSTOMER_LOCKED,
+              actorUsername: candidate.account.customer_id,
+              actorKind: 'system',
+              subjectType: 'customer_account',
+              subjectId: candidate.account.id,
+              detail: { via: 'portal_identity_login', lockedUntil: new Date(conta.lockedUntil).toISOString() },
+              ip: req.ip ?? null
+            });
+          }
+          await CustomerPortalPasswordService.rejectUnknownAccount(password);
+          return AccountLockout.lockedResponse(req, res, conta);
+        }
+        porConta.push({ candidate, conta });
+      }
       const matches = await PortalIdentityLoginService.matching(candidates, password);
       if (matches.length === 0) {
         await AccountLockout.failure(tentativa);
+        for (const { conta } of porConta) {
+          // eslint-disable-next-line no-await-in-loop -- poucas contas
+          await AccountLockout.failure(conta);
+        }
         return invalid();
       }
       await AccountLockout.clear(tentativa.subject);
+      for (const { candidate, conta } of porConta) {
+        // Conta do mesmo documento com OUTRA senha não leva falha: a senha
+        // digitada abriu uma conta legítima, e somar erro nas demais travaria
+        // o titular de dois contratos pelo próprio uso normal.
+        if (matches.some((m) => m.account.id === candidate.account.id)) {
+          // eslint-disable-next-line no-await-in-loop -- poucas contas
+          await AccountLockout.clear(conta.subject);
+        }
+      }
 
       if (matches.length > 1) {
         const pick = jwt.sign(
-          { ids: matches.map((m) => m.account.id), initial: matches.filter((m) => m.viaInitial).map((m) => m.account.id), tid: currentTenantId(), typ: 'portal-pick' },
+          {
+            ids: matches.map((m) => m.account.id),
+            initial: matches.filter((m) => m.viaInitial).map((m) => m.account.id),
+            // Uso único (`jti` consumido em `loginChoose`) e preso ao estado da
+            // senha e da sessão de cada conta no momento em que a senha abriu.
+            jti: crypto.randomUUID(),
+            fp: Object.fromEntries(matches.map((m) => [m.account.id, passwordFingerprint(m.account)])),
+            sv: Object.fromEntries(matches.map((m) => [m.account.id, Number(m.account.session_version ?? 0)])),
+            tid: currentTenantId(),
+            typ: 'portal-pick'
+          },
           portalPickSecret(),
           { expiresIn: 300, issuer: 'skygenpanel', audience: 'skygenpanel-portal-pick' }
         );
@@ -295,7 +369,26 @@ class CustomerPortalController {
       if (!account || !account.active) {
         return res.status(401).json(createErrorResponse(req.t('portal.invalidCredentials'), null, 'invalid_credentials'));
       }
-      return CustomerPortalController.openIdentitySession(req, res, account, claims.initial?.includes(accountId) === true);
+      // A senha ou a sessão da conta mudaram depois que o passe saiu (o
+      // operador redefiniu, o titular trocou ou saiu): o passe não vale mais.
+      // Passe sem essas marcas (de antes desta versão) também é recusado.
+      const viaInitial = claims.initial?.includes(accountId) === true;
+      const fp = claims.fp?.[accountId];
+      const sv = claims.sv?.[accountId];
+      if (
+        typeof claims.jti !== 'string'
+        || fp === undefined
+        || sv === undefined
+        || fp !== passwordFingerprint(account)
+        || Number(sv) !== Number(account.session_version ?? 0)
+        || (viaInitial && !PortalIdentityLoginService.initialAllowed(account, await PortalIdentityLoginService.initialPasswordEnabled()))
+      ) {
+        return res.status(401).json(createErrorResponse(req.t('portal.invalidCredentials'), null, 'invalid_credentials'));
+      }
+      if (!(await PortalIdentityLoginService.consumePick(claims.jti))) {
+        return res.status(401).json(createErrorResponse(req.t('portal.invalidCredentials'), null, 'invalid_credentials'));
+      }
+      return CustomerPortalController.openIdentitySession(req, res, account, viaInitial);
     } catch (error) {
       console.error('Customer portal choose error:', error);
       return res.status(500).json(createErrorResponse(req.t('portal.loginFailed'), null, 'login_failed'));
@@ -399,6 +492,7 @@ class CustomerPortalController {
    * É o vínculo de maior confiança, porque quem pede está autenticado no portal.
    */
   static async messengerLink(req, res) {
+    if (refuseWhileInitial(req, res)) return undefined;
     try {
       const { url } = await MessengerLinkTokenService.createForPortalCustomer(req.customer);
       return res.json(createResponse(req.t('portal.providerReady'), { url }, 'messenger_link_ok'));
@@ -621,10 +715,25 @@ class CustomerPortalController {
         onlyOpen: true
       });
 
+      // Sessão da senha inicial: só a lista (vencimento, valor, situação). PIX,
+      // linha digitável, código de barras, link do boleto e o id do SGP ficam
+      // para depois da senha própria.
+      const locked = PortalIdentityLoginService.inUse(req.customer);
       return res.json(createResponse(req.t('portal.invoicesReady'), {
         contract: SgpService.portalLink(link),
-        invoices,
-        trustUnlockAvailable: config.portalUnlock === true,
+        invoices: locked
+          ? invoices.map((invoice) => ({
+            id: invoice.id,
+            description: invoice.description,
+            amount: invoice.amount,
+            dueDate: invoice.dueDate,
+            paidAt: invoice.paidAt,
+            status: invoice.status,
+            paid: invoice.paid
+          }))
+          : invoices,
+        paymentLocked: locked,
+        trustUnlockAvailable: !locked && config.portalUnlock === true,
         generatedAt: new Date().toISOString()
       }));
     } catch (error) {
@@ -702,6 +811,7 @@ class CustomerPortalController {
    * a resposta só leva dados já reduzidos pelo serviço.
    */
   static async reseller(req, res) {
+    if (refuseWhileInitial(req, res)) return undefined;
     try {
       const data = await ResellerPortalService.panelFor(await sessionResellerContract(req));
       return res.json(createResponse('ok', data));
@@ -718,6 +828,7 @@ class CustomerPortalController {
    * telefone nem contrato; recusa de regra é 409 com `code` (e `nextRemindAt`).
    */
   static async remindReseller(req, res) {
+    if (refuseWhileInitial(req, res)) return undefined;
     try {
       const contract = await sessionResellerContract(req);
       const account = contract ? await Reseller.getByContract(contract) : null;
@@ -740,6 +851,7 @@ class CustomerPortalController {
   }
 
   static async trustUnlock(req, res) {
+    if (refuseWhileInitial(req, res)) return undefined;
     try {
       const config = await SgpService.getConfig();
       if (!SgpService.isReady(config) || !config.portalUnlock) {
@@ -796,7 +908,9 @@ class CustomerPortalController {
         return res.status(401).json(createErrorResponse(req.t('portal.reauthRequired'), null, 'reauth_required'));
       }
       await AccountLockout.clear(tentativa.subject);
-      if (!(await passTwoFactor(req, res))) return undefined;
+      // Criar a senha própria a partir da inicial exige o código no WhatsApp do
+      // cadastro, mesmo com o 2FA do provedor desligado; sem canal, não troca.
+      if (!(await passTwoFactor(req, res, { force: PortalIdentityLoginService.inUse(req.customer) }))) return undefined;
 
       if (!/^[A-Z0-9]{10,32}$/.test(next)) {
         return res.status(400).json(createErrorResponse(req.t('portal.newPasswordFormat'), null, 'invalid_new_password'));
@@ -827,10 +941,15 @@ class CustomerPortalController {
    */
   static async sendTwoFactor(req, res) {
     try {
-      if (!(await PortalTwoFactorService.isEnabled())) {
+      const forced = PortalIdentityLoginService.inUse(req.customer);
+      if (!forced && !(await PortalTwoFactorService.isEnabled())) {
         return res.json(createResponse(req.t('portal.twoFactorNotRequired'), { required: false }, 'two_factor_off'));
       }
       const result = await PortalTwoFactorService.send(req.customer);
+      if (result.status === 'unavailable' && forced) {
+        await auditPortal(req, AuditLog.ACTIONS.PORTAL_CUSTOMER_2FA_FAILED, { result: 'no_channel' });
+        return res.status(403).json(createErrorResponse(req.t('portal.initialNoChannel'), null, 'initial_no_channel'));
+      }
       if (result.status === 'unavailable') {
         await auditPortal(req, AuditLog.ACTIONS.PORTAL_CUSTOMER_2FA_SKIPPED, { reason: 'send_unavailable' });
         return res.json(createResponse(req.t('portal.twoFactorNotRequired'), { required: false }, 'two_factor_skipped'));

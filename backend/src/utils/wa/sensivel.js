@@ -28,15 +28,23 @@ const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/g;
 // CEP: 12345-678 ou 12.345-678; sem hífen, só quando a palavra CEP vem antes.
 const CEP = /(?<!\d)\d{2}\.?\d{3}-\d{3}(?!\d)/g;
 const CEP_COM_PALAVRA = /\b(CEP\b[\s:.-]*)\d{8}(?!\d)/gi;
-// Telefone com separador: (11) 99999-8888, 11 99999 8888, +55 11 99999-8888, 99999-8888.
-// Sem DDD só vale com hífen, para não pegar dois anos seguidos ("2026 2027").
-const TELEFONE_FORMATADO = /(?<![\d@])(?<!\d[.,-])(?:\+?55[\s.-]?)?(?:(?:\(\d{2}\)[\s.-]?|\d{2}[\s.-])9?\d{4}[\s.-]?\d{4}|9?\d{4}-\d{4})(?!\d)/g;
+// Telefone com separador: (11) 99999-8888, 11 99999 8888, 11 9 9999 8888, +55 11 99999-8888,
+// 99999-8888 e 99999 8888 (celular sem DDD). Sem DDD só vale com o 9 inicial
+// de celular e o hífen — ou o 9 inicial e um único espaço/ponto entre os blocos
+// de 5 e 4 dígitos —, para não pegar dois anos seguidos ("2026 2027").
+const TELEFONE_FORMATADO = /(?<![\d@])(?<!\d[.,-])(?:\+?55[\s.-]?)?(?:(?:\(\d{2}\)[\s.-]?|\d{2}[\s.-])(?:9[\s.-]?)?\d{4}[\s.-]?\d{4}|9?\d{4}-\d{4}|9\d{4}[\s.]\d{4})(?!\d)/g;
 // Telefone corrido: 11999998888, 551133334444 (DDD + 8/9 dígitos, com ou sem 55) e o celular de 9 dígitos.
 const TELEFONE_CORRIDO = /(?<![\d@])(?<!\d[.,-])(?:(?:\+?55)?[1-9]\d(?:9\d{8}|[2-5]\d{7})|9\d{8})(?!\d)/g;
+
+// Endereço: tipo de logradouro + nome (até 6 palavras) + número, com o
+// complemento que vier junto ("Rua das Flores, 123, apto 4"). Sem o tipo de
+// logradouro, um número solto (preço, velocidade, protocolo) nunca é tocado.
+const LOGRADOURO = /(?<![\p{L}\d])(?:R\.|Rua|Av\.|Avenida|Av(?=\s)|Tv\.|Travessa|Alameda|Rodovia|Rod\.|Estrada|Pra[cç]a|Largo|Beco|Viela)\s+(?:[\p{L}'’.-]+\s+){0,5}?[\p{L}'’.-]+,?\s*(?:n[º°o]?\.?\s*)?\d{1,5}(?![\d/])[A-Za-z]?(?:\s*,?\s*(?:apto?|apartamento|ap|bloco|bl|casa|sala|lote|lt|quadra|qd|fundos)\.?\s*[\p{L}\d-]+)*/giu;
 
 /**
  * `mascararSensivel` mais telefone, e-mail e CEP, cada um com o seu marcador.
  * Usada só no caminho do aprendizado; os demais chamadores seguem na estreita.
+ * Também o endereço de rua ("Rua das Flores, 123, apto 4").
  * Preço ("R$ 99,90"), velocidade ("500 mega") e data não são tocados.
  */
 export function mascararParaAprendizado(texto) {
@@ -44,6 +52,7 @@ export function mascararParaAprendizado(texto) {
     .replace(EMAIL, '[e-mail omitido]')
     .replace(CEP, '[CEP omitido]')
     .replace(CEP_COM_PALAVRA, '$1[CEP omitido]')
+    .replace(LOGRADOURO, '[endereço omitido]')
     .replace(TELEFONE_FORMATADO, '[telefone omitido]')
     .replace(TELEFONE_CORRIDO, '[telefone omitido]');
 }

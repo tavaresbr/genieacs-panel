@@ -18,11 +18,15 @@ import BillingStatusService from './billingStatusService.js';
 import PlatformOwnerBotService from './platformOwnerBotService.js';
 import AddonService from './addonService.js';
 import AuditLog from '../models/AuditLog.js';
+import AppState from '../models/AppState.js';
+import WaConversation from '../models/WaConversation.js';
+import { createHmac } from 'node:crypto';
 import { tdb, tinsert } from '../config/database.js';
 import { DEFAULT_LOCALE, translate } from '../i18n/index.js';
 import { comoDataBr, comoReal, faturaParaPedido } from '../utils/wa/waCobranca.js';
 import { CONFIRMACAO, NEGACAO } from '../utils/wa/confirmacao.js';
 import { mascararEndereco } from '../utils/wa/sensivel.js';
+import { variantesTelefoneBr } from '../utils/wa/waDestino.js';
 import { normalizarTexto, pedeSaida } from '../utils/wa/waOptOutTexto.js';
 import { isValidCnpj, isValidCpf, normalizeTaxId } from '../utils/taxId.js';
 
@@ -289,6 +293,13 @@ const PASSO_VALIDADE_MS = 30 * 60 * 1000;
 const PASSO_LIBERACAO_VALIDADE_MS = 5 * 60 * 1000;
 const TENTATIVAS_DOCUMENTO = 3;
 const JANELA_TENTATIVAS_MS = 60 * 60 * 1000;
+/**
+ * Quantas conversas DIFERENTES podem tentar o mesmo CPF/CNPJ por dia (por
+ * provedor). O limite por conversa não basta: quem sabe um documento abre
+ * outras conversas — outros números — e repete a tentativa.
+ */
+const MAX_CONVERSAS_POR_DOCUMENTO = 3;
+const JANELA_DOCUMENTO_MS = 24 * 60 * 60 * 1000;
 /** Quantos contratos cabem na lista de escolha: um dígito por opção. */
 const MAX_CONTRATOS_NA_LISTA = 9;
 const PASSO_DOCUMENTO = 'aguardando_documento';
@@ -382,6 +393,8 @@ async function escolherFatura(faturas, dias) {
 async function responderFatura(link) {
   const { fatura } = await faturaAberta(link, { ignorarPrazo: true });
   if (!fatura) return WaBotConfigService.message('noOpenInvoice');
+  // Vínculo só por CPF digitado: valor e vencimento, nenhum código nem link.
+  if (link?.restrito) return textoFaturaRestrita(fatura);
 
   const linhas = [t('whatsapp.bot.invoice', {
     amount: comoReal(fatura.amount),
@@ -427,9 +440,13 @@ async function faturaEmPartes(link, opcoes = {}) {
  * ela (a IA, que guarda o próprio passo) só o aviso.
  */
 async function pedidoDeFatura(link, { conversation = null, confirmado = false } = {}) {
-  const { fatura, proxima, liberaEm } = await faturaAberta(link, { ignorarPrazo: confirmado });
-  if (fatura) return { partes: await partesDaFatura(fatura), intent: 'fatura' };
-  if (!proxima) return { partes: await partesDaFatura(null), intent: 'noOpenInvoice', fatura: null };
+  return pedidoDoItem(link, await faturaAberta(link, { ignorarPrazo: confirmado }), { conversation });
+}
+
+/** O pedido de fatura a partir de uma busca já feita (evita reconsultar o SGP). */
+async function pedidoDoItem(link, { fatura, proxima, liberaEm }, { conversation = null } = {}) {
+  if (fatura) return { partes: await partesDaFatura(fatura, link), intent: 'fatura' };
+  if (!proxima) return { partes: await partesDaFatura(null, link), intent: 'noOpenInvoice', fatura: null };
 
   const aviso = t('whatsapp.bot.invoiceNotYet', {
     dueDate: comoDataBr(proxima.dueDate),
@@ -485,23 +502,24 @@ async function faturasDoCadastro(link, conversation) {
   const contratos = await contratosDoCadastro(link, conversation);
   const itens = await Promise.all(contratos.map(async (c) => {
     try {
-      const { fatura } = await faturaAberta({ ...link, contract: c.contract });
-      return { ...c, fatura };
+      const { fatura, proxima, liberaEm } = await faturaAberta({ ...link, contract: c.contract });
+      return { ...c, fatura, proxima, liberaEm };
     } catch (error) {
       console.warn(`waBot fatura do contrato: ${JSON.stringify(logSafe(error?.code || error?.message, 120))}`);
-      return { ...c, fatura: null };
+      return { ...c, fatura: null, proxima: null, liberaEm: null, erro: true };
     }
   }));
   return { contratos, itens };
 }
 
-function textoEscolhaDeFatura(itens) {
+function textoEscolhaDeFatura(itens, { restrito = false } = {}) {
   const linhas = [t('whatsapp.bot.invoicePickIntro')];
   itens.forEach((item, i) => {
     linhas.push(t('whatsapp.bot.invoicePickOption', {
       n: i + 1,
       contract: item.contract,
-      city: item.city ? ` · ${item.city}` : '',
+      // Quem só digitou um CPF não ganha a cidade do contrato.
+      city: item.city && !restrito ? ` · ${item.city}` : '',
       amount: comoReal(item.fatura.amount),
       dueDate: comoDataBr(item.fatura.dueDate)
     }));
@@ -527,25 +545,69 @@ function textoEscolhaDeFatura(itens) {
 async function pedidoDeFaturaDoCadastro(link, { conversation = null, contrato = null, todos = false, gravar = false } = {}) {
   const { contratos, itens } = await faturasDoCadastro(link, conversation);
   const com = itens.filter((item) => item.fatura);
+  const varios = contratos.length > 1;
+  // Com mais de um contrato no cadastro, a fatura diz de qual é.
+  const rotular = (partes, contract) => (varios && partes?.length
+    ? [`${t('whatsapp.bot.invoiceOfContract', { contract })}\n${partes[0]}`, ...partes.slice(1)]
+    : partes);
 
   if (contrato) {
     const alvo = itens.find((item) => item.contract === String(contrato).trim());
     if (!alvo) return { partes: null, intent: 'contractNotInRegistry' };
-    if (!alvo.fatura) return { partes: await partesDaFatura(null), intent: 'noOpenInvoice', contrato: alvo.contract };
-    return { partes: await partesDaFatura(alvo.fatura), intent: 'fatura', contrato: alvo.contract };
+    // A leitura deste contrato falhou: dizer "sem fatura" seria mentira. Quem chamou passa para um atendente.
+    if (alvo.erro) throw Object.assign(new Error('invoice_lookup_failed'), { code: 'invoice_lookup_failed' });
+    if (alvo.fatura) return { partes: rotular(await partesDaFatura(alvo.fatura, link), alvo.contract), intent: 'fatura', contrato: alvo.contract };
+    if (alvo.proxima) {
+      // O "quer agora?" do contrato vinculado já funciona (o "sim" relê o dele);
+      // o de outro contrato só avisa, sem oferta que o "sim" não saberia honrar.
+      if (alvo.contract === String(link.contract)) {
+        const pedido = await pedidoDoItem(link, alvo, { conversation: gravar ? conversation : null });
+        return { ...pedido, partes: rotular(pedido.partes, alvo.contract), contrato: alvo.contract };
+      }
+      const aviso = t('whatsapp.bot.invoiceNotYet', { dueDate: comoDataBr(alvo.proxima.dueDate), availableFrom: comoDataBr(alvo.liberaEm) });
+      return {
+        partes: rotular([aviso], alvo.contract),
+        intent: 'invoiceNotYet',
+        proxima: { dueDate: alvo.proxima.dueDate, liberaEm: alvo.liberaEm },
+        semOferta: true,
+        contrato: alvo.contract
+      };
+    }
+    return { partes: rotular(await partesDaFatura(null, link), alvo.contract), intent: 'noOpenInvoice', contrato: alvo.contract };
   }
   if (todos && com.length > 0) {
     const partes = [];
     for (const item of com.slice(0, MAX_FATURAS_DE_UMA_VEZ)) {
       // eslint-disable-next-line no-await-in-loop -- a ordem das mensagens importa
-      partes.push(t('whatsapp.bot.invoiceOfContract', { contract: item.contract }), ...await partesDaFatura(item.fatura));
+      partes.push(t('whatsapp.bot.invoiceOfContract', { contract: item.contract }), ...await partesDaFatura(item.fatura, link));
     }
     return { partes, intent: 'fatura', contrato: 'todos' };
   }
   if (com.length === 1 && contratos.length >= 1) {
-    return { partes: await partesDaFatura(com[0].fatura), intent: 'fatura', contrato: com[0].contract };
+    return { partes: rotular(await partesDaFatura(com[0].fatura, link), com[0].contract), intent: 'fatura', contrato: com[0].contract };
   }
-  if (com.length < 2) return pedidoDeFatura(link, { conversation: gravar ? conversation : null });
+  if (com.length < 2) {
+    // Nenhuma fatura no prazo: o pedido de sempre do contrato vinculado, com o
+    // que já foi lido (sem reconsultar o SGP). Se só OUTRO contrato tem uma a
+    // vencer, é o aviso dele que sai, dizendo qual é.
+    const principal = itens.find((item) => item.contract === String(link.contract)) || itens[0];
+    // A leitura do contrato vinculado falhou: o mesmo caminho de sempre, que repete a consulta e passa para um atendente.
+    if (principal?.erro) return pedidoDeFatura(link, { conversation: gravar ? conversation : null });
+    const alvo = principal?.proxima ? principal : (itens.find((item) => item.proxima) || principal);
+    if (!alvo) return pedidoDeFatura(link, { conversation: gravar ? conversation : null });
+    if (alvo.contract === String(link.contract)) {
+      const pedido = await pedidoDoItem(link, alvo, { conversation: gravar ? conversation : null });
+      return pedido.intent === 'invoiceNotYet' ? { ...pedido, partes: rotular(pedido.partes, alvo.contract) } : pedido;
+    }
+    const aviso = t('whatsapp.bot.invoiceNotYet', { dueDate: comoDataBr(alvo.proxima.dueDate), availableFrom: comoDataBr(alvo.liberaEm) });
+    return {
+      partes: rotular([aviso], alvo.contract),
+      intent: 'invoiceNotYet',
+      proxima: { dueDate: alvo.proxima.dueDate, liberaEm: alvo.liberaEm },
+      semOferta: true,
+      contrato: alvo.contract
+    };
+  }
 
   const opcoes = com.map((item) => ({
     contract: item.contract,
@@ -560,12 +622,21 @@ async function pedidoDeFaturaDoCadastro(link, { conversation = null, contrato = 
       bot_step_at: new Date()
     });
   }
-  return { partes: [textoEscolhaDeFatura(com)], intent: 'chooseInvoice', opcoes };
+  return { partes: [textoEscolhaDeFatura(com, { restrito: link?.restrito })], intent: 'chooseInvoice', opcoes };
+}
+
+/** A fatura para quem só digitou o CPF/CNPJ: o que há em aberto, e por que não vai mais. */
+function textoFaturaRestrita(fatura) {
+  return t('whatsapp.bot.invoiceRestricted', { amount: comoReal(fatura.amount), dueDate: comoDataBr(fatura.dueDate) });
 }
 
 /** As mensagens de uma fatura já escolhida (ou a resposta de "sem fatura em aberto"). */
-async function partesDaFatura(fatura) {
+async function partesDaFatura(fatura, link = null) {
   if (!fatura) return [await WaBotConfigService.message('noOpenInvoice')];
+  // Vínculo só por CPF digitado, de um número que não é o do contrato: valor e
+  // vencimento, e nada que pague (PIX, linha, boleto) nem que abra a fatura (o
+  // link da segunda via mostra nome, documento e endereço).
+  if (link?.restrito) return [textoFaturaRestrita(fatura)];
 
   const codigos = [
     ['whatsapp.bot.invoicePixName', fatura.pix],
@@ -669,7 +740,7 @@ async function menuPara(link) {
   if (options.human) linhas.push(t('whatsapp.bot.menuOptionHuman'));
 
   const { botUnlockEnabled } = await WhatsAppConfigService.getConfig();
-  if (botUnlockEnabled && link?.contract) {
+  if (botUnlockEnabled && link?.contract && !link.restrito) {
     try {
       if (await contratoBloqueado(link.contract)) linhas.push(t('whatsapp.bot.menuOptionUnlock'));
     } catch (error) {
@@ -698,6 +769,8 @@ async function textoDePassagem(chave) {
  * desbloqueia de verdade, e dizer "não posso" a quem pediu ajuda seria pior.
  */
 async function responderLiberacao(link, conversation) {
+  // Ação que muda o contrato: nunca para quem só digitou o CPF de outra pessoa.
+  if (link?.restrito) return t('whatsapp.bot.restrictedAction');
   const { botUnlockEnabled } = await WhatsAppConfigService.getConfig();
   if (!botUnlockEnabled) return faturaEmPartes(link);
   if (!(await contratoBloqueado(link.contract))) return t('whatsapp.bot.unlockNotBlocked');
@@ -794,6 +867,7 @@ class WaBotService {
 
   static PASSO_FATURA = PASSO_FATURA;
 
+  static MAX_CONVERSAS_POR_DOCUMENTO = MAX_CONVERSAS_POR_DOCUMENTO;
   static pedidoDeFatura = pedidoDeFatura;
   static pedidoDeFaturaDoCadastro = pedidoDeFaturaDoCadastro;
   static PASSO_FATURA_CONTRATO = PASSO_FATURA_CONTRATO;
@@ -988,7 +1062,14 @@ class WaBotService {
       const atual = (await tdb('wa_conversations').where({ id: conversation.id }).first()) || conversation;
       if (atual.contract) {
         // Ligada antes — pelo documento, neste bot, ou por um atendente.
-        link = { contract: atual.contract, device_id: atual.device_id ?? null };
+        // `restrito`: ligada só pelo CPF digitado e escrevendo de um número que não
+        // é do contrato (ver `isUntrustedDocumentBinding`). Decidido aqui, no
+        // servidor, e levado no `link` até cada construtor de resposta.
+        link = {
+          contract: atual.contract,
+          device_id: atual.device_id ?? null,
+          restrito: await WaConversationService.isUntrustedDocumentBinding(atual)
+        };
       } else {
         const escolhendo = passoAtivo(atual) === PASSO_ESCOLHA && /^\s*\d/.test(texto);
         if (intencao === 'atendente' && !escolhendo) {
@@ -1183,12 +1264,47 @@ class WaBotService {
     return { replied: true, intent: 'askDocument' };
   }
 
+  /**
+   * Conta uma tentativa errada na conversa — um UPDATE condicional só, ver
+   * `WaConversation.countDocumentAttempt` — e devolve o total. O objeto da
+   * conversa em memória acompanha o que ficou gravado.
+   */
+  static async contarTentativaDeDocumento(conversation) {
+    const { attempts, windowAt } = await WaConversation.countDocumentAttempt(conversation.id, { windowMs: JANELA_TENTATIVAS_MS });
+    conversation.bot_doc_attempts = attempts;
+    conversation.bot_doc_window_at = windowAt;
+    return attempts;
+  }
+
+  /**
+   * O teto por DOCUMENTO, entre conversas: no máximo `MAX_CONVERSAS_POR_DOCUMENTO`
+   * conversas (números) diferentes tentam o mesmo CPF/CNPJ por dia. Guardado só
+   * o HMAC do documento e os ids das conversas — o documento nunca é gravado.
+   * Devolve `true` quando esta conversa passou do teto e não deve prosseguir.
+   * (Leitura e gravação não são uma operação só: duas conversas novas ao mesmo
+   * tempo podem passar juntas uma vez; o teto fecha na tentativa seguinte.)
+   */
+  static async documentoEsgotado(conversation, digitos) {
+    const segredo = process.env.SECRET_BOX_KEY || process.env.JWT_SECRET || 'wa-doc-cap-development';
+    const chave = `wa_doc_cap:${createHmac('sha256', segredo).update(`wa-doc-cap:${digitos}`).digest('hex').slice(0, 48)}`;
+    const agora = Date.now();
+    let estado = null;
+    try { estado = JSON.parse(await AppState.get(chave) || 'null'); } catch { estado = null; }
+    if (!estado || !Array.isArray(estado.ids) || agora - Number(estado.desde) >= JANELA_DOCUMENTO_MS) {
+      estado = { desde: agora, ids: [] };
+    }
+    if (estado.ids.includes(conversation.id)) return false;
+    if (estado.ids.length >= MAX_CONVERSAS_POR_DOCUMENTO) return true;
+    estado.ids.push(conversation.id);
+    await AppState.upsert(chave, JSON.stringify(estado));
+    return false;
+  }
+
   /** Um documento digitado: tentativa contada, conferência e consulta ao SGP. */
   static async receberDocumento(conversation, digitos) {
     const agora = Date.now();
     const janela = conversation.bot_doc_window_at ? new Date(conversation.bot_doc_window_at).getTime() : 0;
-    let tentativas = agora - janela < JANELA_TENTATIVAS_MS ? Number(conversation.bot_doc_attempts || 0) : 0;
-    const inicioJanela = tentativas > 0 ? new Date(janela) : new Date(agora);
+    const tentativasLidas = agora - janela < JANELA_TENTATIVAS_MS ? Number(conversation.bot_doc_attempts || 0) : 0;
 
     const esgotou = async () => {
       await this.gravarPasso(conversation, { bot_step: null, bot_step_data: null, bot_step_at: null });
@@ -1196,23 +1312,25 @@ class WaBotService {
       await this.responderCom(conversation, t('whatsapp.bot.tooManyAttempts'));
       return { replied: true, intent: 'tooManyAttempts' };
     };
-    if (tentativas >= TENTATIVAS_DOCUMENTO) return esgotou();
+    if (tentativasLidas >= TENTATIVAS_DOCUMENTO) return esgotou();
 
     const falhou = async (chave) => {
-      tentativas += 1;
-      await this.gravarPasso(conversation, {
-        bot_step: PASSO_DOCUMENTO,
-        bot_step_data: null,
-        bot_step_at: new Date(agora),
-        bot_doc_attempts: tentativas,
-        bot_doc_window_at: inicioJanela
-      });
+      const tentativas = await this.contarTentativaDeDocumento(conversation);
+      await this.gravarPasso(conversation, { bot_step: PASSO_DOCUMENTO, bot_step_data: null, bot_step_at: new Date(agora) });
       if (tentativas >= TENTATIVAS_DOCUMENTO) return esgotou();
       await this.responderCom(conversation, t(chave));
       return { replied: true, intent: chave.split('.').pop() };
     };
 
     if (!isValidCpf(digitos) && !isValidCnpj(digitos)) return falhou('whatsapp.bot.invalidDocument');
+
+    // Muitas conversas diferentes no mesmo documento: um atendente, sem consulta.
+    if (await this.documentoEsgotado(conversation, digitos)) {
+      await this.gravarPasso(conversation, { bot_step: null, bot_step_data: null, bot_step_at: null });
+      await this.pausar(conversation, new Date(agora + PAUSA_ATENDENTE_MS));
+      await this.responderCom(conversation, t('whatsapp.bot.documentLimitReached'));
+      return { replied: true, intent: 'tooManyAttempts' };
+    }
 
     const contratos = await SgpService.lookupContacts({ document: digitos });
     if (contratos.length === 0) {
@@ -1230,17 +1348,12 @@ class WaBotService {
       contract: c.contract,
       label: [mascararEndereco(c.address), c.statusLabel || c.status].filter(Boolean).join(' · ')
     }));
-    tentativas += 1;
-    if (tentativas >= TENTATIVAS_DOCUMENTO) {
-      await this.gravarPasso(conversation, { bot_doc_attempts: tentativas, bot_doc_window_at: inicioJanela });
-      return esgotou();
-    }
+    const tentativas = await this.contarTentativaDeDocumento(conversation);
+    if (tentativas >= TENTATIVAS_DOCUMENTO) return esgotou();
     await this.gravarPasso(conversation, {
       bot_step: PASSO_ESCOLHA,
       bot_step_data: JSON.stringify(opcoes),
-      bot_step_at: new Date(agora),
-      bot_doc_attempts: tentativas,
-      bot_doc_window_at: inicioJanela
+      bot_step_at: new Date(agora)
     });
     await this.responderCom(conversation, this.textoEscolha(opcoes));
     return { replied: true, intent: 'chooseContract' };
@@ -1280,6 +1393,13 @@ class WaBotService {
 
       const abertas = await AsaasInvoiceService.openByDocument(digitos);
       const fatura = await maisAntigaDe(abertas);
+      // Sem contrato não há vínculo a conferir: só o telefone que o Asaas tem
+      // para este documento prova que quem escreve é o cliente. Outro número
+      // recebe valor e vencimento, sem código nem link.
+      const telefones = clientes.flatMap((c) => [c.phone_e164, c.mobile_phone, c.phone])
+        .flatMap((numero) => (numero ? variantesTelefoneBr(numero) : []));
+      const remetente = new Set(variantesTelefoneBr(conversation.wa_phone_e164 || ''));
+      const confiavel = telefones.some((numero) => remetente.has(numero));
       await this.gravarPasso(conversation, {
         bot_step: null,
         bot_step_data: null,
@@ -1287,7 +1407,7 @@ class WaBotService {
         bot_doc_attempts: 0,
         bot_doc_window_at: null
       });
-      for (const mensagem of await partesDaFatura(fatura)) {
+      for (const mensagem of await partesDaFatura(fatura, { restrito: !confiavel })) {
         // eslint-disable-next-line no-await-in-loop
         await this.responderCom(conversation, mensagem);
       }
@@ -1309,7 +1429,11 @@ class WaBotService {
       bot_doc_window_at: null
     });
     const link = { contract: ligada?.contract || contract, device_id: ligada?.device_id ?? null };
-    await this.responderCom(conversation, await menuPara(link));
+    link.restrito = await WaConversationService.isUntrustedDocumentBinding(ligada || conversation);
+    const menu = await menuPara(link);
+    // O aviso já na identificação: quem não é o número do contrato fica sabendo
+    // o que não vai receber, em vez de descobrir no primeiro pedido.
+    await this.responderCom(conversation, link.restrito ? `${menu}\n\n${t('whatsapp.bot.documentBindingNotice')}` : menu);
     return { replied: true, intent: 'identified' };
   }
 

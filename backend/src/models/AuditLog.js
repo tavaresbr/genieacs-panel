@@ -225,6 +225,8 @@ class AuditLog {
     DEVICES_EXPORTED: 'devices.exported',
     // Um relatório saiu em planilha. Qual relatório e quantas linhas — nunca uma linha.
     REPORT_EXPORTED: 'reports.exported',
+    // Um relatório com dado pessoal (nome, CPF/CNPJ, contrato) foi lido na tela, sem planilha. No máximo uma entrada por pessoa e relatório a cada 10 minutos (detail: report, count).
+    REPORT_VIEWED: 'reports.viewed',
     // Um relatório agendado por e-mail foi criado, ligado/desligado, enviado agora ou apagado (detail: op, report, frequency).
     REPORT_SCHEDULE_CHANGED: 'reports.schedule_changed',
     // A assinatura mudou de plano ou de estado. Gravada NO provedor, com

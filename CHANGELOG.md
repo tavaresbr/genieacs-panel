@@ -7,6 +7,25 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.109.0] - 2026-12-19
+
+### New
+
+- Período anterior no backend, CLAUDE.md com a regra dos subagentes (`ac88d53a`)
+- Comparar com o período anterior nos resumos (`42ca7207`)
+- Explicar o que a senha inicial bloqueia e guiar a criação da senha (`94c2d05f`)
+- Endurece envio agendado e audita leitura de relatório com dado pessoal (`7b36e9b6`)
+
+### Fixed
+
+- Sessão da senha inicial vê só o básico e criar senha exige código (`6e88509e`)
+- Mascara celular sem DDD, com espaços e endereço de rua no aprendizado (`77778382`)
+- Conversa ligada só por CPF digitado não recebe código de pagamento nem libera (`28a25c31`)
+- Agendados por e-mail também rodam em provedor sem SGP (`a17de4ea`)
+- Ajustes de revisão em portal, relatórios agendados e testes do bot (`e7297c21`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/4fe5c3de6b2a...acc320d212cd)
+
 ## [1.108.0] - 2026-12-18
 
 ### New

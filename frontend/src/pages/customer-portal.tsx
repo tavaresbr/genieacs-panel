@@ -83,6 +83,8 @@ type PortalBilling = {
   }
   invoices: PortalInvoice[]
   trustUnlockAvailable: boolean
+  // Senha inicial em uso: a lista vem sem PIX, linha digitável nem link do boleto.
+  paymentLocked?: boolean
   generatedAt: string
 }
 
@@ -552,6 +554,8 @@ export default function CustomerPortal() {
       if (code !== 'two_factor_required' && code !== 'two_factor_expired' && code !== 'two_factor_invalid') return result
       if (code !== 'two_factor_invalid') {
         const sent = await portalRequest<{ required: boolean }>('/2fa/send', { method: 'POST' })
+        // Sem WhatsApp no cadastro (senha inicial): não há código a digitar.
+        if (!sent.success && sent.code === 'initial_no_channel') return sent as unknown as ApiResult<T>
         if (sent.success && sent.data && sent.data.required === false) return run()
       }
       const typed = await askTwoFactorCode()
@@ -584,6 +588,9 @@ export default function CustomerPortal() {
       setPwForm({ current: '', next: '', confirm: '' })
       setPwOpen(false)
       setInitialPassword(false)
+      // Com a senha própria, o que estava travado passa a valer: recarrega.
+      void loadBilling()
+      void loadReseller()
     } catch {
       setPwFeedback({ type: 'error', message: t('portal.error.retry') })
     } finally {
@@ -975,6 +982,7 @@ export default function CustomerPortal() {
             <div>
               <p className="font-semibold">{t('portal.initial.title')}</p>
               <p>{t('portal.initial.body')}</p>
+              <p>{t('portal.initial.limits')}</p>
             </div>
             <button type="button" className="modern-button" onClick={() => { setWantedTab('wifi'); setPwOpen(true); setPwFeedback(null) }}>
               {t('portal.initial.action')}
@@ -1338,6 +1346,16 @@ export default function CustomerPortal() {
                 </div>
               </div>
 
+              {billing.paymentLocked && (
+                <p className="mt-4 rounded-md border border-amber-400 bg-amber-100 p-3 text-sm text-amber-900" role="status" data-testid="portal-payment-locked">
+                  {t('portal.billing.paymentLocked')}
+                  {' '}
+                  <button type="button" className="font-semibold underline" onClick={() => { setWantedTab('wifi'); setPwOpen(true); setPwFeedback(null) }}>
+                    {t('portal.initial.action')}
+                  </button>
+                </p>
+              )}
+
               {billingFeedback && (
                 <div
                   className={`mt-4 rounded-md border p-3 text-sm ${
@@ -1547,6 +1565,7 @@ export default function CustomerPortal() {
             )}
             {pwOpen && (
               <form className="mt-4 grid gap-4 sm:max-w-md" onSubmit={changePortalPassword}>
+                {initialPassword && <p className="text-sm text-muted-foreground" data-testid="portal-initial-code-hint">{t('portal.initial.codeHint')}</p>}
                 <div>
                   <label className="field-label" htmlFor="pw-current">{t('portal.password.current')}</label>
                   <input id="pw-current" type="password" className="modern-input font-mono" maxLength={32} required
@@ -1588,7 +1607,7 @@ export default function CustomerPortal() {
                     <Icon name="chat" size={17} /> {t('portal.contact.whatsapp')}
                   </a>
                 )}
-                {providerContact.messenger && (
+                {providerContact.messenger && !initialPassword && (
                   <button type="button" className="modern-button" disabled={messengerBusy} onClick={() => void openMessenger()}>
                     <Icon name="chat" size={17} /> {t('portal.contact.messenger')}
                   </button>

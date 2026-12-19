@@ -656,8 +656,37 @@ class DeviceService {
       search: String(query.search ?? '').trim().slice(0, this.DEVICE_SEARCH_MAX_LENGTH),
       status: ['online', 'offline', 'stale'].includes(rawStatus) ? rawStatus : 'all',
       focus: this.DEVICE_FOCUS_FILTERS.includes(rawFocus) ? rawFocus : 'all',
-      sgp: this.normalizeSgpFilter(query.sgp)
+      sgp: this.normalizeSgpFilter(query.sgp),
+      manufacturer: this.normalizeModelFilterValue(query.manufacturer),
+      model: this.normalizeModelFilterValue(query.model),
+      firmware: this.normalizeModelFilterValue(query.firmware)
     };
+  }
+
+  static DEVICE_MODEL_FILTER_MAX_LENGTH = 128;
+  /** Como o relatório Modelos e Firmwares rotula o campo vazio. */
+  static DEVICE_MODEL_FILTER_EMPTY = '\u2014';
+
+  static normalizeModelFilterValue(raw) {
+    const value = Array.isArray(raw) ? raw[0] : raw;
+    return String(value ?? '').trim().slice(0, this.DEVICE_MODEL_FILTER_MAX_LENGTH);
+  }
+
+  /**
+   * Fabricante, modelo e firmware: texto exato, sem caixa e sem acento. O
+   * travessão (`—`) é "vazio" e casa o aparelho cujo campo não veio.
+   */
+  static deviceMatchesModelFilter(device, { manufacturer = '', model = '', firmware = '' } = {}) {
+    const confere = (filtro, valor) => {
+      const alvo = String(filtro ?? '').trim();
+      if (!alvo) return true;
+      const atual = String(valor ?? '').trim();
+      if (alvo === this.DEVICE_MODEL_FILTER_EMPTY) return atual === '';
+      return this.normalizeSearchText(atual) === this.normalizeSearchText(alvo);
+    };
+    return confere(manufacturer, device?.manufacturer)
+      && confere(model, device?.productclass)
+      && confere(firmware, device?.softwareId);
   }
 
   static buildDeviceListProjection(
@@ -1053,7 +1082,9 @@ class DeviceService {
    * de a contagem bater com o número que mandou o operador para cá.
    */
   static async getDevicesPage(options = {}) {
-    const { page, pageSize, search, status, focus, sgp } = this.normalizeDeviceListQuery(options);
+    const { page, pageSize, search, status, focus, sgp, manufacturer, model, firmware } = this.normalizeDeviceListQuery(options);
+    const modelFilter = { manufacturer, model, firmware };
+    const temModelo = Boolean(manufacturer || model || firmware);
     const virtualParams = await this.getVirtualParameters();
     const learnedRxPaths = await this.ensureRxPowerPaths();
     const learnedTemperaturePaths = await this.readTemperaturePaths();
@@ -1068,7 +1099,7 @@ class DeviceService {
     // O filtro do SGP também é do painel (`sgp_links`), não do NBI: entra na
     // passagem local, e por isso a contagem e as páginas saem do recorte já
     // filtrado — e não de 25 linhas filtradas na tela depois de paginadas.
-    const passagemLocal = Boolean(search) || this.focusNeedsLocalPass(focus) || sgp !== 'all';
+    const passagemLocal = Boolean(search) || this.focusNeedsLocalPass(focus) || sgp !== 'all' || temModelo;
 
     if (!passagemLocal) {
       const total = await this.countDevicesFromGenieAcs(queryParam);
@@ -1102,7 +1133,8 @@ class DeviceService {
     // `SEARCH_MATCH_TTL_MS`. A chave leva a projeção porque um caminho de RX
     // aprendido no meio muda o que cada linha mostra.
     const recorteKey = [
-      currentTenantId(), queryParam ?? '', projection.join(','), JSON.stringify(focus ?? null)
+      currentTenantId(), queryParam ?? '', projection.join(','), JSON.stringify(focus ?? null),
+      JSON.stringify([manufacturer, model, firmware])
     ].join('|');
     const recortar = () => this.searchMatches.read(`${recorteKey}|`, async () => {
       const rows = await this.fetchDeviceListPage(queryParam, projection, { fleet: true });
@@ -1111,7 +1143,8 @@ class DeviceService {
           item, virtualParams, learnedRxPaths, learnedTemperaturePaths
         ))
         .reverse()
-        .filter((device) => this.deviceMatchesFocus(device, focus));
+        .filter((device) => this.deviceMatchesFocus(device, focus))
+        .filter((device) => this.deviceMatchesModelFilter(device, modelFilter));
     }, { ttlMs: this.SEARCH_MATCH_TTL_MS, gate: false });
 
     // A chave do recorte filtrado leva o filtro do SGP e a busca em JSON: a
@@ -1254,7 +1287,8 @@ class DeviceService {
    * recorte grande demais é recusado sem trazer a frota.
    */
   static async getDevicesForExport(options = {}) {
-    const { search, status, focus, sgp } = this.normalizeDeviceListQuery(options);
+    const { search, status, focus, sgp, manufacturer, model, firmware } = this.normalizeDeviceListQuery(options);
+    const modelFilter = { manufacturer, model, firmware };
     const max = this.DEVICE_EXPORT_MAX;
     const grandeDemais = () => new TranslatableError('device.exportTooLarge', { max: String(max) }, {
       status: 413,
@@ -1274,7 +1308,7 @@ class DeviceService {
 
     // Com o filtro do SGP a contagem do NBI não é a do recorte (ela não sabe
     // dos vínculos): o teto vale sobre o que o filtro deixar, mais abaixo.
-    if (!search && !this.focusNeedsLocalPass(focus) && sgp === 'all') {
+    if (!search && !this.focusNeedsLocalPass(focus) && sgp === 'all' && !(manufacturer || model || firmware)) {
       if ((await this.countDevicesFromGenieAcs(queryParam)) > max) throw grandeDemais();
     }
 
@@ -1284,7 +1318,8 @@ class DeviceService {
         item, virtualParams, learnedRxPaths, learnedTemperaturePaths
       ))
       .reverse()
-      .filter((device) => this.deviceMatchesFocus(device, focus));
+      .filter((device) => this.deviceMatchesFocus(device, focus))
+      .filter((device) => this.deviceMatchesModelFilter(device, modelFilter));
     // O mesmo corte da lista, pela mesma leitura de `sgp_links` do provedor.
     if (sgp !== 'all') matches = await this.filterBySgpLink(matches, sgp);
     const customerIds = await this.lookupCustomerIds(matches.map((device) => device._id));
@@ -1301,7 +1336,7 @@ class DeviceService {
       }, needle));
     }
     if (matches.length > max) throw grandeDemais();
-    return { devices: matches, filters: { search, status, focus, sgp } };
+    return { devices: matches, filters: { search, status, focus, sgp, manufacturer, model, firmware } };
   }
 
   /**

@@ -82,12 +82,13 @@ class TenantUser {
   }
 
   /** Everyone who works for one provider, with the person's details joined on. */
-  static async listForTenant(tenantId) {
+  static async listForTenant(tenantId, { withVerification = false } = {}) {
     return getDb()('tenant_users')
       .join('users', 'users.id', 'tenant_users.user_id')
       .where('tenant_users.tenant_id', tenantId)
       .orderBy('users.username', 'asc')
       .select(
+        ...(withVerification ? ['users.email_verified_at'] : []),
         'users.id',
         'users.username',
         'users.email',

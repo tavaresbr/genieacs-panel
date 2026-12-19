@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { tdb } from '../config/database.js';
 import Setting from '../models/Setting.js';
+import AppState from '../models/AppState.js';
 import WaConversation from '../models/WaConversation.js';
 import CustomerPortalPasswordService from './customerPortalPasswordService.js';
 import { documentSpellings } from './referralSignup.js';
@@ -15,6 +16,9 @@ const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
 /** Teto de contas conferidas numa tentativa: cada conferência custa um bcrypt. */
 const MAX_CANDIDATES = 8;
 const INITIAL_PASSWORD_LENGTH = 5;
+/** Passes de escolha já usados; o passe vale 5 min, a marca fica o dobro. */
+const PICK_USED_PREFIX = 'portal_pick_used:';
+const PICK_USED_KEEP_MS = 10 * 60 * 1000;
 
 /**
  * Entrar no portal com CPF/CNPJ ou e-mail, em vez do ID `CSG-…` (que segue
@@ -24,8 +28,9 @@ const INITIAL_PASSWORD_LENGTH = 5;
  * A senha inicial são os 5 primeiros dígitos do documento. Ela não é guardada:
  * calcula-se na hora, e só vale enquanto o cliente não criou a própria (ver
  * `initial_password_off`). O documento NÃO é segredo; a trava existe porque a
- * senha inicial protege pouco — enquanto ela vale, o portal pede a senha
- * própria antes de trocar o Wi-Fi.
+ * senha inicial protege pouco — enquanto ela vale, o portal fica no básico
+ * (sem Wi-Fi, sem códigos de pagamento, sem desbloqueio) e a senha própria só
+ * se cria com um código enviado ao WhatsApp do cadastro.
  */
 class PortalIdentityLoginService {
   /** `{ kind: 'document'|'email', key }` ou `null` se não é nem um nem outro. */
@@ -139,7 +144,28 @@ class PortalIdentityLoginService {
     return this.matchesInitial(documentDigits(link?.document), String(password));
   }
 
-  /** A conta está com a senha inicial em uso (e portanto com o Wi-Fi travado)? */
+  /**
+   * Consome o passe de escolha de contrato (`jti`): `true` só para a primeira
+   * vez. A marca fica em `app_state` (já escopada ao provedor) até o passe
+   * vencer; a corrida entre duas requisições é decidida pelo índice único, e
+   * quem perde recebe o erro de colisão e conta como "já usado".
+   */
+  static async consumePick(jti, now = Date.now()) {
+    const id = String(jti ?? '');
+    if (!/^[0-9a-f-]{36}$/.test(id)) return false;
+    await tdb('app_state')
+      .where('key', 'like', `${PICK_USED_PREFIX}%`)
+      .where('updated_at', '<', new Date(now - PICK_USED_KEEP_MS))
+      .del()
+      .catch(() => {});
+    try {
+      return await AppState.insertIfMissing(`${PICK_USED_PREFIX}${id}`, new Date(now).toISOString());
+    } catch {
+      return false;
+    }
+  }
+
+  /** A conta está com a senha inicial em uso (e portanto com o portal limitado ao básico)? */
   static inUse(account) {
     return Boolean(account?.initial_password_used) && !account?.initial_password_off;
   }
