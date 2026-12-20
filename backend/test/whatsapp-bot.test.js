@@ -1798,6 +1798,51 @@ describe('quem só digitou o CPF de outra pessoa não recebe código, link nem l
       assert.equal(await asTenant(() => WaBotService.documentoEsgotado(conv(dentro), '11144477735')), false);
     });
 
+    it('intercalação ruim: quem chega depois com chave "menor" nunca faz passar o MAX+1º', async () => {
+      // O MySQL grava `updated_at` em segundos, então as conversas que chegam juntas
+      // empatam nele; com ordem só por (updated_at, chave), uma conversa que grava
+      // DEPOIS mas tem chave menor passava a ficar entre as MAX primeiras sem tirar
+      // quem já tinha passado: 4 passavam. Aqui a intercalação é forçada (todas
+      // conferem o teto vazio, depois gravam uma de cada vez, da maior chave à menor)
+      // com o instante fixo, para valer em qualquer banco.
+      await getDb()('app_state').where('key', 'like', 'wa_doc_cap:%').del();
+      const { default: AS } = await import('../src/models/AppState.js');
+      const original = AS.insertIfMissing;
+      const ordem = [9206, 9205, 9204, 9203]; // da chave maior para a menor
+      const fixo = new Date(Math.floor(Date.now() / 1000) * 1000);
+      const terminou = new Map(ordem.map((id) => [id, Promise.withResolvers()]));
+      const jaGravou = new Set();
+      let chegaram = 0;
+      let liberar;
+      const todasChegaram = new Promise((resolve) => { liberar = resolve; setTimeout(resolve, 200); });
+      AS.insertIfMissing = async function intercalado(key, value) {
+        if (String(key).startsWith('wa_doc_cap:')) {
+          const id = Number(String(key).split(':').pop());
+          const dono = Number(value) || id;
+          if (!jaGravou.has(dono)) {
+            jaGravou.add(dono);
+            chegaram += 1;
+            if (chegaram === ordem.length) liberar();
+            await todasChegaram;
+            const anterior = ordem[ordem.indexOf(dono) - 1];
+            if (anterior) await terminou.get(anterior).promise;
+          }
+        }
+        if ((await AS.get(key)) !== null) return false;
+        await tinsert('app_state', { key, value, updated_at: fixo });
+        return true;
+      };
+      try {
+        const resultados = await Promise.all(ordem.map(async (id) => {
+          try { return await asTenant(() => WaBotService.documentoEsgotado(conv(id), '11144477735')); } finally { terminou.get(id).resolve(); }
+        }));
+        assert.equal(resultados.filter((r) => r === false).length, WaBotService.MAX_CONVERSAS_POR_DOCUMENTO, JSON.stringify(resultados));
+        assert.equal((await chaveDe()).length, WaBotService.MAX_CONVERSAS_POR_DOCUMENTO);
+      } finally {
+        AS.insertIfMissing = original;
+      }
+    });
+
     it('quem escreve do telefone do contrato nunca é barrado, mesmo com o teto cheio', async () => {
       await getDb()('app_state').where('key', 'like', 'wa_doc_cap:%').del();
       for (const id of [9201, 9202, 9203]) {
