@@ -217,7 +217,9 @@ export class EvolutionClient {
         method: request.method,
         headers: { 'Content-Type': 'application/json', apikey },
         body: request.body === undefined ? undefined : JSON.stringify(request.body),
-        maxBytes: request.maxBytes
+        maxBytes: request.maxBytes,
+        // Mídia para grupo demora mais que os 15 s de um texto: quem envia pode pedir mais prazo.
+        timeoutMs: request.timeoutMs
       });
     } catch (error) {
       if (error instanceof WaError) throw error;

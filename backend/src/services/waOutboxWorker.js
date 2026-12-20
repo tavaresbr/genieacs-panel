@@ -5,7 +5,7 @@ import WaDunningService from './waDunningService.js';
 import WaNoContactService from './waNoContactService.js';
 import WaReadReceiptService from './waReadReceiptService.js';
 import WhatsAppConfigService from './whatsappConfigService.js';
-import { isPermanentFailure } from './waSendFailure.js';
+import { isAmbiguousFailure, isPermanentFailure } from './waSendFailure.js';
 import { TENANT_JOB_CONCURRENCY, forEachTenant } from '../config/tenantJobs.js';
 import { currentTenantId } from '../config/tenantContext.js';
 import { isUniqueViolation } from '../config/database.js';
@@ -50,6 +50,9 @@ const BACKOFF_BASE_MS = 30_000;
  * quietly held onto.
  */
 const BACKOFF_CAP_MS = 30 * 60_000;
+/** Falha ambígua (o servidor pode ter enviado): a nova tentativa espera, no mínimo, o eco chegar. */
+export const AMBIGUOUS_RETRY_MS = 120_000;
+export const AMBIGUOUS_MARK = 'maybe_sent';
 
 /** `wa_messages.delivery_error` is 500 characters wide. */
 const ERROR_LIMIT = 500;
@@ -471,18 +474,20 @@ class WaOutboxWorker {
     // doubt falls, and why.
     const permanent = isPermanentFailure(error);
     const terminal = permanent || attempts >= MAX_ATTEMPTS;
+    const ambiguous = !permanent && isAmbiguousFailure(error);
     await WaMessage.update(message.id, {
       // Under the cap the row goes back to 'queued'. `listSendable` — the
       // outbox's only query — looks for 'queued' and for a stale 'sending';
       // leaving a retryable row 'failed' would put it out of the worker's reach
       // and make the whole allowance mean one attempt.
       delivery_status: terminal ? 'failed' : 'queued',
-      delivery_error: failureText(error),
+      // `maybe_sent`: o servidor pode ter enviado; é a marca que deixa o eco adotar a linha (`WaMessage.adoptEcho`).
+      delivery_error: ambiguous ? `${AMBIGUOUS_MARK} | ${failureText(error)}`.slice(0, ERROR_LIMIT) : failureText(error),
       // The due time is what keeps the row out of the next pass five seconds
       // from now; without it 'queued' means "immediately" and the backoff is
       // not a backoff. A terminal row goes back to NULL so that `requeue`, which
       // means "the reason is over", finds nothing left to wait for.
-      next_attempt_at: terminal ? null : new Date(Date.now() + retryDelayMs(attempts))
+      next_attempt_at: terminal ? null : new Date(Date.now() + (ambiguous ? Math.max(retryDelayMs(attempts), AMBIGUOUS_RETRY_MS) : retryDelayMs(attempts)))
     });
     console.warn(
       `WhatsApp message ${message.id} attempt ${attempts}/${MAX_ATTEMPTS} `

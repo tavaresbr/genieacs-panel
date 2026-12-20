@@ -130,3 +130,30 @@ export function isPermanentFailure(error) {
 }
 
 export default isPermanentFailure;
+
+/**
+ * Falha em que o servidor PODE ter enviado mesmo assim: o prazo estourou, a conexão caiu no meio
+ * ou o Evolution respondeu 5xx/"timed out" depois de despachar. Reenviar logo duplica a mensagem
+ * para quem recebe; a fila espera o eco do envio chegar (e adotar a linha) antes de tentar de novo.
+ *
+ * @param {unknown} error
+ */
+export function isAmbiguousFailure(error) {
+  if (!(error instanceof WaError)) return false;
+  if (error.code === 'timeout') return true;
+  // Conexão recusada ou nome que não resolve: o pedido nem saiu daqui. Cortada NO MEIO
+  // (reset, socket fechado): o servidor pode ter recebido e enviado.
+  if (error.code === 'unreachable') {
+    const reason = String((error.translationVars || {}).reason ?? '');
+    return /reset|hang ?up|socket|closed|terminated|aborted|epipe|premature/i.test(reason)
+      && !/refused|enotfound|eai_again|unreachable|no route/i.test(reason);
+  }
+  if (error.code !== 'http_error') return false;
+  const vars = error.translationVars || {};
+  const status = Number(vars.status || 0);
+  // 502/503 são o proxy ou o servidor FORA DO AR: a mensagem normalmente nem chegou a ser
+  // processada, e esperar dois minutos por isso só atrasaria o envio. 500 e 504 são o servidor
+  // que começou e não terminou (ou o proxy que cansou de esperar): aí pode ter saído.
+  if (status === 500 || status === 504) return true;
+  return /time(?:d)?[ _-]?out/i.test(String(vars.body ?? ''));
+}
