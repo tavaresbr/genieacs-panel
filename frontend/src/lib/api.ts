@@ -1533,6 +1533,8 @@ export interface ReceiptsReport {
     count: number; totalCents: number; avgCents: number; firstPayment: string | null
     /** Passou do teto de leitura: os totais estão abaixo do real. */
     truncated: boolean
+    /** O período lido, em dias (AAAA-MM-DD), para o gráfico preencher os dias sem pagamento. */
+    period: { from: string; to: string }
     byType: { type: string; cents: number }[]
     /** `coveredSince`: desde quando o painel guarda avisos do SGP; `partial`: a janela começa antes disso. */
     sgp: { count: number; withAmount: number; totalCents: number; coveredSince: string | null; partial: boolean }
@@ -1562,7 +1564,7 @@ export interface ServiceSatisfactionReport {
 }
 
 export interface OutagesReport {
-  summary: { total: number; open: number; avgMinutes: number; devices: number; byNode: { node: string; count: number }[] }
+  summary: { total: number; open: number; avgMinutes: number; devices: number; byNode: { node: string; count: number }[]; daily: { date: string; count: number }[] }
   rows: { startedAt: string; resolvedAt: string; node: string; open: boolean; minutes: number | null; devices: number }[]
   /** Resumo do período anterior, do mesmo tamanho; só com `compare=1`. */
   previous?: OutagesReport['summary']

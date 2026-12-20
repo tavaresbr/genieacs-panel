@@ -171,6 +171,10 @@ describe('outagesReport', () => {
     assert.equal(r.summary.avgMinutes, 90, 'a queda aberta não entra na média');
     assert.equal(r.summary.devices, 2);
     assert.deepEqual(r.summary.byNode, [{ node: 'Caixa 1', count: 2 }]);
+    const { daily } = r.summary;
+    assert.equal(daily.length, 30, 'um ponto por dia do período, com os dias sem queda em zero');
+    assert.equal(daily.reduce((n, d) => n + d.count, 0), 2);
+    assert.ok(daily.every((d, i) => i === 0 || d.date > daily[i - 1].date), 'em ordem de data');
     const longa = await runInTenant(alfa, () => outagesReport({ days: 365, now: new Date(NOW) }));
     assert.equal(longa.summary.total, 3);
   });

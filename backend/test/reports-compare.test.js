@@ -28,6 +28,7 @@ describe('janelas', () => {
     const hoje = '2026-12-16';
     const atual = await runInTenant(alfa, () => receiptsReport({ days: 7, today: hoje }));
     const anterior = await runInTenant(alfa, () => receiptsReport({ days: 7, today: shiftDay(hoje, -7) }));
+    assert.deepEqual(atual.summary.period, { from: shiftDay(hoje, -6), to: hoje });
     assert.equal(atual.summary.totalCents, 10000);
     assert.equal(anterior.summary.totalCents, 4000);
   });

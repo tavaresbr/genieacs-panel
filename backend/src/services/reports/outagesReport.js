@@ -1,4 +1,5 @@
 import { tdb } from '../../config/database.js';
+import { hojeNoFuso } from '../../utils/wa/waCobranca.js';
 
 export const OUTAGES_MAX = 20000;
 
@@ -45,8 +46,22 @@ export async function outagesReport({ days = 30, now = new Date() } = {}) {
   const closed = rows.filter((r) => r.minutes !== null);
   const byNode = new Map();
   for (const r of rows) byNode.set(r.node, (byNode.get(r.node) || 0) + 1);
+  // Quedas por dia (no fuso do provedor), com os dias sem queda em zero, para o gráfico.
+  const perDay = new Map();
+  for (const i of incidents) {
+    const day = hojeNoFuso(new Date(i.started_at));
+    perDay.set(day, (perDay.get(day) || 0) + 1);
+  }
+  const lastDay = hojeNoFuso(now);
+  const firstDay = hojeNoFuso(new Date(now.getTime() - (days - 1) * 86_400_000));
+  const daily = [];
+  for (let t = Date.parse(`${firstDay}T00:00:00Z`); t <= Date.parse(`${lastDay}T00:00:00Z`); t += 86_400_000) {
+    const date = new Date(t).toISOString().slice(0, 10);
+    daily.push({ date, count: perDay.get(date) || 0 });
+  }
   return {
     summary: {
+      daily,
       total: rows.length,
       open: rows.filter((r) => r.open).length,
       avgMinutes: closed.length ? Math.round(closed.reduce((s, r) => s + r.minutes, 0) / closed.length) : 0,
