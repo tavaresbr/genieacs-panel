@@ -6,6 +6,9 @@ import VendorService from './vendorService.js';
 import {
   PPPOE_FALLBACK_PATHS,
   WAN_IP_FALLBACK_PATHS,
+  WAN_IP_TR181_PATHS,
+  wanIpPathsFromPppoe,
+  findWanIpAddress,
   RX_POWER_FALLBACK_PATHS,
   TEMPERATURE_FALLBACK_PATHS,
   WAN_SERVICE_NAMES,
@@ -716,6 +719,8 @@ class DeviceService {
       // they did is only known once the response is in hand.
       ...PPPOE_FALLBACK_PATHS,
       ...WAN_IP_FALLBACK_PATHS,
+      ...WAN_IP_TR181_PATHS,
+      ...wanIpPathsFromPppoe(learnedPppoePaths),
       ...learnedPppoePaths,
       ...RX_POWER_FALLBACK_PATHS,
       ...learnedRxPaths,
@@ -1491,18 +1496,9 @@ class DeviceService {
     }));
   }
 
-  /** Primeiro IPv4 público/válido reportado pelo catálogo WAN; PPPoE vem antes. */
+  /** O IPv4 WAN da linha; ver `findWanIpAddress` para a ordem de preferência. */
   static resolveWanIpAddress(item) {
-    for (const path of WAN_IP_FALLBACK_PATHS) {
-      const value = this.getParameterValue(item, path);
-      if (!this.hasReportedValue(value)) continue;
-      const ip = String(value).trim();
-      const octets = ip.split('.');
-      const valid = octets.length === 4
-        && octets.every((o) => /^\d{1,3}$/.test(o) && Number(o) <= 255);
-      if (valid && ip !== '0.0.0.0') return ip;
-    }
-    return null;
+    return findWanIpAddress(item);
   }
 
   static processDeviceData(item, virtualParams, learnedRxPaths = [], learnedTemperaturePaths = []) {

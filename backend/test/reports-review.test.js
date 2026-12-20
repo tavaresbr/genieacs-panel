@@ -125,7 +125,10 @@ describe('receiptsReport: janela, corte, cobertura e duplicados', () => {
 
   it('passou do teto real: a tela avisa (truncated) e a planilha é recusada (413)', async () => {
     await limpar();
-    const hoje = new Date().toISOString().slice(0, 10);
+    // O relatório conta "hoje" no fuso do provedor (São Paulo), não em UTC: entre 00h e
+    // 03h UTC a data UTC já é a de amanhã e as cobranças saíam da janela.
+    const { hojeNoFuso } = await import('../src/utils/wa/waCobranca.js');
+    const hoje = hojeNoFuso(new Date());
     const { tbatchInsert } = await import('../src/config/database.js');
     const rows = Array.from({ length: 50_001 }, (_, i) => charge(i + 1, { payment_date: hoje, value_cents: 100 }));
     await runInTenant(alfa, () => tbatchInsert('asaas_charges', rows, 500));

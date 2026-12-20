@@ -1291,14 +1291,19 @@ class WaBotService {
    * o HMAC do documento e o id da conversa — o documento nunca é gravado.
    * Devolve `true` quando esta conversa passou do teto e não deve prosseguir.
    *
-   * Uma linha de `app_state` POR (documento, conversa): `wa_doc_cap:<hmac>:<id>`.
-   * Gravar a própria linha com `insertIfMissing` é atômico (o índice único
-   * decide a corrida da MESMA conversa) e não há ler-alterar-gravar de um
-   * documento JSON compartilhado. Duas conversas novas ao mesmo tempo podem
-   * passar da contagem juntas; por isso, depois de gravar, relê as linhas na
-   * ordem (`updated_at`, `key`) — igual para todos — e quem ficou além das
-   * primeiras `MAX` apaga a própria linha e é barrado. O teto nunca passa de MAX.
-   * Linhas mais velhas que a janela são apagadas aqui mesmo (limpeza oportunista).
+   * No máximo `MAX_CONVERSAS_POR_DOCUMENTO` linhas de `app_state` por documento,
+   * uma por VAGA: `wa_doc_cap:<hmac>:<vaga>`, com o id da conversa no valor. Cada
+   * conversa nova tenta gravar a primeira vaga livre com `insertIfMissing`, e o
+   * índice único decide a corrida — quem perde a vaga tenta a próxima, e quem não
+   * acha vaga é barrado. Assim o teto nunca passa de MAX, em qualquer intercalação
+   * e em qualquer banco. (Ordenar as linhas por `updated_at` e apagar a que sobrar
+   * não serve: o MySQL guarda o instante em segundos, as conversas simultâneas
+   * empatam, e uma que grava depois com chave "menor" entrava entre as MAX primeiras
+   * sem tirar quem já tinha passado.)
+   * Quem já ocupa uma vaga continua passando. A mesma conversa gravando ao mesmo
+   * tempo conta uma vez só: quem perde a vaga relê, e se a vaga é da própria
+   * conversa, já está dentro. Linhas mais velhas que a janela são apagadas aqui
+   * mesmo (limpeza oportunista), e com elas as vagas voltam.
    *
    * Quem escreve de um telefone que consta no contrato nunca chega aqui: o
    * reconhecimento pelo telefone (`resolveSubscriber`) vem antes de pedir o
@@ -1313,7 +1318,6 @@ class WaBotService {
     const segredo = process.env.SECRET_BOX_KEY || process.env.JWT_SECRET || 'wa-doc-cap-development';
     const hmac = createHmac('sha256', segredo).update(`wa-doc-cap:${digitos}`).digest('hex').slice(0, 48);
     const prefixo = `wa_doc_cap:${hmac}:`;
-    const propria = `${prefixo}${conversation.id}`;
     const agora = Date.now();
     const corte = new Date(agora - JANELA_DOCUMENTO_MS);
 
@@ -1323,20 +1327,22 @@ class WaBotService {
       .del()
       .catch(() => {});
 
-    if ((await AppState.get(propria)) !== null) return false;
-    const contar = () => tdb('app_state').where('key', 'like', `${prefixo}%`).where('updated_at', '>=', corte);
-    const [{ total }] = await contar().count({ total: '*' });
-    if (Number(total) >= MAX_CONVERSAS_POR_DOCUMENTO) return true;
+    const dono = String(conversation.id);
+    const minhas = () => tdb('app_state').where('key', 'like', `${prefixo}%`)
+      .where('updated_at', '>=', corte).where('value', dono).count({ total: '*' })
+      .then(([{ total }]) => Number(total) > 0);
+    if (await minhas()) return false;
 
-    try {
-      await AppState.insertIfMissing(propria, new Date(agora).toISOString());
-    } catch {
-      return false; // a mesma conversa gravou ao mesmo tempo: já conta
+    for (let vaga = 1; vaga <= MAX_CONVERSAS_POR_DOCUMENTO; vaga += 1) {
+      let gravou = false;
+      try {
+        gravou = await AppState.insertIfMissing(`${prefixo}${vaga}`, dono);
+      } catch {
+        gravou = false; // outra conversa pegou esta vaga na frente
+      }
+      if (gravou) return false;
+      if (await minhas()) return false; // a mesma conversa gravou ao mesmo tempo: já conta
     }
-    const primeiras = await contar().orderBy([{ column: 'updated_at', order: 'asc' }, { column: 'key', order: 'asc' }])
-      .limit(MAX_CONVERSAS_POR_DOCUMENTO).pluck('key');
-    if (primeiras.includes(propria)) return false;
-    await tdb('app_state').where({ key: propria }).del();
     return true;
   }
 
