@@ -7,6 +7,33 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.111.0] - 2026-12-20
+
+### New
+
+- Nome de quem mandou cada mensagem, no painel e (opcional) ao cliente (`8c793ee6`)
+- Atalho para atualizar o firmware dos aparelhos do modelo filtrado (`b3a4413f`)
+- IP do equipamento na lista e na tela, com link para IP:8080 (`9236b316`)
+- Amplia os caminhos de IP na lista de equipamentos (`340e2235`)
+- Gráficos de evolução em Recebimentos, Novos e cancelamentos e Quedas (`38329429`)
+
+### Fixed
+
+- Restrição da senha inicial passa a ser da sessão, não da conta (`d4b68cab`)
+- Vínculo só por CPF não pausa régua, não marca queda e não vaza cidade/nome (`d3e83cb0`)
+- Recebimentos com janela limitada, cobertura do SGP e correções da revisão (`7744ef42`)
+- PDF enviado em grupo não sai mais 2-3 vezes (falha ambígua espera o eco) (`3eba2569`)
+- Teto de conversas por documento por vagas, não por ordem de updated_at (`52182237`)
+
+### Maintenance
+
+- Portal da revenda: trocar a própria senha (`a0e41146`)
+- Portal da revenda: avisos de comissão paga e cliente atrasado por WhatsApp (`b1165787`)
+- Dossiê da LGPD: declara reseller_notices entre as tabelas sem dado de assinante (`d54685fb`)
+- 'hoje' do teto de recibos no fuso do provedor, não em UTC (`b584eadd`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/c3d2fa7a0a89...6e5085b1f087)
+
 ## [1.110.0] - 2026-12-19
 
 ### New

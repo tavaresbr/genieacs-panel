@@ -1,22 +1,94 @@
 {
-  "version": "1.110.0",
-  "build": 2377,
-  "sourceCommit": "ad01d48da49e",
-  "releasedAt": "2026-12-19",
-  "basedOnTag": "v1.109.0",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/411a0b3c383b...ad01d48da49e",
+  "version": "1.111.0",
+  "build": 2404,
+  "sourceCommit": "6e5085b1f087",
+  "releasedAt": "2026-12-20",
+  "basedOnTag": "v1.110.0",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/c3d2fa7a0a89...6e5085b1f087",
   "changes": [
     {
-      "shortHash": "f056d5ee",
+      "shortHash": "a0e41146",
       "date": "2026-12-19",
-      "title": "Portal da revenda: indicações em andamento",
+      "title": "Portal da revenda: trocar a própria senha",
       "category": "Maintenance"
     },
     {
-      "shortHash": "0f4f8965",
+      "shortHash": "b1165787",
       "date": "2026-12-19",
-      "title": "Do relatório de modelos e firmwares para os aparelhos",
+      "title": "Portal da revenda: avisos de comissão paga e cliente atrasado por WhatsApp",
+      "category": "Maintenance"
+    },
+    {
+      "shortHash": "d54685fb",
+      "date": "2026-12-19",
+      "title": "Dossiê da LGPD: declara reseller_notices entre as tabelas sem dado de assinante",
+      "category": "Maintenance"
+    },
+    {
+      "shortHash": "8c793ee6",
+      "date": "2026-12-19",
+      "title": "Nome de quem mandou cada mensagem, no painel e (opcional) ao cliente",
       "category": "New"
+    },
+    {
+      "shortHash": "d4b68cab",
+      "date": "2026-12-19",
+      "title": "Restrição da senha inicial passa a ser da sessão, não da conta",
+      "category": "Fixed"
+    },
+    {
+      "shortHash": "d3e83cb0",
+      "date": "2026-12-19",
+      "title": "Vínculo só por CPF não pausa régua, não marca queda e não vaza cidade/nome",
+      "category": "Fixed"
+    },
+    {
+      "shortHash": "7744ef42",
+      "date": "2026-12-19",
+      "title": "Recebimentos com janela limitada, cobertura do SGP e correções da revisão",
+      "category": "Fixed"
+    },
+    {
+      "shortHash": "b3a4413f",
+      "date": "2026-12-19",
+      "title": "Atalho para atualizar o firmware dos aparelhos do modelo filtrado",
+      "category": "New"
+    },
+    {
+      "shortHash": "9236b316",
+      "date": "2026-12-19",
+      "title": "IP do equipamento na lista e na tela, com link para IP:8080",
+      "category": "New"
+    },
+    {
+      "shortHash": "340e2235",
+      "date": "2026-12-19",
+      "title": "Amplia os caminhos de IP na lista de equipamentos",
+      "category": "New"
+    },
+    {
+      "shortHash": "3eba2569",
+      "date": "2026-12-19",
+      "title": "PDF enviado em grupo não sai mais 2-3 vezes (falha ambígua espera o eco)",
+      "category": "Fixed"
+    },
+    {
+      "shortHash": "38329429",
+      "date": "2026-12-19",
+      "title": "Gráficos de evolução em Recebimentos, Novos e cancelamentos e Quedas",
+      "category": "New"
+    },
+    {
+      "shortHash": "52182237",
+      "date": "2026-12-20",
+      "title": "Teto de conversas por documento por vagas, não por ordem de updated_at",
+      "category": "Fixed"
+    },
+    {
+      "shortHash": "b584eadd",
+      "date": "2026-12-20",
+      "title": "'hoje' do teto de recibos no fuso do provedor, não em UTC",
+      "category": "Maintenance"
     }
   ]
 }
