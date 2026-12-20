@@ -1,3 +1,4 @@
+import { cityOf } from './reports/customerBaseReport.js';
 import WaConversation from '../models/WaConversation.js';
 import { optOutOf } from '../utils/wa/waOptOutTipos.js';
 import WaMarketingOptOut from '../models/WaMarketingOptOut.js';
@@ -85,10 +86,10 @@ function maskDocument(document) {
 const DEVICE_FILTERS = ['with', 'without'];
 
 class WaContactService {
-  static async list({ search = '', limit = DEFAULT_LIMIT, offset = 0, state = '', noPhone = false, imported = false, device = '', asaas = false, teiahHigh = false } = {}) {
+  static async list({ search = '', limit = DEFAULT_LIMIT, offset = 0, state = '', noPhone = false, imported = false, device = '', asaas = false, teiahHigh = false, city = '' } = {}) {
     const size = Math.min(Math.max(Number(limit) || DEFAULT_LIMIT, 1), MAX_LIMIT);
     const skip = Math.max(Number(offset) || 0, 0);
-    const everyone = await this.gather({ search });
+    const everyone = this.inCity(await this.gather({ search }), city);
     const subscribers = this.narrow(everyone, { state, noPhone, imported, device, asaas, teiahHigh });
     const page = await this.withEditedNames(subscribers.slice(skip, skip + size));
     return {
@@ -114,8 +115,19 @@ class WaContactService {
    * `asaas` keeps only the clients whose CPF/CNPJ is also a client of the
    * provider's Asaas account (what the last import brought).
    */
-  static async collect({ search = '', state = '', noPhone = false, imported = false, device = '', asaas = false, teiahHigh = false } = {}) {
-    return this.narrow(await this.gather({ search }), { state, noPhone, imported, device, asaas, teiahHigh });
+  static async collect({ search = '', state = '', noPhone = false, imported = false, device = '', asaas = false, teiahHigh = false, city = '' } = {}) {
+    return this.narrow(this.inCity(await this.gather({ search }), city), { state, noPhone, imported, device, asaas, teiahHigh });
+  }
+
+  /**
+   * Só quem mora na cidade (a do cadastro do SGP), sem diferenciar maiúsculas.
+   * A cidade restringe o universo antes dos filtros, então as contagens das
+   * abas já vêm dentro dela.
+   */
+  static inCity(everyone, city) {
+    const wanted = String(city ?? '').trim().toLowerCase();
+    if (!wanted) return everyone;
+    return everyone.filter((subscriber) => String(subscriber.city ?? '').trim().toLowerCase() === wanted);
   }
 
   /**
@@ -173,7 +185,17 @@ class WaContactService {
       BY_NAME.compare(String(a.clientName ?? ''), String(b.clientName ?? ''))
       || BY_CONTRACT.compare(String(a.contract), String(b.contract))
     ));
+    await this.fillCities(everyone);
     return this.markTeiah(await this.markAsaas(everyone));
+  }
+
+  /** A cidade do cadastro do SGP em cada assinante (o de ONT a busca no cadastro do contrato). */
+  static async fillCities(everyone) {
+    const rows = await tdb('sgp_contacts').whereNotNull('contract').select('contract', 'address_parts');
+    const byContract = new Map(rows.map((row) => [String(row.contract), cityOf(row.address_parts)]));
+    for (const subscriber of everyone) {
+      subscriber.city = subscriber.city || (subscriber.contract ? byContract.get(String(subscriber.contract)) : '') || '';
+    }
   }
 
   /**
@@ -374,7 +396,8 @@ class WaContactService {
       phoneSource: manual ? 'manual' : (fromSgp ? 'sgp' : null),
       state: row.contract ? (row.state || 'unknown') : 'none',
       lastSeenAt: row.last_seen_at || null,
-      importSource: row.import_source || null
+      importSource: row.import_source || null,
+      city: cityOf(row.address_parts)
     };
   }
 

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { CustomerBaseReport } from '@/lib/api'
 import { useTranslation } from '@/contexts/language-context'
+import { contactsByCityPath } from '@/lib/contacts-city'
 import { BarList, EmptyRows, ReportShell, Tile } from '@/components/reports/report-shell'
 import { useReport, useReportExport } from '@/components/reports/use-report'
 
@@ -67,7 +68,7 @@ export function CustomersReportView() {
             ))}
           </div>
           <BarList title={t('reports.customers.byPlan')} items={data.summary.byPlan.slice(0, 10).map((p) => ({ name: p.plan, value: p.count, text: num(p.count) }))} />
-          <BarList title={t('reports.customers.byCity')} items={data.summary.byCity.slice(0, 10).map((c) => ({ name: c.city, value: c.count, text: num(c.count) }))} />
+          <BarList title={t('reports.customers.byCity')} items={data.summary.byCity.slice(0, 10).map((c) => ({ name: c.city, value: c.count, text: num(c.count), ...(c.city && c.city !== '—' ? { to: contactsByCityPath(c.city), toLabel: t('reports.customers.viewContacts', { city: c.city }) } : {}) }))} />
           {data.rows.length === 0 ? <EmptyRows /> : (
             <div className="modern-card overflow-x-auto p-4 sm:p-5">
               <table className="w-full min-w-176 text-sm">
