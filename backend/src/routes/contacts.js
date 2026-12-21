@@ -23,6 +23,7 @@ router.get(
   sgpAdminLimiter,
   ContactController.lookupDocument
 );
+router.get('/service-cities', authenticateToken, requirePermission('contacts.edit'), ContactController.getServiceCities);
 router.get('/lookup/cep', authenticateToken, requirePermission('contacts.edit'), sgpAdminLimiter, ContactController.lookupCep);
 // The TeiaH address check of the installation address (a paid call) and its
 // report PDF from the TeiaH history (no new call): the integration's `act`.

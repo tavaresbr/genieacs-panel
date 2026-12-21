@@ -37,6 +37,9 @@ router.get('/export', authenticateToken, requirePermission('tenant.export'), Ten
 // pode ver a configuração do provedor pode ver em que plano ele está. Fica
 // FORA da porta da assinatura (`subscriptionGate.js` a lista), porque é o que
 // a tela de bloqueio mostra.
+// As cidades de atuação do provedor (a lista do seletor de endereço do cadastro).
+router.put('/service-cities', authenticateToken, requirePermission('settings.write'), TenantController.updateServiceCities);
+
 router.get('/subscription', authenticateToken, requirePermission('settings.read'), TenantController.getSubscription);
 
 // As cobranças emitidas a este provedor, com o link de pagamento de cada uma
