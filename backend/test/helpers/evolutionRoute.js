@@ -53,3 +53,34 @@ export function rotearBase(base, local) {
     ? `${local}${url.pathname}${url.search}`
     : null));
 }
+
+/**
+ * Como `rotearBase`, mas pelo TRANSPORTE REAL (`PinnedTransport`), só com o destino trocado
+ * para o dublê em loopback. `rotearBase` usa `fetch`, que não tem o teto de resposta nem a
+ * marca "pedido entregue" do transporte — e foi por isso que nenhuma suíte viu a resposta do
+ * `sendMedia` acima de 1 MiB virar "falha" depois de o servidor enviar.
+ */
+export function rotearBaseReal(base, local) {
+  const origem = new URL(base).origin;
+  const alvo = new URL(local);
+  const lookupReal = EvolutionClient.lookup;
+  const connectReal = EvolutionClient.connect;
+  EvolutionClient.lookup = (hostname) => (`https://${hostname}` === origem
+    ? [{ address: '203.0.113.250', family: 4 }]
+    : lookupReal.call(EvolutionClient, hostname));
+  EvolutionClient.connect = async (opcoes) => {
+    if (opcoes.url.origin !== origem) return connectReal.call(EvolutionClient, opcoes);
+    const { PinnedTransport } = await import('../../src/utils/net/pinnedFetch.js');
+    return PinnedTransport.request({
+      ...opcoes,
+      url: new URL(`${alvo.origin}${opcoes.url.pathname}${opcoes.url.search}`),
+      hostname: alvo.hostname,
+      port: Number(alvo.port),
+      addresses: [{ address: alvo.hostname, family: 4 }]
+    });
+  };
+  return () => {
+    EvolutionClient.lookup = lookupReal;
+    EvolutionClient.connect = connectReal;
+  };
+}

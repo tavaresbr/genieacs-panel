@@ -6865,6 +6865,8 @@ export interface WhatsAppMessage {
   sentByName?: string | null
   /** De onde veio a saída: pessoa do painel, celular da empresa, bot, campanha ou alerta. */
   origin?: 'user' | 'phone' | 'bot' | 'campaign' | 'alert' | 'system' | null
+  /** Envio sem confirmação do servidor: pode ter chegado. Não é reenviado sozinho. */
+  unconfirmed?: boolean
   /** `template` quando saiu como modelo aprovado da Meta, fora da janela. */
   sentAs?: 'text' | 'template' | null
   readAt: string | null

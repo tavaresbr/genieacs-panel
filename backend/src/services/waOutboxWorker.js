@@ -5,7 +5,7 @@ import WaDunningService from './waDunningService.js';
 import WaNoContactService from './waNoContactService.js';
 import WaReadReceiptService from './waReadReceiptService.js';
 import WhatsAppConfigService from './whatsappConfigService.js';
-import { isAmbiguousFailure, isPermanentFailure } from './waSendFailure.js';
+import { UNCONFIRMED_MARK, isPermanentFailure, isUnconfirmedFailure } from './waSendFailure.js';
 import { TENANT_JOB_CONCURRENCY, forEachTenant } from '../config/tenantJobs.js';
 import { currentTenantId } from '../config/tenantContext.js';
 import { isUniqueViolation } from '../config/database.js';
@@ -50,9 +50,7 @@ const BACKOFF_BASE_MS = 30_000;
  * quietly held onto.
  */
 const BACKOFF_CAP_MS = 30 * 60_000;
-/** Falha ambígua (o servidor pode ter enviado): a nova tentativa espera, no mínimo, o eco chegar. */
-export const AMBIGUOUS_RETRY_MS = 120_000;
-export const AMBIGUOUS_MARK = 'maybe_sent';
+
 
 /** `wa_messages.delivery_error` is 500 characters wide. */
 const ERROR_LIMIT = 500;
@@ -473,25 +471,40 @@ class WaOutboxWorker {
     // cannot name stays a retry — see `waSendFailure.js` for which way the
     // doubt falls, and why.
     const permanent = isPermanentFailure(error);
-    const terminal = permanent || attempts >= MAX_ATTEMPTS;
-    const ambiguous = !permanent && isAmbiguousFailure(error);
-    await WaMessage.update(message.id, {
+    // Sem confirmação: o pedido chegou ao servidor e ele pode ter enviado. Reenviar sozinho é o
+    // que mandava o mesmo PDF várias vezes; a linha para aqui e o atendente decide.
+    const unconfirmed = !permanent && isUnconfirmedFailure(error);
+    const terminal = permanent || unconfirmed || attempts >= MAX_ATTEMPTS;
+
+    // O eco deste envio já chegou e gravou o `external_id` nesta linha enquanto o pedido ainda
+    // estava aberto: a mensagem saiu. Devolvê-la à fila a deixaria presa ("na fila", com erro)
+    // para sempre, porque a fila só pega `external_id` nulo.
+    const patch = {
       // Under the cap the row goes back to 'queued'. `listSendable` — the
       // outbox's only query — looks for 'queued' and for a stale 'sending';
       // leaving a retryable row 'failed' would put it out of the worker's reach
       // and make the whole allowance mean one attempt.
       delivery_status: terminal ? 'failed' : 'queued',
-      // `maybe_sent`: o servidor pode ter enviado; é a marca que deixa o eco adotar a linha (`WaMessage.adoptEcho`).
-      delivery_error: ambiguous ? `${AMBIGUOUS_MARK} | ${failureText(error)}`.slice(0, ERROR_LIMIT) : failureText(error),
+      // `maybe_sent`: a marca do envio sem confirmação. O balão a mostra como "não confirmado",
+      // o eco a adota se chegar (`WaMessage.adoptEcho`) e o reenvio em massa a pula.
+      delivery_error: unconfirmed ? `${UNCONFIRMED_MARK} | ${failureText(error)}`.slice(0, ERROR_LIMIT) : failureText(error),
       // The due time is what keeps the row out of the next pass five seconds
       // from now; without it 'queued' means "immediately" and the backoff is
       // not a backoff. A terminal row goes back to NULL so that `requeue`, which
       // means "the reason is over", finds nothing left to wait for.
-      next_attempt_at: terminal ? null : new Date(Date.now() + (ambiguous ? Math.max(retryDelayMs(attempts), AMBIGUOUS_RETRY_MS) : retryDelayMs(attempts)))
-    });
+      next_attempt_at: terminal ? null : new Date(Date.now() + retryDelayMs(attempts))
+    };
+    // Só se o eco NÃO a confirmou: numa escrita só, para o eco não entrar entre ler e gravar.
+    if (!(await WaMessage.recordFailureIfUnsent(message.id, patch))) {
+      // O eco deste envio chegou e gravou o `external_id` enquanto o pedido ainda estava aberto:
+      // a mensagem saiu. Devolvê-la à fila a deixaria presa ("na fila", com erro) para sempre.
+      await WaMessage.markSentIfSending(message.id);
+      console.warn(`[wa] mensagem ${message.id}: o envio falhou (${failureText(error)}), mas o eco já a confirmou; fica enviada`);
+      return 'sent';
+    }
     console.warn(
       `WhatsApp message ${message.id} attempt ${attempts}/${MAX_ATTEMPTS} `
-      + `failed${permanent ? ' permanently' : ''}: ${failureText(error)}`
+      + `failed${permanent ? ' permanently' : ''}${unconfirmed ? ' (unconfirmed: the server may have sent it; not retried)' : ''}: ${failureText(error)}`
     );
     return terminal ? 'failed' : 'retry';
   }

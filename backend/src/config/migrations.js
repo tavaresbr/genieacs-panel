@@ -9269,6 +9269,54 @@ export const migrations = [
       if (!(await db.schema.hasTable('reseller_links'))) return;
       await createTableIfMissing(db, 'reseller_notices', resellerNoticesTable(db));
     }
+  },
+  {
+    /**
+     * Envios de mídia que a fila ainda ia repetir. Até aqui, a resposta do Evolution acima de
+     * 1 MiB (um PDF de ~790 KB em base64) era lida como falha DEPOIS de o servidor enviar, e a
+     * linha voltava à fila: essas já foram entregues e viram `sent` (sem isto, sairiam mais uma
+     * vez na primeira passada depois da atualização). As que esperavam nova tentativa com a marca
+     * `maybe_sent` param em `failed`: envio sem confirmação não é mais reenviado sozinho.
+     */
+    id: '0172_wa_unconfirmed_sends',
+    async isApplied(db) {
+      if (!(await db.schema.hasTable('wa_messages'))) return true;
+      if (!(await db.schema.hasColumn('wa_messages', 'next_attempt_at'))) return true;
+      const pendente = await db('wa_messages')
+        .where({ delivery_status: 'queued' })
+        .where('attempts', '>=', 1)
+        .where((q) => q.where('delivery_error', 'like', '%byte ceiling%').orWhere('delivery_error', 'like', 'maybe_sent%'))
+        .first('id');
+      if (pendente) return false;
+      // As que já gastaram as 7 tentativas pelo mesmo motivo: foram entregues (várias vezes).
+      const esgotada = await db('wa_messages')
+        .where({ delivery_status: 'failed' })
+        .whereNull('external_id')
+        .where('delivery_error', 'like', '%byte ceiling%')
+        .first('id');
+      return !esgotada;
+    },
+    async up(db) {
+      if (!(await db.schema.hasTable('wa_messages'))) return;
+      if (!(await db.schema.hasColumn('wa_messages', 'next_attempt_at'))) return;
+      const agora = new Date();
+      await db('wa_messages')
+        .where({ delivery_status: 'queued' })
+        .where('attempts', '>=', 1)
+        .where('delivery_error', 'like', '%byte ceiling%')
+        .update({ delivery_status: 'sent', delivery_error: null, next_attempt_at: null, updated_at: agora });
+      // Sem isto, "Reenviar falhas" mandaria o mesmo arquivo mais uma vez.
+      await db('wa_messages')
+        .where({ delivery_status: 'failed' })
+        .whereNull('external_id')
+        .where('delivery_error', 'like', '%byte ceiling%')
+        .update({ delivery_status: 'sent', delivery_error: null, next_attempt_at: null, updated_at: agora });
+      await db('wa_messages')
+        .where({ delivery_status: 'queued' })
+        .where('attempts', '>=', 1)
+        .where('delivery_error', 'like', 'maybe_sent%')
+        .update({ delivery_status: 'failed', next_attempt_at: null, updated_at: agora });
+    }
   }
 ];
 export default migrations;

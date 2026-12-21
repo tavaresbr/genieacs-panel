@@ -392,7 +392,7 @@ describe('outbox claim', () => {
     assert.equal(await outbox.claim(message.id), null);
   });
 
-  it('retakes a message abandoned mid-send, so a crash is recoverable', async () => {
+  it('a message abandoned mid-send is not sent again: it stops as unconfirmed', async () => {
     const message = await outbox.create({
       conversation_id: conversationId,
       direction: 'out',
@@ -401,8 +401,15 @@ describe('outbox claim', () => {
       claimed_at: new Date(Date.now() - 10 * 60 * 1000)
     });
     const sendable = await outbox.listSendable(10);
+    // Still listed, so the provider is visited and the row leaves the limbo...
     assert.ok(sendable.includes(message.id));
-    assert.ok(await outbox.claim(message.id));
+    // ...but not taken up for another send: the server may have delivered it before the pass
+    // died, and sending again is the duplicated attachment. The operator decides.
+    assert.equal(await outbox.claim(message.id), null);
+    const after = await outbox.getById(message.id);
+    assert.equal(after.delivery_status, 'failed');
+    assert.match(after.delivery_error, /^maybe_sent \| interrupted/);
+    assert.ok(!(await outbox.listSendable(10)).includes(message.id));
   });
 
   it('never claims a message the server already accepted', async () => {

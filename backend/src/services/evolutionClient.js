@@ -5,7 +5,7 @@ import {
 } from '../utils/wa/evolutionApi.js';
 import { normalizeEvoUrl, isHostAllowed } from '../utils/wa/evolutionPolicy.js';
 import { assertPublicUrl, SsrfBlockedError } from '../utils/wa/ssrfGuard.js';
-import { PinnedTransport, bareHostname } from '../utils/net/pinnedFetch.js';
+import { PinnedTransport, RESPONSE_TOO_LARGE, bareHostname } from '../utils/net/pinnedFetch.js';
 
 const REQUEST_TIMEOUT_MS = 15_000;
 
@@ -223,17 +223,22 @@ export class EvolutionClient {
       });
     } catch (error) {
       if (error instanceof WaError) throw error;
+      // Para quem ENVIA mensagem, a diferença que importa: o pedido chegou ao servidor ou não?
+      // `requestSent` vem do transporte; uma resposta grande demais só existe depois de o servidor
+      // processar o pedido (o Evolution devolve a mídia em base64 na resposta do envio).
+      const tooLarge = error?.code === RESPONSE_TOO_LARGE;
+      const requestSent = tooLarge || error?.requestSent === true;
+      const tagged = (waError) => Object.assign(waError, { requestSent, responseTooLarge: tooLarge });
       if (error?.name === 'TimeoutError' || error?.name === 'AbortError') {
-        throw new WaError('whatsapp.error.timeout', { code: 'timeout', status: 504 });
+        throw tagged(new WaError('whatsapp.error.timeout', { code: 'timeout', status: 504 }));
       }
-      // Um corpo acima de `MAX_RESPONSE_BYTES` também cai aqui: o transporte
-      // derruba o socket sem entregar status, e um Evolution que responde mais
-      // de um megabyte está quebrado ou é hostil — "inalcançável" é honesto.
-      throw new WaError('whatsapp.error.unreachable', {
+      // Um corpo acima do teto também cai aqui: o transporte derruba o socket sem
+      // entregar status. Para um envio isso NÃO é "inalcançável": o servidor já agiu.
+      throw tagged(new WaError('whatsapp.error.unreachable', {
         code: 'unreachable',
         status: 502,
         vars: { reason: String(error?.message || error).slice(0, 200) }
-      });
+      }));
     }
 
     if (response.status >= 300 && response.status < 400) {

@@ -288,6 +288,9 @@ server {
     # cada número e poderia forjar mensagens recebidas. Esta rota não entra no
     # log de acesso; o painel registra as recusas do seu lado, sem o token.
     location = /api/whatsapp-webhook {
+        # O Evolution manda a mídia em base64 no corpo: o painel aceita até 36 MB aqui (com o token
+        # conferido); com os 2m herdados, o eco e a mídia recebida acima de ~1,4 MB levavam 413.
+        client_max_body_size 40m;
         proxy_pass http://127.0.0.1:5890;
         access_log off;
 
@@ -442,6 +445,9 @@ server {
     # cada número e poderia forjar mensagens recebidas. Esta rota não entra no
     # log de acesso; o painel registra as recusas do seu lado, sem o token.
     location = /api/whatsapp-webhook {
+        # O Evolution manda a mídia em base64 no corpo: o painel aceita até 36 MB aqui (com o token
+        # conferido); com os 2m herdados, o eco e a mídia recebida acima de ~1,4 MB levavam 413.
+        client_max_body_size 40m;
         proxy_pass http://127.0.0.1:5890;
         access_log off;
 
