@@ -1,15 +1,21 @@
 {
-  "version": "1.112.0",
-  "build": 2407,
-  "sourceCommit": "55962aacb314",
+  "version": "1.113.0",
+  "build": 2412,
+  "sourceCommit": "23a597b345f4",
   "releasedAt": "2026-12-21",
-  "basedOnTag": "v1.111.0",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/cf1bbbfb28e8...55962aacb314",
+  "basedOnTag": "v1.112.0",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/5881510fc6f1...23a597b345f4",
   "changes": [
     {
-      "shortHash": "b37e2a6c",
-      "date": "2026-12-20",
-      "title": "Link na cidade da Base de clientes leva ao cadastro filtrado",
+      "shortHash": "8e58fda4",
+      "date": "2026-12-21",
+      "title": "Preencher endereço assim que o CEP completo é digitado ou colado",
+      "category": "New"
+    },
+    {
+      "shortHash": "10b77de5",
+      "date": "2026-12-21",
+      "title": "Enviar o firmware na própria janela de atualização em lote",
       "category": "New"
     }
   ]

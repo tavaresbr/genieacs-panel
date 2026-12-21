@@ -7,6 +7,15 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.113.0] - 2026-12-21
+
+### New
+
+- Preencher endereço assim que o CEP completo é digitado ou colado (`8e58fda4`)
+- Enviar o firmware na própria janela de atualização em lote (`10b77de5`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/5881510fc6f1...23a597b345f4)
+
 ## [1.112.0] - 2026-12-21
 
 ### New
