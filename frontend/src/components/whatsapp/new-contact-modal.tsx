@@ -286,13 +286,16 @@ export function NewContactModal({ onClose, initial, referral, variant = 'modal' 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [document])
 
-  const fillFromCep = async () => {
-    const digits = form.zip.replace(/\D/g, '')
-    if (digits.length !== 8) return
+  const lastCep = useRef('')
+  const fillFromCep = async (zip: string = form.zip) => {
+    const digits = zip.replace(/\D/g, '')
+    if (digits.length !== 8 || lastCep.current === digits) return
+    lastCep.current = digits
     setCepLooking(true)
     try {
       const res = await contactsAPI.lookupCep(digits)
       if (!res.success || !res.data) {
+        lastCep.current = ''
         toast.error(res.message || t('contacts.new.cepNotFound'))
         return
       }
@@ -655,7 +658,11 @@ export function NewContactModal({ onClose, initial, referral, variant = 'modal' 
                   className="modern-input font-mono"
                   inputMode="numeric"
                   value={form.zip}
-                  onChange={(event) => set('zip', event.target.value.replace(/\D/g, '').slice(0, 8).replace(/^(\d{5})(\d)/, '$1-$2'))}
+                  onChange={(event) => {
+                    const zip = event.target.value.replace(/\D/g, '').slice(0, 8).replace(/^(\d{5})(\d)/, '$1-$2')
+                    set('zip', zip)
+                    void fillFromCep(zip)
+                  }}
                   onBlur={() => void fillFromCep()}
                 />
               </div>

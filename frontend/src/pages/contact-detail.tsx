@@ -1,7 +1,7 @@
 'use client'
 
 import { ChatNumberMenu, useConnectedAccounts } from '@/components/whatsapp/chat-number-menu'
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import {
   contactsAPI,
@@ -1320,25 +1320,34 @@ function AddressBlock({ idPrefix, value, savedZip, onChange }: {
   const { t } = useTranslation()
   const toast = useToast()
   const [looking, setLooking] = useState(false)
-  const set = (part: (typeof ADDRESS_PARTS)[number]) => (event: { target: { value: string } }) =>
-    onChange({ ...value, [part]: part === 'zip' ? maskCep(event.target.value) : event.target.value })
-
-  const fillFromCep = async () => {
-    const digits = value.zip.replace(/\D/g, '')
-    if (digits.length !== 8) return
+  const lastLooked = useRef('')
+  const fillFromCep = async (current: AddressForm = value) => {
+    const digits = current.zip.replace(/\D/g, '')
+    if (digits.length !== 8 || lastLooked.current === digits) return
+    lastLooked.current = digits
     setLooking(true)
     try {
       const res = await contactsAPI.lookupCep(digits)
       if (!res.success || !res.data) {
+        lastLooked.current = ''
         toast.error(res.message || t('contacts.new.cepNotFound'))
         return
       }
-      onChange(applyCep(value, res.data, digits !== savedZip.replace(/\D/g, '')))
+      onChange(applyCep(current, res.data, digits !== savedZip.replace(/\D/g, '')))
     } catch {
+      lastLooked.current = ''
       toast.error(t('contacts.new.cepNotFound'))
     } finally {
       setLooking(false)
     }
+  }
+
+  const set = (part: (typeof ADDRESS_PARTS)[number]) => (event: { target: { value: string } }) => {
+    if (part !== 'zip') return onChange({ ...value, [part]: event.target.value })
+    const next = { ...value, zip: maskCep(event.target.value) }
+    onChange(next)
+    // A complete CEP typed or pasted fills the address right away.
+    if (next.zip.replace(/\D/g, '').length === 8) void fillFromCep(next)
   }
 
   return (
