@@ -7,6 +7,18 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.114.2] - 2026-12-21
+
+### Fixed
+
+- Mídia não sai mais repetida — resposta do Evolution acima de 1 MiB e envio sem confirmação (`36b45b37`)
+
+### Maintenance
+
+- Mensagem abandonada no meio do envio para como não confirmada (`44fd1d3e`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/522e8ab943e5...f475d6cf82e7)
+
 ## [1.114.1] - 2026-12-21
 
 ### Fixed

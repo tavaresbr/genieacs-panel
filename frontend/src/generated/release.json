@@ -1,16 +1,22 @@
 {
-  "version": "1.114.1",
-  "build": 2418,
-  "sourceCommit": "f556bee88a59",
+  "version": "1.114.2",
+  "build": 2422,
+  "sourceCommit": "f475d6cf82e7",
   "releasedAt": "2026-12-21",
-  "basedOnTag": "v1.114.0",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/09a6ab483a58...f556bee88a59",
+  "basedOnTag": "v1.114.1",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/522e8ab943e5...f475d6cf82e7",
   "changes": [
     {
-      "shortHash": "d0fe12c5",
+      "shortHash": "36b45b37",
       "date": "2026-12-21",
-      "title": "Inadimplência usa a cidade corrigida no cadastro do cliente",
+      "title": "Mídia não sai mais repetida — resposta do Evolution acima de 1 MiB e envio sem confirmação",
       "category": "Fixed"
+    },
+    {
+      "shortHash": "44fd1d3e",
+      "date": "2026-12-21",
+      "title": "Mensagem abandonada no meio do envio para como não confirmada",
+      "category": "Maintenance"
     }
   ]
 }
