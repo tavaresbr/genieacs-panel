@@ -115,3 +115,24 @@ describe('GET /api/reports/delinquency', () => {
     assert.ok(linhas.some((l) => l.startsWith('sgp;') && l.includes(';;Imperatriz;300')), linhas.join('|'));
   });
 });
+
+describe('delinquencyReport: cidade corrigida no cadastro do cliente', () => {
+  it('vale sobre a do contrato, nas linhas do SGP e nas do Asaas', async () => {
+    await runInTenant(alfa, async () => {
+      await tinsert('sgp_clients', {
+        sgp_client_id: 'cli-cc', name: 'Cora Cruz', document: '55566677788', source: 'sgp',
+        address: JSON.stringify({ city: 'Santarem' }), overrides: JSON.stringify({ address: { city: 'Itaituba' } })
+      });
+      await tinsert('sgp_contacts', {
+        contract: '702', client_name: 'Cora Cruz', status_label: 'Ativo', plan: '200', document: '55566677788',
+        client_ref: 'cli-cc', address_parts: JSON.stringify({ city: 'Santarem' })
+      });
+      await tinsert('sgp_billing_status', { contract: '702', oldest_due_date: '2026-11-10' });
+      await tinsert('asaas_charges', cobranca('pay_cc', '2026-11-12', 3000, 'OVERDUE', { document: '55566677788' }));
+    });
+    const r = await runInTenant(alfa, () => delinquencyReport({ today: HOJE, city: 'Itaituba' }));
+    assert.deepEqual(r.rows.map((x) => [x.source, x.city]).sort(), [['asaas', 'Itaituba'], ['sgp', 'Itaituba']]);
+    const velha = await runInTenant(alfa, () => delinquencyReport({ today: HOJE, city: 'Santarem' }));
+    assert.equal(velha.rows.length, 0);
+  });
+});
