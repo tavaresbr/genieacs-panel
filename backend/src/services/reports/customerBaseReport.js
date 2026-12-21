@@ -1,5 +1,6 @@
 import { tdb } from '../../config/database.js';
 import { TranslatableError } from '../../i18n/index.js';
+import SgpClient from '../../models/SgpClient.js';
 import WaConversation from '../../models/WaConversation.js';
 
 /** Teto de linhas da resposta e da planilha; passando dele, refine o filtro. */
@@ -26,6 +27,16 @@ export function cityOf(raw) {
 }
 
 /**
+ * A cidade do cliente dono do contrato: o que o operador corrigiu no cadastro
+ * (`overrides.address`) vale sobre o que o SGP mandou. Vazio se não há.
+ */
+export function clientCityOf(client) {
+  const own = client?.overrides?.address;
+  const address = own && typeof own === 'object' ? own : client?.address;
+  return address && typeof address === 'object' ? String(address.city ?? '').trim() : '';
+}
+
+/**
  * Base de clientes: os contratos sincronizados do SGP, com a situação e o
  * plano. CPF/CNPJ, telefone e endereço completo ficam de fora de propósito —
  * a planilha é de gestão, não de contato (para isso há a de Contatos).
@@ -34,7 +45,7 @@ export function cityOf(raw) {
  */
 export async function customerBaseReport({ status, plan, city, q } = {}) {
   const query = tdb('sgp_contacts')
-    .select('contract', 'client_name', 'status_label', 'plan', 'login', 'address_parts')
+    .select('contract', 'client_name', 'status_label', 'plan', 'login', 'address_parts', 'client_ref')
     .orderBy('client_name', 'asc')
     .limit(CUSTOMER_REPORT_MAX + 1);
   if (status) query.where('status_label', String(status));
@@ -51,13 +62,22 @@ export async function customerBaseReport({ status, plan, city, q } = {}) {
   if (found.length > CUSTOMER_REPORT_MAX) {
     throw new TranslatableError('reports.exportTooLarge', null, { status: 413, code: 'export_too_large' });
   }
+  // A cidade que o operador corrigiu no cadastro do cliente vale sobre a do contrato.
+  const refs = [...new Set(found.map((r) => r.client_ref).filter(Boolean).map(String))];
+  const cityByClient = new Map();
+  for (let i = 0; i < refs.length; i += 500) {
+    const chunk = refs.slice(i, i + 500);
+    for (const row of await tdb('sgp_clients').whereIn('sgp_client_id', chunk).select('sgp_client_id', 'address', 'overrides')) {
+      cityByClient.set(String(row.sgp_client_id), clientCityOf(SgpClient.parse(row)));
+    }
+  }
   const wantedCity = String(city ?? '').trim();
   const rows = found.map((r) => ({
     contract: r.contract ?? '',
     name: r.client_name ?? '',
     status: r.status_label ?? '',
     plan: r.plan ?? '',
-    city: cityOf(r.address_parts),
+    city: (r.client_ref && cityByClient.get(String(r.client_ref))) || cityOf(r.address_parts),
     login: r.login ?? ''
   })).filter((r) => !wantedCity || r.city === wantedCity);
   const byStatus = {};
