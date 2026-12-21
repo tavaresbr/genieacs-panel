@@ -1310,6 +1310,9 @@ function EditModal({ profile, referralSlot, onClose, onSave }: {
  * district, city and state from it — replacing them when the CEP is a new one,
  * completing only the empty ones when it is the saved one.
  */
+// The CEP leads the block: it fills street, district, city and state below it.
+const CEP_FIRST_PARTS = ['zip', ...ADDRESS_PARTS.filter((part) => part !== 'zip')] as const
+
 function AddressBlock({ idPrefix, value, savedZip, onChange }: {
   idPrefix: string
   value: AddressForm
@@ -1352,7 +1355,7 @@ function AddressBlock({ idPrefix, value, savedZip, onChange }: {
 
   return (
     <>
-      {ADDRESS_PARTS.map((part) => (
+      {CEP_FIRST_PARTS.map((part) => (
         part === 'zip' ? (
           <div key={part}>
             <label className="field-label" htmlFor={`${idPrefix}-zip`}>{t('contacts.profile.addressPart.zip')}</label>
