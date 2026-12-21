@@ -587,7 +587,8 @@ ContactController.exportSheet = async function exportSheet(req, res) {
       imported: req.query.imported === 'true',
       device: String(req.query.device ?? ''),
       asaas: req.query.asaas === 'true',
-      teiahHigh: req.query.teiahHigh === 'true'
+      teiahHigh: req.query.teiahHigh === 'true',
+      city: String(req.query.city ?? '')
     };
     const { csv, count } = await ContactSheetService.exportCsv(filters);
     await AuditLog.fromRequest(req, {

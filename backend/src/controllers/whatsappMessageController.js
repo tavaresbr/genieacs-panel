@@ -512,7 +512,8 @@ class WhatsAppMessageController {
         imported: req.query?.imported === 'true',
         device: String(req.query?.device ?? ''),
         asaas: req.query?.asaas === 'true',
-        teiahHigh: req.query?.teiahHigh === 'true'
+        teiahHigh: req.query?.teiahHigh === 'true',
+        city: String(req.query?.city ?? '')
       });
       return res.json(createResponse(
         req.t('whatsapp.contactsLoaded', { count: data.contacts.length }),

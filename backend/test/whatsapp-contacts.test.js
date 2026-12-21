@@ -129,6 +129,22 @@ describe('o nono dígito', () => {
 });
 
 describe('a lista de contatos', () => {
+  it('filtra pela cidade do cadastro do SGP, sem diferenciar maiúsculas, e conta dentro dela', async () => {
+    await asTenant(() => getDb()('sgp_contacts').insert([
+      { tenant_id: 1, contract: '9001', client_name: 'Carlinhos Vendas', address_parts: JSON.stringify({ city: 'SANTARÉM' }) },
+      { tenant_id: 1, contract: '9003', client_name: 'Sem Telefone', address_parts: JSON.stringify({ city: 'Itaituba' }) }
+    ]));
+    const res = await contatos(`?city=${encodeURIComponent('santarém')}`);
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body.data.contacts.map((c) => c.contract), ['9001']);
+    assert.equal(res.body.data.total, 1);
+    assert.equal(res.body.data.counts.states.all, 1, 'as abas contam só a cidade');
+    const outra = await contatos('?city=Itaituba');
+    assert.deepEqual(outra.body.data.contacts.map((c) => c.contract), ['9003']);
+    assert.equal((await contatos('?city=Nenhuma')).body.data.total, 0);
+    await asTenant(() => getDb()('sgp_contacts').whereIn('contract', ['9001', '9003']).delete());
+  });
+
   it('traz um contato por contrato, com o documento mascarado', async () => {
     const res = await contatos();
     assert.equal(res.status, 200);

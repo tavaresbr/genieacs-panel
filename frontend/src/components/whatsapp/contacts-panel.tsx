@@ -44,6 +44,9 @@ interface ContactsPanelProps {
   defaultState?: StateFilter
   /** When set, the filters survive leaving the page (kept per tab under this key). */
   persistKey?: string
+  /** Só os clientes desta cidade (vem do link do relatório); mostra a faixa com o botão de limpar. */
+  city?: string
+  onClearCity?: () => void
 }
 
 /**
@@ -54,7 +57,7 @@ interface ContactsPanelProps {
  * whether a thread with them already exists, and open it — or start one.
  * Starting sends nothing; the operator lands in an empty thread and writes.
  */
-export function ContactsPanel({ onOpenConversation, defaultState = '', persistKey }: ContactsPanelProps) {
+export function ContactsPanel({ onOpenConversation, defaultState = '', persistKey, city = '', onClearCity }: ContactsPanelProps) {
   const { t, intlLocale, formatDateTime, formatNumber } = useTranslation()
   const { can, user } = useAuth()
   const owner = sessionOwner(user)
@@ -70,6 +73,8 @@ export function ContactsPanel({ onOpenConversation, defaultState = '', persistKe
     // grupo ligados (de quando eram botões) ficaria ativo sem aparecer.
     return {
       ...loaded,
+      // Vindo do relatório (que conta todas as situações), a lista abre em "todos".
+      state: city ? ('' as StateFilter) : loaded.state,
       imported: loaded.noPhone ? false : loaded.imported,
       teiahHigh: loaded.asaas ? false : loaded.teiahHigh
     }
@@ -144,7 +149,7 @@ export function ContactsPanel({ onOpenConversation, defaultState = '', persistKe
     }
   }, [search, t, toast])
 
-  const load = useCallback(async (term: string, state: StateFilter, onlyNoPhone: boolean, onlyImported: boolean, deviceFilter: ContactDeviceFilter, onlyAsaas: boolean, onlyTeiahHigh: boolean) => {
+  const load = useCallback(async (term: string, state: StateFilter, onlyNoPhone: boolean, onlyImported: boolean, deviceFilter: ContactDeviceFilter, onlyAsaas: boolean, onlyTeiahHigh: boolean, cityFilter: string) => {
     const seq = ++requestSeq.current
     setLoading(true)
     const res = await whatsappAPI.listContacts({
@@ -155,7 +160,8 @@ export function ContactsPanel({ onOpenConversation, defaultState = '', persistKe
       imported: onlyImported,
       device: deviceFilter,
       asaas: onlyAsaas,
-      teiahHigh: onlyTeiahHigh
+      teiahHigh: onlyTeiahHigh,
+      city: cityFilter || undefined
     })
     if (!alive.current || seq !== requestSeq.current) return
     if (res.success && res.data) {
@@ -169,7 +175,7 @@ export function ContactsPanel({ onOpenConversation, defaultState = '', persistKe
     setLoading(false)
   }, [t])
 
-  useEffect(() => { void load(debounced, stateFilter, noPhone, imported, device, asaas, teiahHigh) }, [debounced, stateFilter, noPhone, imported, device, asaas, teiahHigh, load])
+  useEffect(() => { void load(debounced, stateFilter, noPhone, imported, device, asaas, teiahHigh, city) }, [debounced, stateFilter, noPhone, imported, device, asaas, teiahHigh, city, load])
 
   const loadMore = useCallback(async () => {
     const seq = requestSeq.current
@@ -183,7 +189,8 @@ export function ContactsPanel({ onOpenConversation, defaultState = '', persistKe
       imported,
       device,
       asaas,
-      teiahHigh
+      teiahHigh,
+      city: city || undefined
     })
     if (!alive.current) return
     setLoadingMore(false)
@@ -198,7 +205,7 @@ export function ContactsPanel({ onOpenConversation, defaultState = '', persistKe
       ...page.filter((row) => !current.some((held) => held.key === row.key))
     ])
     setTotal(res.data.total)
-  }, [contacts.length, debounced, stateFilter, noPhone, imported, device, asaas, teiahHigh, t, toast])
+  }, [contacts.length, debounced, stateFilter, noPhone, imported, device, asaas, teiahHigh, city, t, toast])
 
   const open = useCallback(async (contact: WhatsAppContact, accountId?: number) => {
     setOpeningContract(contact.key)
@@ -238,7 +245,7 @@ export function ContactsPanel({ onOpenConversation, defaultState = '', persistKe
   const exportSheet = async () => {
     setExporting(true)
     try {
-      const res = await contactsAPI.exportSheet({ search: debounced, state: stateFilter, noPhone, imported, device, asaas, teiahHigh })
+      const res = await contactsAPI.exportSheet({ search: debounced, state: stateFilter, noPhone, imported, device, asaas, teiahHigh, city: city || undefined })
       if (!res.success || !res.blob) {
         toast.error(res.message || t('contacts.sheet.exportFailed'))
         return
@@ -268,7 +275,7 @@ export function ContactsPanel({ onOpenConversation, defaultState = '', persistKe
   const optionLabel = (label: string, value: number | undefined) => (value === undefined ? label : `${label} · ${formatNumber(value)}`)
   const hasAsaas = counts?.asaas !== null && counts?.asaas !== undefined
   const hasTeiah = counts?.teiahHigh !== null && counts?.teiahHigh !== undefined
-  const anyFilter = stateFilter !== '' || noPhone || imported || device !== '' || asaas || teiahHigh
+  const anyFilter = stateFilter !== '' || noPhone || imported || device !== '' || asaas || teiahHigh || city !== ''
   const clearFilters = () => {
     setStateFilter('')
     setNoPhone(false)
@@ -276,6 +283,7 @@ export function ContactsPanel({ onOpenConversation, defaultState = '', persistKe
     setDevice('')
     setAsaas(false)
     setTeiahHigh(false)
+    onClearCity?.()
   }
 
   const nameOf = (contact: WhatsAppContact) => (canOpenProfile ? (
@@ -442,7 +450,7 @@ export function ContactsPanel({ onOpenConversation, defaultState = '', persistKe
           <button
             type="button"
             className="modern-button-secondary"
-            onClick={() => void load(debounced, stateFilter, noPhone, imported, device, asaas, teiahHigh)}
+            onClick={() => void load(debounced, stateFilter, noPhone, imported, device, asaas, teiahHigh, city)}
             disabled={loading}
           >
             <Icon name="refresh" size={16} className={loading ? 'animate-spin' : ''} />
@@ -455,7 +463,7 @@ export function ContactsPanel({ onOpenConversation, defaultState = '', persistKe
           onClose={() => setTeiahPhones(false)}
           onApplied={() => {
             setTeiahPhones(false)
-            void load(debounced, stateFilter, noPhone, imported, device, asaas, teiahHigh)
+            void load(debounced, stateFilter, noPhone, imported, device, asaas, teiahHigh, city)
           }}
         />
       )}
@@ -464,7 +472,7 @@ export function ContactsPanel({ onOpenConversation, defaultState = '', persistKe
           onClose={() => setImporting(false)}
           onApplied={() => {
             setImporting(false)
-            void load(debounced, stateFilter, noPhone, imported, device, asaas, teiahHigh)
+            void load(debounced, stateFilter, noPhone, imported, device, asaas, teiahHigh, city)
           }}
         />
       )}
@@ -499,6 +507,17 @@ export function ContactsPanel({ onOpenConversation, defaultState = '', persistKe
           </button>
         )}
       </form>
+
+      {city && (
+        <div className="modern-card flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm" data-testid="wa-contacts-city-filter">
+          <span className="font-semibold">{t('whatsapp.contacts.cityFilter', { city })}</span>
+          {onClearCity && (
+            <button type="button" onClick={onClearCity} className="font-semibold text-primary hover:underline">
+              {t('whatsapp.contacts.cityFilterClear')}
+            </button>
+          )}
+        </div>
+      )}
 
       {!sgpResult && (
         <div className="flex flex-wrap items-end gap-3" role="group" aria-label={t('whatsapp.contacts.title')}>

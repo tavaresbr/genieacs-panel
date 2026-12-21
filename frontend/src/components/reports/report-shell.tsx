@@ -60,7 +60,7 @@ export function EmptyRows() {
   return <p className="modern-card p-5 text-sm text-muted-foreground">{t('reports.empty')}</p>
 }
 
-export type BarItem = { name: string; value: number; text?: string }
+export type BarItem = { name: string; value: number; text?: string; to?: string; toLabel?: string }
 
 /** Barras horizontais em CSS puro: o nome, o número (ou `text`) e uma barra proporcional ao maior. */
 export function BarList({ title, items }: { title: string; items: BarItem[] }) {
@@ -73,7 +73,11 @@ export function BarList({ title, items }: { title: string; items: BarItem[] }) {
         {items.map((i) => (
           <li key={i.name}>
             <div className="flex justify-between gap-3 text-sm">
-              <span className="wrap-anywhere">{i.name}</span>
+              {i.to ? (
+                <Link to={i.to} title={i.toLabel} aria-label={i.toLabel} className="wrap-anywhere text-primary hover:underline">{i.name}</Link>
+              ) : (
+                <span className="wrap-anywhere">{i.name}</span>
+              )}
               <span className="tabular-nums">{i.text ?? i.value}</span>
             </div>
             <div className="mt-1 h-2 rounded-full bg-[hsl(var(--surface-subtle))]" aria-hidden="true">
