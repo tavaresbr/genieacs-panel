@@ -7,6 +7,14 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.114.0] - 2026-12-21
+
+### New
+
+- CEP primeiro no endereço; relatório de clientes usa a cidade corrigida no cadastro (`150b8794`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/38f76e6a2fe8...b9b6a2203f25)
+
 ## [1.113.0] - 2026-12-21
 
 ### New
