@@ -12,6 +12,7 @@ import ContactFocusChatImportService from '../services/contactFocusChatImportSer
 import { FocusChatError } from '../services/focusChatService.js';
 import ContactInvoiceService from '../services/contactInvoiceService.js';
 import ContactOnboardingService from '../services/contactOnboardingService.js';
+import { getServiceCities } from '../services/serviceCitiesService.js';
 import ContactTeiahService from '../services/contactTeiahService.js';
 import TeiahService, { TeiahError } from '../services/teiahService.js';
 import { WaError } from '../services/whatsappConfigService.js';
@@ -472,6 +473,15 @@ class ContactController {
       return res.send(pdf);
     } catch (error) {
       return handleError(req, res, error, 'contacts.lookupFailed');
+    }
+  }
+
+  /** `GET /api/contacts/service-cities` — the cities the provider serves, for the address picker. */
+  static async getServiceCities(req, res) {
+    try {
+      return res.json(createResponse(req.t('serviceCities.retrieved'), { cities: await getServiceCities() }));
+    } catch (error) {
+      return handleError(req, res, error, 'serviceCities.failed');
     }
   }
 

@@ -24,6 +24,8 @@ import { useToast } from '@/components/ui/toast'
 import { useAuth } from '@/contexts/auth-context'
 import { sessionOwner } from '@/lib/session-owner'
 import { useTranslation } from '@/contexts/language-context'
+import { CityStateFields } from '@/components/ui/city-state-fields'
+import { canonicalCity, loadCities } from '@/lib/br-cities'
 import { copyToClipboard, formatBrl, formatSgpDate, isSafeExternalUrl } from '@/lib/sgp'
 import { isoDay } from '@/lib/date-format'
 import { formatBrPhone } from '@/lib/phone'
@@ -1336,7 +1338,9 @@ function AddressBlock({ idPrefix, value, savedZip, onChange }: {
         toast.error(res.message || t('contacts.new.cepNotFound'))
         return
       }
-      onChange(applyCep(current, res.data, digits !== savedZip.replace(/\D/g, '')))
+      const found = res.data
+      const listed = found.city && found.state ? canonicalCity(await loadCities(found.state), found.city) : null
+      onChange(applyCep(current, listed ? { ...found, city: listed } : found, digits !== savedZip.replace(/\D/g, '')))
     } catch {
       lastLooked.current = ''
       toast.error(t('contacts.new.cepNotFound'))
@@ -1370,6 +1374,14 @@ function AddressBlock({ idPrefix, value, savedZip, onChange }: {
             />
             <p className="field-hint">{looking ? t('contacts.profile.loading') : t('contacts.new.zipHint')}</p>
           </div>
+        ) : part === 'state' ? null : part === 'city' ? (
+          <CityStateFields
+            key={part}
+            idPrefix={idPrefix}
+            city={value.city}
+            state={value.state}
+            onChange={(next) => onChange({ ...value, ...next })}
+          />
         ) : (
           <TextInput
             key={part}

@@ -15,6 +15,8 @@ import { useTranslation } from '@/contexts/language-context'
 import { useAuth } from '@/contexts/auth-context'
 import type { TranslationKey } from '@/lib/i18n/dictionary'
 import { confirmDialog } from '@/components/ui/confirm-dialog'
+import { CityStateFields } from '@/components/ui/city-state-fields'
+import { canonicalCity, loadCities } from '@/lib/br-cities'
 
 type AddressField = 'zip' | 'street' | 'number' | 'complement' | 'district' | 'city' | 'state' | 'reference'
 
@@ -302,11 +304,12 @@ export function NewContactModal({ onClose, initial, referral, variant = 'modal' 
       const data = res.data
       // What the CEP knows replaces only what is still empty: an address the
       // Receita or the operator already wrote stays.
+      const listed = data.city && data.state ? canonicalCity(await loadCities(data.state), data.city) : null
       setForm((current) => ({
         ...current,
         street: current.street || data.addressLine || '',
         district: current.district || data.district || '',
-        city: current.city || data.city || '',
+        city: current.city || listed || data.city || '',
         state: current.state || data.state || '',
         latitude: data.lat ?? current.latitude,
         longitude: data.lng ?? current.longitude
@@ -669,15 +672,24 @@ export function NewContactModal({ onClose, initial, referral, variant = 'modal' 
               <p className="self-end pb-2 text-xs text-muted-foreground sm:col-span-4">
                 {cepLooking ? t('contacts.profile.loading') : t('contacts.new.zipHint')}
               </p>
-              {ADDRESS_FIELDS.map(([field, labelKey, span]) => (
+              {ADDRESS_FIELDS.map(([field, labelKey, span]) => field === 'state' ? null : field === 'city' ? (
+                <CityStateFields
+                  key={field}
+                  idPrefix="new-contact"
+                  city={form.city}
+                  state={form.state}
+                  cityClass="sm:col-span-4"
+                  stateClass="sm:col-span-2"
+                  onChange={(next) => setForm((current) => ({ ...current, ...next }))}
+                />
+              ) : (
                 <div key={field} className={span}>
                   <label className="field-label" htmlFor={`new-contact-${field}`}>{t(labelKey)}</label>
                   <input
                     id={`new-contact-${field}`}
                     className="modern-input"
                     value={form[field]}
-                    maxLength={field === 'state' ? 2 : undefined}
-                    onChange={(event) => set(field, field === 'state' ? event.target.value.toUpperCase() : event.target.value)}
+                    onChange={(event) => set(field, event.target.value)}
                   />
                 </div>
               ))}

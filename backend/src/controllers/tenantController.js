@@ -19,6 +19,7 @@ import { panelBaseDomain, usesTenantSubdomains } from '../middleware/tenantResol
 import { normalizeTaxId, isValidTaxId, isValidCnpj } from '../utils/taxId.js';
 import { lookupCnpj } from '../services/cnpjLookupService.js';
 import { lookupCep, geocodeAddress } from '../services/addressLookupService.js';
+import { saveServiceCities, ServiceCitiesError } from '../services/serviceCitiesService.js';
 import ReferralService from '../services/referralService.js';
 import { readBranding, readBrandingImage } from '../services/platformBrandingService.js';
 import TenantChargeService, { TenantChargeError } from '../services/tenantChargeService.js';
@@ -415,6 +416,23 @@ class TenantController {
       return res.status(500).json(
         createErrorResponse(req.t('subscription.retrieveFailed'), error.message)
       );
+    }
+  }
+
+  /** `PUT /api/tenant/service-cities` — saves the provider's service cities (max 50, valid UF). */
+  static async updateServiceCities(req, res) {
+    try {
+      const cities = await saveServiceCities(req.body?.cities);
+      return res.json(createResponse(req.t('serviceCities.saved'), { cities }));
+    } catch (error) {
+      if (error instanceof ServiceCitiesError) {
+        return res.status(error.status).json({
+          ...createErrorResponse(translateError(req.t, error), error.code),
+          code: error.code
+        });
+      }
+      console.error('Update service cities error:', error);
+      return res.status(500).json(createErrorResponse(req.t('serviceCities.failed'), error.message));
     }
   }
 

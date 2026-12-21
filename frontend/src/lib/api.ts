@@ -1302,6 +1302,10 @@ export interface TenantBilling {
 
 /** What the provider does to itself. */
 export const tenantAPI = {
+  /** The cities the provider serves (replaces the whole list), offered first in address forms. */
+  setServiceCities: (cities: { city: string; state: string }[]) =>
+    apiClient.requestWithBody<{ cities: { city: string; state: string }[] }>('PUT', '/tenant/service-cities', { cities }),
+
   /** The name on the sidebar, the login screen and the tab — what `settings.appName` used to be. */
   rename: (name: string) =>
     apiClient.requestWithBody<{ name: string; slug: string; billing: TenantBilling }>(
@@ -4648,6 +4652,9 @@ export const contactsAPI = {
   /** Before the form: the SGP by document and, for a new company, the Receita. */
   lookupDocument: (document: string, fresh = false) =>
     apiClient.get<ContactDocumentLookup>(`/contacts/lookup/document?document=${encodeURIComponent(document.replace(/\D/g, ''))}${fresh ? '&fresh=1' : ''}`),
+
+  /** The cities the provider serves, offered first in the address pick list. */
+  serviceCities: () => apiClient.get<{ cities: { city: string; state: string }[] }>('/contacts/service-cities'),
 
   /** The address of a CEP, to fill the form. */
   lookupCep: (cep: string) =>

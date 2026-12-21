@@ -56,6 +56,7 @@ import { exportFileName } from '@/lib/utils'
 import { DATE_FORMATS, dateFormatExample, setActiveDateFormat, type DateFormat } from '@/lib/date-format'
 import { InvitePanel } from '@/components/settings/invite-panel'
 import { ProviderAddressPanel } from '@/components/settings/provider-address-panel'
+import { ServiceCitiesCard } from '@/components/settings/service-cities-card'
 import { GenieAcsConnectionCard } from '@/components/settings/genieacs-connection-card'
 import { FirmwareFilesCard } from '@/components/settings/firmware-files'
 import { INSTALLER_VIRTUAL_PARAMETERS, VIRTUAL_PARAMETER_FIELDS } from '@/lib/virtual-parameters'
@@ -2031,6 +2032,7 @@ export default function Settings() {
         {activeTab === 'provider' && canEditProvider && (
           <div className="space-y-6">
             <ProviderAddressPanel />
+            <ServiceCitiesCard />
           </div>
         )}
 
