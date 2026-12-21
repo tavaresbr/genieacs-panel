@@ -1064,7 +1064,12 @@ describe('a passagem ociosa do envio', () => {
 
     const visitas = await visitados(() => WaOutboxWorker.tick());
     assert.deepEqual(visitas, [1]);
-    assert.equal((await asTenant(() => WaMessage.getById(body.data.id))).delivery_status, 'sent');
+    // Visitado, e a linha sai do limbo: não é reenviada (o servidor pode ter enviado antes de a
+    // passada morrer), para em "não confirmado" para o atendente decidir.
+    const depois = await asTenant(() => WaMessage.getById(body.data.id));
+    assert.equal(depois.delivery_status, 'failed');
+    assert.match(depois.delivery_error, /^maybe_sent \| interrupted/);
+    assert.equal(sendTextCalls().length, 0);
   });
 
   it('o provedor suspenso não é visitado, mesmo com fila', async () => {

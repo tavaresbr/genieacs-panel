@@ -132,28 +132,36 @@ export function isPermanentFailure(error) {
 export default isPermanentFailure;
 
 /**
- * Falha em que o servidor PODE ter enviado mesmo assim: o prazo estourou, a conexão caiu no meio
- * ou o Evolution respondeu 5xx/"timed out" depois de despachar. Reenviar logo duplica a mensagem
- * para quem recebe; a fila espera o eco do envio chegar (e adotar a linha) antes de tentar de novo.
+ * Falha SEM CONFIRMAÇÃO: o pedido chegou ao servidor e não sabemos o que ele fez — a resposta
+ * era grande demais para ler, o prazo estourou depois de o pedido ser entregue, a conexão caiu
+ * no meio, ou o Evolution respondeu 500/504/"timed out" depois de despachar.
+ *
+ * A fila NÃO tenta de novo sozinha: reenviar duplica a mensagem para quem recebe (foi o PDF que
+ * saía 2, 3, 7 vezes). A linha fica `failed` com a marca `maybe_sent` e o atendente decide.
+ * O que não chegou ao servidor (conexão recusada, DNS, 502/503) e as recusas (4xx) não entram
+ * aqui: seguem no recuo normal.
  *
  * @param {unknown} error
  */
-export function isAmbiguousFailure(error) {
+export function isUnconfirmedFailure(error) {
   if (!(error instanceof WaError)) return false;
-  if (error.code === 'timeout') return true;
-  // Conexão recusada ou nome que não resolve: o pedido nem saiu daqui. Cortada NO MEIO
-  // (reset, socket fechado): o servidor pode ter recebido e enviado.
-  if (error.code === 'unreachable') {
-    const reason = String((error.translationVars || {}).reason ?? '');
-    return /reset|hang ?up|socket|closed|terminated|aborted|epipe|premature/i.test(reason)
-      && !/refused|enotfound|eai_again|unreachable|no route/i.test(reason);
-  }
+  if (error.responseTooLarge === true) return true;
+  // Sem a marca do transporte (um cliente que não a põe), prazo conta como não confirmado.
+  if (error.code === 'timeout') return error.requestSent !== false;
+  if (error.code === 'unreachable') return error.requestSent === true;
   if (error.code !== 'http_error') return false;
   const vars = error.translationVars || {};
   const status = Number(vars.status || 0);
-  // 502/503 são o proxy ou o servidor FORA DO AR: a mensagem normalmente nem chegou a ser
-  // processada, e esperar dois minutos por isso só atrasaria o envio. 500 e 504 são o servidor
-  // que começou e não terminou (ou o proxy que cansou de esperar): aí pode ter saído.
+  const words = String(vars.body ?? '');
+  // O servidor dizendo com todas as letras que NÃO enviou (sessão caída, número desconectado,
+  // limite de vazão): isso é fila parada, não dúvida — segue no recuo normal. Sem isto, um
+  // Evolution com defeito transformaria uma campanha inteira em "não confirmado" de primeira.
+  if (NOT_SENT_WORDS.test(words)) return false;
   if (status === 500 || status === 504) return true;
-  return /time(?:d)?[ _-]?out/i.test(String(vars.body ?? ''));
+  return /time(?:d)?[ _-]?out/i.test(words);
 }
+
+const NOT_SENT_WORDS = /connection closed|not connected|disconnect|no session|not logged in|unavailable|rate.?limit|too many|instance (?:does )?not (?:exist|found)/i;
+
+/** A marca gravada no começo de `delivery_error` de um envio sem confirmação. */
+export const UNCONFIRMED_MARK = 'maybe_sent';

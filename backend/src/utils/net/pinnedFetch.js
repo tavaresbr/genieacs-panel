@@ -271,7 +271,17 @@ export class PinnedTransport {
       // An abort raises whatever the signal carries — a `TimeoutError` from
       // `AbortSignal.timeout`, the caller's own reason otherwise — instead of
       // Node's generic socket error, so a deadline still reads as a deadline.
-      const fail = (error) => reject(signal?.aborted ? signal.reason : error);
+      // `requestSent`: o pedido inteiro já tinha sido entregue ao servidor quando a falha veio. É o
+      // que separa "não chegou lá" (pode repetir) de "chegou e não sabemos o que ele fez" — para um
+      // envio de mensagem, repetir o segundo caso manda a mensagem duas vezes.
+      let sent = false;
+      const fail = (error) => {
+        const reason = signal?.aborted ? signal.reason : error;
+        if (sent && reason && typeof reason === 'object') {
+          try { reason.requestSent = true; } catch { /* objeto selado: fica sem a marca */ }
+        }
+        reject(reason);
+      };
 
       const request = transport.request({
         protocol: parsed.protocol,
@@ -333,6 +343,7 @@ export class PinnedTransport {
       });
 
       request.on('error', fail);
+      request.on('finish', () => { sent = true; });
       if (body) request.write(body);
       request.end();
     });

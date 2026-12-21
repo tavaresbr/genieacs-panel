@@ -141,21 +141,18 @@ class WaMessage {
    *
    * @returns {Promise<number|null>} o id adotado, ou null para inserir normal.
    */
-  static async adoptEcho({ conversationId, body, externalId }) {
+  static async adoptEcho({ conversationId, body, externalId, hasMedia = undefined, fileName = '' }) {
     const desde = new Date(Date.now() - ECHO_RETRY_WINDOW_MS);
-    const candidata = await tdb('wa_messages')
+    const candidatas = await tdb('wa_messages')
       .where({ conversation_id: conversationId, direction: 'out', is_note: false })
       .whereNull('external_id')
       .where((q) => q
         // Estas duas são os estados em que o despacho já aconteceu.
         .whereIn('delivery_status', ['sending', 'sent'])
-        // Uma linha que voltou para a fila depois de uma falha AMBÍGUA (prazo estourado, conexão
-        // cortada): o servidor pode ter enviado mesmo assim, e o eco é a prova. Adotá-la impede
-        // a nova tentativa, que duplicaria a mensagem (ex.: um PDF para um grupo, enviado 3 vezes).
-        .orWhere((retry) => retry
-          .where({ delivery_status: 'queued' })
-          .where('attempts', '>=', 1)
-          // Só a que falhou de forma ambígua (ver `recordFailure`): uma recusa de verdade não foi enviada.
+        // O envio SEM CONFIRMAÇÃO (ver `recordFailure`): a fila parou nele, e o eco é a prova de
+        // que o servidor enviou. Só a marcada: uma recusa de verdade não saiu.
+        .orWhere((unconfirmed) => unconfirmed
+          .where({ delivery_status: 'failed' })
           .where('delivery_error', 'like', 'maybe_sent%')
           .where('claimed_at', '>=', desde)))
       .where((q) => {
@@ -166,24 +163,33 @@ class WaMessage {
         return semAssinatura ? q.whereIn('body', [body, semAssinatura]) : q.where({ body });
       })
       .orderBy('id', 'asc')
-      .first();
+      .limit(20);
+    // Mídia casa com mídia e, quando o eco diz o nome do arquivo, o nome tem de bater: dois PDFs
+    // sem legenda têm o mesmo corpo (nulo), e o eco de um não pode confirmar o outro.
+    const nome = String(fileName || '').trim().toLowerCase();
+    const candidata = candidatas.find((row) => {
+      if (hasMedia === undefined) return true;
+      if (Boolean(row.attachment_path) !== Boolean(hasMedia)) return false;
+      const guardado = String(row.attachment_name || '').trim().toLowerCase();
+      return !(hasMedia && nome && guardado && nome !== guardado);
+    });
     if (!candidata) return null;
 
     // O `whereNull` de novo, e não é redundante: entre a leitura acima e esta
     // escrita, a confirmação de saída pode ter gravado o `external_id`. Aí esta
     // atualização casa zero linhas, quem chamou insere, e o índice único decide
     // — que é o mesmo desenho da garra do outbox.
-    const voltouParaFila = candidata.delivery_status === 'queued';
+    const naoConfirmada = candidata.delivery_status === 'failed';
     const mudou = await tdb('wa_messages')
       .where({ id: candidata.id })
       .whereNull('external_id')
-      // Se a fila a retomou nesse meio-tempo (já 'sending'), não é mais esta adoção que manda.
-      .modify((q) => { if (voltouParaFila) q.where({ delivery_status: 'queued' }); })
+      // Se o atendente a reenviou nesse meio-tempo, não é mais esta adoção que manda.
+      .modify((q) => { if (naoConfirmada) q.where({ delivery_status: 'failed' }); })
       .update({
         external_id: externalId,
         updated_at: new Date(),
-        // Adotada depois da falha: está enviada, sem nova tentativa nem erro pendurado.
-        ...(voltouParaFila ? { delivery_status: 'sent', delivery_error: null, next_attempt_at: null } : {})
+        // Confirmada pelo eco: está enviada, sem erro pendurado.
+        ...(naoConfirmada ? { delivery_status: 'sent', delivery_error: null, next_attempt_at: null } : {})
       });
     return mudou > 0 ? candidata.id : null;
   }
@@ -268,6 +274,8 @@ class WaMessage {
     return tdb('wa_messages')
       .where({ delivery_status: 'failed' })
       .whereNull('external_id')
+      // O envio sem confirmação pode ter chegado: reenviar em massa duplicaria. Só um a um, por decisão do atendente.
+      .where((q) => q.whereNull('delivery_error').orWhere('delivery_error', 'not like', 'maybe_sent%'))
       .where('created_at', '>=', since)
       .update(requeuePatch());
   }
@@ -289,6 +297,22 @@ class WaMessage {
       .where((q) => q.whereNull('bot_claimed_at').orWhere('bot_claimed_at', '<', new Date(now.getTime() - ttlMs)))
       .update({ bot_claimed_at: now });
     return changed > 0;
+  }
+
+  /** Grava a falha de um envio só se a linha continua sem `external_id` (o eco não a confirmou). */
+  static async recordFailureIfUnsent(id, patch) {
+    const changed = await tdb('wa_messages')
+      .where({ id })
+      .whereNull('external_id')
+      .update({ ...patch, updated_at: new Date() });
+    return changed > 0;
+  }
+
+  /** A linha que o eco confirmou durante o envio: sai de 'sending' para 'sent' (sem pisar num recibo que já chegou). */
+  static async markSentIfSending(id) {
+    return tdb('wa_messages')
+      .where({ id, delivery_status: 'sending' })
+      .update({ delivery_status: 'sent', delivery_error: null, next_attempt_at: null, updated_at: new Date() });
   }
 
   static async update(id, patch) {
@@ -416,6 +440,20 @@ class WaMessage {
    */
   static async claim(id) {
     const now = new Date();
+    // Uma linha presa em 'sending' além do prazo é de uma passada que morreu NO MEIO do envio
+    // (reinício, atualização): o servidor pode ter enviado, e retomá-la mandava a mensagem de
+    // novo cinco minutos depois. Ela para em "não confirmado" e o atendente decide.
+    const interrompida = await tdb('wa_messages')
+      .where({ id, delivery_status: 'sending' })
+      .whereNull('external_id')
+      .where('claimed_at', '<', new Date(now.getTime() - RECLAIM_MS))
+      .update({
+        delivery_status: 'failed',
+        delivery_error: 'maybe_sent | interrupted | o envio foi interrompido (reinício do painel) antes da confirmação',
+        next_attempt_at: null,
+        updated_at: now
+      });
+    if (interrompida > 0) return null;
     const changed = await tdb('wa_messages')
       .where({ id })
       .whereNull('external_id')

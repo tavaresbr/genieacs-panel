@@ -37,6 +37,13 @@ const SIGNATURE_NAME_LIMIT = 40;
  * Estourar o prazo DEPOIS de o servidor enviar era o que reenviava o arquivo pela fila.
  */
 export const MEDIA_SEND_TIMEOUT_MS = 90_000;
+/**
+ * Teto da RESPOSTA de um envio de mídia. Com o webhook em base64 (que o painel liga em toda
+ * instância), o Evolution devolve o arquivo inteiro em base64 na própria resposta do envio: um
+ * PDF de 788 KB já passava do 1 MiB padrão do cliente, a resposta era descartada DEPOIS de o
+ * servidor enviar, e a fila reenviava. O maior anexo de saída (16 MB) dá ~22 MB em base64.
+ */
+export const MEDIA_SEND_MAX_RESPONSE_BYTES = 32 * 1024 * 1024;
 
 /**
  * O nome que vai na assinatura: sem as marcas de formatação do WhatsApp (`*`, `_`,
@@ -455,6 +462,8 @@ class WaSendService {
       // one yet. NULL is a row with nothing to wait for: never tried, or done.
       nextAttemptAt: row.next_attempt_at || null,
       sentBy: row.sent_by ?? null,
+      // Envio sem confirmação do servidor (pode ter chegado): o balão avisa e não reenvia sozinho.
+      unconfirmed: row.delivery_status === 'failed' && String(row.delivery_error || '').startsWith('maybe_sent'),
       // Quem mandou, em texto (só de uma pessoa do painel) e de onde a mensagem veio.
       sentByName: row.sent_by && names ? (names.get(Number(row.sent_by)) ?? null) : null,
       origin: originOf(row),
@@ -755,7 +764,7 @@ async function sendThrough(client, account, message, number, config) {
     // guessed path is exactly the mistake this integration already paid for.
     const request = sendAudioRequest(flavor, name, { number, url: mediaUrl });
     if (request) {
-      const result = await client.send({ ...request, timeoutMs: MEDIA_SEND_TIMEOUT_MS });
+      const result = await client.send({ ...request, timeoutMs: MEDIA_SEND_TIMEOUT_MS, maxBytes: MEDIA_SEND_MAX_RESPONSE_BYTES });
       // ONLY a non-2xx falls through to sendMedia. Retrying after a 2xx sends
       // the audio twice, and nobody can unsend the second copy. A transport
       // failure or a 401 does not reach here at all: `send` throws on those,
@@ -782,7 +791,7 @@ async function sendThrough(client, account, message, number, config) {
     // O tipo sem parâmetros e só se for um tipo MIME de verdade — a coluna veio
     // de um request. Sem tipo guardado, nada: o servidor deduz como fazia antes.
     mimetype: message.attachment_type ? safeContentType(message.attachment_type) : undefined
-  }), timeoutMs: MEDIA_SEND_TIMEOUT_MS });
+  }), timeoutMs: MEDIA_SEND_TIMEOUT_MS, maxBytes: MEDIA_SEND_MAX_RESPONSE_BYTES });
   return readSentId(data);
 }
 

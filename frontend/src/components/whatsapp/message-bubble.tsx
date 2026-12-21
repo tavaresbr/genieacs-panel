@@ -11,6 +11,8 @@ import { formatDayMonth, getActiveDateFormat, toDate } from '@/lib/date-format'
 import { isAudioType } from '@/lib/wa-audio'
 import { playExclusive, stoppedPlaying } from '@/lib/exclusive-audio'
 import { originLabel } from '@/lib/message-origin'
+import { deliveryTone } from '@/lib/message-delivery'
+import { confirmDialog } from '@/components/ui/confirm-dialog'
 
 type DeliveryStatus = NonNullable<WhatsAppMessage['deliveryStatus']>
 
@@ -377,7 +379,16 @@ export function MessageBubble({ message, onResend, resending, onReply, onForward
 
   const inbound = message.direction === 'in'
   const origin = originLabel(message)
-  const failed = message.deliveryStatus === 'failed'
+  // Sem confirmação do servidor a mensagem pode ter chegado: aviso em âmbar,
+  // não o vermelho de "não saiu", e o reenvio pergunta antes.
+  const tone = deliveryTone(message)
+  const failed = tone !== null
+  const unconfirmed = tone === 'unconfirmed'
+
+  const resend = async () => {
+    if (unconfirmed && !await confirmDialog(t('whatsapp.msg.unconfirmedResendConfirm'))) return
+    onResend(message)
+  }
 
   const quote = message.replyTo && (
     <div className="mb-1.5 rounded border-s-2 border-primary/60 bg-black/10 px-2 py-1 text-xs text-muted-foreground">
@@ -396,7 +407,9 @@ export function MessageBubble({ message, onResend, resending, onReply, onForward
               ? 'border-[hsl(var(--wa-account))]/40 bg-[hsl(var(--wa-account))]/[0.07] text-card-foreground'
               : 'border-border bg-card text-card-foreground'
             : failed
-              ? 'border-[hsl(var(--status-danger))]/45 bg-[hsl(var(--status-danger))]/[0.07] text-foreground'
+              ? unconfirmed
+                ? 'border-[hsl(var(--status-warning))]/45 bg-[hsl(var(--status-warning))]/[0.07] text-foreground'
+                : 'border-[hsl(var(--status-danger))]/45 bg-[hsl(var(--status-danger))]/[0.07] text-foreground'
               : 'border-[hsl(var(--reply))]/30 bg-[hsl(var(--reply))]/10 text-foreground'
         }`}
       >
@@ -447,7 +460,7 @@ export function MessageBubble({ message, onResend, resending, onReply, onForward
           {message.deliveryStatus && (
             <span
               className={`inline-flex items-center gap-1 text-[0.62rem] max-lg:text-[0.72rem] font-semibold ${
-                failed ? 'text-[hsl(var(--status-danger))]' : 'text-muted-foreground'
+                unconfirmed ? 'text-[hsl(var(--status-warning))]' : failed ? 'text-[hsl(var(--status-danger))]' : 'text-muted-foreground'
               }`}
             >
               <Icon
@@ -455,7 +468,7 @@ export function MessageBubble({ message, onResend, resending, onReply, onForward
                 size={12}
                 className={message.deliveryStatus === 'sending' ? 'animate-spin' : ''}
               />
-              {t(DELIVERY_LABEL[message.deliveryStatus])}
+              {t(unconfirmed ? 'whatsapp.msg.unconfirmed' : DELIVERY_LABEL[message.deliveryStatus])}
             </span>
           )}
           {waiting && (
@@ -470,14 +483,16 @@ export function MessageBubble({ message, onResend, resending, onReply, onForward
         </div>
 
         {failed && (
-          <div className="mt-2 border-t border-[hsl(var(--status-danger))]/25 pt-2">
+          <div className={`mt-2 border-t pt-2 ${unconfirmed ? 'border-[hsl(var(--status-warning))]/25' : 'border-[hsl(var(--status-danger))]/25'}`}>
             <p
-              className="text-xs leading-5 text-[hsl(var(--status-danger))] wrap-anywhere"
+              className={`text-xs leading-5 wrap-anywhere ${unconfirmed ? 'text-[hsl(var(--status-warning))]' : 'text-[hsl(var(--status-danger))]'}`}
               title={message.deliveryError || undefined}
             >
               {/* A recusa por janela tem frase própria: o código cru não diz ao
                   operador que basta o cliente responder. */}
-              {message.deliveryError?.startsWith('meta_window_closed')
+              {unconfirmed
+                ? t('whatsapp.msg.unconfirmedHint')
+                : message.deliveryError?.startsWith('meta_window_closed')
                 ? t('whatsapp.error.metaWindowClosed')
                 : t('whatsapp.inbox.deliveryFailed', {
                   reason: truncateReason(message.deliveryError || t('common.unknown'))
@@ -496,7 +511,7 @@ export function MessageBubble({ message, onResend, resending, onReply, onForward
               type="button"
               className="modern-button-secondary mt-2 min-h-9 px-3 py-1 text-xs"
               disabled={resending}
-              onClick={() => onResend(message)}
+              onClick={() => { void resend() }}
             >
               <Icon name="refresh" size={13} className={resending ? 'animate-spin' : ''} />
               {t('whatsapp.inbox.resend')}

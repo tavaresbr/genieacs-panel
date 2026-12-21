@@ -368,10 +368,11 @@ describe('the due time decides what the worker can see', () => {
     assert.deepEqual(ids, [later.id, upgraded.id].sort((a, b) => a - b));
   });
 
-  it('still reclaims a stale sending row after RECLAIM_MS', async () => {
-    // A pass that died mid-send. Its due time is in the future — written by the
-    // failure before it — and must not keep the row unreachable: a crash is
-    // recoverable or it is not.
+  it('a stale sending row is not sent again: it stops as unconfirmed', async () => {
+    // A pass that died mid-send (restart, update). The server may have sent the message, so
+    // taking it back up would deliver it twice five minutes later — the duplicated PDF. The row
+    // is still listed (so the provider is visited) and the claim turns it into an unconfirmed
+    // failure for the operator to decide.
     const stale = await seedMessage({
       delivery_status: 'sending',
       claimed_at: wholeSecond(Date.now() - RECLAIM_MS - 60_000),
@@ -386,9 +387,12 @@ describe('the due time decides what the worker can see', () => {
 
     assert.deepEqual(await sendable(), [stale.id]);
 
-    const claimed = await asTenant(() => WaMessage.claim(stale.id));
-    assert.ok(claimed, 'the stale row is claimable, exactly as before');
-    assert.equal(claimed.attempts, 2);
+    assert.equal(await asTenant(() => WaMessage.claim(stale.id)), null, 'the stale row is not claimed for another send');
+    const row = await reload(stale.id);
+    assert.equal(row.delivery_status, 'failed');
+    assert.match(row.delivery_error, /^maybe_sent \| interrupted/);
+    assert.equal(row.attempts, 1);
+    assert.deepEqual(await sendable(), [], 'and it leaves the queue');
     assert.equal(await asTenant(() => WaMessage.claim(fresh.id)), null, 'the fresh one belongs to a live pass');
   });
 });

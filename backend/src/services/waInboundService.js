@@ -8,7 +8,7 @@ import { readMetaError, readQr, readStatus } from '../utils/wa/evolutionApi.js';
 import { classificarJid, telefoneDoJid } from '../utils/wa/waJid.js';
 import { lerFalhaDeEnvio, lerRecibo } from '../utils/wa/waRecibo.js';
 import { pedeSaida } from '../utils/wa/waOptOutTexto.js';
-import WaMediaService, { desembrulhar } from './waMediaService.js';
+import WaMediaService, { descreverMidia, desembrulhar } from './waMediaService.js';
 import { resumoSemTexto } from '../utils/wa/waSemTexto.js';
 import WaBotService from './waBotService.js';
 import WaAiService from './waAiService.js';
@@ -339,10 +339,13 @@ async function gravarMensagem(account, item) {
   // os mesmos bytes de volta, e baixá-los seria uma segunda cópia no disco de
   // um arquivo que já está lá, apontado pela linha que estamos adotando.
   if (fromMe) {
+    const midiaDoEco = descreverMidia(mensagem);
     const adotada = await WaMessage.adoptEcho({
       conversationId: conversation.id,
       body: texto || null,
-      externalId
+      externalId,
+      hasMedia: Boolean(midiaDoEco),
+      fileName: midiaDoEco?.fileName || ''
     });
     if (adotada) return { handled: true, adopted: true, messageId: adotada };
   }

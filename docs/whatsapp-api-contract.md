@@ -2238,11 +2238,18 @@ sai ao cliente como `*Nome:*\ntexto`. A assinatura é montada só no envio (`WaS
 existente; texto que passaria de 4096 (legenda: 1000) sai sem assinatura. O nome perde `* _ ~` e crase, quebras de linha e
 passa de 40 caracteres. O eco do servidor com a assinatura adota a linha do painel (`WaMessage.adoptEcho`), sem duplicar.
 
-## Envio de mídia lento e falha ambígua (sem duplicar)
+## Envio sem confirmação (não reenvia sozinho)
 
-O envio de mídia ao Evolution (documento, imagem, áudio) tem prazo de 90 s (`MEDIA_SEND_TIMEOUT_MS`); o de texto segue em 15 s.
-Uma falha em que o servidor pode ter enviado mesmo assim (prazo estourado, conexão cortada no meio, 500/504, "timed out") é
-**ambígua**: a linha volta à fila com `delivery_error` começando por `maybe_sent | ` e a nova tentativa espera no mínimo 120 s
-(`AMBIGUOUS_RETRY_MS`). Se o eco do envio (`fromMe`) chega nesse tempo, `WaMessage.adoptEcho` adota a linha (mesma conversa e
-mesmo corpo/legenda, tentativa nos últimos 10 min): ela vira `sent` com o `external_id` do eco e a fila não reenvia. Falhas
-comuns (4xx, 502/503, número inválido) seguem no recuo de sempre. Áudio: 500/504 da rota de voz não cai mais para o envio como mídia.
+Com o webhook em base64 (que o painel liga em toda instância), o Evolution v2 devolve o arquivo inteiro em base64 na própria
+resposta do `sendMedia`. O envio de mídia e de áudio lê respostas de até 48 MiB (`MEDIA_SEND_MAX_RESPONSE_BYTES`) e tem prazo de
+90 s (`MEDIA_SEND_TIMEOUT_MS`); o texto segue em 1 MiB e 15 s. Antes, uma resposta acima de 1 MiB (um PDF de ~790 KB) era
+descartada depois de o servidor enviar, e a fila repetia o envio.
+
+Uma falha em que o pedido **chegou ao servidor** e a resposta não veio ou não pôde ser lida (resposta grande demais, prazo
+estourado ou conexão cortada com o pedido já entregue, 500/504, "timed out") é um envio **sem confirmação**: a linha fica
+`failed`, com `delivery_error` começando por `maybe_sent | `, e **não é reenviada sozinha**. A API devolve `unconfirmed: true` e
+o balão avisa "Envio não confirmado. Confira no WhatsApp antes de reenviar."; `POST .../requeue` (um a um) continua valendo,
+`requeue-failed` (em massa) pula essas linhas. Se o eco do envio (`fromMe`) chegar em até 10 min, `WaMessage.adoptEcho` adota a
+linha (mesma conversa, mesmo corpo, mídia com mídia e mesmo nome de arquivo) e ela vira `sent`. O que não chegou ao servidor
+(conexão recusada, DNS, 502/503) e as recusas (4xx) seguem no recuo de sempre (30 s, 1, 2, 4… min, 7 tentativas).
+
