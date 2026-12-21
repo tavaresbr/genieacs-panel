@@ -1,7 +1,7 @@
 import { tdb } from '../../config/database.js';
 import { hojeNoFuso } from '../../utils/wa/waCobranca.js';
 import { TranslatableError } from '../../i18n/index.js';
-import { cityOf } from './customerBaseReport.js';
+import { cityOf, clientCities } from './customerBaseReport.js';
 
 export const DELINQUENCY_MAX = 20000;
 export const RANGES = Object.freeze(['1-7', '8-30', '31-60', '60+']);
@@ -83,27 +83,30 @@ export async function delinquencyReport({ today, range, q, city, plan } = {}) {
   const snapshots = await tdb('sgp_billing_status').select('contract', 'oldest_due_date').limit(DELINQUENCY_MAX + 1);
   const late = snapshots.filter((s) => s.oldest_due_date && String(s.oldest_due_date).slice(0, 10) < hoje);
   const contactNames = new Map();
-  for (const c of await inBatches(late.map((s) => s.contract), (chunk) => tdb('sgp_contacts').whereIn('contract', chunk).select('contract', 'client_name', 'document', 'plan', 'address_parts'))) {
+  for (const c of await inBatches(late.map((s) => s.contract), (chunk) => tdb('sgp_contacts').whereIn('contract', chunk).select('contract', 'client_name', 'document', 'plan', 'address_parts', 'client_ref'))) {
     contactNames.set(String(c.contract), c);
   }
+  const cityByClient = await clientCities([...contactNames.values()].map((c) => c.client_ref));
+  const cityOfContact = (c) => (c?.client_ref && cityByClient.get(String(c.client_ref))) || cityOf(c?.address_parts);
   for (const s of late) {
     const contact = contactNames.get(String(s.contract));
     rows.push({
       source: 'sgp', name: contact?.client_name ?? '', document: contact?.document ?? '', contract: String(s.contract),
       dueDate: String(s.oldest_due_date).slice(0, 10), daysLate: daysBetween(s.oldest_due_date, hoje), cents: null,
-      city: cityOf(contact?.address_parts), plan: contact?.plan ?? ''
+      city: cityOfContact(contact), plan: contact?.plan ?? ''
     });
   }
   // A cobrança do Asaas acha cidade e plano pelo CPF/CNPJ, quando ele também é contrato do SGP.
   const documents = [...new Set(rows.filter((r) => r.source === 'asaas' && r.document).map((r) => r.document))];
   const byDocument = new Map();
-  for (const c of await inBatches(documents, (chunk) => tdb('sgp_contacts').whereIn('document', chunk).select('document', 'plan', 'address_parts'))) {
+  for (const c of await inBatches(documents, (chunk) => tdb('sgp_contacts').whereIn('document', chunk).select('document', 'plan', 'address_parts', 'client_ref'))) {
     if (!byDocument.has(String(c.document))) byDocument.set(String(c.document), c);
   }
+  const cityByDocumentClient = await clientCities([...byDocument.values()].map((c) => c.client_ref));
   for (const r of rows) {
     if (r.source !== 'asaas') continue;
     const c = byDocument.get(String(r.document));
-    r.city = cityOf(c?.address_parts);
+    r.city = (c?.client_ref && cityByDocumentClient.get(String(c.client_ref))) || cityOf(c?.address_parts);
     r.plan = c?.plan ?? '';
   }
   if (rows.length > DELINQUENCY_MAX) {

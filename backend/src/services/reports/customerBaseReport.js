@@ -37,6 +37,23 @@ export function clientCityOf(client) {
 }
 
 /**
+ * A cidade dos clientes (`sgp_clients`) por `client_ref`, já com a correção do
+ * operador sobre a do SGP; quem não tem cidade no cadastro não entra no mapa.
+ */
+export async function clientCities(refs) {
+  const unique = [...new Set(refs.filter(Boolean).map(String))];
+  const byClient = new Map();
+  for (let i = 0; i < unique.length; i += 500) {
+    const chunk = unique.slice(i, i + 500);
+    for (const row of await tdb('sgp_clients').whereIn('sgp_client_id', chunk).select('sgp_client_id', 'address', 'overrides')) {
+      const city = clientCityOf(SgpClient.parse(row));
+      if (city) byClient.set(String(row.sgp_client_id), city);
+    }
+  }
+  return byClient;
+}
+
+/**
  * Base de clientes: os contratos sincronizados do SGP, com a situação e o
  * plano. CPF/CNPJ, telefone e endereço completo ficam de fora de propósito —
  * a planilha é de gestão, não de contato (para isso há a de Contatos).
@@ -62,15 +79,7 @@ export async function customerBaseReport({ status, plan, city, q } = {}) {
   if (found.length > CUSTOMER_REPORT_MAX) {
     throw new TranslatableError('reports.exportTooLarge', null, { status: 413, code: 'export_too_large' });
   }
-  // A cidade que o operador corrigiu no cadastro do cliente vale sobre a do contrato.
-  const refs = [...new Set(found.map((r) => r.client_ref).filter(Boolean).map(String))];
-  const cityByClient = new Map();
-  for (let i = 0; i < refs.length; i += 500) {
-    const chunk = refs.slice(i, i + 500);
-    for (const row of await tdb('sgp_clients').whereIn('sgp_client_id', chunk).select('sgp_client_id', 'address', 'overrides')) {
-      cityByClient.set(String(row.sgp_client_id), clientCityOf(SgpClient.parse(row)));
-    }
-  }
+  const cityByClient = await clientCities(found.map((r) => r.client_ref));
   const wantedCity = String(city ?? '').trim();
   const rows = found.map((r) => ({
     contract: r.contract ?? '',
