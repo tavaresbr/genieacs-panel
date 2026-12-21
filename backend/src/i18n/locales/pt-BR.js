@@ -1444,6 +1444,8 @@ export default {
   'serviceCities.invalidCity': "Cada cidade precisa de um nome de até {max} caracteres",
   'serviceCities.invalidState': "O estado precisa ser uma sigla de UF válida",
   'serviceCities.failed': "Não foi possível processar as cidades de atuação",
+  'serviceCities.normalized': "Cidades dos cadastros acertadas",
+  'serviceCities.normalizeFailed': "Não foi possível acertar as cidades dos cadastros",
   'contacts.cepNotFound': 'CEP não encontrado',
   'contacts.createdInSgp': 'Cliente cadastrado no SGP',
   'contacts.preRegistered': 'Pré-cadastro enviado ao SGP',
