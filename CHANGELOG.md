@@ -7,6 +7,14 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.114.1] - 2026-12-21
+
+### Fixed
+
+- Inadimplência usa a cidade corrigida no cadastro do cliente (`d0fe12c5`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/09a6ab483a58...f556bee88a59)
+
 ## [1.114.0] - 2026-12-21
 
 ### New
