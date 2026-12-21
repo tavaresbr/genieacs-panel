@@ -10,6 +10,7 @@ import { Icon } from '@/components/ui/icon'
 import { useToast } from '@/components/ui/toast'
 import { useTranslation } from '@/contexts/language-context'
 import type { TranslationKey } from '@/lib/i18n'
+import { FirmwareUploadForm } from '@/components/firmware-upload-form'
 import { BATCH_LIMIT, orderFirmwareForModel, type Selection } from '@/lib/device-batch'
 
 const REASON_KEY: Record<NonNullable<DeviceBatchResult['reason']>, TranslationKey> = {
@@ -55,7 +56,8 @@ export function DeviceBatchBar({
   // resultado ainda precisa dizer a série de cada aparelho.
   const [rotulos, setRotulos] = useState<Map<string, string>>(new Map())
 
-  const abrirFirmware = async () => {
+  // `escolher`: o arquivo que acabou de ser enviado nesta janela, já marcado.
+  const abrirFirmware = async (escolher?: string) => {
     setConfirmando('firmware')
     setCatalogo(null)
     setCatalogoErro(false)
@@ -65,7 +67,7 @@ export function DeviceBatchBar({
       if (res.success && res.data) {
         const files = orderFirmwareForModel(res.data.files, filter.model)
         setCatalogo({ ...res.data, files })
-        setFileId(files[0]?.id ?? null)
+        setFileId(escolher && files.some((f) => f.id === escolher) ? escolher : files[0]?.id ?? null)
       } else {
         setCatalogoErro(true)
       }
@@ -145,7 +147,7 @@ export function DeviceBatchBar({
 
       {confirmando && (
         <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="batch-confirm-title">
-          <div className="modal-panel modern-card flex max-w-md flex-col">
+          <div className={`modal-panel modern-card flex flex-col ${confirmando === 'firmware' ? 'max-w-xl' : 'max-w-md'}`}>
             <div className="flex items-center gap-2 border-b border-border p-4 sm:p-5">
               <Icon name="warning" size={20} className="shrink-0 text-[hsl(var(--status-warning))]" />
               <h3 id="batch-confirm-title" className="text-lg font-semibold text-foreground">
@@ -161,7 +163,14 @@ export function DeviceBatchBar({
                 <>
                   {!catalogo && !catalogoErro && <p className="text-muted-foreground">{t('devices.batch.firmwareLoading')}</p>}
                   {catalogoErro && <p className="text-[hsl(var(--status-danger))]">{t('devices.batch.firmwareLoadFailed')}</p>}
-                  {catalogo && catalogo.files.length === 0 && <p className="text-muted-foreground">{t('devices.batch.firmwareNone')}</p>}
+                  {catalogo && catalogo.files.length === 0 && (
+                    <>
+                      <p className="text-muted-foreground">{t('devices.batch.firmwareNone')}</p>
+                      <div className="rounded-lg border border-dashed border-border p-3">
+                        <FirmwareUploadForm compact idPrefix="batch-firmware" defaultProductClass={filter.model} onUploaded={(file) => void abrirFirmware(file.id)} />
+                      </div>
+                    </>
+                  )}
                   {catalogo && catalogo.files.length > 0 && (
                     <div role="radiogroup" aria-label={t('devices.batch.firmware')} className="space-y-2">
                       {catalogo.files.map((file) => (
@@ -178,6 +187,14 @@ export function DeviceBatchBar({
                         </label>
                       ))}
                     </div>
+                  )}
+                  {catalogo && catalogo.files.length > 0 && (
+                    <details className="rounded-lg border border-border p-3">
+                      <summary className="cursor-pointer font-medium text-foreground">{t('devices.batch.firmwareUploadMore')}</summary>
+                      <div className="mt-3">
+                        <FirmwareUploadForm compact idPrefix="batch-firmware" defaultProductClass={filter.model} onUploaded={(file) => void abrirFirmware(file.id)} />
+                      </div>
+                    </details>
                   )}
                   {catalogo && catalogo.unclassified > 0 && (
                     <p className="field-hint">{t('devices.batch.firmwareUnclassified', { count: String(catalogo.unclassified) })}</p>

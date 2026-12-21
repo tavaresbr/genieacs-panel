@@ -1,15 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { devicesAPI, type DeviceFirmwareCatalog } from '@/lib/api'
 import { Icon } from '@/components/ui/icon'
 import { useToast } from '@/components/ui/toast'
 import { useTranslation } from '@/contexts/language-context'
-import {
-  FIRMWARE_MAX_BYTES,
-  firmwareErrorKind,
-  firmwareFileProblem,
-  firmwareMetaProblem,
-  formatFileSize
-} from '@/lib/firmware'
+import { FIRMWARE_MAX_BYTES, firmwareErrorKind, formatFileSize } from '@/lib/firmware'
+import { FirmwareUploadForm } from '@/components/firmware-upload-form'
 import { confirmDialog } from '@/components/ui/confirm-dialog'
 
 /**
@@ -34,13 +29,7 @@ export function FirmwareFilesCard() {
   const [catalogo, setCatalogo] = useState<DeviceFirmwareCatalog | null>(null)
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState<string | null>(null)
-  const [arquivo, setArquivo] = useState<File | null>(null)
-  const [oui, setOui] = useState('')
-  const [productClass, setProductClass] = useState('')
-  const [version, setVersion] = useState('')
-  const [enviando, setEnviando] = useState(false)
   const [apagando, setApagando] = useState<string | null>(null)
-  const inputRef = useRef<HTMLInputElement>(null)
 
   const carregar = useCallback(async () => {
     setCarregando(true)
@@ -60,7 +49,6 @@ export function FirmwareFilesCard() {
     void carregar()
   }, [carregar])
 
-  const problemaArquivo = arquivo ? firmwareFileProblem(arquivo.size) : null
   const maximo = formatFileSize(FIRMWARE_MAX_BYTES) ?? ''
 
   const mensagemDeErro = (res: { code?: string; message?: string }, reserva: string) => {
@@ -68,38 +56,6 @@ export function FirmwareFilesCard() {
     if (tipo === 'tooLarge') return t('settings.firmware.tooLarge', { max: maximo })
     if (tipo === 'generic') return reserva
     return res.message || reserva
-  }
-
-  const limparFormulario = () => {
-    setArquivo(null)
-    setOui('')
-    setProductClass('')
-    setVersion('')
-    if (inputRef.current) inputRef.current.value = ''
-  }
-
-  const enviar = async () => {
-    if (!arquivo) return
-    if (problemaArquivo) return
-    if (firmwareMetaProblem({ productClass })) {
-      toast.error(t('settings.firmware.productClassRequired'))
-      return
-    }
-    setEnviando(true)
-    try {
-      const res = await devicesAPI.uploadFirmware(arquivo, { oui, productClass, version })
-      if (res.success && res.data) {
-        toast.success(t('settings.firmware.uploaded', { name: res.data.id }))
-        limparFormulario()
-        void carregar()
-      } else {
-        toast.error(mensagemDeErro(res, t('settings.firmware.uploadFailed')))
-      }
-    } catch {
-      toast.error(t('settings.firmware.uploadFailed'))
-    } finally {
-      setEnviando(false)
-    }
   }
 
   const apagar = async (nome: string) => {
@@ -191,91 +147,7 @@ export function FirmwareFilesCard() {
         </p>
 
         <div className="mt-3">
-          <label htmlFor="firmware-upload-file" className="block text-sm font-medium mb-1">
-            {t('settings.firmware.file')}
-          </label>
-          <input
-            id="firmware-upload-file"
-            ref={inputRef}
-            type="file"
-            className="modern-input w-full"
-            disabled={enviando}
-            onChange={(e) => setArquivo(e.target.files?.[0] ?? null)}
-          />
-          <p className="field-hint">
-            {arquivo && !problemaArquivo
-              ? `${arquivo.name} · ${formatFileSize(arquivo.size) ?? ''}`
-              : t('settings.firmware.maxSize', { max: maximo })}
-          </p>
-          {problemaArquivo && (
-            <p className="mt-1 text-sm text-[hsl(var(--status-danger))]">
-              {problemaArquivo === 'tooLarge'
-                ? t('settings.firmware.tooLarge', { max: maximo })
-                : t('settings.firmware.fileEmpty')}
-            </p>
-          )}
-        </div>
-
-        <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-3">
-          <div>
-            <label htmlFor="firmware-upload-model" className="block text-sm font-medium mb-1">
-              {t('settings.firmware.productClass')}
-            </label>
-            <input
-              id="firmware-upload-model"
-              value={productClass}
-              onChange={(e) => setProductClass(e.target.value)}
-              className="modern-input w-full font-mono"
-              placeholder="F670L"
-              maxLength={64}
-              disabled={enviando}
-              autoComplete="off"
-              required
-            />
-            <p className="field-hint">{t('settings.firmware.productClassHint')}</p>
-          </div>
-          <div>
-            <label htmlFor="firmware-upload-version" className="block text-sm font-medium mb-1">
-              {t('settings.firmware.version')}
-            </label>
-            <input
-              id="firmware-upload-version"
-              value={version}
-              onChange={(e) => setVersion(e.target.value)}
-              className="modern-input w-full font-mono"
-              placeholder="V9.0.10P1N8"
-              maxLength={128}
-              disabled={enviando}
-              autoComplete="off"
-            />
-          </div>
-          <div>
-            <label htmlFor="firmware-upload-oui" className="block text-sm font-medium mb-1">
-              {t('settings.firmware.oui')}
-            </label>
-            <input
-              id="firmware-upload-oui"
-              value={oui}
-              onChange={(e) => setOui(e.target.value)}
-              className="modern-input w-full font-mono"
-              placeholder="D8C678"
-              maxLength={16}
-              disabled={enviando}
-              autoComplete="off"
-            />
-          </div>
-        </div>
-
-        <div className="mt-4 flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            className="modern-button"
-            disabled={enviando || !arquivo || problemaArquivo !== null || !productClass.trim()}
-            onClick={() => void enviar()}
-          >
-            {enviando ? t('settings.firmware.uploading') : t('settings.firmware.upload')}
-          </button>
-          {enviando && <span className="text-sm text-muted-foreground">{t('settings.firmware.uploadingHint')}</span>}
+          <FirmwareUploadForm idPrefix="firmware-upload" onUploaded={() => void carregar()} />
         </div>
       </div>
     </div>
