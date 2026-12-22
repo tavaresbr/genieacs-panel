@@ -513,7 +513,7 @@ describe('a baixa manual de uma cobrança', () => {
     assert.equal(fechada.status, 409);
     assert.equal(fechada.body.code, 'not_open');
 
-    const aberta = await abrirCobranca(beta, { periodEnd: '2027-01-01', gatewayChargeId: 'pay_tomada' });
+    const aberta = await abrirCobranca(beta, { periodEnd: ChargeIssuingService.isoDate(Date.now() + 70 * DAY), gatewayChargeId: 'pay_tomada' });
     const futuro = await platform(`/tenants/${beta}/charges/${aberta}/settle`, {
       method: 'POST', body: { paidAt: '2099-01-01', amountCents: 10000 }
     });
