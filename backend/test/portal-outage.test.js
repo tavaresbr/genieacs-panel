@@ -53,7 +53,8 @@ describe('aviso de falha no portal', () => {
   });
 
   it('com queda aberta na ONT da sessão: só área, começo e previsão', async () => {
-    const inicio = new Date(Date.now() - 3600_000);
+    // Segundos exatos: o MySQL guarda o horário sem milissegundos.
+    const inicio = new Date(Math.floor((Date.now() - 3600_000) / 1000) * 1000);
     const id = await semear('outage_incidents', {
       node_id: 'ODP-9', node_name: 'ODP Centro', status: 'open', started_at: inicio, eta_text: 'hoje às 18h', notice_body: 'texto interno'
     });

@@ -159,6 +159,21 @@ class PortalTicketService {
     }
   }
 
+  /** Fila por contrato: um pedido de cada vez conferindo o limite (um só processo). */
+  static #queues = new Map();
+
+  static async #serialized(key, work) {
+    const anterior = this.#queues.get(key) ?? Promise.resolve();
+    const minha = anterior.catch(() => {}).then(work);
+    const marca = minha.catch(() => {});
+    this.#queues.set(key, marca);
+    try {
+      return await minha;
+    } finally {
+      if (this.#queues.get(key) === marca) this.#queues.delete(key);
+    }
+  }
+
   /**
    * Abre o chamado para a ONT da sessão (`accountId` é a conta da sessão). O
    * chamado local é gravado primeiro; medir a ONT, o SGP e a nota são etapas
@@ -171,30 +186,36 @@ class PortalTicketService {
     const contract = String(link?.contract ?? '');
     if (!contract) throw invalid('portal.tickets.noContract', 'no_contract', 404);
 
-    const abertos = async () => Number((await tdb('portal_tickets').where({ contract, status: 'open' }).count({ total: '*' }).first())?.total ?? 0);
-    if (await abertos() >= MAX_OPEN_PER_CONTRACT) throw invalid('portal.tickets.limit', 'tickets_limit', 429);
+    // Conferir, gravar e reconferir andam em fila por contrato: no MySQL
+    // (REPEATABLE READ) a releitura não enxerga o chamado de um pedido
+    // concorrente, então só o banco não basta para fechar a corrida.
+    const { id, now, incident } = await this.#serialized(contract, async () => {
+      const abertos = async () => Number((await tdb('portal_tickets').where({ contract, status: 'open' }).count({ total: '*' }).first())?.total ?? 0);
+      if (await abertos() >= MAX_OPEN_PER_CONTRACT) throw invalid('portal.tickets.limit', 'tickets_limit', 429);
 
-    const incident = await OutageIncidentService.openForDevice(deviceId).catch(() => null);
-    const now = new Date();
-    const id = await tinsertReturningId('portal_tickets', {
-      contract,
-      client_name: link?.client_name ? String(link.client_name).slice(0, 255) : null,
-      subject,
-      description,
-      phone,
-      preferred_time: preferredTime,
-      ont_status: 'unknown',
-      status: 'open',
-      incident_id: incident?.id ?? null,
-      created_at: now
+      const incident = await OutageIncidentService.openForDevice(deviceId).catch(() => null);
+      const now = new Date();
+      const id = await tinsertReturningId('portal_tickets', {
+        contract,
+        client_name: link?.client_name ? String(link.client_name).slice(0, 255) : null,
+        subject,
+        description,
+        phone,
+        preferred_time: preferredTime,
+        ont_status: 'unknown',
+        status: 'open',
+        incident_id: incident?.id ?? null,
+        created_at: now
+      });
+      // Corrida: dois pedidos juntos passam da conferência de cima. Fica quem
+      // chegou antes (id menor); o excedente se apaga e recebe o 429.
+      const antesDeMim = Number((await tdb('portal_tickets').where({ contract, status: 'open' }).where('id', '<=', id).count({ total: '*' }).first())?.total ?? 0);
+      if (antesDeMim > MAX_OPEN_PER_CONTRACT) {
+        await tdb('portal_tickets').where({ id }).del();
+        throw invalid('portal.tickets.limit', 'tickets_limit', 429);
+      }
+      return { id, now, incident };
     });
-    // Corrida: dois pedidos juntos passam da conferência de cima. Fica quem
-    // chegou antes (id menor); o excedente se apaga e recebe o 429.
-    const antesDeMim = Number((await tdb('portal_tickets').where({ contract, status: 'open' }).where('id', '<=', id).count({ total: '*' }).first())?.total ?? 0);
-    if (antesDeMim > MAX_OPEN_PER_CONTRACT) {
-      await tdb('portal_tickets').where({ id }).del();
-      throw invalid('portal.tickets.limit', 'tickets_limit', 429);
-    }
     const row = { id, created_at: now, contract, subject, description, phone, preferred_time: preferredTime, ont_status: 'unknown' };
     const protocol = protocolOf(row);
 
