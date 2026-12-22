@@ -53,6 +53,7 @@ import { MessengerLinkButton } from '@/components/contacts/messenger-link'
 import { TelegramLinkButton } from '@/components/contacts/telegram-link'
 import { confirmDialog } from '@/components/ui/confirm-dialog'
 import { ResellerCredentialsDialog } from '@/components/whatsapp/reseller-credentials-dialog'
+import { ResellerPreviewDialog } from '@/components/whatsapp/reseller-preview-dialog'
 
 
 /** An address on one line, from its parts or as the SGP sent it. */
@@ -120,6 +121,7 @@ export default function ContactDetailPage() {
   const [referralVersion, setReferralVersion] = useState(0)
   const [reseller, setReseller] = useState<WhatsAppReseller | null>(null)
   const [makingReseller, setMakingReseller] = useState(false)
+  const [previewing, setPreviewing] = useState(false)
   const [credentials, setCredentials] = useState<{ name: string; login: WhatsAppResellerLogin } | null>(null)
   const contractNumbers = (profile?.contracts ?? []).map((c) => c.contract)
   const contractsKey = contractNumbers.join('|')
@@ -131,6 +133,7 @@ export default function ContactDetailPage() {
   const canPromote = canEdit && canLink
 
   useEffect(() => {
+    setPreviewing(false)
     if (!canReseller || !resellerContract) return
     let alive = true
     void whatsappAPI.listResellers().then((res) => {
@@ -349,6 +352,12 @@ export default function ContactDetailPage() {
       {credentials && (
         <ResellerCredentialsDialog name={credentials.name} login={credentials.login} onClose={() => setCredentials(null)} />
       )}
+      {previewing && reseller && (
+        <ResellerPreviewDialog
+          reseller={{ id: reseller.id, name: reseller.name, contract: reseller.contract }}
+          onClose={() => setPreviewing(false)}
+        />
+      )}
       {promoting && (
         <PromoteSgpDialog
           profile={profile}
@@ -416,10 +425,15 @@ export default function ContactDetailPage() {
               </ChatNumberMenu>
             )}
             {canReseller && resellerContract && (reseller && reseller.status !== 'ended' ? (
-              <span className="modern-badge-info">
-                {t('contacts.profile.resellerStatus', {
-                  status: t(reseller.status === 'active' ? 'whatsapp.reseller.sActive' : 'whatsapp.reseller.sSuspended')
-                })}
+              <span className="inline-flex flex-wrap items-center gap-2">
+                <span className="modern-badge-info">
+                  {t('contacts.profile.resellerStatus', {
+                    status: t(reseller.status === 'active' ? 'whatsapp.reseller.sActive' : 'whatsapp.reseller.sSuspended')
+                  })}
+                </span>
+                <button type="button" className="modern-button-secondary" onClick={() => setPreviewing(true)}>
+                  {t('whatsapp.reseller.preview.button')}
+                </button>
               </span>
             ) : (
               <span className="inline-flex flex-col items-start">

@@ -192,6 +192,9 @@ class CustomerErasureService {
           if (contratos.length) w.orWhereIn('referrer_contract', contratos);
         }))
         : 0,
+      portal_tickets: contratos.length
+        ? await contar('portal_tickets', (q) => q.whereIn('contract', contratos))
+        : 0,
       mapping_nodes: nos.length
     };
 
@@ -404,6 +407,8 @@ class CustomerErasureService {
       }
 
       if (contratos.length) {
+        // Os chamados do portal: texto livre e telefone de retorno do titular.
+        await tdb('portal_tickets', trx).whereIn('contract', contratos).del();
         await tdb('wa_dunning_pauses', trx).whereIn('contract', contratos).del();
         await tdb('sgp_billing_status', trx).whereIn('contract', contratos).del();
       }

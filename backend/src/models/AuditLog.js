@@ -154,6 +154,8 @@ class AuditLog {
     ALERTS_RECIPIENTS_CHANGED: 'alerts.recipients_changed',
     OUTAGE_NOTIFIED: 'outage.notified',
     OUTAGE_RESOLVED: 'outage.resolved',
+    // Um chamado do portal foi marcado como resolvido. O `detail` leva só id e protocolo.
+    WHATSAPP_PORTAL_TICKET_RESOLVED: 'whatsapp.portal_ticket_resolved',
     // Manutenção programada: agendar, avisar os clientes e cancelar mexem com
     // o que o assinante recebe no WhatsApp.
     MAINTENANCE_SCHEDULED: 'maintenance.scheduled',

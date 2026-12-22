@@ -2261,7 +2261,7 @@ linha (mesma conversa, mesmo corpo, mídia com mídia e mesmo nome de arquivo) e
 (ou `null`), tudo como antes: cada chamada cria uma mensagem.
 
 Com o campo, o envio é idempotente por provedor (coluna `wa_messages.client_token`, índice único
-`(tenant_id, client_token)`, migração `0173`):
+`(tenant_id, client_token)`, migração `0174`):
 - primeira vez → 201 e a mensagem na fila, com `clientToken` na resposta;
 - o mesmo token de novo **na mesma conversa** (a resposta se perdeu, clique duplo) → **200** e a mensagem da primeira
   vez, no estado em que estiver; nada novo entra na fila, o corpo do segundo pedido é ignorado e a conversa não é

@@ -14,6 +14,9 @@ import { ResellerPortalTab, type RemindOutcome } from '@/components/reseller-por
 import { PortalReferralTab, type PortalReferral } from '@/components/portal-referral-tab'
 import { applyReminderSent, type PortalReseller } from '@/lib/referrals'
 import { PortalTabBar } from '@/components/portal-tab-bar'
+import { PortalTicketsTab } from '@/components/portal-tickets-tab'
+import { PortalOutageCard } from '@/components/portal-outage-card'
+import type { PortalOutage, PortalTickets, TicketSubject } from '@/lib/portal-tickets'
 import { portalTabs, resolvePortalTab, type PortalTab } from '@/lib/portal-tabs'
 import { PortalVerdictCard } from '@/components/portal-verdict'
 import { LanguageSwitcher } from '@/components/language-switcher'
@@ -200,6 +203,11 @@ export default function CustomerPortal() {
   const [billing, setBilling] = useState<PortalBilling | null>(null)
   const [reseller, setReseller] = useState<PortalReseller | null>(null)
   const [referral, setReferral] = useState<PortalReferral | null>(null)
+  // Aviso de falha e chamados: extras. Se a consulta falha, simplesmente não aparecem.
+  const [outage, setOutage] = useState<PortalOutage | null>(null)
+  const [tickets, setTickets] = useState<PortalTickets | null>(null)
+  // Assunto pré-escolhido pelo botão do Início; `seq` remonta o assistente a cada clique.
+  const [ticketStart, setTicketStart] = useState<{ subject: TicketSubject; seq: number } | null>(null)
   const [providerContact, setProviderContact] = useState<ProviderContact | null>(null)
   const [messengerBusy, setMessengerBusy] = useState(false)
   const [messengerFailed, setMessengerFailed] = useState(false)
@@ -305,6 +313,24 @@ export default function CustomerPortal() {
     }
   }, [])
 
+  const loadOutage = useCallback(async () => {
+    try {
+      const result = await portalRequest<PortalOutage>('/outage')
+      setOutage(result.success && result.data ? result.data : null)
+    } catch {
+      setOutage(null)
+    }
+  }, [])
+
+  const loadTickets = useCallback(async () => {
+    try {
+      const result = await portalRequest<PortalTickets>('/tickets')
+      setTickets(result.success && result.data?.enabled ? result.data : null)
+    } catch {
+      setTickets(null)
+    }
+  }, [])
+
   // "Lembrar cliente": o servidor confere tudo; aqui só se atualiza a linha.
   const remindClient = useCallback(async (linkId: number): Promise<RemindOutcome> => {
     const result = await portalRequest<{ nextRemindAt: string }>('/reseller/remind', {
@@ -402,6 +428,8 @@ export default function CustomerPortal() {
           void loadBilling()
           void loadReseller()
           void loadReferral()
+          void loadOutage()
+          void loadTickets()
           void loadProvider()
         }
       })
@@ -409,7 +437,7 @@ export default function CustomerPortal() {
         if (!cancelled) setCheckingSession(false)
       })
     return () => { cancelled = true }
-  }, [loadOverview, loadBilling, loadReseller, loadReferral, loadProvider])
+  }, [loadOverview, loadBilling, loadReseller, loadReferral, loadOutage, loadTickets, loadProvider])
 
   // A visão geral consulta o ACS do equipamento do cliente: o portal esquecido
   // numa aba de fundo não deve repetir isso a cada minuto. Ao voltar à aba,
@@ -417,6 +445,8 @@ export default function CustomerPortal() {
   // Sessão de revenda sem ONT não tem visão geral: `/overview` responde 401 e o
   // portal tomaria isso por sessão vencida, deslogando a revenda a cada minuto.
   useVisibleInterval(() => void loadOverview(), 60_000, authenticated && !resellerOnly)
+  // O aviso de falha acompanha o mesmo ritmo e some sozinho quando a queda acaba.
+  useVisibleInterval(() => void loadOutage(), 60_000, authenticated && !resellerOnly)
 
   useEffect(() => {
     if (authenticated) return
@@ -610,6 +640,8 @@ export default function CustomerPortal() {
     setOverview(null)
     setReseller(null)
     setReferral(null)
+    setOutage(null)
+    setTickets(null)
     setCustomerId('')
     setDocNumber('')
     setLoginAs('customer')
@@ -743,8 +775,11 @@ export default function CustomerPortal() {
     (network) => network.enabled
   )
 
-  const tabs = portalTabs({ billing: Boolean(billing), contact: hasContact(providerContact), devices: Boolean(overview?.clients), isReseller: Boolean(reseller?.isReseller), referral: Boolean(referral) })
+  const tabs = portalTabs({ billing: Boolean(billing), contact: hasContact(providerContact), devices: Boolean(overview?.clients), isReseller: Boolean(reseller?.isReseller), referral: Boolean(referral), tickets: Boolean(tickets?.enabled) })
   const tab = resolvePortalTab(wantedTab, tabs)
+  // Os chamados mudam do lado da equipe ("Resolvido"): relê ao abrir a aba e a cada minuto enquanto ela está aberta.
+  useEffect(() => { if (authenticated && tab === 'tickets') void loadTickets() }, [authenticated, tab, loadTickets])
+  useVisibleInterval(() => void loadTickets(), 60_000, authenticated && !resellerOnly && tab === 'tickets')
   // No celular cada aba é uma tela; de `sm` para cima a página mostra tudo.
   const show = (name: PortalTab) => (tab === name ? '' : 'hidden sm:block')
 
@@ -1092,6 +1127,15 @@ export default function CustomerPortal() {
               </div>
             )}
             <PortalInstallCard className={show('home')} />
+            <PortalOutageCard
+              className={show('home')}
+              outage={outage}
+              ontStatus={overview.status}
+              canOpenTicket={Boolean(tickets?.enabled)}
+              refreshing={loading}
+              onRefresh={() => { void loadOverview(); void loadOutage() }}
+              onOpenTicket={() => { setTicketStart((current) => ({ subject: 'no_internet', seq: (current?.seq ?? 0) + 1 })); setWantedTab('tickets') }}
+            />
             <div className={show('home')}><PortalVerdictCard status={overview.status} rxPower={overview.optical.rxPower} hasContact={hasContact(providerContact)} onContact={() => setWantedTab('help')} /></div>
             <section className={`grid gap-3 sm:grid-cols-2 lg:grid-cols-4 ${tab === 'home' ? '' : 'max-sm:hidden'}`} aria-label={t('portal.overview.metricsAria')}>
               <MetricCard
@@ -1549,6 +1593,18 @@ export default function CustomerPortal() {
 
           {reseller?.isReseller && <ResellerPortalTab data={reseller} onRemind={remindClient} className={show('reseller')} />}
           {referral && <PortalReferralTab data={referral} className={show('referral')} />}
+          {tickets?.enabled && (
+            <PortalTicketsTab
+              key={ticketStart?.seq ?? 0}
+              data={tickets}
+              ontStatus={overview?.status ?? null}
+              initialSubject={ticketStart?.subject ?? null}
+              restricted={initialPassword}
+              request={portalRequest}
+              onSent={() => void loadTickets()}
+              className={show('tickets')}
+            />
+          )}
 
           {!billing && billingError && (
             <section className={`modern-card mt-5 border-destructive/40 p-4 ${show('home')}`} role="alert">

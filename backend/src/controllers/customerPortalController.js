@@ -37,6 +37,8 @@ import ResellerReminderService from '../services/resellerReminderService.js';
 import Reseller from '../models/Reseller.js';
 import ResellerLoginService, { normalizeDocument } from '../services/resellerLoginService.js';
 import { WaError } from '../services/whatsappConfigService.js';
+import OutageIncidentService from '../services/outageIncidentService.js';
+import PortalTicketService from '../services/portalTicketService.js';
 
 /**
  * O contrato da revenda desta sessão. Sessão de revenda sem ONT: o da própria
@@ -836,6 +838,81 @@ class CustomerPortalController {
       }
       console.error(`Customer portal paid invoices error: ${JSON.stringify(logSafe(error?.message, 300))}`);
       return res.status(502).json(createErrorResponse(req.t('portal.billingFailed')));
+    }
+  }
+
+  /**
+   * `GET /api/customer/outage` — há queda em massa ligada à ONT desta sessão?
+   * Só a área, o começo e a previsão: nada mais do incidente (nem a lista de
+   * clientes atingidos).
+   */
+  static async outage(req, res) {
+    // Sessão da senha inicial: sem dado, como a lista de chamados.
+    if (sessionRestricted(req)) return res.json(createResponse('ok', { active: false, incident: null }));
+    try {
+      const incident = await OutageIncidentService.openForDevice(req.customer.device_id);
+      return res.json(createResponse('ok', {
+        active: Boolean(incident),
+        incident: incident
+          ? {
+            area: incident.node_name || incident.node_id,
+            startedAt: new Date(incident.started_at).toISOString(),
+            eta: incident.eta_text || null
+          }
+          : null
+      }));
+    } catch (error) {
+      console.error(`Customer portal outage error: ${JSON.stringify(logSafe(error?.message, 300))}`);
+      return res.status(500).json(createErrorResponse(req.t('portal.outage.failed'), null, 'outage_unavailable'));
+    }
+  }
+
+  /** `GET /api/customer/tickets` — os chamados do contrato da ONT da sessão. */
+  static async tickets(req, res) {
+    try {
+      const enabled = await PortalTicketService.enabled();
+      // Sessão da senha inicial: sem a lista (traz assunto e datas do titular).
+      const link = enabled && !sessionRestricted(req)
+        ? await PortalTicketService.cachedLink(req.customer.device_id, req.customer.id)
+        : null;
+      return res.json(createResponse('ok', {
+        enabled,
+        tickets: link?.contract ? await PortalTicketService.listForContract(link.contract) : []
+      }));
+    } catch (error) {
+      console.error(`Customer portal tickets error: ${JSON.stringify(logSafe(error?.message, 300))}`);
+      return res.status(500).json(createErrorResponse(req.t('portal.tickets.failed'), null, 'tickets_unavailable'));
+    }
+  }
+
+  /**
+   * `POST /api/customer/tickets` — abre um chamado. O contrato sai da ONT da
+   * sessão, nunca do corpo; o estado da ONT é medido no servidor.
+   */
+  static async createTicket(req, res) {
+    if (refuseWhileInitial(req, res)) return undefined;
+    try {
+      const created = await PortalTicketService.create({
+        deviceId: req.customer.device_id,
+        accountId: req.customer.id,
+        body: req.body
+      });
+      return res.status(201).json(createResponse(req.t('portal.tickets.created'), created, 'ticket_created'));
+    } catch (error) {
+      if (error instanceof WaError) {
+        return res.status(error.status).json({
+          ...createErrorResponse(translateError(req.t, error), null, error.code),
+          code: error.code
+        });
+      }
+      if (error instanceof SgpError) {
+        return res.status(error.status === 409 ? 404 : error.status).json({
+          ...createErrorResponse(translateError(req.t, error), null, error.code),
+          code: error.code
+        });
+      }
+      console.error(`Customer portal ticket error: ${JSON.stringify(logSafe(error?.message, 300))}`);
+      return res.status(500).json(createErrorResponse(req.t('portal.tickets.failed'), null, 'ticket_failed'));
     }
   }
 

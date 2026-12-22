@@ -2,6 +2,7 @@ import express from 'express';
 import WhatsAppAlertsController from '../controllers/whatsappAlertsController.js';
 import TelegramBotController from '../controllers/telegramBotController.js';
 import OutageController from '../controllers/outageController.js';
+import PortalTicketController from '../controllers/portalTicketController.js';
 import MaintenanceController from '../controllers/maintenanceController.js';
 import { authenticateToken, requirePermission } from '../middleware/auth.js';
 import { alertTestLimiter, telegramBotAdminLimiter, telegramTestLimiter } from '../middleware/rateLimit.js';
@@ -47,5 +48,10 @@ router.patch('/maintenances/:id', authenticateToken, requirePermission('whatsapp
 router.post('/maintenances/:id/notify', authenticateToken, requirePermission('whatsapp.send'), MaintenanceController.notify);
 router.post('/maintenances/:id/cancel', authenticateToken, requirePermission('whatsapp.send'), MaintenanceController.cancel);
 router.post('/maintenances/:id/conclude', authenticateToken, requirePermission('whatsapp.send'), MaintenanceController.conclude);
+
+// Os chamados que o assinante abriu no portal. Ler é de quem atende; resolver
+// avisa o assinante por WhatsApp, então é de quem manda mensagem pelo provedor.
+router.get('/portal-tickets', authenticateToken, requirePermission('whatsapp.read'), PortalTicketController.list);
+router.post('/portal-tickets/:id/resolve', authenticateToken, requirePermission('whatsapp.send'), PortalTicketController.resolve);
 
 export default router;

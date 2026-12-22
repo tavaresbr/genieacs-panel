@@ -50,6 +50,8 @@ export const DEFAULT_SETTINGS = {
   portalTwoFactor: 'false',
   portalInitialPassword: 'true',
   resellerNotices: 'true',
+  // Aba Chamados do portal do assinante; ligada até o provedor desligar.
+  portalTickets: 'true',
   // Como as datas aparecem no painel e no portal (utils/dateFormat.js).
   // `auto` segue o idioma de quem olha — o que o painel sempre fez.
   dateFormat: 'auto'

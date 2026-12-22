@@ -348,12 +348,12 @@ describe('publicMessage e enqueue', () => {
   });
 });
 
-describe('migração 0173: a coluna e o índice único', () => {
+describe('migração 0174: a coluna e o índice único', () => {
   it('é idempotente e repõe a coluna e o índice em quem não tem', async () => {
-    const m = migrations.find((x) => x.id === '0173_wa_message_client_token');
+    const m = migrations.find((x) => x.id === '0174_wa_message_client_token');
     assert.ok(m, 'a migração existe');
     assert.equal(migrations.at(-1).id, m.id, 'é a última');
-    const rodar = (fn) => runUnscoped('teste da migração 0173', fn);
+    const rodar = (fn) => runUnscoped('teste da migração 0174', fn);
     const db = getDb();
 
     assert.equal(await rodar(() => m.isApplied(db)), true, 'o esquema novo já nasce com ela');
@@ -368,7 +368,7 @@ describe('migração 0173: a coluna e o índice único', () => {
     await rodar(() => m.up(db));
     assert.equal(await rodar(() => m.isApplied(db)), true);
 
-    // Nada: o banco de antes da 0173.
+    // Nada: o banco de antes da 0174.
     await rodar(() => db.schema.alterTable('wa_messages', (t) => {
       t.dropUnique(['tenant_id', 'client_token'], 'wa_messages_client_token_uq');
     }));

@@ -7,6 +7,14 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.116.0] - 2026-12-22
+
+### New
+
+- Corrigir cidades antigas em lote e agrupar grafias nos relatórios (`b351db4f`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/a0c0503e4839...8e368d579699)
+
 ## [1.115.0] - 2026-12-22
 
 ### New

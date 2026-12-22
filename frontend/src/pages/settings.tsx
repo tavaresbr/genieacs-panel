@@ -223,6 +223,7 @@ export default function Settings() {
     portalTwoFactor: 'false',
     portalInitialPassword: 'true',
     resellerNotices: 'true',
+    portalTickets: 'true',
     // Como as datas aparecem em todo o painel e no portal; `auto` segue o idioma.
     dateFormat: 'auto' as string,
     ...INSTALLER_VIRTUAL_PARAMETERS
@@ -2469,6 +2470,24 @@ export default function Settings() {
                 <span>
                   <span className="block font-semibold">{t('settings.portal.twoFactor')}</span>
                   <span className="mt-1 block text-sm leading-6 text-muted-foreground">{t('settings.portal.twoFactorHint')}</span>
+                </span>
+              </label>
+            </div>
+
+            <div className="mt-5 rounded-md border border-border p-4">
+              <label className="flex cursor-pointer items-start gap-3">
+                <input
+                  type="checkbox"
+                  className="mt-1 h-5 w-5 shrink-0 accent-[hsl(var(--primary))]"
+                  checked={settings.portalTickets !== 'false'}
+                  onChange={(event) => setSettings((current) => ({
+                    ...current,
+                    portalTickets: event.target.checked ? 'true' : 'false'
+                  }))}
+                />
+                <span>
+                  <span className="block font-semibold">{t('settings.portal.tickets')}</span>
+                  <span className="mt-1 block text-sm leading-6 text-muted-foreground">{t('settings.portal.ticketsHint')}</span>
                 </span>
               </label>
             </div>

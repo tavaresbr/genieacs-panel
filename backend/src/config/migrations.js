@@ -1897,7 +1897,7 @@ const WA_MESSAGE_BOT_CLAIM_COLUMNS = [
 ];
 
 /**
- * O id que o navegador dá a cada envio do atendente (0173). Único por provedor:
+ * O id que o navegador dá a cada envio do atendente (0174). Único por provedor:
  * o mesmo pedido repetido (resposta perdida, clique duplo) encontra a linha da
  * primeira vez em vez de criar outra. NULL em todo o resto, e NULL repetido não
  * colide em nenhum dos três bancos.
@@ -2538,6 +2538,38 @@ const RESELLER_REMINDER_TABLES = [
 
 const RESELLER_NOTICE_TABLES = [
   ['reseller_notices', resellerNoticesTable]
+];
+
+/**
+ * Os chamados abertos pelo assinante no portal (0173). O contrato vem da ONT da
+ * sessão; `ont_status` é o que o SERVIDOR mediu na hora (online/offline/unknown).
+ * `description` e `phone` são texto e telefone de uma pessoa. `sgp_ticket` é o
+ * protocolo do ERP quando a abertura lá deu certo; `incident_id` liga o chamado
+ * à queda em massa aberta no momento. `resolved_by` é o usuário do painel.
+ */
+const portalTicketsTable = (db) => (t) => {
+  t.increments('id').primary();
+  t.integer('tenant_id').unsigned().notNullable()
+    .references('id').inTable('tenants').onDelete('CASCADE');
+  t.string('contract', 64).notNullable();
+  t.string('client_name', 255).nullable();
+  t.string('subject', 16).notNullable();
+  t.text('description').nullable();
+  t.string('phone', 24).nullable();
+  t.string('preferred_time', 16).nullable();
+  t.string('ont_status', 16).notNullable().defaultTo('unknown');
+  t.string('status', 16).notNullable().defaultTo('open');
+  t.string('sgp_ticket', 64).nullable();
+  t.integer('incident_id').unsigned().nullable();
+  t.timestamp('created_at').notNullable().defaultTo(db.fn.now());
+  t.timestamp('resolved_at').nullable();
+  t.string('resolved_by', 255).nullable();
+  t.index(['tenant_id', 'contract', 'status'], 'portal_tickets_contract_idx');
+  t.index(['tenant_id', 'status', 'created_at'], 'portal_tickets_status_idx');
+};
+
+const PORTAL_TICKET_TABLES = [
+  ['portal_tickets', portalTicketsTable]
 ];
 
 /**
@@ -4737,7 +4769,8 @@ export const SCHEMA_TABLES = [
   ...WA_META_CONTACT_TABLES,
   ...RESELLER_TABLES,
   ...RESELLER_REMINDER_TABLES,
-  ...RESELLER_NOTICE_TABLES
+  ...RESELLER_NOTICE_TABLES,
+  ...PORTAL_TICKET_TABLES
 ].map(([name]) => name);
 
 /**
@@ -9330,8 +9363,20 @@ export const migrations = [
     }
   },
   {
+    /** Os chamados do portal do assinante — ver `portalTicketsTable`. */
+    id: '0173_portal_tickets',
+    async isApplied(db) {
+      if (!(await db.schema.hasTable('tenants'))) return true;
+      return db.schema.hasTable('portal_tickets');
+    },
+    async up(db) {
+      if (!(await db.schema.hasTable('tenants'))) return;
+      await createTableIfMissing(db, 'portal_tickets', portalTicketsTable(db));
+    }
+  },
+  {
     /** Idempotência do envio do atendente — ver `WA_MESSAGE_CLIENT_TOKEN_COLUMNS`. */
-    id: '0173_wa_message_client_token',
+    id: '0174_wa_message_client_token',
     async isApplied(db) {
       if (!(await db.schema.hasTable('wa_messages'))) return true;
       if (!(await db.schema.hasColumn('wa_messages', 'tenant_id'))) return true;

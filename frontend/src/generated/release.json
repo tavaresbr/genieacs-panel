@@ -1,28 +1,16 @@
 {
-  "version": "1.115.0",
-  "build": 2429,
-  "sourceCommit": "3a24ce2cffa0",
+  "version": "1.116.0",
+  "build": 2433,
+  "sourceCommit": "8e368d579699",
   "releasedAt": "2026-12-22",
-  "basedOnTag": "v1.114.2",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/5f29b5603396...3a24ce2cffa0",
+  "basedOnTag": "v1.115.0",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/a0c0503e4839...8e368d579699",
   "changes": [
     {
-      "shortHash": "48a62af6",
+      "shortHash": "b351db4f",
       "date": "2026-12-21",
-      "title": "UF e cidade em listas, com as cidades de atuação no topo",
+      "title": "Corrigir cidades antigas em lote e agrupar grafias nos relatórios",
       "category": "New"
-    },
-    {
-      "shortHash": "39094ee4",
-      "date": "2026-12-22",
-      "title": "Atualizar mysql2 para 3.27.0 (GHSA-f763-mv98-7rv9)",
-      "category": "Maintenance"
-    },
-    {
-      "shortHash": "7fa65812",
-      "date": "2026-12-22",
-      "title": "Períodos fixos longe de hoje nos testes de cobrança",
-      "category": "Maintenance"
     }
   ]
 }
