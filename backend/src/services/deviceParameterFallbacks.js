@@ -44,12 +44,12 @@ export const PPPOE_FALLBACK_PATHS = Object.freeze([
 /**
  * O IP WAN do ONT, para a coluna de IP da lista. Só as folhas
  * `ExternalIPAddress` — nunca a subárvore WAN inteira, porque a lista lê a
- * frota toda. Cobre as conexões 1–4 (a ZTE série F põe TR-069, VoIP e Internet
- * em objetos separados, e a Internet fica acima da 2), PPPoE antes do IP
+ * frota toda. Cobre as conexões 1–8 (a ZTE série F põe TR-069, VoIP e Internet
+ * em objetos separados, e a Internet pode ficar bem acima da 2), PPPoE antes do IP
  * roteado: a ordem do catálogo é a preferência.
  */
 export const WAN_IP_FALLBACK_PATHS = Object.freeze(
-  [1, 2, 3, 4].flatMap((connection) => [
+  [1, 2, 3, 4, 5, 6, 7, 8].flatMap((connection) => [
     ['WANPPPConnection', 1],
     ['WANPPPConnection', 2],
     ['WANIPConnection', 1]
@@ -65,7 +65,7 @@ export const WAN_IP_FALLBACK_PATHS = Object.freeze(
  * ponte/LAN/loopback.
  */
 export const WAN_IP_TR181_PATHS = Object.freeze(
-  [1, 2, 3, 4].flatMap((iface) => [
+  [1, 2, 3, 4, 5, 6].flatMap((iface) => [
     `Device.IP.Interface.${iface}.Name`,
     `Device.IP.Interface.${iface}.IPv4Address.1.IPAddress`
   ])
