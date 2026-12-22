@@ -1445,6 +1445,8 @@ export default {
   'serviceCities.invalidCity': "每個城市名稱最多 {max} 個字元",
   'serviceCities.invalidState': "州必須是有效的巴西 UF 代碼",
   'serviceCities.failed': "無法處理服務城市",
+  'serviceCities.normalized': "已規範客戶城市名稱",
+  'serviceCities.normalizeFailed': "無法規範客戶城市名稱",
   'contacts.cepNotFound': '找不到郵遞區號',
   'contacts.createdInSgp': '已在 SGP 中登錄客戶',
   'contacts.preRegistered': '預先登錄已傳送到 SGP',

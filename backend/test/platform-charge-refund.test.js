@@ -560,7 +560,7 @@ describe('o estorno pelo console', () => {
     assert.equal(res.body.code, 'not_paid');
     assert.equal(res.body.status, 'pending');
 
-    const paga = await abrirCobranca(beta, { periodEnd: '2035-01-01', gatewayChargeId: 'pay_tomada', status: 'paid' });
+    const paga = await abrirCobranca(beta, { periodEnd: '2098-01-01', gatewayChargeId: 'pay_tomada', status: 'paid' });
     await runInTenant(beta, () => BillingCharge.update(paga, { issuing_until: new Date(Date.now() + 60_000) }));
     const ocupada = await estornar(beta, paga);
     assert.equal(ocupada.status, 409);

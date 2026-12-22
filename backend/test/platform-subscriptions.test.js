@@ -513,7 +513,7 @@ describe('a baixa manual de uma cobrança', () => {
     assert.equal(fechada.status, 409);
     assert.equal(fechada.body.code, 'not_open');
 
-    const aberta = await abrirCobranca(beta, { periodEnd: '2035-01-01', gatewayChargeId: 'pay_tomada' });
+    const aberta = await abrirCobranca(beta, { periodEnd: '2098-01-01', gatewayChargeId: 'pay_tomada' });
     const futuro = await platform(`/tenants/${beta}/charges/${aberta}/settle`, {
       method: 'POST', body: { paidAt: '2099-01-01', amountCents: 10000 }
     });
@@ -595,7 +595,7 @@ describe('mudar vencimento e valor', () => {
     assert.equal(passado.status, 400);
     assert.equal((await platform(`/tenants/${beta}/charges/${id}`, { method: 'PATCH', body: {} })).status, 400);
 
-    const falhou = await abrirCobranca(beta, { periodEnd: '2035-02-01', status: 'failed' });
+    const falhou = await abrirCobranca(beta, { periodEnd: '2098-02-01', status: 'failed' });
     const naoSaiu = await platform(`/tenants/${beta}/charges/${falhou}`, {
       method: 'PATCH', body: { amountCents: 5000 }
     });

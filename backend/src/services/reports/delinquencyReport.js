@@ -1,7 +1,8 @@
 import { tdb } from '../../config/database.js';
 import { hojeNoFuso } from '../../utils/wa/waCobranca.js';
 import { TranslatableError } from '../../i18n/index.js';
-import { cityOf, clientCities } from './customerBaseReport.js';
+import { cityOf, clientCities, sameCity } from './customerBaseReport.js';
+import { getServiceCities } from '../serviceCitiesService.js';
 
 export const DELINQUENCY_MAX = 20000;
 export const RANGES = Object.freeze(['1-7', '8-30', '31-60', '60+']);
@@ -60,6 +61,7 @@ export const amountText = (cents) => (cents === null || cents === undefined
 export async function delinquencyReport({ today, range, q, city, plan } = {}) {
   const hoje = /^\d{4}-\d{2}-\d{2}$/.test(String(today ?? '')) ? today : hojeNoFuso(new Date());
   const rows = [];
+  const serviceCities = await getServiceCities();
 
   const charges = await tdb('asaas_charges')
     .whereIn('status', ['PENDING', 'OVERDUE'])
@@ -86,8 +88,8 @@ export async function delinquencyReport({ today, range, q, city, plan } = {}) {
   for (const c of await inBatches(late.map((s) => s.contract), (chunk) => tdb('sgp_contacts').whereIn('contract', chunk).select('contract', 'client_name', 'document', 'plan', 'address_parts', 'client_ref'))) {
     contactNames.set(String(c.contract), c);
   }
-  const cityByClient = await clientCities([...contactNames.values()].map((c) => c.client_ref));
-  const cityOfContact = (c) => (c?.client_ref && cityByClient.get(String(c.client_ref))) || cityOf(c?.address_parts);
+  const cityByClient = await clientCities([...contactNames.values()].map((c) => c.client_ref), serviceCities);
+  const cityOfContact = (c) => (c?.client_ref && cityByClient.get(String(c.client_ref))) || cityOf(c?.address_parts, serviceCities);
   for (const s of late) {
     const contact = contactNames.get(String(s.contract));
     rows.push({
@@ -102,11 +104,11 @@ export async function delinquencyReport({ today, range, q, city, plan } = {}) {
   for (const c of await inBatches(documents, (chunk) => tdb('sgp_contacts').whereIn('document', chunk).select('document', 'plan', 'address_parts', 'client_ref'))) {
     if (!byDocument.has(String(c.document))) byDocument.set(String(c.document), c);
   }
-  const cityByDocumentClient = await clientCities([...byDocument.values()].map((c) => c.client_ref));
+  const cityByDocumentClient = await clientCities([...byDocument.values()].map((c) => c.client_ref), serviceCities);
   for (const r of rows) {
     if (r.source !== 'asaas') continue;
     const c = byDocument.get(String(r.document));
-    r.city = (c?.client_ref && cityByDocumentClient.get(String(c.client_ref))) || cityOf(c?.address_parts);
+    r.city = (c?.client_ref && cityByDocumentClient.get(String(c.client_ref))) || cityOf(c?.address_parts, serviceCities);
     r.plan = c?.plan ?? '';
   }
   if (rows.length > DELINQUENCY_MAX) {
@@ -121,7 +123,7 @@ export async function delinquencyReport({ today, range, q, city, plan } = {}) {
   const wantedPlan = String(plan ?? '').trim();
   const kept = rows
     .filter((r) => (!RANGES.includes(range) || rangeOf(r.daysLate) === range))
-    .filter((r) => !wantedCity || r.city === wantedCity)
+    .filter((r) => !wantedCity || sameCity(r.city, wantedCity))
     .filter((r) => !wantedPlan || r.plan === wantedPlan)
     .filter((r) => !text || `${r.name} ${r.contract} ${r.document}`.toLowerCase().includes(text))
     .sort((a, b) => b.daysLate - a.daysLate);

@@ -136,3 +136,21 @@ describe('delinquencyReport: cidade corrigida no cadastro do cliente', () => {
     assert.equal(velha.rows.length, 0);
   });
 });
+
+describe('delinquencyReport: grafias da mesma cidade', () => {
+  it('SANTAREM e Santarém contam como uma cidade, e o filtro antigo continua valendo', async () => {
+    const db = getDb();
+    await db('tenants').insert({ slug: 'gama', name: 'Provedor Gama', status: 'active' });
+    const gama = (await db('tenants').where({ slug: 'gama' }).first()).id;
+    await runInTenant(gama, async () => {
+      await tinsert('sgp_contacts', { contract: '810', client_name: 'Rui', plan: '900', address_parts: JSON.stringify({ city: 'SANTAREM', state: 'PA' }) });
+      await tinsert('sgp_contacts', { contract: '811', client_name: 'Eva', plan: '900', address_parts: JSON.stringify({ city: 'Santarém', state: 'pa' }) });
+      await tinsert('sgp_billing_status', { contract: '810', oldest_due_date: '2026-12-01' });
+      await tinsert('sgp_billing_status', { contract: '811', oldest_due_date: '2026-12-02' });
+    });
+    const r = await runInTenant(gama, () => delinquencyReport({ today: HOJE }));
+    assert.deepEqual(r.summary.cities, ['Santarém']);
+    const old = await runInTenant(gama, () => delinquencyReport({ today: HOJE, city: 'SANTAREM' }));
+    assert.equal(old.rows.length, 2);
+  });
+});
