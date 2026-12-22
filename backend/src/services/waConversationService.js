@@ -194,6 +194,34 @@ class WaConversationService {
   }
 
   /**
+   * O contrato gravado na conversa NÃO vale como o de quem escreve?
+   *
+   * A regra de `isUntrustedDocumentBinding`, mais o caso que ela deixava passar:
+   * a conversa sem `bound_via` (vínculo anterior à migração 0125, ou pelo
+   * telefone que depois foi corrigido no cadastro) num contrato DIFERENTE do
+   * que o telefone resolve hoje. Aí o telefone é de outro cadastro, e o
+   * contrato da conversa só vale se o número também constar nele; senão, é o
+   * boleto de um terceiro saindo pelo número de outra pessoa.
+   *
+   * - `operator`: confiável (um atendente conferiu).
+   * - o telefone consta no cadastro do contrato da conversa: confiável.
+   * - `document`: não confiável (só o CPF digitado).
+   * - sem `bound_via`: não confiável quando o telefone resolve para outro
+   *   contrato; o número que o cadastro não conhece fica como era.
+   *
+   * Relê a conversa, como a outra.
+   */
+  static async isUntrustedBinding(conversation) {
+    if (!conversation?.id) return false;
+    const atual = (await WaConversation.getById(conversation.id)) || conversation;
+    if (!atual.contract || atual.bound_via === 'operator') return false;
+    if (await this.phoneOnFile(atual.contract, atual.wa_phone_e164)) return false;
+    if (atual.bound_via === 'document') return true;
+    const { link } = await this.resolveSubscriber(atual.wa_phone_e164);
+    return Boolean(link && String(link.contract) !== String(atual.contract));
+  }
+
+  /**
    * `bindSubscriber` for a whole page of the inbox, in two queries.
    *
    * The inbox used to show every thread from before the binding existed — and

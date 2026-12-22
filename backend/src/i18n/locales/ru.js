@@ -1128,6 +1128,8 @@ export default {
   'whatsapp.bot.invoicePickIntro': "You have open invoices on more than one contract:",
   'whatsapp.bot.invoicePickOption': "{n}) Contract #{contract}{city} — {amount}, due {dueDate}",
   'whatsapp.bot.invoicePickAsk': "Reply with the option *number* to receive that invoice, or *all* to receive them all.",
+  'whatsapp.bot.invoicePickExit': "If you prefer, type *atendente* to talk to a person.",
+  'whatsapp.bot.invoiceJustSent': "I have just sent that invoice: it is right above, in this conversation. If you cannot find it, type *atendente* to talk to a person.",
   'whatsapp.bot.invoiceOfContract': "Contract #{contract}",
   'whatsapp.bot.invoiceMoreContracts': 'There are open invoices on {count} more contract(s): {contracts}. To receive them, ask for the invoice again and choose the contract.',
   'whatsapp.bot.invoiceContractUnavailable': 'I could not check contract(s) {contracts} right now. Try again in a moment or type *agent*.',

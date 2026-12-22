@@ -240,7 +240,35 @@ function resumoDaFatura(trecho) {
   return mascararSensivel(String(trecho ?? '')).replace(/https?:\/\/\S+/gi, '[link]').slice(0, 300);
 }
 
+/** O que o modelo lê quando a fatura pedida saiu nesta conversa há menos de 5 minutos. */
+const FATURA_ACABOU_DE_SAIR = 'Esta fatura acabou de ser enviada nesta conversa (há poucos minutos) e NÃO é reenviada agora: nenhum código será anexado. Diga ao cliente que ela está logo acima, nas mensagens anteriores, e que, se não encontrar, você pode transferir para um atendente.';
+
 const INSTRUCAO_DO_RASCUNHO = 'Escreva agora o próximo texto que a equipe deve enviar ao cliente, com base na conversa acima. Devolva só o texto da mensagem.';
+
+/**
+ * As linhas na ordem em que a conversa foi LIDA, e não só na de gravação.
+ *
+ * A resposta do bot diz a que mensagem responde (`answers_message_id`: a mais
+ * nova que ela leu). A mensagem do cliente que chegou DURANTE a chamada da IA
+ * tem id menor que o da resposta, mas não foi lida por ela: pela ordem de
+ * gravação o fio fechava numa fala do bot, a volta dessa mensagem não tinha o
+ * que responder e caía no menu (que reenviava a fatura). Aqui a resposta fica
+ * logo depois da mensagem que respondeu, e a que chegou no meio vem depois
+ * dela, como a última fala do cliente.
+ *
+ * Exportada para o teste.
+ */
+export function emOrdemDeLeitura(linhas) {
+  const chave = (m) => {
+    const id = Number(m.id);
+    const respondeA = m.direction === 'out' ? Number(m.answers_message_id) || 0 : 0;
+    return respondeA > 0 && respondeA < id ? [respondeA, 1, id] : [id, 0, id];
+  };
+  return linhas
+    .map((m) => ({ m, k: chave(m) }))
+    .sort((a, b) => a.k[0] - b.k[0] || a.k[1] - b.k[1] || a.k[2] - b.k[2])
+    .map(({ m }) => m);
+}
 
 /** O fio como o modelo lê: cliente é `user`, bot e atendente são `assistant`. Notas internas ficam de fora. */
 async function historico(conversationId, limite = HISTORICO, { midia = false, documento = false } = {}) {
@@ -249,8 +277,8 @@ async function historico(conversationId, limite = HISTORICO, { midia = false, do
     .where((consulta) => consulta.whereNotNull('body').orWhereNotNull('attachment_path'))
     .orderBy('id', 'desc')
     .limit(limite)
-    .select('id', 'direction', 'body', 'attachment_type', 'attachment_path', 'attachment_name', 'created_at');
-  const ordem = linhas.reverse();
+    .select('id', 'direction', 'body', 'attachment_type', 'attachment_path', 'attachment_name', 'created_at', 'answers_message_id');
+  const ordem = emOrdemDeLeitura(linhas.reverse());
   // As últimas mídias do cliente (com `ai.vision`): bytes lidos do disco, só do que a API do Claude aceita.
   const vistas = midia ? escolherMidias(ordem) : new Set();
   // A última fala do cliente vai inteira só quando `identificar_cliente` está
@@ -458,6 +486,12 @@ class WaAiService {
       if (resultado?.semFio && await this.jaRespondidaPorVoltaAnterior(conversa)) {
         return { replied: false, reason: 'already_answered' };
       }
+      // Sem fio por outro motivo (a última fala é da equipe ou de uma campanha
+      // que entrou depois da pergunta): o modelo nem foi chamado, então não há
+      // erro da IA a gravar — antes isto virava `ai_bad_response` na tela. A
+      // mensagem segue pelo menu, que responde ao cliente; a fatura que acabou
+      // de sair não é reenviada por ele (`FATURA_REPETIDA_MS` no bot).
+      if (resultado?.semFio) return null;
       await WaBotConfigService.recordAiError(null);
       // A resposta desta volta vale para tudo o que ela leu: se o fio já trazia
       // mensagens do cliente mais novas que a desta volta (rajada), ela é
@@ -919,7 +953,7 @@ class WaAiService {
       return {
         contract: conversation.contract,
         device_id: conversation.device_id ?? null,
-        restrito: await WaConversationService.isUntrustedDocumentBinding(conversation)
+        restrito: await WaConversationService.isUntrustedBinding(conversation)
       };
     }
     // Desvinculada à mão pelo atendente: o telefone não a liga de novo.
@@ -1080,7 +1114,7 @@ class WaAiService {
     // A restrição é recalculada AQUI, do banco, a cada ferramenta: o modelo não a
     // escolhe nem a desliga, e um vínculo feito neste mesmo turno já conta.
     const link = linkRecebido?.contract
-      ? { ...linkRecebido, restrito: await WaConversationService.isUntrustedDocumentBinding(conversation) }
+      ? { ...linkRecebido, restrito: await WaConversationService.isUntrustedBinding(conversation) }
       : linkRecebido;
     try {
       switch (chamada.name) {
@@ -1090,8 +1124,14 @@ class WaAiService {
           const pedido = await WaBotService.pedidoDeFaturaDoCadastro(link, {
             conversation,
             contrato: contrato || null,
-            todos: argumentos.todos === true
+            todos: argumentos.todos === true,
+            // O rascunho para o atendente não é envio: lá a fatura não é "repetida".
+            semRepetir: !sugestao
           });
+          // A mesma fatura acabou de sair nesta conversa: nada é anexado de novo.
+          if (pedido.intent === 'invoiceJustSent') {
+            return { paraModelo: FATURA_ACABOU_DE_SAIR, intent: 'invoiceJustSent' };
+          }
           // O contrato não é do cadastro desta conversa (o modelo errou ou foi induzido): nada sai.
           if (pedido.intent === 'contractNotInRegistry') {
             return { paraModelo: 'Esse contrato não é do cadastro deste cliente. Não envie nada; peça o número do contrato da lista ou ofereça um atendente.', intent: 'noOpenInvoice' };
@@ -1266,7 +1306,8 @@ class WaAiService {
     if (!CONFIRMACAO.test(String(ultima.body ?? '').trim())) {
       return { paraModelo: 'O cliente não confirmou. Não envie a fatura; diga que é só pedir de novo quando quiser, ou ofereça outra ajuda.' };
     }
-    const liberada = await WaBotService.pedidoDeFatura(link, { confirmado: true });
+    const liberada = await WaBotService.pedidoDeFatura(link, { confirmado: true, fio: conversation });
+    if (liberada.intent === 'invoiceJustSent') return { paraModelo: FATURA_ACABOU_DE_SAIR, intent: 'invoiceJustSent' };
     if (liberada.intent !== 'fatura') return { paraModelo: `Sem fatura em aberto. Diga ao cliente: ${liberada.partes[0]}`, intent: 'noOpenInvoice' };
     return {
       paraModelo: this.textoFaturaParaModelo(link, liberada.partes),
@@ -1370,7 +1411,7 @@ class WaAiService {
       bot_step: null, bot_step_data: null, bot_step_at: null, bot_doc_attempts: 0, bot_doc_window_at: null
     });
     const link = { contract: ligada?.contract || escolhido, device_id: ligada?.device_id ?? null };
-    link.restrito = await WaConversationService.isUntrustedDocumentBinding(ligada || conversation);
+    link.restrito = await WaConversationService.isUntrustedBinding(ligada || conversation);
     return {
       link,
       intent: 'identified',

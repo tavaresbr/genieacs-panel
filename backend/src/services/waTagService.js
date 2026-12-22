@@ -32,6 +32,8 @@ export const INTENT_GROUP = Object.freeze({
   // A pergunta "qual contrato?" é um pedido de fatura (financeiro); o relatório
   // não a conta como 2ª via enviada, que é só `fatura`.
   chooseInvoice: 'invoice',
+  // Pediu de novo a fatura que acabou de receber: assunto financeiro, sem contar outra 2ª via.
+  invoiceJustSent: 'invoice',
   liberar: 'invoice',
   sinal: 'signal',
   outage: 'signal',

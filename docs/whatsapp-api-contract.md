@@ -844,7 +844,7 @@ escreveu. Quem aplica a lista é o disparo em massa e o alerta (onda 2).
 `source` diz **quem redigiu** a mensagem; `sentBy` diz apenas se havia um humano
 atrás dela. Os três remetentes automáticos — o bot, o disparo de cobrança e o
 alerta técnico — gravam `sentBy: null`, então essa coluna sozinha não distingue
-um do outro. O teto do bot (seis mensagens do cliente respondidas por conversa por hora) conta
+um do outro. O teto do bot (seis mensagens do cliente respondidas, e 30 linhas, por conversa por hora) conta
 **somente** `source: 'bot'`: contando todos, três cobranças na hora gastavam a
 cota do bot numa conversa em que ele nunca falou, e a pergunta seguinte do
 assinante ficava sem resposta. Mensagem de entrada — e o eco do provedor
@@ -978,7 +978,7 @@ Todas obrigatórias; qualquer uma delas responde com silêncio.
 | nunca com humano no fio — **30 min** desde a última mensagem com `sent_by` (nota interna conta) | um atendente atropelado por um bot é pior que bot nenhum; 30 min cobre quem foi olhar a OLT e não deixa o chamado de ontem calar o bot hoje |
 | nunca duas vezes pela mesma mensagem | o índice único de `external_id` é a dedupe real (o reenvio nem chega aqui), e a fila por conversa roda um turno de cada vez; o cinto é "existe resposta do bot com `answers_message_id` igual ao id desta entrada" (0142). Não é "saída mais nova que a entrada": numa rajada ("oi" e logo "2ª via do boleto") a segunda mensagem é gravada antes de o bot responder a primeira, e essa leitura calava o pedido de verdade |
 | nunca em pedido de saída | `pedeSaida()` — responder um "SAIR" com mensagem é responder com o oposto do pedido |
-| teto de **6 mensagens do cliente respondidas por hora por contato** (conta `answers_message_id` distinto, não linhas; ao estourar, um aviso de passagem por janela e depois silêncio — ver "Bot e IA: correções de rajada, teto e fatura") | um auto-respondedor do outro lado vira laço, e um laço manda milhares de mensagens pelo número do provedor antes de alguém notar |
+| teto de **6 mensagens do cliente respondidas por hora por contato** (conta `answers_message_id` distinto, não linhas) e de **30 linhas do bot por hora por contato**; ao estourar qualquer um, um aviso de passagem por janela, a pausa de quem pede atendente (4 h) e depois silêncio — ver "Bot e IA: correções de rajada, teto e fatura" | um auto-respondedor do outro lado vira laço, e um laço manda milhares de mensagens pelo número do provedor antes de alguém notar |
 | assinante não resolvido → `whatsapp.bot.notRecognised` | número não reconhecido **nunca** recebe dado de contrato |
 
 E **nunca levanta**: `responder()` engole tudo e registra em log. Uma falha do
@@ -2221,9 +2221,13 @@ conversa (até 8; mesma busca do Módulo SGP, a partir do vínculo da conversa �
 - nenhum → o pedido de sempre do contrato vinculado (`noOpenInvoice` / `invoiceNotYet`);
 - dois ou mais → o bot lista (número, cidade, valor, vencimento), sem nenhum código de pagamento, e grava o passo
   `escolhendo_fatura_contrato` (validade 30 min, contratos listados no `bot_step_data`); o cliente responde com o número da
-  lista, o número do próprio contrato listado ou "todos" (até 3 faturas; o que ficou de fora é avisado). Um número fora da
-  lista repete a pergunta e mantém o passo; outra resposta encerra o passo. Intent do relatório: `chooseInvoice` (pergunta)
-  e `fatura` (envio).
+  lista, o número do próprio contrato listado ou "todos" (até 3 faturas; o que ficou de fora é avisado). "Todos" é a
+  mensagem INTEIRA (`todos`, `todas`, `tudo`, `ambos`, `ambas`, `os dois`, `as duas`, com pontuação e espaços à vontade):
+  "tudo bem, obrigado" não escolhe nada. Um número fora da lista repete a pergunta e mantém o passo, no máximo 2 vezes
+  (contador em `bot_step_data`: `{ contratos: [...], repeticoes: n }`; a forma antiga, só a lista, ainda é lida), e a
+  repetição diz a saída (`whatsapp.bot.invoicePickExit`: "digite *atendente*"); na 3ª o passo acaba e sai o menu
+  (`{ intent: 'menu', from: 'chooseInvoice' }`). Outra resposta encerra o passo. Intent do relatório: `chooseInvoice`
+  (pergunta) e `fatura` (envio).
 - IA: `consultar_fatura` ganha `contrato` e `todos`; o servidor confere que o contrato é do cadastro da conversa
   (`contractNotInRegistry` → nada sai) e os códigos continuam anexados pelo servidor, sem passar pelo provedor de IA.
 
@@ -2287,24 +2291,49 @@ campo; bot, campanha, alerta e as outras rotas de envio não mudam.
 - **Rajada com IA.** A resposta da IA é gravada como resposta à mensagem do cliente mais nova que ela LEU
   (`answers_message_id`), não só à que abriu a volta. A volta de uma mensagem já lida devolve
   `{ replied: false, reason: 'already_answered' }` (pelo cinto de `rotear` ou por `WaAiService.atender`), sem registrar erro
-  da IA e sem seguir para o menu — antes a fatura saía duas vezes. A distribuição já trata esse motivo (`NAO_PRECISA`). A
-  mensagem que chegou DEPOIS da leitura segue pelo menu, como antes.
+  da IA e sem seguir para o menu — antes a fatura saía duas vezes. A distribuição já trata esse motivo (`NAO_PRECISA`).
+  A mensagem que chegou DEPOIS da leitura (durante a chamada da IA: id menor que o da resposta, que aponta para a anterior)
+  é relida pela IA na volta dela: o fio vai ao modelo na ordem de leitura (`emOrdemDeLeitura`: a resposta do bot logo depois
+  da mensagem de `answers_message_id`, a mensagem do meio depois dela). Sem fio para responder por outro motivo (uma
+  campanha ou a equipe falou depois da pergunta), `WaAiService.atender` devolve `null` sem gravar `ai.lastError` (o modelo
+  nem foi chamado) e a mensagem segue pelo menu.
+- **Senha/portal numa rajada.** O cinto de `rotear` não para a mensagem de intenção `portal` que a IA leu na volta de uma
+  anterior: a resposta fixa (`whatsapp.bot.portalHint`) sai sempre. Ele só a para quando a volta DELA já rodou
+  (`bot_claimed_at` preenchido), para a mensagem reprocessada não ganhar a resposta fixa outra vez.
+- **A mesma fatura não sai duas vezes em 5 minutos.** Antes de mandar uma fatura, o bot confere o que ele mesmo escreveu na
+  conversa nos últimos 5 min (`wa_messages`, `source: 'bot'`, fora o envio que falhou de vez): se o resumo, os códigos e,
+  com mais de um contrato, a linha do contrato já estão lá, sai só `whatsapp.bot.invoiceJustSent` ("acabei de enviar, está
+  logo acima; digite *atendente*…"), com intent `invoiceJustSent` (etiqueta de financeiro, não conta como 2ª via). Vale
+  para o menu, o "sim" da fatura antecipada, "todos" (pula só as que já saíram) e `consultar_fatura` da IA (o modelo é
+  avisado e nada é anexado); não vale no rascunho de "sugerir resposta".
 - **Teto por hora.** `TETO_POR_HORA` (6) conta mensagens do cliente respondidas (`answers_message_id` distinto; linha do bot
   sem ele conta uma), não linhas: uma fatura são 3 linhas e uma resposta. Ao estourar, o bot manda UMA vez por janela o
   texto de passagem (`handoff`, ou `outsideHours`) e devolve `{ replied: true, intent: 'handoff', from: 'rate_limited' }`;
   depois, `{ replied: false, reason: 'rate_limited' }`. A marca do aviso fica em `app_state` (`wa_bot_cap:<conversa>`).
+  Há um segundo teto, de LINHAS: `TETO_DE_LINHAS_POR_HORA` (30 linhas do bot por conversa por hora), com o mesmo aviso.
+  Junto do aviso o bot grava a pausa de quem pede atendente (`bot_paused_until`, 4 h): "vou passar para um atendente"
+  põe a conversa aguardando uma pessoa.
 - **Cadastro do link.** A lista de contratos do pedido de fatura parte do próprio `link` (contrato e aparelho), nunca da
   conversa gravada. No menu, quando a conversa já está ligada a um contrato diferente do que o telefone resolve, vale o da
-  conversa com a restrição de `isUntrustedDocumentBinding` (o mesmo `link` da IA): quem só digitou um CPF recebe valor e
-  vencimento, sem código, link nem cidade.
+  conversa com a restrição de `isUntrustedBinding` (o mesmo `link` da IA, em `linkDe` e a cada ferramenta): fora o vínculo
+  feito por atendente (`bound_via = 'operator'`), o telefone tem de constar no cadastro do contrato da conversa
+  (`phoneOnFile`). Vale para `bound_via = 'document'` e também para o vínculo sem marca (`bound_via` nulo: anterior à 0125,
+  ou telefone corrigido depois) quando o telefone resolve para OUTRO contrato. Restrito recebe valor e vencimento, sem
+  código, link, cidade, sinal nem liberação em confiança.
 - **"Todos" e falha de leitura.** "Todos" manda até 3 faturas e fecha com `whatsapp.bot.invoiceMoreContracts` (quantos e
   quais contratos ficaram de fora). Se a leitura de um contrato falha: sem nenhuma fatura a enviar, o resultado é a passagem
   para atendente (nunca `noOpenInvoice`); com fatura de outro contrato, ela sai seguida de
   `whatsapp.bot.invoiceContractUnavailable`. Na IA, o resultado de `consultar_fatura` diz as duas coisas ao modelo.
 - **Relatório.** No passo de escolha, `invoiceNotYet` é gravado como `noOpenInvoice` (como no caminho normal);
   `chooseInvoice` leva a etiqueta automática de financeiro, sem contar como 2ª via enviada.
-- **Prazo (`invoice.leadDays`).** "Hoje" é o dia no fuso do provedor (`hojeNoFuso`, America/Sao_Paulo), não o dia UTC.
-- **Teto diário da IA.** Chamada bem-sucedida sem `usage` conta `calls: 1` com tokens 0 em `wa_ai_usage`.
+- **Prazo (`invoice.leadDays`).** "Hoje" é o dia no fuso configurado do provedor (`hours.timezone` da aba Chatbot, padrão
+  America/Sao_Paulo; `hojeNoFuso`), não o dia UTC.
+- **Falha de leitura que se recupera.** Se a 1ª leitura do contrato vinculado falha e a repetição funciona, ele sai dos
+  "sem consultar": o cliente recebe a resposta de verdade ("sem fatura em aberto", o aviso de prazo ou a fatura), e só vai
+  para o atendente se OUTRO contrato continuar sem resposta.
+- **Teto diário da IA.** Chamada bem-sucedida sem `usage` conta `calls: 1` com tokens 0 em `wa_ai_usage`. A tentativa que
+  saiu e falhou (tempo esgotado depois do envio, resposta 4xx/5xx/429, corpo inválido) também conta uma chamada com tokens
+  0; o pedido que nem saiu (endereço recusado, sem rota) não conta.
 - **Sugerir resposta.** `POST /conversations/:id/suggest-reply` não grava nem apaga `bot_step` (o aviso de "fora do prazo"
   vai só para o modelo). Em conversa de grupo responde `409` com `code: 'ai_no_suggestion'`
   (`whatsapp.ai.error.noSuggestion`), sem registrar erro da IA.

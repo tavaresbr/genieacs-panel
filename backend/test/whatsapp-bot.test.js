@@ -116,11 +116,17 @@ function startSgpStub() {
       }
       if (req.url.startsWith('/api/ura/titulos')) {
         // 'erro': o SGP não responde por este contrato (a leitura falha).
+        // 'erro-uma-vez': a primeira leitura falha e a repetição encontra o contrato sem fatura.
+        if (titulosPorContrato && payload.contrato && titulosPorContrato[String(payload.contrato)] === 'erro-uma-vez') {
+          titulosPorContrato[String(payload.contrato)] = [];
+          res.writeHead(500, { 'Content-Type': 'application/json' });
+          return res.end('{}');
+        }
         if (titulosPorContrato && payload.contrato && titulosPorContrato[String(payload.contrato)] === 'erro') {
           res.writeHead(500, { 'Content-Type': 'application/json' });
           return res.end('{}');
         }
-        if (titulosPorContrato && payload.contrato && titulosPorContrato[String(payload.contrato)]) {
+        if (titulosPorContrato && payload.contrato && Array.isArray(titulosPorContrato[String(payload.contrato)])) {
           return send({ status: 1, titulos: titulosPorContrato[String(payload.contrato)] });
         }
         return send({
@@ -638,17 +644,25 @@ describe('when the bot stays quiet', () => {
       await receber(telefone, `segunda via do boleto ${i}`);
     }
     const saidas = await respostas(telefone);
-    // An invoice is three rows and ONE answer: six messages get their invoice
+    // An invoice is three rows and ONE answer, and six messages get an answer
     // (the ceiling used to count rows and went silent after the second one).
-    // The seventh is told, once, that a person takes over; the rest is silence.
-    assert.equal(saidas.length, WaBotService.TETO_POR_HORA * 3 + 1, saidas.join(' | '));
-    assert.equal(saidas.filter((body) => body === LINHA_DIGITAVEL).length, WaBotService.TETO_POR_HORA);
+    // The invoice itself goes out ONCE: the same invoice is not sent again to
+    // the same thread inside five minutes, so requests 2 to 6 are told it is
+    // right above (one row each). The seventh is told, once, that a person
+    // takes over; the rest is silence. 3 + 5 + 1 rows.
+    const ACABEI = 'Acabei de enviar essa fatura: ela está logo acima, nesta conversa. Se não encontrar, digite *atendente* para falar com uma pessoa.';
+    assert.equal(saidas.length, 3 + (WaBotService.TETO_POR_HORA - 1) + 1, saidas.join(' | '));
+    assert.equal(saidas.filter((body) => body === LINHA_DIGITAVEL).length, 1, 'the same invoice is never sent twice in a row');
+    assert.equal(saidas.filter((body) => body === PIX).length, 1);
+    assert.equal(saidas.filter((body) => body === ACABEI).length, WaBotService.TETO_POR_HORA - 1);
     assert.equal(saidas.at(-1), 'Vou passar para um atendente.');
     assert.equal(saidas.filter((body) => body === 'Vou passar para um atendente.').length, 1, 'the hand-off is said once per window');
     // And every one of the rows is its own: the ceiling counts what the bot
     // wrote, so what the bot writes has to say so.
-    assert.deepEqual(await origens(telefone), Array(WaBotService.TETO_POR_HORA * 3 + 1).fill('bot'));
+    assert.deepEqual(await origens(telefone), Array(saidas.length).fill('bot'));
     const conversa = await conversaDe(telefone);
+    // "Vou passar para um atendente" is true: the same pause as asking for a person.
+    assert.ok(new Date(conversa.bot_paused_until).getTime() > Date.now() + WaBotService.PAUSA_ATENDENTE_MS - 60_000, 'the thread waits for a person');
     const evento = await getDb()('wa_bot_events').where({ conversation_id: conversa.id }).orderBy('id', 'desc').first();
     assert.equal(evento.intent, 'handoff', 'the report and the distribution read it as a request for a person');
   });
@@ -729,6 +743,50 @@ describe('the ceiling counts the bot and nothing else', () => {
     depois = await respostas(telefone);
     assert.equal(depois.length, WaBotService.TETO_POR_HORA + 1, 'the loop guard still holds');
     assert.ok(depois.every((body) => !String(body).includes(LINHA_DIGITAVEL)));
+  });
+
+  it('holds a second ceiling in ROWS: thirty of its own lines in the hour, even for fewer than six answered messages', async () => {
+    const telefone = ASSINANTE;
+    const conversa = await fioVazio(telefone);
+    // One answered message with thirty rows behind it (a loop of "todos" does this in three).
+    const agora = new Date();
+    for (let i = 0; i < WaBotService.TETO_DE_LINHAS_POR_HORA; i += 1) {
+      // eslint-disable-next-line no-await-in-loop
+      await insertReturningId('wa_messages', {
+        conversation_id: conversa.id, direction: 'out', body: `linha do bot ${i}`, is_note: false, delivery_status: 'sent',
+        sent_by: null, source: 'bot', answers_message_id: 1, created_at: agora, updated_at: agora
+      });
+    }
+    assert.equal(WaBotService.TETO_DE_LINHAS_POR_HORA, 30);
+
+    await receber(telefone, 'quero a segunda via do boleto');
+    let depois = await respostas(telefone);
+    assert.equal(depois.length, WaBotService.TETO_DE_LINHAS_POR_HORA + 1, 'one hand-off, not an invoice');
+    assert.equal(depois.at(-1), 'Vou passar para um atendente.');
+    // The hand-off is real: the thread is paused for a person, like "atendente".
+    const pausada = await conversaDe(telefone);
+    assert.ok(new Date(pausada.bot_paused_until).getTime() > Date.now(), 'paused for a person');
+
+    await receber(telefone, 'quero a segunda via do boleto');
+    await receber(telefone, 'menu');
+    depois = await respostas(telefone);
+    assert.equal(depois.length, WaBotService.TETO_DE_LINHAS_POR_HORA + 1, 'and then silence, even for "menu"');
+  });
+
+  it('twenty-nine rows are still under the row ceiling', async () => {
+    const telefone = ASSINANTE;
+    const conversa = await fioVazio(telefone);
+    const agora = new Date();
+    for (let i = 0; i < WaBotService.TETO_DE_LINHAS_POR_HORA - 1; i += 1) {
+      // eslint-disable-next-line no-await-in-loop
+      await insertReturningId('wa_messages', {
+        conversation_id: conversa.id, direction: 'out', body: `linha do bot ${i}`, is_note: false, delivery_status: 'sent',
+        sent_by: null, source: 'bot', answers_message_id: 1, created_at: new Date(agora.getTime() - 10 * 60 * 1000), updated_at: agora
+      });
+    }
+    await receber(telefone, 'quero a segunda via do boleto');
+    const depois = await respostas(telefone);
+    assert.ok(depois.includes(LINHA_DIGITAVEL), 'the invoice still goes out');
   });
 
   it('never reads a row written before the column existed as one of its own', async () => {
@@ -1534,12 +1592,15 @@ describe('vários contratos no mesmo cadastro: o bot olha todos e pergunta qual'
     titulosPorContrato = { [CONTRACT]: [titulo('129,90')], [OUTRO]: [titulo('119,50')] };
     await pedir('segunda via do boleto');
     // "4" no menu é a liberação em confiança, e "3" o atendente com pausa de 4 h.
-    for (const fora of ['4', '3', '9']) {
+    // Duas repetições (`REPETICOES_DA_ESCOLHA`); a terceira já é o menu (teste abaixo).
+    assert.equal(WaBotService.REPETICOES_DA_ESCOLHA, 2);
+    for (const fora of ['4', '3']) {
       // eslint-disable-next-line no-await-in-loop
       const saidas = await responder(fora);
       assert.equal(saidas.length, 1, saidas.join(' | '));
       assert.ok(saidas[0].includes(`#${CONTRACT}`) && saidas[0].includes(`#${OUTRO}`), 'a pergunta de novo, com os contratos');
       assert.ok(!saidas[0].includes(LINHA_DIGITAVEL) && !saidas[0].includes(PIX));
+      assert.match(saidas[0], /digite \*atendente\* para falar com uma pessoa/, 'a repetição diz a saída');
     }
     const conversa = await conversaDe(ASSINANTE);
     assert.equal(conversa.bot_step, WaBotService.PASSO_FATURA_CONTRATO, 'o passo continua');
@@ -1548,6 +1609,117 @@ describe('vários contratos no mesmo cadastro: o bot olha todos e pergunta qual'
     // E a resposta certa, depois, ainda vale.
     const saidas = await responder('2');
     assert.ok(saidas[0].includes('119,50') && saidas.includes(LINHA_DIGITAVEL));
+  });
+
+  it('na terceira resposta fora da lista o passo acaba e sai o menu, sem liberar nem pausar', async () => {
+    titulosPorContrato = { [CONTRACT]: [titulo('129,90')], [OUTRO]: [titulo('119,50')] };
+    await pedir('segunda via do boleto');
+    await responder('9');
+    await responder('4');
+    const saidas = await responder('4');
+    assert.equal(saidas.length, 1, saidas.join(' | '));
+    assert.match(saidas[0], /1 — /, 'o menu');
+    assert.ok(!saidas[0].includes(`#${OUTRO}`), 'e não a mesma pergunta pela terceira vez');
+    const conversa = await conversaDe(ASSINANTE);
+    assert.equal(conversa.bot_step, null, 'o passo acabou');
+    assert.equal(conversa.bot_paused_until, null);
+    assert.equal(pedidosSgp.filter((p) => p.url.startsWith('/api/ura/liberacaopromessa')).length, liberacoesAntes, 'o "4" não virou liberação');
+    assert.equal((await ultimoEvento()).intent, 'menu');
+    // Fora do passo, o número volta a ser opção do menu.
+    const depois = await responder('2');
+    assert.ok(depois.every((m) => !m.includes(LINHA_DIGITAVEL)), 'o "2" já não escolhe contrato');
+  });
+
+  it('"atendente" no meio da pergunta passa para uma pessoa, como a repetição promete', async () => {
+    titulosPorContrato = { [CONTRACT]: [titulo('129,90')], [OUTRO]: [titulo('119,50')] };
+    await pedir('segunda via do boleto');
+    await responder('9');
+    const saidas = await responder('atendente');
+    assert.equal(saidas.length, 1);
+    const conversa = await conversaDe(ASSINANTE);
+    assert.ok(conversa.bot_paused_until, 'a pausa de quem pediu um atendente');
+    assert.equal((await ultimoEvento()).intent, 'atendente');
+  });
+
+  it('"tudo bem, obrigado" não é "tudo": nenhuma fatura sai', async () => {
+    titulosPorContrato = { [CONTRACT]: [titulo('129,90')], [OUTRO]: [titulo('119,50')] };
+    for (const frase of ['tudo bem, obrigado', 'todos os dias cai', 'ambos estão errados']) {
+      // eslint-disable-next-line no-await-in-loop
+      await pedir('segunda via do boleto');
+      // eslint-disable-next-line no-await-in-loop
+      const saidas = await responder(frase);
+      assert.ok(saidas.length >= 1, `"${frase}" ficou sem resposta`);
+      assert.ok(saidas.every((m) => !m.includes(LINHA_DIGITAVEL) && !m.includes(PIX)), `"${frase}" mandou fatura: ${saidas.join(' | ')}`);
+    }
+    // E a resposta inteira continua valendo, com pontuação e espaços.
+    for (const frase of ['Todos!', ' as duas. ', 'AMBOS']) {
+      // eslint-disable-next-line no-await-in-loop
+      await pedir('segunda via do boleto');
+      // eslint-disable-next-line no-await-in-loop
+      const saidas = await responder(frase);
+      assert.equal(saidas.length, 8, `"${frase}": ${saidas.join(' | ')}`);
+    }
+  });
+
+  it('a mesma fatura não sai duas vezes em 5 minutos: o segundo pedido ouve que ela está logo acima', async () => {
+    titulosPorContrato = { [CONTRACT]: [titulo('129,90')], [OUTRO]: [titulo('119,50')] };
+    await pedir('segunda via do boleto');
+    assert.equal((await responder('2')).length, 3);
+    // De novo o mesmo contrato: a frase curta, e nenhum código.
+    await responder('segunda via do boleto');
+    let saidas = await responder('2');
+    assert.equal(saidas.length, 1, saidas.join(' | '));
+    assert.match(saidas[0], /Acabei de enviar/);
+    assert.equal((await ultimoEvento()).intent, 'invoiceJustSent');
+    assert.equal(INTENT_GROUP.invoiceJustSent, 'invoice');
+    // "Todos" agora: a do contrato 2 acabou de sair e não se repete; a do 1, que
+    // ainda não saiu, vai inteira (a linha do contrato, o resumo e os dois códigos).
+    await responder('segunda via do boleto');
+    saidas = await responder('todos');
+    assert.equal(saidas.length, 4, saidas.join(' | '));
+    assert.ok(saidas.some((m) => m.includes('129,90')) && saidas.every((m) => !m.includes('119,50')));
+    assert.equal((await ultimoEvento()).intent, 'fatura');
+  });
+
+  it('pedir a mesma fatura de novo: uma frase curta; passados os 5 minutos, a fatura volta a sair', async () => {
+    titulosPorContrato = { [CONTRACT]: [titulo('129,90')], [OUTRO]: [] };
+    assert.equal((await pedir('segunda via do boleto')).length, 3);
+    let saidas = await responder('me manda o pix');
+    assert.equal(saidas.length, 1, saidas.join(' | '));
+    assert.match(saidas[0], /Acabei de enviar/);
+    assert.match(saidas[0], /atendente/, 'com a saída para uma pessoa');
+    const conversa = await conversaDe(ASSINANTE);
+    await getDb()('wa_messages').where({ conversation_id: conversa.id })
+      .update({ created_at: new Date(Date.now() - WaBotService.FATURA_REPETIDA_MS - 60_000) });
+    saidas = await responder('segunda via do boleto');
+    assert.equal(saidas.length, 3, saidas.join(' | '));
+    assert.ok(saidas.includes(LINHA_DIGITAVEL) && saidas.includes(PIX));
+  });
+
+  it('o envio que FALHOU de vez não conta como fatura enviada: o pedido seguinte a manda de novo', async () => {
+    titulosPorContrato = { [CONTRACT]: [titulo('129,90')], [OUTRO]: [] };
+    assert.equal((await pedir('segunda via do boleto')).length, 3);
+    const conversa = await conversaDe(ASSINANTE);
+    await getDb()('wa_messages').where({ conversation_id: conversa.id, direction: 'out' })
+      .update({ delivery_status: 'failed', delivery_error: 'recusado pelo servidor' });
+    const saidas = await responder('segunda via do boleto');
+    assert.equal(saidas.length, 3, saidas.join(' | '));
+    assert.ok(saidas.includes(PIX));
+  });
+
+  it('a 1ª leitura do contrato vinculado falha e a repetição funciona: "sem fatura em aberto", e não um atendente', async () => {
+    titulosPorContrato = { [CONTRACT]: 'erro-uma-vez', [OUTRO]: [] };
+    const saidas = await pedir('segunda via do boleto');
+    assert.equal(saidas.length, 1, saidas.join(' | '));
+    assert.notEqual(saidas[0], 'Vou passar para um atendente.');
+    assert.match(saidas[0], /não (encontrei|tem|há).*fatura|sem fatura|nenhuma fatura/i);
+    assert.equal((await ultimoEvento()).intent, 'noOpenInvoice');
+  });
+
+  it('a repetição funciona, mas OUTRO contrato continua sem resposta: aí sim um atendente', async () => {
+    titulosPorContrato = { [CONTRACT]: 'erro-uma-vez', [OUTRO]: 'erro' };
+    const saidas = await pedir('segunda via do boleto');
+    assert.deepEqual(saidas, ['Vou passar para um atendente.']);
   });
 
   it('a resposta atrasada (6 min depois) ainda escolhe o contrato: o passo vale 30 min', async () => {
@@ -2108,6 +2280,93 @@ describe('o cadastro é o do link, nunca o da conversa ligada a outro contrato',
     assert.ok(semCodigo(saidas), saidas.join(' | '));
   });
 
+  describe('vínculo sem marca (`bound_via` nulo: anterior à 0125, ou telefone corrigido depois) num contrato que não é o do telefone', () => {
+    const semCodigo = (lista) => lista.every((m) => !m.includes(LINHA_DIGITAVEL) && !m.includes(PIX) && !m.includes(LINK_BOLETO));
+    const liberacoes = () => pedidosSgp.filter((p) => p.url.startsWith('/api/ura/liberacaopromessa')).length;
+    const ligarLiberacao = (valor) => asTenant(() => WhatsAppConfigService.saveConfig({ botUnlockEnabled: valor }));
+    const ligadaAoTerceiro = async (via) => {
+      const conversa = await fioVazio(ASSINANTE);
+      await getDb()('wa_conversations').where({ id: conversa.id }).update({ contract: TERCEIRO, device_id: null, bound_via: via });
+      return conversa;
+    };
+
+    it('nenhum código de pagamento nem link do terceiro sai: nem no pedido, nem escolhendo, nem com "todos"', async () => {
+      await ligadaAoTerceiro(null);
+      await receber(ASSINANTE, 'segunda via do boleto');
+      await receber(ASSINANTE, '1');
+      await receber(ASSINANTE, 'todos');
+      await receber(ASSINANTE, 'me manda o pix');
+      const saidas = await respostas(ASSINANTE);
+      assert.ok(saidas.length >= 4, 'o bot respondeu a cada pedido');
+      assert.ok(semCodigo(saidas), saidas.join(' | '));
+      assert.ok(saidas.every((m) => !m.includes('Rua B') && !m.includes('Rua C')), 'nem o endereço do terceiro');
+    });
+
+    it('sinal e liberação em confiança também não: a recusa de quem não é o número do contrato', async () => {
+      await ligarLiberacao(true);
+      try {
+        await ligadaAoTerceiro(null);
+        const antes = liberacoes();
+        await receber(ASSINANTE, 'estou sem internet');
+        await receber(ASSINANTE, 'quero liberar em confiança');
+        await receber(ASSINANTE, '4');
+        const saidas = await respostas(ASSINANTE);
+        assert.equal(saidas.length, 3, saidas.join(' | '));
+        for (const m of saidas) assert.match(m, /telefone cadastrado|atendente/i, m);
+        assert.ok(saidas.every((m) => !/dBm|online|conex[aã]o est[aá]/i.test(m)), 'nada do equipamento');
+        assert.equal(liberacoes(), antes, 'nada foi pedido ao SGP');
+      } finally {
+        await ligarLiberacao(false);
+      }
+    });
+
+    it('`isUntrustedBinding`: só o atendente ou o telefone no cadastro do contrato dão confiança', async () => {
+      const { default: WaConversationService } = await import('../src/services/waConversationService.js');
+      const conversa = await ligadaAoTerceiro(null);
+      const como = async (telefone, contrato, via) => {
+        await getDb()('wa_conversations').where({ id: conversa.id }).update({ wa_phone_e164: telefone, contract: contrato, bound_via: via });
+        return asTenant(() => WaConversationService.isUntrustedBinding({ id: conversa.id }));
+      };
+      try {
+        assert.equal(await como(ASSINANTE, TERCEIRO, null), true, 'o telefone é de outro contrato');
+        assert.equal(await como(ASSINANTE, TERCEIRO, 'document'), true);
+        assert.equal(await como(ASSINANTE, TERCEIRO, 'operator'), false, 'o atendente conferiu');
+        assert.equal(await como(ASSINANTE, CONTRACT, null), false, 'o próprio contrato do telefone');
+        assert.equal(await como('5593981117777', TERCEIRO, null), false, 'o telefone do próprio terceiro');
+        assert.equal(await como(DESCONHECIDO, TERCEIRO, null), false, 'número que o cadastro não conhece: como era');
+        assert.equal(await como(DESCONHECIDO, TERCEIRO, 'document'), true);
+      } finally {
+        await getDb()('wa_conversations').where({ id: conversa.id }).update({ wa_phone_e164: ASSINANTE });
+      }
+    });
+
+    it('o vínculo feito por um atendente (`operator`) continua entregando a fatura do contrato da conversa', async () => {
+      await ligadaAoTerceiro('operator');
+      // O cadastro do terceiro tem dois contratos: o bot pergunta qual, e o "1" traz a fatura com os códigos.
+      await receber(ASSINANTE, 'segunda via do boleto');
+      await receber(ASSINANTE, '1');
+      const saidas = await respostas(ASSINANTE);
+      assert.ok(saidas.includes(LINHA_DIGITAVEL) && saidas.includes(PIX), saidas.join(' | '));
+    });
+
+    it('o telefone que consta no cadastro do contrato da conversa continua recebendo, mesmo resolvendo para outro', async () => {
+      // O mesmo número na ficha (sem ONT) do contrato do terceiro: é um telefone dele também.
+      const tenantId = (await getDb()('tenants').first()).id;
+      await getDb()('sgp_contacts').insert({
+        tenant_id: tenantId, contract: TERCEIRO, document: DOC_DOIS, client_name: 'Pedro Lima', state: 'active', phone_e164: ASSINANTE
+      });
+      try {
+        await ligadaAoTerceiro(null);
+        await receber(ASSINANTE, 'segunda via do boleto');
+        await receber(ASSINANTE, '1');
+        const saidas = await respostas(ASSINANTE);
+        assert.ok(saidas.includes(LINHA_DIGITAVEL) && saidas.includes(PIX), saidas.join(' | '));
+      } finally {
+        await getDb()('sgp_contacts').where({ contract: TERCEIRO }).del();
+      }
+    });
+  });
+
   it('sem conversa ligada a outro contrato, o assinante segue recebendo a fatura do contrato do telefone', async () => {
     const saidas = await faturaEmMensagens(ASSINANTE, 'segunda via do boleto');
     assert.ok(saidas.includes(LINHA_DIGITAVEL));
@@ -2127,6 +2386,47 @@ describe('o prazo da fatura (`invoice.leadDays`) conta o dia no fuso do provedor
     // E a que vence "hoje" em Brasília conta como vencida mesmo com o dia UTC já virado.
     const hoje = faturaParaPedido([{ id: 'g', dueDate: '2026-12-01', paid: false }], new Date('2026-12-02T01:00:00Z'), 0);
     assert.equal(hoje.fatura?.dueDate, '2026-12-01');
+  });
+});
+
+describe('o prazo da fatura usa o fuso CONFIGURADO do provedor (`hours.timezone`), não só o de São Paulo', () => {
+  after(async () => {
+    vencimentoSgp = '10/10/2026';
+    await asTenant(() => WaBotConfigService.saveConfig({ hours: { timezone: 'America/Sao_Paulo' }, invoice: { leadDays: 5 } }));
+  });
+
+  it('00:30 em Brasília ainda é 23:30 da véspera em Manaus: lá a fatura só sai no dia seguinte', async (t) => {
+    // Amanhã, 03:30 UTC: dia D em São Paulo (00:30), dia D-1 em Manaus (23:30).
+    const amanha = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    const instante = Date.UTC(amanha.getUTCFullYear(), amanha.getUTCMonth(), amanha.getUTCDate(), 3, 30, 0);
+    const d = new Date(instante);
+    const venc = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 5));
+    const dd = (n) => String(n).padStart(2, '0');
+    vencimentoSgp = `${dd(venc.getUTCDate())}/${dd(venc.getUTCMonth() + 1)}/${venc.getUTCFullYear()}`;
+    const diaD = d.toISOString().slice(0, 10);
+    await asTenant(() => WaBotConfigService.saveConfig({ invoice: { leadDays: 5 } }));
+
+    t.mock.timers.enable({ apis: ['Date'], now: instante });
+    try {
+      await asTenant(() => WaBotConfigService.saveConfig({ hours: { timezone: 'America/Manaus' } }));
+      const emManaus = await asTenant(() => WaBotService.pedidoDeFatura({ contract: CONTRACT, device_id: DEVICE_ID }));
+      assert.equal(emManaus.intent, 'invoiceNotYet', 'em Manaus ainda faltam 6 dias');
+      assert.equal(emManaus.proxima.liberaEm, diaD, 'e o dia informado é o dia D');
+      assert.ok(emManaus.partes.every((m) => !m.includes(PIX) && !m.includes(LINHA_DIGITAVEL)));
+
+      await asTenant(() => WaBotConfigService.saveConfig({ hours: { timezone: 'America/Sao_Paulo' } }));
+      const emSaoPaulo = await asTenant(() => WaBotService.pedidoDeFatura({ contract: CONTRACT, device_id: DEVICE_ID }));
+      assert.equal(emSaoPaulo.intent, 'fatura', 'em São Paulo já é o dia D: faltam 5');
+      assert.ok(emSaoPaulo.partes.includes(PIX));
+
+      // Uma hora depois (04:30 UTC) já é o dia D em Manaus também.
+      t.mock.timers.setTime(instante + 60 * 60 * 1000);
+      await asTenant(() => WaBotConfigService.saveConfig({ hours: { timezone: 'America/Manaus' } }));
+      const depois = await asTenant(() => WaBotService.pedidoDeFatura({ contract: CONTRACT, device_id: DEVICE_ID }));
+      assert.equal(depois.intent, 'fatura');
+    } finally {
+      t.mock.timers.reset();
+    }
   });
 });
 

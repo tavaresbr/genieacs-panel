@@ -62,6 +62,10 @@ let pedidosIa = [];
 let iaFora = false;
 /** Uma recusa programada: `{ status, body }` que a IA de mentira devolve. */
 let recusa = null;
+/** Roda no meio de cada chamada, antes de a IA de mentira responder (recebe o número do pedido). */
+let noMeioDaChamada = null;
+/** A IA de mentira responde 200 com um corpo que não é JSON. */
+let respostaQuebrada = false;
 
 function ontDoTeste() {
   const device = buildDevice({ id: DEVICE_ID, ssid: 'CLIENTE-IA' });
@@ -120,10 +124,16 @@ function startAiStub() {
   aiServer = http.createServer((req, res) => {
     let raw = '';
     req.on('data', (chunk) => { raw += chunk; });
-    req.on('end', () => {
+    req.on('end', async () => {
       let payload = {};
       try { payload = JSON.parse(raw || '{}'); } catch { payload = {}; }
       pedidosIa.push({ url: req.url, auth: req.headers.authorization, payload });
+      // O que acontece ENQUANTO a IA pensa (a 2ª mensagem do cliente chegando, por exemplo).
+      if (noMeioDaChamada) await noMeioDaChamada(pedidosIa.length);
+      if (respostaQuebrada) {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        return res.end('<html>não é json</html>');
+      }
       // As regras da z.ai para a lista de mensagens: abre e fecha com `user`, e
       // não repete o papel em turnos seguidos. O resto é 400 · 1214.
       if (formaIlegal(payload.messages)) {
@@ -230,6 +240,8 @@ beforeEach(() => {
   pedidosIa = [];
   iaFora = false;
   recusa = null;
+  noMeioDaChamada = null;
+  respostaQuebrada = false;
 });
 
 describe('a configuração da IA', () => {
@@ -1291,6 +1303,298 @@ describe('a IA atendendo', () => {
     // Número que o cadastro não conhece, ligado só pelo CPF digitado: o valor
     // sai, o código de pagamento não.
     assert.ok(!saidas.join('\n').includes(PIX), 'o Pix não vai para quem só digitou o CPF');
+  });
+
+  describe('a mensagem que chega DURANTE a chamada da IA', () => {
+    /** A entrega crua: grava a mensagem e volta, sem esperar a fila do bot. */
+    const entregaCrua = async (texto) => {
+      ids += 1;
+      const response = await fetch(`${panelUrl}/api/whatsapp-webhook?t=${WEBHOOK_TOKEN}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          event: 'messages.upsert',
+          instance: INSTANCE,
+          data: {
+            key: { remoteJid: `${ASSINANTE}@s.whatsapp.net`, fromMe: false, id: `IA-${ids}` },
+            pushName: 'Cliente',
+            message: { conversation: texto },
+            messageType: 'conversation',
+            messageTimestamp: 1739990000
+          }
+        })
+      });
+      assert.equal(response.status, 200);
+    };
+    const limparErroDaIa = () => asTenant(() => WaBotConfigService.recordAiError(null));
+    const entradasEsaidas = async () => {
+      const conversa = await conversaDe(ASSINANTE);
+      const linhas = await getDb()('wa_messages').where({ conversation_id: conversa.id, is_note: false }).orderBy('id')
+        .select('id', 'direction', 'body', 'answers_message_id');
+      return { entradas: linhas.filter((m) => m.direction === 'in'), saidas: linhas.filter((m) => m.direction === 'out') };
+    };
+
+    it('"quero meu boleto" e, no meio da chamada, "me manda o pix": o PIX sai uma vez, a 2ª mensagem tem resposta e nenhum erro da IA é gravado', async () => {
+      await limparFio(ASSINANTE);
+      await getDb()('wa_bot_events').del();
+      await limparErroDaIa();
+      roteiro = [
+        { tool: 'consultar_fatura' }, { content: 'Sua fatura está logo abaixo.' },
+        // A volta da 2ª mensagem: o modelo pede a fatura de novo, e o servidor não a reenvia.
+        { tool: 'consultar_fatura' }, { content: 'O PIX está na mensagem logo acima.' }
+      ];
+      // A 2ª mensagem é gravada enquanto a IA responde à 1ª: id menor que o da resposta.
+      noMeioDaChamada = async (n) => { if (n === 1) await entregaCrua('me manda o pix'); };
+      await receber(ASSINANTE, 'quero meu boleto');
+      await waInboundIdle();
+
+      const { entradas, saidas } = await entradasEsaidas();
+      assert.deepEqual(entradas.map((m) => m.body), ['quero meu boleto', 'me manda o pix']);
+      const [primeira, segunda] = entradas.map((m) => Number(m.id));
+      const doPix = saidas.filter((m) => m.body === PIX);
+      assert.equal(doPix.length, 1, `o PIX saiu ${doPix.length} vezes: ${saidas.map((m) => m.body).join(' | ')}`);
+      // A corrida aconteceu mesmo: a resposta à 1ª tem id maior que o da 2ª mensagem e aponta para a 1ª.
+      assert.ok(Number(doPix[0].id) > segunda);
+      assert.equal(Number(doPix[0].answers_message_id), primeira);
+      // A 2ª mensagem foi respondida (pela IA, relida depois da resposta), sem código.
+      const daSegunda = saidas.filter((m) => Number(m.answers_message_id) === segunda);
+      assert.deepEqual(daSegunda.map((m) => m.body), ['O PIX está na mensagem logo acima.']);
+      // O modelo leu a 2ª mensagem DEPOIS da resposta já dada, como última fala do cliente.
+      const fio = pedidosIa[2].payload.messages.filter((m) => m.role !== 'system');
+      assert.equal(fio.at(-1).role, 'user');
+      assert.equal(fio.at(-1).content, 'me manda o pix');
+      assert.equal(fio.at(-2).role, 'assistant');
+      assert.match(pedidosIa[3].payload.messages.at(-1).content, /acabou de ser enviada/);
+      const lido = await api('/bot-config');
+      assert.equal(lido.body.data.ai.lastError, null, 'a IA não falhou: nenhum erro gravado');
+      const conversa = await conversaDe(ASSINANTE);
+      const eventos = await getDb()('wa_bot_events').where({ conversation_id: conversa.id }).pluck('intent');
+      assert.equal(eventos.filter((i) => i === 'fatura').length, 1, 'uma 2ª via no relatório');
+    });
+
+    it('a 2ª mensagem pedia outra coisa: a IA responde a ela, e a fatura continua tendo saído uma vez', async () => {
+      await limparFio(ASSINANTE);
+      await limparErroDaIa();
+      roteiro = [
+        { tool: 'consultar_fatura' }, { content: 'Sua fatura está logo abaixo.' },
+        { content: 'Atendemos de segunda a sábado.' }
+      ];
+      noMeioDaChamada = async (n) => { if (n === 1) await entregaCrua('vocês abrem sábado?'); };
+      await receber(ASSINANTE, 'quero meu boleto');
+      await waInboundIdle();
+      const { entradas, saidas } = await entradasEsaidas();
+      const segunda = Number(entradas[1].id);
+      assert.equal(saidas.filter((m) => m.body === PIX).length, 1);
+      assert.deepEqual(saidas.filter((m) => Number(m.answers_message_id) === segunda).map((m) => m.body), ['Atendemos de segunda a sábado.']);
+      assert.equal((await api('/bot-config')).body.data.ai.lastError, null);
+    });
+
+    it('sem fio para responder (uma campanha entrou depois da pergunta): segue pelo menu, sem chamar a IA e sem gravar erro dela', async () => {
+      await limparFio(ASSINANTE);
+      await limparErroDaIa();
+      roteiro = [{ content: 'Olá!' }];
+      await receber(ASSINANTE, 'oi');
+      const conversa = await conversaDe(ASSINANTE);
+      await getDb()('wa_messages').where({ conversation_id: conversa.id }).del();
+      const agora = new Date();
+      const entrada = await asTenant(() => insertReturningId('wa_messages', {
+        conversation_id: conversa.id, direction: 'in', body: 'quero meu boleto', is_note: false, created_at: agora, updated_at: agora
+      }));
+      await asTenant(() => insertReturningId('wa_messages', {
+        conversation_id: conversa.id, direction: 'out', body: 'Promoção de fim de ano!', is_note: false, source: 'campaign',
+        delivery_status: 'sent', sent_by: null, created_at: agora, updated_at: agora
+      }));
+      pedidosIa = [];
+      const resposta = await asTenant(() => WaBotService.responder({ conversation: conversa, messageId: entrada, body: 'quero meu boleto', direction: 'in' }));
+      assert.equal(resposta.replied, true, resposta.reason ?? '');
+      assert.equal(pedidosIa.length, 0, 'o modelo nem foi chamado');
+      assert.ok((await respostas(ASSINANTE)).includes(PIX), 'o menu entregou a fatura');
+      assert.equal((await api('/bot-config')).body.data.ai.lastError, null, 'não é erro da IA');
+    });
+
+    it('`emOrdemDeLeitura`: a resposta fica depois da mensagem que respondeu; a que chegou no meio vem depois', async () => {
+      const { emOrdemDeLeitura } = await import('../src/services/waAiService.js');
+      const ordem = emOrdemDeLeitura([
+        { id: 1, direction: 'in' },
+        { id: 2, direction: 'in' },
+        { id: 3, direction: 'out', answers_message_id: 1 },
+        { id: 4, direction: 'out', answers_message_id: 1 },
+        { id: 5, direction: 'out', answers_message_id: null },
+        { id: 6, direction: 'in' },
+        { id: 7, direction: 'out', answers_message_id: 6 }
+      ]).map((m) => m.id);
+      assert.deepEqual(ordem, [1, 3, 4, 2, 5, 6, 7]);
+    });
+  });
+
+  it('rajada "oi tudo bem" + "qual a senha do wifi": a IA lê as duas, e a resposta fixa do portal sai mesmo assim', async () => {
+    await limparFio(ASSINANTE);
+    await asTenant(() => WhatsAppConfigService.saveConfig({ portalPublicUrl: 'https://painel.provedor.example' }));
+    const entregaCrua = async (texto) => {
+      ids += 1;
+      const response = await fetch(`${panelUrl}/api/whatsapp-webhook?t=${WEBHOOK_TOKEN}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          event: 'messages.upsert',
+          instance: INSTANCE,
+          data: {
+            key: { remoteJid: `${ASSINANTE}@s.whatsapp.net`, fromMe: false, id: `IA-${ids}` },
+            pushName: 'Cliente', message: { conversation: texto }, messageType: 'conversation', messageTimestamp: 1739990000
+          }
+        })
+      });
+      assert.equal(response.status, 200);
+    };
+    // A volta de "oi tudo bem" fica presa até a 2ª mensagem estar gravada.
+    let soltar;
+    const presa = new Promise((resolve) => { soltar = resolve; });
+    const rotearOriginal = WaBotService.rotear;
+    WaBotService.rotear = async function rotearComPausa(p) {
+      if (p.body === 'oi tudo bem') await presa;
+      return rotearOriginal.call(this, p);
+    };
+    const resultados = [];
+    const responderOriginal = WaBotService.responder;
+    WaBotService.responder = async function responderAnotando(p) {
+      const r = await responderOriginal.call(this, p);
+      resultados.push({ ...p, ...r });
+      return r;
+    };
+    try {
+      roteiro = [{ content: 'Tudo bem! Sobre a senha, veja a mensagem a seguir.' }];
+      await entregaCrua('oi tudo bem');
+      await entregaCrua('qual a senha do wifi');
+      soltar();
+      await waInboundIdle();
+    } finally {
+      soltar();
+      WaBotService.rotear = rotearOriginal;
+      WaBotService.responder = responderOriginal;
+    }
+    const saidas = await respostas(ASSINANTE);
+    assert.equal(pedidosIa.length, 1, 'a IA foi chamada uma vez, na volta da 1ª, e leu as duas');
+    assert.match(pedidosIa[0].payload.messages.at(-1).content, /senha do wifi/);
+    assert.equal(saidas.length, 2, saidas.join(' | '));
+    assert.match(saidas[0], /^Tudo bem!/);
+    assert.ok(saidas[1].includes('https://painel.provedor.example'), `a resposta fixa do portal não saiu: ${saidas.join(' | ')}`);
+    assert.ok(!saidas.join(' ').includes(SENHA_WIFI));
+    const segunda = resultados.find((r) => r.body === 'qual a senha do wifi');
+    assert.equal(segunda.replied, true, segunda.reason ?? '');
+    assert.equal(segunda.intent, 'portal');
+    // E a mesma mensagem, reprocessada, não ganha a resposta fixa outra vez.
+    const conversa = await conversaDe(ASSINANTE);
+    const repetida = await asTenant(() => WaBotService.responder({
+      conversation: conversa, messageId: segunda.messageId, body: 'qual a senha do wifi', direction: 'in'
+    }));
+    assert.deepEqual(repetida, { replied: false, reason: 'already_answered' });
+    assert.equal((await respostas(ASSINANTE)).length, 2);
+  });
+
+  describe('conversa gravada num contrato que não é o do telefone', () => {
+    const noContratoDeOutro = async (via) => {
+      await limparFio(ASSINANTE);
+      roteiro = [{ content: 'Olá!' }];
+      await receber(ASSINANTE, 'oi');
+      const conversa = await conversaDe(ASSINANTE);
+      await getDb()('wa_messages').where({ conversation_id: conversa.id }).del();
+      // O telefone é do contrato 8800; a conversa está no 9100, de outro CPF.
+      await getDb()('wa_conversations').where({ id: conversa.id }).update({ contract: '9100', device_id: null, bound_via: via });
+      pedidosIa = [];
+      return conversa;
+    };
+
+    it('sem `bound_via` (vínculo antigo): `linkDe` devolve restrito e nenhum código de pagamento do terceiro sai', async () => {
+      const conversa = await noContratoDeOutro(null);
+      const link = await asTenant(async () => WaAiService.linkDe(await conversaDe(ASSINANTE)));
+      assert.equal(link.contract, '9100');
+      assert.equal(link.restrito, true);
+      roteiro = [{ tool: 'consultar_fatura' }, { content: 'Encontrei uma fatura em aberto.' }];
+      await receber(ASSINANTE, 'me manda a fatura');
+      const saidas = await respostas(ASSINANTE);
+      assert.ok(saidas.length >= 1, 'o cliente tem resposta');
+      assert.ok(saidas.every((m) => !m.includes(PIX)), `o PIX do terceiro saiu: ${saidas.join(' | ')}`);
+      assert.match(pedidosIa[1].payload.messages.at(-1).content, /NENHUM código de pagamento/);
+      // A liberação em confiança e o sinal também não: a ferramenta recusa.
+      const sinal = await asTenant(() => WaAiService.executar({ name: 'consultar_conexao', arguments: {} }, { conversation: conversa, link: { contract: '9100', device_id: DEVICE_ID } }));
+      assert.match(sinal.paraModelo, /por segurança/i);
+      const liberar = await asTenant(() => WaAiService.executar({ name: 'liberar_em_confianca', arguments: {} }, { conversation: conversa, link: { contract: '9100' } }));
+      assert.match(liberar.paraModelo, /não é possível liberar/i);
+    });
+
+    it('ligada por um atendente (`operator`): a fatura do contrato da conversa sai com o PIX', async () => {
+      await noContratoDeOutro('operator');
+      const link = await asTenant(async () => WaAiService.linkDe(await conversaDe(ASSINANTE)));
+      assert.equal(link.restrito, false);
+      roteiro = [{ tool: 'consultar_fatura' }, { content: 'Sua fatura está logo abaixo.' }];
+      await receber(ASSINANTE, 'me manda a fatura');
+      assert.ok((await respostas(ASSINANTE)).includes(PIX));
+    });
+
+    it('o telefone que consta no cadastro do contrato da conversa não é restringido', async () => {
+      const tenantId = (await getDb()('tenants').first()).id;
+      await getDb()('sgp_contacts').insert({ tenant_id: tenantId, contract: '9100', document: DOC, client_name: 'Ana', state: 'active', phone_e164: ASSINANTE });
+      try {
+        await noContratoDeOutro(null);
+        roteiro = [{ tool: 'consultar_fatura' }, { content: 'Sua fatura está logo abaixo.' }];
+        await receber(ASSINANTE, 'me manda a fatura');
+        assert.ok((await respostas(ASSINANTE)).includes(PIX));
+      } finally {
+        await getDb()('sgp_contacts').where({ contract: '9100' }).del();
+      }
+    });
+  });
+
+  describe('a tentativa que saiu e falhou conta no teto diário', () => {
+    const chamadas = () => asTenant(() => WaAiUsageService.chamadasDeHoje(['conversa']));
+    /** `registrar` roda em segundo plano: espera a contagem chegar. */
+    const esperar = async (alvo) => {
+      for (let i = 0; i < 50 && await chamadas() < alvo; i += 1) await new Promise((r) => { setTimeout(r, 20); });
+      return chamadas();
+    };
+
+    it('5xx, 429 e resposta que não é JSON: cada tentativa soma uma chamada, com tokens zerados', async () => {
+      const casos = [
+        () => { iaFora = true; },
+        () => { recusa = { status: 429, body: { error: { code: '1302', message: 'Rate limit reached' } } }; },
+        () => { respostaQuebrada = true; }
+      ];
+      for (const armar of casos) {
+        /* eslint-disable no-await-in-loop */
+        await limparFio(ASSINANTE);
+        WaAiService.reiniciarPausa();
+        iaFora = false; recusa = null; respostaQuebrada = false;
+        armar();
+        const antes = await chamadas();
+        await receber(ASSINANTE, 'oi');
+        assert.equal(await esperar(antes + 1), antes + 1, 'a tentativa não foi contada');
+        assert.ok((await respostas(ASSINANTE)).length >= 1, 'e o cliente não fica sem resposta (o menu)');
+        /* eslint-enable no-await-in-loop */
+      }
+    });
+
+    it('tempo esgotado depois de o pedido sair também conta; o endereço que nem responde ao DNS não', async () => {
+      const { default: WaAiClient } = await import('../src/services/waAiClient.js');
+      const pedir = (baseUrl) => asTenant(() => WaAiClient.chat({
+        provider: 'openai', baseUrl, apiKey: AI_KEY, model: 'modelo-teste', messages: [{ role: 'user', content: 'oi' }], task: 'conversa', conversationId: null
+      }));
+      const prazo = WaAiClient.TIMEOUT_MS;
+      WaAiClient.TIMEOUT_MS = 150;
+      let liberar;
+      noMeioDaChamada = () => new Promise((resolve) => { liberar = resolve; setTimeout(resolve, 1500); });
+      try {
+        const antes = await chamadas();
+        await assert.rejects(pedir(aiUrl), (e) => e.code === 'ai_timeout');
+        assert.equal(await esperar(antes + 1), antes + 1, 'o tempo esgotado não foi contado');
+        noMeioDaChamada = null;
+        await assert.rejects(pedir('https://ia.invalido.test/v1'), (e) => e.code === 'ai_unreachable' || e.code === 'ai_timeout' || e.code === 'ai_blocked_host');
+        await new Promise((r) => { setTimeout(r, 150); });
+        assert.equal(await chamadas(), antes + 1, 'o pedido que não saiu não conta');
+      } finally {
+        liberar?.();
+        WaAiClient.TIMEOUT_MS = prazo;
+      }
+    });
   });
 
   it('pedido de senha: a resposta fixa, sem chamar a IA', async () => {

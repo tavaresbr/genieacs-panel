@@ -1124,6 +1124,8 @@ export default {
   'whatsapp.bot.invoicePickIntro': "Tienes facturas abiertas en más de un contrato:",
   'whatsapp.bot.invoicePickOption': "{n}) Contrato #{contract}{city} — {amount}, vence el {dueDate}",
   'whatsapp.bot.invoicePickAsk': "Responde con el *número* de la opción para recibir la factura, o *todos* para recibirlas todas.",
+  'whatsapp.bot.invoicePickExit': "Si lo prefieres, escribe *operador* para hablar con una persona.",
+  'whatsapp.bot.invoiceJustSent': "Acabo de enviar esa factura: está justo arriba, en esta conversación. Si no la encuentras, escribe *operador* para hablar con una persona.",
   'whatsapp.bot.invoiceOfContract': "Contrato #{contract}",
   'whatsapp.bot.invoiceMoreContracts': 'Aún hay factura pendiente en {count} contrato(s) más: {contracts}. Para recibirla, pide la factura de nuevo y elige el contrato.',
   'whatsapp.bot.invoiceContractUnavailable': 'No pude consultar ahora el/los contrato(s) {contracts}. Inténtalo de nuevo en unos instantes o escribe *agente*.',
