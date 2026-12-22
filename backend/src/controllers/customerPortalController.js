@@ -1107,7 +1107,8 @@ class CustomerPortalController {
       await AuditLog.record({
         action: AuditLog.ACTIONS.PORTAL_RESELLER_CREDENTIAL_CHANGED,
         actorKind: 'system',
-        actorUsername: `reseller:${String(document).slice(-4)}`,
+        // Sem CPF/CNPJ no cadastro (apagado depois do login), o id da revenda identifica.
+        actorUsername: document ? `reseller:${document.slice(-4)}` : `reseller:#${req.reseller.id}`,
         subjectType: 'reseller',
         subjectId: req.reseller.id,
         detail: {},
