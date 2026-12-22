@@ -1477,6 +1477,8 @@ export default {
   'serviceCities.invalidCity': "Jede Stadt braucht einen Namen mit höchstens {max} Zeichen",
   'serviceCities.invalidState': "Das Bundesland muss ein gültiger brasilianischer UF-Code sein",
   'serviceCities.failed': "Die Servicestädte konnten nicht verarbeitet werden",
+  'serviceCities.normalized': "Städte der Kundendaten vereinheitlicht",
+  'serviceCities.normalizeFailed': "Die Städte der Kundendaten konnten nicht vereinheitlicht werden",
   'contacts.cepNotFound': 'Postleitzahl nicht gefunden',
   'contacts.createdInSgp': 'Kunde im SGP angelegt',
   'contacts.preRegistered': 'Vorregistrierung an das SGP gesendet',

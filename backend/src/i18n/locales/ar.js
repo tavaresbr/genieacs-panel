@@ -1468,6 +1468,8 @@ export default {
   'serviceCities.invalidCity': "يجب أن يكون لكل مدينة اسم لا يزيد عن {max} حرفًا",
   'serviceCities.invalidState': "يجب أن تكون الولاية رمز UF برازيليًا صالحًا",
   'serviceCities.failed': "تعذّرت معالجة مدن الخدمة",
+  'serviceCities.normalized': "تمت تسوية مدن سجلات العملاء",
+  'serviceCities.normalizeFailed': "تعذّرت تسوية مدن سجلات العملاء",
   'contacts.cepNotFound': 'الرمز البريدي غير موجود',
   'contacts.createdInSgp': 'تم تسجيل العميل في SGP',
   'contacts.preRegistered': 'تم إرسال التسجيل المسبق إلى SGP',
