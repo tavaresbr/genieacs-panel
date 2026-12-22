@@ -328,9 +328,15 @@ export function situacaoFinanceira(faturas, now = new Date(), timezone = 'Americ
  * O dia de vencimento conta como vencida, como em `diasEntre(..) >= 0` para o
  * resto do painel: quem pede a fatura no dia dela não é "adiantado".
  *
+ * "Hoje" é o dia no fuso do provedor (`hojeNoFuso`), não o dia UTC: depois das
+ * 21 h de Brasília o dia UTC já virou, e a fatura saía um dia antes do
+ * `liberaEm` que o próprio bot informou.
+ *
  * @returns {{ fatura: object|null, proxima: object|null, liberaEm: string|null }}
  */
-export function faturaParaPedido(faturas, hoje = new Date(), dias = 5) {
+export function faturaParaPedido(faturas, agora = new Date(), dias = 5, timezone = 'America/Sao_Paulo') {
+  const instante = agora instanceof Date ? agora : new Date(agora);
+  const hoje = Number.isNaN(instante.getTime()) ? instante : new Date(`${hojeNoFuso(instante, timezone)}T00:00:00Z`);
   const abertas = (faturas || [])
     .filter((f) => f && !f.paid && f.dueDate && diasEntre(f.dueDate, hoje) !== null)
     .sort((a, b) => new Date(a.dueDate) - new Date(b.dueDate));

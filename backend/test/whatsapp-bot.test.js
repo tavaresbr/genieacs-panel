@@ -17,6 +17,9 @@ const { default: WhatsAppConfigService } = await import('../src/services/whatsap
 const { default: WhatsAppAccount } = await import('../src/models/WhatsAppAccount.js');
 const { default: WaBotService } = await import('../src/services/waBotService.js');
 const { default: WaBotConfigService } = await import('../src/services/waBotConfigService.js');
+const { default: WaSubscriberPanelService } = await import('../src/services/waSubscriberPanelService.js');
+const { INTENT_GROUP } = await import('../src/services/waTagService.js');
+const { faturaParaPedido } = await import('../src/utils/wa/waCobranca.js');
 const { tinsert } = await import('../src/config/database.js');
 
 const INSTANCE = 'painel-bot';
@@ -112,6 +115,11 @@ function startSgpStub() {
         return send({ status: 1, liberado: true, liberado_dias: 3, protocolo: 'PROT-777', msg: 'Liberação efetuada' });
       }
       if (req.url.startsWith('/api/ura/titulos')) {
+        // 'erro': o SGP não responde por este contrato (a leitura falha).
+        if (titulosPorContrato && payload.contrato && titulosPorContrato[String(payload.contrato)] === 'erro') {
+          res.writeHead(500, { 'Content-Type': 'application/json' });
+          return res.end('{}');
+        }
         if (titulosPorContrato && payload.contrato && titulosPorContrato[String(payload.contrato)]) {
           return send({ status: 1, titulos: titulosPorContrato[String(payload.contrato)] });
         }
@@ -214,6 +222,8 @@ async function limparFio(telefone, { manterTeto = false } = {}) {
   // O teto por documento é do dia, e os testes reusam os mesmos CPFs.
   if (!manterTeto) await getDb()('app_state').where('key', 'like', 'wa_doc_cap:%').del();
   if (!conversa) return;
+  // O aviso do teto por hora é um por janela: cada fio novo começa sem ele.
+  await getDb()('app_state').where({ key: `wa_bot_cap:${conversa.id}` }).del();
   await getDb()('wa_messages').where({ conversation_id: conversa.id }).del();
   await getDb()('wa_opt_outs').where({ conversation_id: conversa.id }).del();
   await getDb()('wa_conversations').where({ id: conversa.id }).del();
@@ -619,19 +629,28 @@ describe('when the bot stays quiet', () => {
     assert.ok(optOut, 'the opt-out itself must still be recorded');
   });
 
-  it('holds the per-contact ceiling', async () => {
+  it('holds the per-contact ceiling: it counts the customer messages answered, hands off once and stops', async () => {
     const telefone = ASSINANTE;
     await limparFio(telefone);
     for (let i = 0; i < WaBotService.TETO_POR_HORA + 3; i += 1) {
-      // Sequential on purpose: the ceiling is a count of rows already written.
+      // Sequential on purpose: the ceiling is a count of answers already written.
       // eslint-disable-next-line no-await-in-loop
       await receber(telefone, `segunda via do boleto ${i}`);
     }
     const saidas = await respostas(telefone);
-    assert.equal(saidas.length, WaBotService.TETO_POR_HORA);
-    // And every one of the rows it stopped at is its own: the ceiling counts
-    // what the bot wrote, so what the bot writes has to say so.
-    assert.deepEqual(await origens(telefone), Array(WaBotService.TETO_POR_HORA).fill('bot'));
+    // An invoice is three rows and ONE answer: six messages get their invoice
+    // (the ceiling used to count rows and went silent after the second one).
+    // The seventh is told, once, that a person takes over; the rest is silence.
+    assert.equal(saidas.length, WaBotService.TETO_POR_HORA * 3 + 1, saidas.join(' | '));
+    assert.equal(saidas.filter((body) => body === LINHA_DIGITAVEL).length, WaBotService.TETO_POR_HORA);
+    assert.equal(saidas.at(-1), 'Vou passar para um atendente.');
+    assert.equal(saidas.filter((body) => body === 'Vou passar para um atendente.').length, 1, 'the hand-off is said once per window');
+    // And every one of the rows is its own: the ceiling counts what the bot
+    // wrote, so what the bot writes has to say so.
+    assert.deepEqual(await origens(telefone), Array(WaBotService.TETO_POR_HORA * 3 + 1).fill('bot'));
+    const conversa = await conversaDe(telefone);
+    const evento = await getDb()('wa_bot_events').where({ conversation_id: conversa.id }).orderBy('id', 'desc').first();
+    assert.equal(evento.intent, 'handoff', 'the report and the distribution read it as a request for a person');
   });
 });
 
@@ -694,15 +713,21 @@ describe('the ceiling counts the bot and nothing else', () => {
     assert.ok(depois.at(-1).includes(LINHA_DIGITAVEL));
   });
 
-  it('goes quiet after three of its own replies', async () => {
+  it('after six of its own replies it hands off once, and then goes quiet', async () => {
     const telefone = ASSINANTE;
     const conversa = await fioVazio(telefone);
     await semear(conversa, 'bot', WaBotService.TETO_POR_HORA);
 
     await receber(telefone, 'quero a segunda via do boleto');
 
-    const depois = await respostas(telefone);
-    assert.equal(depois.length, WaBotService.TETO_POR_HORA, 'the loop guard still holds');
+    let depois = await respostas(telefone);
+    assert.equal(depois.length, WaBotService.TETO_POR_HORA + 1, 'one hand-off instead of silence');
+    assert.equal(depois.at(-1), 'Vou passar para um atendente.');
+
+    await receber(telefone, 'quero a segunda via do boleto');
+    await receber(telefone, 'oi');
+    depois = await respostas(telefone);
+    assert.equal(depois.length, WaBotService.TETO_POR_HORA + 1, 'the loop guard still holds');
     assert.ok(depois.every((body) => !String(body).includes(LINHA_DIGITAVEL)));
   });
 
@@ -1441,6 +1466,8 @@ describe('vários contratos no mesmo cadastro: o bot olha todos e pergunta qual'
     return (await respostas(ASSINANTE)).slice(antes);
   };
   const ultimoEvento = async () => getDb()('wa_bot_events').orderBy('id', 'desc').first();
+  let liberacoesAntes = 0;
+  beforeEach(() => { liberacoesAntes = pedidosSgp.filter((p) => p.url.startsWith('/api/ura/liberacaopromessa')).length; });
 
   before(() => {
     CONTRATOS_SGP.push(
@@ -1497,10 +1524,109 @@ describe('vários contratos no mesmo cadastro: o bot olha todos e pergunta qual'
   it('outra coisa que não é número nem "todos" encerra a pergunta sem mandar código', async () => {
     titulosPorContrato = { [CONTRACT]: [titulo('129,90')], [OUTRO]: [titulo('119,50')] };
     await pedir('segunda via do boleto');
-    const saidas = await responder('9');
-    assert.ok(saidas.every((m) => !m.includes(LINHA_DIGITAVEL) && !m.includes(PIX)), 'um número fora da lista não escolhe nada');
+    const saidas = await responder('obrigado');
+    assert.ok(saidas.every((m) => !m.includes(LINHA_DIGITAVEL) && !m.includes(PIX)), 'outro assunto não escolhe nada');
     const passo = await conversaDe(ASSINANTE);
     assert.equal(passo.bot_step, null, 'o passo acabou');
+  });
+
+  it('um número fora da lista repete a pergunta e mantém o passo, em vez de virar opção do menu', async () => {
+    titulosPorContrato = { [CONTRACT]: [titulo('129,90')], [OUTRO]: [titulo('119,50')] };
+    await pedir('segunda via do boleto');
+    // "4" no menu é a liberação em confiança, e "3" o atendente com pausa de 4 h.
+    for (const fora of ['4', '3', '9']) {
+      // eslint-disable-next-line no-await-in-loop
+      const saidas = await responder(fora);
+      assert.equal(saidas.length, 1, saidas.join(' | '));
+      assert.ok(saidas[0].includes(`#${CONTRACT}`) && saidas[0].includes(`#${OUTRO}`), 'a pergunta de novo, com os contratos');
+      assert.ok(!saidas[0].includes(LINHA_DIGITAVEL) && !saidas[0].includes(PIX));
+    }
+    const conversa = await conversaDe(ASSINANTE);
+    assert.equal(conversa.bot_step, WaBotService.PASSO_FATURA_CONTRATO, 'o passo continua');
+    assert.equal(conversa.bot_paused_until, null, 'nenhuma pausa de atendente');
+    assert.equal(pedidosSgp.filter((p) => p.url.startsWith('/api/ura/liberacaopromessa')).length, liberacoesAntes);
+    // E a resposta certa, depois, ainda vale.
+    const saidas = await responder('2');
+    assert.ok(saidas[0].includes('119,50') && saidas.includes(LINHA_DIGITAVEL));
+  });
+
+  it('a resposta atrasada (6 min depois) ainda escolhe o contrato: o passo vale 30 min', async () => {
+    titulosPorContrato = { [CONTRACT]: [titulo('129,90')], [OUTRO]: [titulo('119,50')] };
+    await pedir('segunda via do boleto');
+    await getDb()('wa_conversations').where({ wa_phone_e164: ASSINANTE }).update({ bot_step_at: new Date(Date.now() - 6 * 60 * 1000) });
+    const saidas = await responder('2');
+    assert.equal(saidas.length, 3, saidas.join(' | '));
+    assert.ok(saidas[0].includes('119,50'), 'a fatura do contrato 2, e não a opção 2 do menu (sinal)');
+    assert.ok(WaBotService.PASSO_VALIDADE_MS >= 30 * 60 * 1000);
+  });
+
+  it('aceita o número real do contrato listado, não só o índice', async () => {
+    titulosPorContrato = { [CONTRACT]: [titulo('129,90')], [OUTRO]: [titulo('119,50')] };
+    await pedir('segunda via do boleto');
+    const saidas = await responder(OUTRO);
+    assert.equal(saidas.length, 3, saidas.join(' | '));
+    assert.ok(saidas[0].includes('119,50') && !saidas[0].includes('129,90'));
+    assert.ok(saidas[0].includes(`Contrato #${OUTRO}`));
+  });
+
+  it('no passo de escolha, o aviso de "fora do prazo" vai para o relatório como `noOpenInvoice`, e a pergunta ganha a etiqueta de financeiro', async () => {
+    titulosPorContrato = { [CONTRACT]: [titulo('129,90')], [OUTRO]: [titulo('119,50')] };
+    await pedir('segunda via do boleto');
+    titulosPorContrato = { [CONTRACT]: [titulo('129,90')], [OUTRO]: [titulo('119,50', { vencimento: emDias(40) })] };
+    const saidas = await responder('2');
+    assert.match(saidas[0], /próxima fatura vence/);
+    assert.equal((await ultimoEvento()).intent, 'noOpenInvoice', 'o mesmo mapeamento do caminho normal');
+    assert.equal(INTENT_GROUP.chooseInvoice, 'invoice');
+    assert.equal(INTENT_GROUP.chooseInvoice, INTENT_GROUP.noOpenInvoice);
+  });
+
+  describe('com mais contratos no cadastro', () => {
+    const EXTRAS = ['4323', '4324'];
+    const esquecer = () => asTenant(() => WaSubscriberPanelService.forgetLookups());
+    before(async () => {
+      for (const id of EXTRAS) {
+        CONTRATOS_SGP.push({ contratoId: id, cpfcnpj: DOC_ASSINANTE, razaoSocial: 'João da Silva', contratoStatusDisplay: 'Ativo', bloqueado: false, endereco: 'Rua F, 3' });
+      }
+      await esquecer();
+    });
+    after(async () => {
+      for (const id of EXTRAS) {
+        const i = CONTRATOS_SGP.findIndex((c) => c.contratoId === id);
+        if (i >= 0) CONTRATOS_SGP.splice(i, 1);
+      }
+      await esquecer();
+    });
+
+    it('"todos" manda três e avisa quantos contratos ficaram de fora, e quais', async () => {
+      titulosPorContrato = {
+        [CONTRACT]: [titulo('129,90')], [OUTRO]: [titulo('119,50')], 4323: [titulo('99,00')], 4324: [titulo('88,00')]
+      };
+      await pedir('segunda via do boleto');
+      const saidas = await responder('todos');
+      assert.equal(saidas.length, 13, saidas.join(' | '));
+      assert.equal(saidas.filter((m) => m === LINHA_DIGITAVEL).length, 3, 'três faturas de uma vez');
+      assert.match(saidas.at(-1), /mais 1 contrato/);
+      assert.ok(saidas.at(-1).includes('#4324'), 'diz qual ficou de fora');
+      assert.match(saidas.at(-1), /peça a fatura de novo/);
+      assert.ok(saidas.every((m) => !m.includes('88,00')), 'a quarta fatura não saiu');
+    });
+
+    it('a leitura de um contrato falha e os outros não têm fatura: um atendente, e não "sem fatura em aberto"', async () => {
+      titulosPorContrato = { [CONTRACT]: [], [OUTRO]: 'erro', 4323: [], 4324: [] };
+      const saidas = await pedir('segunda via do boleto');
+      assert.deepEqual(saidas, ['Vou passar para um atendente.']);
+      assert.equal((await ultimoEvento()).intent, 'handoff');
+    });
+
+    it('a fatura de um contrato sai e a leitura de outro falha: a fatura, e um aviso curto do que ficou sem consultar', async () => {
+      titulosPorContrato = { [CONTRACT]: [titulo('129,90')], [OUTRO]: 'erro', 4323: [], 4324: [] };
+      const saidas = await pedir('segunda via do boleto');
+      assert.equal(saidas.length, 4, saidas.join(' | '));
+      assert.ok(saidas[0].includes('129,90') && saidas.includes(LINHA_DIGITAVEL));
+      assert.match(saidas.at(-1), /Não consegui consultar/);
+      assert.ok(saidas.at(-1).includes(`#${OUTRO}`));
+      assert.equal((await ultimoEvento()).intent, 'fatura');
+    });
   });
 
   it('o contrato escolhido com fatura ainda fora do prazo recebe o aviso dele, não "sem fatura"', async () => {
@@ -1935,6 +2061,72 @@ describe('quem só digitou o CPF de outra pessoa não recebe código, link nem l
       const { attempts } = await asTenant(() => WaConversation.countDocumentAttempt(conversa.id, { windowMs: WaBotService.JANELA_TENTATIVAS_MS }));
       assert.equal(attempts, 1);
     });
+  });
+});
+
+describe('o cadastro é o do link, nunca o da conversa ligada a outro contrato', () => {
+  const TERCEIRO = '7101';
+  const DEVICE_TERCEIRO = 'bot-device-terceiro';
+  const esquecer = () => asTenant(() => WaSubscriberPanelService.forgetLookups());
+
+  before(async () => {
+    // O contrato do terceiro tem ONT no painel: é por ela que a busca antiga chegava ao CPF dele.
+    await insertReturningId('sgp_links', {
+      device_id: DEVICE_TERCEIRO,
+      contract: TERCEIRO,
+      client_name: 'Pedro Lima',
+      document: DOC_DOIS,
+      login: 'pedro@provedor',
+      state: 'active',
+      link_mode: 'manual',
+      phone_e164: '5593981117777'
+    });
+    await esquecer();
+  });
+  after(async () => {
+    await getDb()('sgp_links').where({ device_id: DEVICE_TERCEIRO }).del();
+    await limparFio(ASSINANTE);
+    await esquecer();
+  });
+
+  it('conversa ligada por CPF digitado ao contrato de outro titular: nenhum código nem link dos contratos dele sai pelo telefone do assinante', async () => {
+    const conversa = await fioVazio(ASSINANTE);
+    // O telefone é do contrato 4321; a conversa ficou ligada, por um CPF digitado, ao 7101 (de outro titular).
+    await getDb()('wa_conversations').where({ id: conversa.id }).update({ contract: TERCEIRO, device_id: null, bound_via: 'document' });
+
+    await receber(ASSINANTE, 'segunda via do boleto');
+    let saidas = await respostas(ASSINANTE);
+    assert.ok(saidas.length >= 1, 'o bot respondeu');
+    const semCodigo = (lista) => lista.every((m) => !m.includes(LINHA_DIGITAVEL) && !m.includes(PIX) && !m.includes(LINK_BOLETO));
+    assert.ok(semCodigo(saidas), saidas.join(' | '));
+    assert.ok(saidas.every((m) => !m.includes('Rua B') && !m.includes('Rua C')), 'nem o endereço do terceiro');
+
+    // Mesmo escolhendo um contrato da lista, ou pedindo todos: só valor e vencimento, como para quem só digitou o CPF.
+    await receber(ASSINANTE, '1');
+    await receber(ASSINANTE, 'todos');
+    saidas = await respostas(ASSINANTE);
+    assert.ok(semCodigo(saidas), saidas.join(' | '));
+  });
+
+  it('sem conversa ligada a outro contrato, o assinante segue recebendo a fatura do contrato do telefone', async () => {
+    const saidas = await faturaEmMensagens(ASSINANTE, 'segunda via do boleto');
+    assert.ok(saidas.includes(LINHA_DIGITAVEL));
+  });
+});
+
+describe('o prazo da fatura (`invoice.leadDays`) conta o dia no fuso do provedor', () => {
+  it('às 22 h de Brasília ainda é o dia anterior: a fatura não sai um dia antes do `liberaEm` informado', () => {
+    const aberta = { id: 'f', dueDate: '2026-12-07', paid: false };
+    // 01:00 UTC do dia 2 = 22:00 do dia 1 em São Paulo.
+    const noite = faturaParaPedido([aberta], new Date('2026-12-02T01:00:00Z'), 5);
+    assert.equal(noite.fatura, null, 'no dia 1 (Brasília) ainda faltam 6 dias');
+    assert.equal(noite.liberaEm, '2026-12-02');
+    // Às 03:00 UTC do dia 2 já é dia 2 em São Paulo (00:00): agora sai.
+    const liberada = faturaParaPedido([aberta], new Date('2026-12-02T03:00:00Z'), 5);
+    assert.equal(liberada.fatura?.dueDate, '2026-12-07');
+    // E a que vence "hoje" em Brasília conta como vencida mesmo com o dia UTC já virado.
+    const hoje = faturaParaPedido([{ id: 'g', dueDate: '2026-12-01', paid: false }], new Date('2026-12-02T01:00:00Z'), 0);
+    assert.equal(hoje.fatura?.dueDate, '2026-12-01');
   });
 });
 

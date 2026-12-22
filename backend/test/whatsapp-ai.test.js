@@ -8,7 +8,8 @@ import {
   getDb,
   insertReturningId,
   startTestServers,
-  stopTestServers
+  stopTestServers,
+  waInboundIdle
 } from './helpers/harness.js';
 import { buildDevice, startGenieAcsStub } from './helpers/genieacs-stub.js';
 
@@ -19,6 +20,7 @@ const { default: WaAiService } = await import('../src/services/waAiService.js');
 const { default: WaBotService } = await import('../src/services/waBotService.js');
 const { default: WaAlertService } = await import('../src/services/waAlertService.js');
 const { default: SgpService } = await import('../src/services/sgpService.js');
+const { default: WaAiUsageService } = await import('../src/services/waAiUsageService.js');
 
 /**
  * O atendimento por IA: a IA fala dentro das travas do bot, só sabe da conta
@@ -1025,6 +1027,91 @@ describe('a IA atendendo', () => {
     assert.equal(JSON.stringify(pedidosIa).includes(PIX), false, 'o PIX não vai ao provedor de IA');
   });
 
+  it('rajada ("oi", "tudo bem?", "quero meu boleto"): a fatura sai uma vez só, e a 3ª mensagem não cai no menu', async () => {
+    await limparFio(ASSINANTE);
+    await getDb()('wa_bot_events').del();
+    roteiro = [{ content: 'Olá! Como posso ajudar?' }];
+    await receber(ASSINANTE, 'oi');
+
+    /** A entrega crua: o que o Evolution vê, sem esperar a fila do bot. */
+    const entregaCrua = async (texto) => {
+      ids += 1;
+      const response = await fetch(`${panelUrl}/api/whatsapp-webhook?t=${WEBHOOK_TOKEN}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          event: 'messages.upsert',
+          instance: INSTANCE,
+          data: {
+            key: { remoteJid: `${ASSINANTE}@s.whatsapp.net`, fromMe: false, id: `IA-${ids}` },
+            pushName: 'Cliente',
+            message: { conversation: texto },
+            messageType: 'conversation',
+            messageTimestamp: 1739990000
+          }
+        })
+      });
+      assert.equal(response.status, 200);
+    };
+
+    // A volta de "tudo bem?" fica presa até "quero meu boleto" estar gravada:
+    // quando a IA lê o histórico, a 3ª mensagem já está nele.
+    let soltar;
+    const presa = new Promise((resolve) => { soltar = resolve; });
+    const rotearOriginal = WaBotService.rotear;
+    WaBotService.rotear = async function rotearComPausa(p) {
+      if (p.body === 'tudo bem?') await presa;
+      return rotearOriginal.call(this, p);
+    };
+    const resultados = [];
+    const responderOriginal = WaBotService.responder;
+    WaBotService.responder = async function responderAnotando(p) {
+      const r = await responderOriginal.call(this, p);
+      resultados.push({ body: p.body, ...r });
+      return r;
+    };
+    try {
+      roteiro = [{ tool: 'consultar_fatura' }, { content: 'Tudo bem! Sua fatura está logo abaixo.' }];
+      await entregaCrua('tudo bem?');
+      await entregaCrua('quero meu boleto');
+      soltar();
+      await waInboundIdle();
+    } finally {
+      soltar();
+      WaBotService.rotear = rotearOriginal;
+      WaBotService.responder = responderOriginal;
+    }
+
+    const saidas = await respostas(ASSINANTE);
+    assert.equal(saidas.filter((m) => m === PIX).length, 1, `o PIX saiu mais de uma vez: ${saidas.join(' | ')}`);
+    assert.equal(saidas.filter((m) => /fatura/i.test(m) && m !== PIX).length, 1, 'uma fala de fatura só');
+    assert.equal(pedidosIa.length, 3, 'a IA não é chamada de novo para a 3ª mensagem');
+    // A 3ª mensagem: já respondida pela volta da 2ª. Não é resposta, não é erro da IA, e não vai para o menu.
+    const terceira = resultados.find((r) => r.body === 'quero meu boleto');
+    assert.equal(terceira.replied, false);
+    assert.equal(terceira.reason, 'already_answered');
+    const lido = await api('/bot-config');
+    assert.equal(lido.body.data.ai.lastError, null, 'nenhum erro da IA registrado');
+    const conversa = await conversaDe(ASSINANTE);
+    const eventos = await getDb()('wa_bot_events').where({ conversation_id: conversa.id }).pluck('intent');
+    assert.equal(eventos.filter((i) => i === 'fatura').length, 1, 'uma 2ª via no relatório');
+    // A resposta ficou gravada como resposta à mensagem mais nova que a IA leu.
+    const ultimaEntrada = await getDb()('wa_messages').where({ conversation_id: conversa.id, direction: 'in' }).orderBy('id', 'desc').first('id');
+    const doPix = await getDb()('wa_messages').where({ conversation_id: conversa.id, direction: 'out', body: PIX }).first('answers_message_id');
+    assert.equal(Number(doPix.answers_message_id), Number(ultimaEntrada.id));
+  });
+
+  it('chamada bem-sucedida sem `usage` conta no consumo do dia: é ela que o teto diário lê', async () => {
+    const antes = await asTenant(() => WaAiUsageService.chamadasDeHoje(['conversa']));
+    await asTenant(() => WaAiUsageService.registrar({ task: 'conversa', model: 'modelo-sem-usage', usage: null }));
+    await asTenant(() => WaAiUsageService.registrar({ task: 'conversa', model: 'modelo-sem-usage' }));
+    assert.equal(await asTenant(() => WaAiUsageService.chamadasDeHoje(['conversa'])), antes + 2);
+    const linha = await getDb()('wa_ai_usage').where({ model: 'modelo-sem-usage' }).first();
+    assert.equal(Number(linha.calls), 2);
+    assert.equal(Number(linha.input_tokens), 0);
+    assert.equal(Number(linha.output_tokens), 0);
+  });
+
   describe('vários contratos no mesmo cadastro', () => {
     const OUTRO = '8801';
     const fatura = (valor) => ({ numerodocumento: `V-${valor}`, valor, vencimento: emDias(2), status: 'Em aberto', pix: PIX });
@@ -1078,6 +1165,20 @@ describe('a IA atendendo', () => {
       assert.equal(saidas.filter((m) => m === PIX).length, 1);
       assert.match(toolResults().at(-1), /77,00/);
       assert.ok(!toolResults().at(-1).includes('99,90'));
+    });
+
+    it('`todos` com mais de três contratos: o modelo e o cliente ficam sabendo quais ficaram de fora', async () => {
+      contratosDoAssinante = [ativo(CONTRACT), ativo(OUTRO), ativo('8802'), ativo('8803')];
+      titulosPorContrato = { [CONTRACT]: [fatura('99,90')], [OUTRO]: [fatura('77,00')], 8802: [fatura('66,00')], 8803: [fatura('55,00')] };
+      await esquecer();
+      await limparFio(ASSINANTE);
+      roteiro = [{ tool: 'consultar_fatura', args: { todos: true } }, { content: 'Seguem as faturas; a do contrato 8803 é só pedir.' }];
+      await receber(ASSINANTE, 'manda todas as faturas');
+      const saidas = await respostas(ASSINANTE);
+      assert.equal(saidas.filter((m) => m === PIX).length, 3, 'três faturas de uma vez');
+      assert.match(toolResults().at(-1), /Ficaram de fora 1 contrato\(s\): 8803/);
+      assert.match(saidas.at(-1), /mais 1 contrato/);
+      assert.ok(saidas.at(-1).includes('#8803'));
     });
 
     it('um contrato que não é do cadastro da conversa é recusado, e nada sai', async () => {
@@ -1277,6 +1378,56 @@ describe('sugerir resposta ao atendente', () => {
     const enviadas = pedidosIa[0].payload.messages.filter((m) => m.role !== 'system');
     assert.match(enviadas[0].content, /o cliente enviou uma imagem/);
     assert.equal(enviadas.at(-1).role, 'user');
+  });
+
+  it('consultar_fatura no rascunho não grava nem apaga o passo do cliente', async () => {
+    vencimentoSgp = emDias(10);
+    try {
+      await limparFio(ASSINANTE);
+      roteiro = [{ content: 'Oi!' }];
+      await receber(ASSINANTE, 'oi');
+      const conversa = await conversaDe(ASSINANTE);
+
+      // Sem passo: a sugestão não cria a pergunta "quer agora?" em nome do cliente.
+      roteiro = [{ tool: 'consultar_fatura' }, { content: 'Sua próxima fatura ainda não está disponível.' }];
+      pedidosIa = [];
+      let res = await api(`/conversations/${conversa.id}/suggest-reply`, { method: 'POST', body: {} });
+      assert.equal(res.status, 200, JSON.stringify(res.body));
+      assert.match(pedidosIa.at(-1).payload.messages.at(-1).content, /só fica disponível a partir de/);
+      assert.equal((await conversaDe(ASSINANTE)).bot_step, null, 'nenhum passo gravado');
+
+      // Com o passo do cliente em aberto (o bot perguntou "quer agora?"): a sugestão não o apaga.
+      const dados = JSON.stringify({ depoisDe: 0 });
+      await getDb()('wa_conversations').where({ id: conversa.id })
+        .update({ bot_step: WaBotService.PASSO_FATURA, bot_step_data: dados, bot_step_at: new Date() });
+      roteiro = [{ tool: 'consultar_fatura' }, { content: 'Sua próxima fatura ainda não está disponível.' }];
+      res = await api(`/conversations/${conversa.id}/suggest-reply`, { method: 'POST', body: {} });
+      assert.equal(res.status, 200, JSON.stringify(res.body));
+      const depois = await conversaDe(ASSINANTE);
+      assert.equal(depois.bot_step, WaBotService.PASSO_FATURA, 'o passo do cliente continua');
+      assert.equal(depois.bot_step_data, dados);
+      assert.equal(JSON.stringify(res.body).includes(PIX), false, 'e nenhum código sai no rascunho fora do prazo');
+    } finally {
+      vencimentoSgp = '10/10/2026';
+    }
+  });
+
+  it('conversa de grupo: "sem sugestão" (409), e não um erro 500 nem um erro da IA', async () => {
+    await limparFio(ASSINANTE);
+    roteiro = [{ content: 'Oi!' }];
+    await receber(ASSINANTE, 'oi');
+    const conversa = await conversaDe(ASSINANTE);
+    await getDb()('wa_conversations').where({ id: conversa.id }).update({ is_group: true });
+    pedidosIa = [];
+    try {
+      const res = await api(`/conversations/${conversa.id}/suggest-reply`, { method: 'POST', body: {} });
+      assert.equal(res.status, 409, JSON.stringify(res.body));
+      assert.equal(res.body.code, 'ai_no_suggestion');
+      assert.equal(pedidosIa.length, 0, 'a IA nem é chamada');
+      assert.equal((await api('/bot-config')).body.data.ai.lastError, null, 'não fica como erro da IA');
+    } finally {
+      await getDb()('wa_conversations').where({ id: conversa.id }).update({ is_group: false });
+    }
   });
 
   it('desligada: 409', async () => {
