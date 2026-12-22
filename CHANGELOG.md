@@ -7,6 +7,19 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.115.0] - 2026-12-22
+
+### New
+
+- UF e cidade em listas, com as cidades de atuação no topo (`48a62af6`)
+
+### Maintenance
+
+- Atualizar mysql2 para 3.27.0 (GHSA-f763-mv98-7rv9) (`39094ee4`)
+- Períodos fixos longe de hoje nos testes de cobrança (`7fa65812`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/5f29b5603396...3a24ce2cffa0)
+
 ## [1.114.2] - 2026-12-21
 
 ### Fixed
