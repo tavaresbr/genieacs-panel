@@ -917,6 +917,33 @@ describe('o lote e o que ele deixa para trás', () => {
  * E a linha do operador, sem `external_id`, ficava fora do alcance de todo
  * recibo — congelada em "enviada" para sempre.
  */
+describe('o eco de uma mídia sem nome confere o carimbo do servidor', () => {
+  it('um carimbo anterior à tentativa não adota a linha; um posterior adota', async () => {
+    const remoteJid = '559381119901@s.whatsapp.net';
+    await hook(eventoV2({ id: 'CARIMBO-0', remoteJid, texto: 'oi' }));
+    const conversa = await conversaDaMensagem('CARIMBO-0');
+    const agora = new Date();
+    const [inserida] = await mensagens().insert({
+      tenant_id: conversa.tenant_id, conversation_id: conversa.id, direction: 'out', body: null, is_note: false,
+      source: 'operator', delivery_status: 'sending', claimed_at: agora, attachment_path: 'wa-media/t1/out/f.jpg',
+      attachment_name: 'f.jpg', attachment_type: 'image/jpeg', created_at: agora, updated_at: agora
+    }).returning('id');
+    const id = inserida.id ?? inserida;
+    const eco = (externalId, messageTimestamp) => {
+      const evento = eventoV2({
+        id: externalId, remoteJid, fromMe: true,
+        message: { imageMessage: { mimetype: 'image/jpeg' }, base64: PNG_BASE64 }
+      });
+      evento.data.messageTimestamp = messageTimestamp;
+      return hook(evento);
+    };
+    await eco('CARIMBO-VELHO', Math.floor(Date.now() / 1000) - 3600);
+    assert.equal((await mensagens().where({ id }).first()).external_id, null);
+    await eco('CARIMBO-NOVO', Math.floor(Date.now() / 1000));
+    assert.equal((await mensagens().where({ id }).first()).external_id, 'CARIMBO-NOVO');
+  });
+});
+
 describe('o eco de uma mensagem nossa adota a linha que já existe', () => {
   /** Um número por caso: os três compartilhariam a mesma conversa. */
   const REMOTE = (n) => `55119888800${n}@s.whatsapp.net`;

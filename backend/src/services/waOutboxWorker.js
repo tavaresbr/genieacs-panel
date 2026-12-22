@@ -5,7 +5,13 @@ import WaDunningService from './waDunningService.js';
 import WaNoContactService from './waNoContactService.js';
 import WaReadReceiptService from './waReadReceiptService.js';
 import WhatsAppConfigService from './whatsappConfigService.js';
-import { UNCONFIRMED_MARK, isPermanentFailure, isUnconfirmedFailure } from './waSendFailure.js';
+import {
+  RETRY_ECHO_MARK,
+  UNCONFIRMED_MARK,
+  duplicateIsWorse,
+  isPermanentFailure,
+  isUnconfirmedFailure
+} from './waSendFailure.js';
 import { TENANT_JOB_CONCURRENCY, forEachTenant } from '../config/tenantJobs.js';
 import { currentTenantId } from '../config/tenantContext.js';
 import { isUniqueViolation } from '../config/database.js';
@@ -471,10 +477,16 @@ class WaOutboxWorker {
     // cannot name stays a retry — see `waSendFailure.js` for which way the
     // doubt falls, and why.
     const permanent = isPermanentFailure(error);
-    // Sem confirmação: o pedido chegou ao servidor e ele pode ter enviado. Reenviar sozinho é o
-    // que mandava o mesmo PDF várias vezes; a linha para aqui e o atendente decide.
-    const unconfirmed = !permanent && isUnconfirmedFailure(error);
+    // Sem confirmação: o pedido chegou ao servidor e ele pode ter enviado. Com anexo ou digitada
+    // por uma pessoa, a linha para aqui e o atendente decide; o texto automático tenta de novo
+    // (a regra está em `waSendFailure.js`).
+    const ambiguous = !permanent && isUnconfirmedFailure(error);
+    const unconfirmed = ambiguous && (error.responseTooLarge === true || duplicateIsWorse(message));
     const terminal = permanent || unconfirmed || attempts >= MAX_ATTEMPTS;
+    // A marca vale enquanto a linha espera: uma falha clara depois de uma duvidosa não apaga a dúvida.
+    const awaitingEcho = !terminal
+      && (ambiguous || String(message.delivery_error || '').startsWith(RETRY_ECHO_MARK));
+    const mark = (unconfirmed && UNCONFIRMED_MARK) || (awaitingEcho && RETRY_ECHO_MARK) || null;
 
     // O eco deste envio já chegou e gravou o `external_id` nesta linha enquanto o pedido ainda
     // estava aberto: a mensagem saiu. Devolvê-la à fila a deixaria presa ("na fila", com erro)
@@ -487,7 +499,8 @@ class WaOutboxWorker {
       delivery_status: terminal ? 'failed' : 'queued',
       // `maybe_sent`: a marca do envio sem confirmação. O balão a mostra como "não confirmado",
       // o eco a adota se chegar (`WaMessage.adoptEcho`) e o reenvio em massa a pula.
-      delivery_error: unconfirmed ? `${UNCONFIRMED_MARK} | ${failureText(error)}`.slice(0, ERROR_LIMIT) : failureText(error),
+      // `echo_pending`: na fila, mas a tentativa pode ter saído; o eco também a adota.
+      delivery_error: mark ? `${mark} | ${failureText(error)}`.slice(0, ERROR_LIMIT) : failureText(error),
       // The due time is what keeps the row out of the next pass five seconds
       // from now; without it 'queued' means "immediately" and the backoff is
       // not a backoff. A terminal row goes back to NULL so that `requeue`, which
