@@ -7,6 +7,23 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.117.0] - 2026-12-22
+
+### New
+
+- IP da lista também em conexões WAN 5–8 e interfaces TR-181 5–6 (`13f0b9b0`)
+
+### Maintenance
+
+- Ficha do contato: botão Ver como revenda (diálogo compartilhado com Indicações › Revendas) (`4fe9c66c`)
+- Chamados do assinante e aviso de falha na região (`272e5578`)
+- Senha de teste do usuário somente-leitura com baixa entropia (gitleaks) (`7e62b646`)
+- Contagem do limite de chamados neutra entre bancos (Postgres devolve texto) (`0fad1da7`)
+- Períodos fixos de 2027 colidiam com o período corrente (`220e219a`)
+- Limite de 3 em fila por contrato (corrida no MySQL) e teste do aviso sem milissegundos (`758d6717`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/eb0181c12cd2...dc9f7fda9e28)
+
 ## [1.116.0] - 2026-12-22
 
 ### New

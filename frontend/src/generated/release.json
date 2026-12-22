@@ -1,16 +1,52 @@
 {
-  "version": "1.116.0",
-  "build": 2433,
-  "sourceCommit": "8e368d579699",
+  "version": "1.117.0",
+  "build": 2447,
+  "sourceCommit": "dc9f7fda9e28",
   "releasedAt": "2026-12-22",
-  "basedOnTag": "v1.115.0",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/a0c0503e4839...8e368d579699",
+  "basedOnTag": "v1.116.0",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/eb0181c12cd2...dc9f7fda9e28",
   "changes": [
     {
-      "shortHash": "b351db4f",
-      "date": "2026-12-21",
-      "title": "Corrigir cidades antigas em lote e agrupar grafias nos relatórios",
+      "shortHash": "4fe9c66c",
+      "date": "2026-12-22",
+      "title": "Ficha do contato: botão Ver como revenda (diálogo compartilhado com Indicações › Revendas)",
+      "category": "Maintenance"
+    },
+    {
+      "shortHash": "272e5578",
+      "date": "2026-12-22",
+      "title": "Chamados do assinante e aviso de falha na região",
+      "category": "Maintenance"
+    },
+    {
+      "shortHash": "7e62b646",
+      "date": "2026-12-22",
+      "title": "Senha de teste do usuário somente-leitura com baixa entropia (gitleaks)",
+      "category": "Maintenance"
+    },
+    {
+      "shortHash": "13f0b9b0",
+      "date": "2026-12-22",
+      "title": "IP da lista também em conexões WAN 5–8 e interfaces TR-181 5–6",
       "category": "New"
+    },
+    {
+      "shortHash": "0fad1da7",
+      "date": "2026-12-22",
+      "title": "Contagem do limite de chamados neutra entre bancos (Postgres devolve texto)",
+      "category": "Maintenance"
+    },
+    {
+      "shortHash": "220e219a",
+      "date": "2026-12-22",
+      "title": "Períodos fixos de 2027 colidiam com o período corrente",
+      "category": "Maintenance"
+    },
+    {
+      "shortHash": "758d6717",
+      "date": "2026-12-22",
+      "title": "Limite de 3 em fila por contrato (corrida no MySQL) e teste do aviso sem milissegundos",
+      "category": "Maintenance"
     }
   ]
 }
