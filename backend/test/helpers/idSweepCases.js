@@ -479,6 +479,15 @@ export const casos = [
     tabela: 'outage_incidents'
   },
   {
+    // Os chamados que o assinante abriu no portal: resolver avisa o cliente por
+    // WhatsApp e grava a trilha, então o id do vizinho tem que dar 404.
+    chave: 'portalTicket',
+    label: 'POST /api/whatsapp/portal-tickets/:id/resolve',
+    method: 'POST',
+    path: (id) => `/api/whatsapp/portal-tickets/${id}/resolve`,
+    tabela: 'portal_tickets'
+  },
+  {
     chave: 'maintenance',
     label: 'GET /api/whatsapp/maintenances/:id',
     method: 'GET',

@@ -421,6 +421,19 @@ describe('o que a sessão restrita enxerga', () => {
     assert.equal(completo.body.data.clients.length, 1);
     assert.equal(completo.body.data.ont.serialNumber, 'ZTEGSERIAL001');
   });
+
+  it('/outage e /tickets restritos não trazem dado, e abrir chamado é recusado', async () => {
+    const restrita = await sessaoDireta('hol', { initial: true });
+    const queda = await api('/outage', restrita.cookie);
+    assert.equal(queda.status, 200);
+    assert.deepEqual(queda.body.data, { active: false, incident: null });
+    const lista = await api('/tickets', restrita.cookie);
+    assert.equal(lista.status, 200);
+    assert.deepEqual(lista.body.data.tickets, []);
+    const abre = await api('/tickets', restrita.cookie, { method: 'POST', body: { subject: 'slow' } });
+    assert.equal(abre.status, 403);
+    assert.equal(abre.body.code, 'own_password_required');
+  });
 });
 
 describe('orçamentos e códigos da sessão restrita', () => {

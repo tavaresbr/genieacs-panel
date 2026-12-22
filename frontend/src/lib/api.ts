@@ -6239,6 +6239,25 @@ export interface WhatsAppBroadcast {
 export type WhatsAppReferralStatus = 'new' | 'contacted' | 'won' | 'rewarded' | 'lost'
 
 /** Quem um cliente indicou pelo link dele ("Indique e ganhe"). */
+/** Um chamado aberto pelo assinante no portal (fila do atendente). */
+export interface WhatsAppPortalTicket {
+  id: number
+  protocol: string
+  subject: 'no_internet' | 'slow' | 'wifi' | 'billing' | 'other'
+  description: string | null
+  status: 'open' | 'resolved'
+  contract: string
+  clientName: string | null
+  phone: string | null
+  preferredTime: 'morning' | 'afternoon' | 'evening' | null
+  ontStatus: 'online' | 'offline' | 'unknown'
+  sgpTicket: string | null
+  incident: null | { id: number; nodeName: string }
+  createdAt: string
+  resolvedAt: string | null
+  resolvedBy: string | null
+}
+
 export interface WhatsAppReferral {
   id: number
   referrerContract: string
@@ -8025,6 +8044,12 @@ export const whatsappAPI = {
       `/whatsapp/contacts/${encodeURIComponent(key)}/conversation`,
       phone || accountId ? { ...(phone ? { phone } : {}), ...(accountId ? { accountId } : {}) } : undefined
     ),
+
+  /** Os chamados abertos pelos assinantes no portal; `openCount` é sempre o total de abertos. */
+  listPortalTickets: (status: 'open' | 'resolved' | 'all' = 'open') =>
+    apiClient.get<{ tickets: WhatsAppPortalTicket[]; openCount: number }>(`/whatsapp/portal-tickets?status=${status}`),
+  resolvePortalTicket: (id: number) =>
+    apiClient.post<{ ticket: WhatsAppPortalTicket }>(`/whatsapp/portal-tickets/${id}/resolve`, {}),
 
   // Reading a thread clears its unread count server-side — the operator looking
   // at it is the only thing "read" can mean here.

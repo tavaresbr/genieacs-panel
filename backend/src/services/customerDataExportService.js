@@ -598,6 +598,11 @@ class CustomerDataExportService {
       }).orderBy('id')
       : []);
 
+    // Os chamados abertos no portal, pelo contrato.
+    guardar('portal_tickets', contratos.length
+      ? await tdb('portal_tickets').whereIn('contract', contratos).orderBy('id')
+      : []);
+
     // As revendas. Do assinante entram: a conta de revenda dele e o livro do
     // que ele ganhou, e o vínculo em que ELE é o cliente (só o id da revenda,
     // sem identificá-la mais). Se ele é revendedor, dos clientes dele vai só a
