@@ -1787,7 +1787,8 @@ describe('quem só digitou o CPF de outra pessoa não recebe código, link nem l
       assert.equal(chaves.length, 1);
     });
 
-    it('com a limpeza falhando, a vaga vencida volta a valer', async () => {
+    // A falha da limpeza é provocada com um gatilho na sintaxe do SQLite; a regra testada não depende do banco.
+    it('com a limpeza falhando, a vaga vencida volta a valer', { skip: (process.env.TEST_DB_CLIENT || 'sqlite3') !== 'sqlite3' }, async () => {
       await getDb()('app_state').where('key', 'like', 'wa_doc_cap:%').del();
       for (const id of [9301, 9302, 9303]) {
         // eslint-disable-next-line no-await-in-loop
