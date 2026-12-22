@@ -1787,6 +1787,31 @@ describe('quem só digitou o CPF de outra pessoa não recebe código, link nem l
       assert.equal(chaves.length, 1);
     });
 
+    it('com a limpeza falhando, a vaga vencida volta a valer', async () => {
+      await getDb()('app_state').where('key', 'like', 'wa_doc_cap:%').del();
+      for (const id of [9301, 9302, 9303]) {
+        // eslint-disable-next-line no-await-in-loop
+        await asTenant(() => WaBotService.documentoEsgotado(conv(id), '52998224725'));
+      }
+      const vencida = new Date(Date.now() - 2 * 24 * 3600 * 1000);
+      await getDb()('app_state').where('key', 'like', 'wa_doc_cap:%').update({ updated_at: vencida });
+      // Uma linha que o banco se recusa a apagar derruba a limpeza em bloco inteira.
+      await asTenant(() => tinsert('app_state', { key: 'wa_doc_cap:presa:1', value: 'x', updated_at: vencida }));
+      await getDb().raw(`CREATE TRIGGER wa_cap_presa BEFORE DELETE ON app_state
+        WHEN OLD.key = 'wa_doc_cap:presa:1' BEGIN SELECT RAISE(ABORT, 'limpeza falhou'); END`);
+      try {
+        for (const id of [9304, 9305, 9306]) {
+          // eslint-disable-next-line no-await-in-loop
+          assert.equal(await asTenant(() => WaBotService.documentoEsgotado(conv(id), '52998224725')), false, String(id));
+        }
+        // E o teto continua valendo.
+        assert.equal(await asTenant(() => WaBotService.documentoEsgotado(conv(9307), '52998224725')), true);
+      } finally {
+        await getDb().raw('DROP TRIGGER wa_cap_presa');
+        await getDb()('app_state').where('key', 'like', 'wa_doc_cap:%').del();
+      }
+    });
+
     it('conversas simultâneas no mesmo documento: nunca passa de MAX, e as demais são barradas', async () => {
       await getDb()('app_state').where('key', 'like', 'wa_doc_cap:%').del();
       const ids = [9101, 9102, 9103, 9104, 9105, 9106];
