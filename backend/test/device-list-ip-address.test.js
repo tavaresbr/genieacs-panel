@@ -52,12 +52,14 @@ describe('lista de equipamentos: ipAddress', () => {
     assert.ok(!projection.includes('Device.IP.Interface'));
   });
 
-  it('o catálogo vai até a conexão 4 (Internet em objeto separado, ZTE série F)', () => {
-    const row = DeviceService.processDeviceData({ _id: 'F', ...wan(4, 'WANPPPConnection', '198.51.100.7') }, vp);
-    assert.equal(row.ipAddress, '198.51.100.7');
-    assert.ok(WAN_IP_FALLBACK_PATHS.includes(
-      'InternetGatewayDevice.WANDevice.1.WANConnectionDevice.4.WANPPPConnection.1.ExternalIPAddress'
-    ));
+  it('o catálogo vai até a conexão 8 (Internet em objeto separado, ZTE série F)', () => {
+    for (const connection of [4, 8]) {
+      const row = DeviceService.processDeviceData({ _id: 'F', ...wan(connection, 'WANPPPConnection', '198.51.100.7') }, vp);
+      assert.equal(row.ipAddress, '198.51.100.7');
+      assert.ok(WAN_IP_FALLBACK_PATHS.includes(
+        `InternetGatewayDevice.WANDevice.1.WANConnectionDevice.${connection}.WANPPPConnection.1.ExternalIPAddress`
+      ));
+    }
   });
 
   it('o IP é pedido onde o login PPPoE foi aprendido, fora do catálogo', () => {
