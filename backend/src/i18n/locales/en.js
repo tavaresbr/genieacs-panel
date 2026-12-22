@@ -1445,6 +1445,8 @@ export default {
   'serviceCities.invalidCity': "Each city must have a name of up to {max} characters",
   'serviceCities.invalidState': "The state must be a valid Brazilian state code (UF)",
   'serviceCities.failed': "Could not process the service cities",
+  'serviceCities.normalized': "Customer cities normalized",
+  'serviceCities.normalizeFailed': "Could not normalize the customer cities",
   'contacts.cepNotFound': 'Postal code not found',
   'contacts.createdInSgp': 'Client registered in SGP',
   'contacts.preRegistered': 'Pre-registration sent to SGP',

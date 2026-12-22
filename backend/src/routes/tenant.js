@@ -39,6 +39,7 @@ router.get('/export', authenticateToken, requirePermission('tenant.export'), Ten
 // a tela de bloqueio mostra.
 // As cidades de atuação do provedor (a lista do seletor de endereço do cadastro).
 router.put('/service-cities', authenticateToken, requirePermission('settings.write'), TenantController.updateServiceCities);
+router.post('/service-cities/normalize', authenticateToken, requirePermission('settings.write'), TenantController.normalizeServiceCities);
 
 router.get('/subscription', authenticateToken, requirePermission('settings.read'), TenantController.getSubscription);
 

@@ -2,6 +2,8 @@ import { tdb } from '../../config/database.js';
 import { TranslatableError } from '../../i18n/index.js';
 import SgpClient from '../../models/SgpClient.js';
 import WaConversation from '../../models/WaConversation.js';
+import { canonicalizeAddressCity, normalizeCityName } from '../../utils/brCities.js';
+import { getServiceCities } from '../serviceCitiesService.js';
 
 /** Teto de linhas da resposta e da planilha; passando dele, refine o filtro. */
 export const CUSTOMER_REPORT_MAX = 20000;
@@ -15,38 +17,66 @@ export const CUSTOMER_COLUMNS = Object.freeze([
   { header: 'Login', field: 'login' }
 ]);
 
-/** A cidade dentro do JSON de `address_parts` (texto, ou já objeto); vazio se não há. */
-export function cityOf(raw) {
-  if (!raw) return '';
+/** O endereço dentro do JSON de `address_parts` (texto, ou já objeto); `null` se não há. */
+function addressOfParts(raw) {
+  if (!raw) return null;
   try {
     const parts = typeof raw === 'string' ? JSON.parse(raw) : raw;
-    return String(parts?.city ?? '').trim();
+    return parts && typeof parts === 'object' ? parts : null;
   } catch {
-    return '';
+    return null;
   }
 }
 
 /**
- * A cidade do cliente dono do contrato: o que o operador corrigiu no cadastro
- * (`overrides.address`) vale sobre o que o SGP mandou. Vazio se não há.
+ * A cidade de um endereço, já na grafia canônica (lista do IBGE, ou as cidades
+ * de atuação quando falta o estado): "SANTAREM" e "Santarém" viram a mesma.
+ * Sem correspondência, a cidade volta como foi escrita. Vazio se não há.
  */
-export function clientCityOf(client) {
+export function cityOfAddress(address, serviceCities = []) {
+  if (!address || typeof address !== 'object') return '';
+  const city = String(address.city ?? '').trim();
+  if (!city) return '';
+  return String(canonicalizeAddressCity({ city, state: address.state }, serviceCities).city ?? city).trim();
+}
+
+/** A cidade dentro do JSON de `address_parts` (texto, ou já objeto); vazio se não há. */
+export function cityOf(raw, serviceCities = []) {
+  return cityOfAddress(addressOfParts(raw), serviceCities);
+}
+
+/** Igualdade de cidade sem diferenciar caixa, acento nem espaços (um filtro salvo com a grafia antiga continua valendo). */
+export function sameCity(a, b) {
+  return normalizeCityName(a) === normalizeCityName(b);
+}
+
+/**
+ * O endereço do cliente dono do contrato: o que o operador corrigiu no cadastro
+ * (`overrides.address`, guardado como `{ value, by, at }`) vale sobre o que o SGP mandou.
+ */
+function clientAddressOf(client) {
   const own = client?.overrides?.address;
-  const address = own && typeof own === 'object' ? own : client?.address;
-  return address && typeof address === 'object' ? String(address.city ?? '').trim() : '';
+  const edited = own && typeof own === 'object' ? (own.value && typeof own.value === 'object' ? own.value : own) : null;
+  if (edited) return edited;
+  return client?.address && typeof client.address === 'object' ? client.address : null;
+}
+
+/** A cidade (canônica) do cliente dono do contrato. Vazio se não há. */
+export function clientCityOf(client, serviceCities = []) {
+  return cityOfAddress(clientAddressOf(client), serviceCities);
 }
 
 /**
  * A cidade dos clientes (`sgp_clients`) por `client_ref`, já com a correção do
  * operador sobre a do SGP; quem não tem cidade no cadastro não entra no mapa.
  */
-export async function clientCities(refs) {
+export async function clientCities(refs, serviceCities = []) {
   const unique = [...new Set(refs.filter(Boolean).map(String))];
   const byClient = new Map();
   for (let i = 0; i < unique.length; i += 500) {
     const chunk = unique.slice(i, i + 500);
     for (const row of await tdb('sgp_clients').whereIn('sgp_client_id', chunk).select('sgp_client_id', 'address', 'overrides')) {
-      const city = clientCityOf(SgpClient.parse(row));
+      const city = clientCityOf(SgpClient.parse(row), serviceCities);
       if (city) byClient.set(String(row.sgp_client_id), city);
     }
   }
@@ -79,16 +109,17 @@ export async function customerBaseReport({ status, plan, city, q } = {}) {
   if (found.length > CUSTOMER_REPORT_MAX) {
     throw new TranslatableError('reports.exportTooLarge', null, { status: 413, code: 'export_too_large' });
   }
-  const cityByClient = await clientCities(found.map((r) => r.client_ref));
+  const serviceCities = await getServiceCities();
+  const cityByClient = await clientCities(found.map((r) => r.client_ref), serviceCities);
   const wantedCity = String(city ?? '').trim();
   const rows = found.map((r) => ({
     contract: r.contract ?? '',
     name: r.client_name ?? '',
     status: r.status_label ?? '',
     plan: r.plan ?? '',
-    city: (r.client_ref && cityByClient.get(String(r.client_ref))) || cityOf(r.address_parts),
+    city: (r.client_ref && cityByClient.get(String(r.client_ref))) || cityOf(r.address_parts, serviceCities),
     login: r.login ?? ''
-  })).filter((r) => !wantedCity || r.city === wantedCity);
+  })).filter((r) => !wantedCity || sameCity(r.city, wantedCity));
   const byStatus = {};
   const byPlan = new Map();
   const byCity = new Map();

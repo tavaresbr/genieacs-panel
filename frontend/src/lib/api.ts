@@ -1301,7 +1301,19 @@ export interface TenantBilling {
 }
 
 /** What the provider does to itself. */
+export interface CityNormalizeResult {
+  applied: boolean
+  scanned: number
+  changed: number
+  unmatched: number
+  samples: { from: string; to: string; count: number }[]
+}
+
 export const tenantAPI = {
+  /** Corrects old city spellings in operator-edited addresses; `apply: false` only counts what would change. */
+  normalizeCities: (apply: boolean) =>
+    apiClient.post<CityNormalizeResult>('/tenant/service-cities/normalize', { apply }),
+
   /** The cities the provider serves (replaces the whole list), offered first in address forms. */
   setServiceCities: (cities: { city: string; state: string }[]) =>
     apiClient.requestWithBody<{ cities: { city: string; state: string }[] }>('PUT', '/tenant/service-cities', { cities }),
