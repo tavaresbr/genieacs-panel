@@ -1447,6 +1447,8 @@ export default {
   'serviceCities.invalidCity': "每个城市名称最多 {max} 个字符",
   'serviceCities.invalidState': "州必须是有效的巴西 UF 代码",
   'serviceCities.failed': "无法处理服务城市",
+  'serviceCities.normalized': "已规范客户城市名称",
+  'serviceCities.normalizeFailed': "无法规范客户城市名称",
   'contacts.cepNotFound': '未找到邮编',
   'contacts.createdInSgp': '已在 SGP 中登记客户',
   'contacts.preRegistered': '预登记已发送到 SGP',

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { contactsAPI, tenantAPI } from '@/lib/api'
+import { contactsAPI, tenantAPI, type CityNormalizeResult } from '@/lib/api'
 import { canonicalCity, loadCities, normalizeCity } from '@/lib/br-cities'
 import { CityStateFields, resetServiceCities } from '@/components/ui/city-state-fields'
 import { useToast } from '@/components/ui/toast'
@@ -20,6 +20,7 @@ export function ServiceCitiesCard() {
   const [cities, setCities] = useState<Entry[]>([])
   const [draft, setDraft] = useState<Entry>({ city: '', state: '' })
   const [busy, setBusy] = useState(false)
+  const [fix, setFix] = useState<CityNormalizeResult | null>(null)
   const editable = can('settings.write')
 
   useEffect(() => {
@@ -53,6 +54,20 @@ export function ServiceCitiesCard() {
     const dup = cities.some((c) => c.state === draft.state && normalizeCity(c.city) === normalizeCity(listed))
     if (dup) { setDraft({ city: '', state: draft.state }); return }
     if (await save([...cities, { city: listed, state: draft.state }])) setDraft({ city: '', state: draft.state })
+  }
+
+  const runFix = async (apply: boolean) => {
+    setBusy(true)
+    try {
+      const res = await tenantAPI.normalizeCities(apply)
+      if (!res.success || !res.data) { toast.error(res.message || t('settings.serviceCities.fixFailed')); return }
+      setFix(res.data)
+      if (apply) toast.success(t('settings.serviceCities.fixDone', { count: res.data.changed }))
+    } catch {
+      toast.error(t('settings.serviceCities.fixFailed'))
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
@@ -92,6 +107,41 @@ export function ServiceCitiesCard() {
           <button type="button" className="modern-button sm:col-span-1" disabled={busy || !draft.city || !draft.state} onClick={() => void add()}>
             {t('settings.serviceCities.add')}
           </button>
+        </div>
+      )}
+      {editable && (
+        <div className="mt-6 border-t border-border pt-5">
+          <h3 className="mb-1 font-semibold">{t('settings.serviceCities.fixTitle')}</h3>
+          <p className="section-description mb-3">{t('settings.serviceCities.fixDescription')}</p>
+          {fix && (
+            <div className="mb-3 space-y-2 rounded-xl border border-border bg-muted/40 p-3 text-sm" aria-live="polite">
+              <p>
+                {fix.applied
+                  ? t('settings.serviceCities.fixApplied', { count: fix.changed })
+                  : fix.changed > 0
+                    ? t('settings.serviceCities.fixPreview', { count: fix.changed, total: fix.scanned })
+                    : t('settings.serviceCities.fixNothing')}
+              </p>
+              {fix.samples.length > 0 && (
+                <ul className="list-disc pl-5 text-muted-foreground">
+                  {fix.samples.map((sample) => (
+                    <li key={`${sample.from}-${sample.to}`}>{sample.from} → {sample.to} ({sample.count})</li>
+                  ))}
+                </ul>
+              )}
+              {fix.unmatched > 0 && <p className="text-muted-foreground">{t('settings.serviceCities.fixUnmatched', { count: fix.unmatched })}</p>}
+            </div>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="modern-button-secondary" disabled={busy} onClick={() => void runFix(false)}>
+              {t('settings.serviceCities.fixCheck')}
+            </button>
+            {fix && !fix.applied && fix.changed > 0 && (
+              <button type="button" className="modern-button" disabled={busy} onClick={() => void runFix(true)}>
+                {t('settings.serviceCities.fixApply', { count: fix.changed })}
+              </button>
+            )}
+          </div>
         </div>
       )}
     </div>

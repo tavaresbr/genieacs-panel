@@ -1447,6 +1447,8 @@ export default {
   'serviceCities.invalidCity': "हर शहर का नाम अधिकतम {max} अक्षरों का होना चाहिए",
   'serviceCities.invalidState': "राज्य एक मान्य ब्राज़ीलियाई UF कोड होना चाहिए",
   'serviceCities.failed': "सेवा शहरों को संसाधित नहीं किया जा सका",
+  'serviceCities.normalized': "ग्राहक रिकॉर्ड के शहर सामान्यीकृत किए गए",
+  'serviceCities.normalizeFailed': "ग्राहक रिकॉर्ड के शहरों को सामान्यीकृत नहीं किया जा सका",
   'contacts.cepNotFound': 'पिन कोड नहीं मिला',
   'contacts.createdInSgp': 'ग्राहक SGP में पंजीकृत हुआ',
   'contacts.preRegistered': 'पूर्व-पंजीकरण SGP को भेजा गया',

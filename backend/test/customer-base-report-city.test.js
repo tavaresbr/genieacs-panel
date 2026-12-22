@@ -37,4 +37,24 @@ describe('cidade na base de clientes', () => {
     const filtered = await asTenant(() => customerBaseReport({ q: 'CC-', city: 'Itaituba' }));
     assert.equal(filtered.rows.length, 2);
   });
+  it('agrupa grafias diferentes da mesma cidade e o filtro antigo continua valendo', async () => {
+    await asTenant(async () => {
+      await SgpContact.upsertFromSgp({
+        contract: 'CG-1', client_name: 'Grupo Um', state: 'active', login: 'cg.um',
+        address_parts: JSON.stringify({ city: 'SANTAREM', state: 'PA' })
+      });
+      await SgpContact.upsertFromSgp({
+        contract: 'CG-2', client_name: 'Grupo Dois', state: 'active', login: 'cg.dois',
+        address_parts: JSON.stringify({ city: 'santarém', state: 'pa' })
+      });
+      const c = await SgpClient.upsertFromSgp({ clientId: 'cli-grupo', name: 'Grupo Tres' });
+      await SgpContact.upsertFromSgp({ contract: 'CG-3', client_name: 'Grupo Tres', state: 'active', login: 'cg.tres', client_ref: 'cli-grupo' });
+      await SgpClient.update(c.id, { overrides: { address: { value: { city: 'SANTAREM', state: 'PA' }, by: 'op', at: 'x' } } });
+    });
+    const all = await asTenant(() => customerBaseReport({ q: 'CG-' }));
+    assert.deepEqual(all.rows.map((r) => r.city), ['Santarém', 'Santarém', 'Santarém']);
+    assert.deepEqual(all.summary.byCity, [{ city: 'Santarém', count: 3 }]);
+    const old = await asTenant(() => customerBaseReport({ q: 'CG-', city: 'SANTAREM' }));
+    assert.equal(old.rows.length, 3);
+  });
 });

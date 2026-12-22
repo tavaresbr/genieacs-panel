@@ -1448,6 +1448,8 @@ export default {
   'serviceCities.invalidCity': "У каждого города должно быть название не длиннее {max} символов",
   'serviceCities.invalidState': "Штат должен быть допустимым бразильским кодом UF",
   'serviceCities.failed': "Не удалось обработать города обслуживания",
+  'serviceCities.normalized': "Названия городов в карточках клиентов приведены к единому виду",
+  'serviceCities.normalizeFailed': "Не удалось привести названия городов в карточках клиентов к единому виду",
   'contacts.cepNotFound': 'Индекс не найден',
   'contacts.createdInSgp': 'Клиент зарегистрирован в SGP',
   'contacts.preRegistered': 'Предварительная регистрация отправлена в SGP',

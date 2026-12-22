@@ -1447,6 +1447,8 @@ export default {
   'serviceCities.invalidCity': "都市名は {max} 文字以内で入力してください",
   'serviceCities.invalidState': "州はブラジルの有効な UF コードである必要があります",
   'serviceCities.failed': "対応都市を処理できませんでした",
+  'serviceCities.normalized': "顧客の都市名を正規化しました",
+  'serviceCities.normalizeFailed': "顧客の都市名を正規化できませんでした",
   'contacts.cepNotFound': '郵便番号が見つかりません',
   'contacts.createdInSgp': '顧客を SGP に登録しました',
   'contacts.preRegistered': '事前登録を SGP に送信しました',

@@ -1450,6 +1450,8 @@ export default {
   'serviceCities.invalidCity': "각 도시 이름은 {max}자 이하여야 합니다",
   'serviceCities.invalidState': "주는 유효한 브라질 UF 코드여야 합니다",
   'serviceCities.failed': "서비스 도시를 처리할 수 없습니다",
+  'serviceCities.normalized': "고객 도시명을 정규화했습니다",
+  'serviceCities.normalizeFailed': "고객 도시명을 정규화할 수 없습니다",
   'contacts.cepNotFound': '우편번호를 찾을 수 없습니다',
   'contacts.createdInSgp': '고객을 SGP에 등록했습니다',
   'contacts.preRegistered': '사전 등록을 SGP로 보냈습니다',

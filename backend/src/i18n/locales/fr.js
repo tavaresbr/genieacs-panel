@@ -1443,6 +1443,8 @@ export default {
   'serviceCities.invalidCity': "Chaque ville doit avoir un nom de {max} caractères au maximum",
   'serviceCities.invalidState': "L'État doit être un code UF brésilien valide",
   'serviceCities.failed': "Impossible de traiter les villes desservies",
+  'serviceCities.normalized': "Villes des fiches normalisées",
+  'serviceCities.normalizeFailed': "Impossible de normaliser les villes des fiches",
   'contacts.cepNotFound': 'Code postal introuvable',
   'contacts.createdInSgp': 'Client enregistré dans le SGP',
   'contacts.preRegistered': 'Pré-enregistrement envoyé au SGP',

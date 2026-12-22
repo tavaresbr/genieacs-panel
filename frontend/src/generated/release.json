@@ -1,21 +1,27 @@
 {
-  "version": "1.114.2",
-  "build": 2422,
-  "sourceCommit": "f475d6cf82e7",
-  "releasedAt": "2026-12-21",
-  "basedOnTag": "v1.114.1",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/522e8ab943e5...f475d6cf82e7",
+  "version": "1.115.0",
+  "build": 2429,
+  "sourceCommit": "3a24ce2cffa0",
+  "releasedAt": "2026-12-22",
+  "basedOnTag": "v1.114.2",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/5f29b5603396...3a24ce2cffa0",
   "changes": [
     {
-      "shortHash": "36b45b37",
+      "shortHash": "48a62af6",
       "date": "2026-12-21",
-      "title": "Mídia não sai mais repetida — resposta do Evolution acima de 1 MiB e envio sem confirmação",
-      "category": "Fixed"
+      "title": "UF e cidade em listas, com as cidades de atuação no topo",
+      "category": "New"
     },
     {
-      "shortHash": "44fd1d3e",
-      "date": "2026-12-21",
-      "title": "Mensagem abandonada no meio do envio para como não confirmada",
+      "shortHash": "39094ee4",
+      "date": "2026-12-22",
+      "title": "Atualizar mysql2 para 3.27.0 (GHSA-f763-mv98-7rv9)",
+      "category": "Maintenance"
+    },
+    {
+      "shortHash": "7fa65812",
+      "date": "2026-12-22",
+      "title": "Períodos fixos longe de hoje nos testes de cobrança",
       "category": "Maintenance"
     }
   ]
