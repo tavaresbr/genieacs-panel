@@ -54,6 +54,7 @@ import {
   PlayIcon,
   StopIcon,
   SparklesIcon,
+  TicketIcon,
   FunnelIcon,
   EllipsisVerticalIcon,
   ArrowUturnLeftIcon,
@@ -118,7 +119,8 @@ const ICONS: Record<string, React.ComponentType<React.SVGProps<SVGSVGElement>>> 
   mic: MicrophoneIcon,
   play: PlayIcon,
   stop: StopIcon,
-  sparkles: SparklesIcon
+  sparkles: SparklesIcon,
+  ticket: TicketIcon
 }
 
 interface IconProps extends React.SVGProps<SVGSVGElement> {

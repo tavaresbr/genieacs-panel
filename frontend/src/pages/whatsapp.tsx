@@ -40,6 +40,7 @@ import { TagsReportPanel } from '@/components/whatsapp/tags-report-panel'
 import { MaintenancePanel } from '@/components/maintenance/maintenance-panel'
 import { AlertsPanel } from '@/components/whatsapp/alerts-panel'
 import { OutagePanel } from '@/components/outages/outage-panel'
+import { PortalTicketsPanel } from '@/components/whatsapp/portal-tickets-panel'
 import { ContactsPanel } from '@/components/whatsapp/contacts-panel'
 import { HealthBell } from '@/components/whatsapp/health-strip'
 import { AvailabilityToggle } from '@/components/whatsapp/assignment'
@@ -1617,6 +1618,7 @@ const TABS = [
   ['templates', 'whatsapp.templates.title', 'campaigns.read'],
   ['optOut', 'whatsapp.optOut.title', 'campaigns.read'],
   ['botReport', 'whatsapp.botReport.tab', 'whatsapp.read'],
+  ['portalTickets', 'whatsapp.portalTickets.tab', 'whatsapp.read'],
   ['maintenance', 'maintenance.tab', 'whatsapp.read'],
   ['alerts', 'whatsapp.alerts.title', 'whatsapp.config']
 ] as const
@@ -1805,6 +1807,14 @@ export default function WhatsAppPage() {
             <TagsReportPanel />
             <MetaUsagePanel />
           </div>
+        )}
+        {tab === 'portalTickets' && (
+          <PortalTicketsPanel
+            onOpenConversation={(conversation) => {
+              setHandOver((current) => ({ conversation, seq: (current?.seq ?? 0) + 1 }))
+              setTab('inbox')
+            }}
+          />
         )}
         {tab === 'maintenance' && <MaintenancePanel />}
         {/* Pela capacidade e não pela aba escolhida: o estado inicial é `inbox`,

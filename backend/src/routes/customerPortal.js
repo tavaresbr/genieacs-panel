@@ -93,6 +93,27 @@ router.get(
   portalAccountLimiter,
   CustomerPortalController.myReferrals
 );
+// A queda em massa que atinge a ONT da sessão (só a área, o começo e a previsão).
+router.get(
+  '/outage',
+  authenticatePortalCustomer,
+  portalAccountLimiter,
+  CustomerPortalController.outage
+);
+// Os chamados do assinante: a lista e a abertura. O contrato vem da ONT da sessão.
+router.get(
+  '/tickets',
+  authenticatePortalCustomer,
+  portalAccountLimiter,
+  CustomerPortalController.tickets
+);
+router.post(
+  '/tickets',
+  authenticatePortalCustomer,
+  portalAccountLimiter,
+  portalMutationLimiter,
+  CustomerPortalController.createTicket
+);
 router.get(
   '/reseller',
   authenticatePortalCustomerOrReseller,

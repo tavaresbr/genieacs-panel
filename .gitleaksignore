@@ -18,3 +18,6 @@ d262f606f1b0cd8e47ca3586d309bbb24593cb3c:backend/test/contact-teiah.test.js:gene
 # Código de instalação de teste (edition-saas.test.js), trocado por valor de
 # baixa entropia no commit seguinte; o commit do PR continua no histórico.
 b67e95a9a74cf1a7b2f98b06f9ad51d8e79447e3:backend/test/edition-saas.test.js:generic-api-key:84
+# Senha de teste do usuario somente-leitura (portal-tickets.test.js), trocada por
+# valor de baixa entropia no commit seguinte; o commit do PR continua no historico.
+272e5578cca9cd597b18c881be9ae06b7d46a5ba:backend/test/portal-tickets.test.js:generic-api-key:101

@@ -256,6 +256,10 @@ async function semear(tenantId, slug) {
       status: 'open'
     });
 
+    alvo.portalTicket = await semearLinha('portal_tickets', {
+      contract: '1001', subject: 'no_internet', ont_status: 'offline', status: 'open', created_at: new Date()
+    });
+
     alvo.maintenance = await semearLinha('maintenance_windows', {
       node_id: `ODP-${slug}-manutencao`,
       node_name: 'ODP da manutenção',
