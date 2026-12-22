@@ -117,6 +117,9 @@ const ERROR_KEYS: Record<string, TranslationKey> = {
   // failure, which is not wrong but tells the operator nothing.
   message_empty: 'whatsapp.error.messageEmpty',
   conversation_not_found: 'whatsapp.error.conversationNotFound',
+  // A chave de idempotência do envio (`clientToken`).
+  invalid_client_token: 'whatsapp.error.invalidClientToken',
+  client_token_conflict: 'whatsapp.error.clientTokenConflict',
   invalid_conversation_status: 'whatsapp.error.invalidConversationStatus',
   // Attachments. `attachment_too_large` reads `{max}`, which is why the helper
   // above takes vars at all.

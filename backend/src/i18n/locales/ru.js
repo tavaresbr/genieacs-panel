@@ -678,6 +678,8 @@ export default {
   'whatsapp.error.optedOut': 'Этот номер просил его не беспокоить',
   'whatsapp.error.messageEmpty': 'Сообщение пустое',
   'whatsapp.error.messageTooLong': "The message is over 4096 characters, the WhatsApp limit",
+  'whatsapp.error.invalidClientToken': "The send identifier (clientToken) is invalid",
+  'whatsapp.error.clientTokenConflict': "This send identifier was already used in another conversation",
   'whatsapp.error.attachmentNotFound': 'Этого вложения больше нет на диске',
   'whatsapp.error.attachmentTooLarge': 'Файл больше {max} МБ',
   'whatsapp.error.attachmentEmpty': 'Файл пуст',

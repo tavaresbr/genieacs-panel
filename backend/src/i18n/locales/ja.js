@@ -676,6 +676,8 @@ export default {
   'whatsapp.error.optedOut': 'この番号は連絡を希望していません',
   'whatsapp.error.messageEmpty': 'メッセージが空です',
   'whatsapp.error.messageTooLong': "The message is over 4096 characters, the WhatsApp limit",
+  'whatsapp.error.invalidClientToken': "The send identifier (clientToken) is invalid",
+  'whatsapp.error.clientTokenConflict': "This send identifier was already used in another conversation",
   'whatsapp.error.attachmentNotFound': 'その添付ファイルはもうディスクにありません',
   'whatsapp.error.attachmentTooLarge': 'ファイルが {max} MB を超えています',
   'whatsapp.error.attachmentEmpty': 'ファイルが空です',

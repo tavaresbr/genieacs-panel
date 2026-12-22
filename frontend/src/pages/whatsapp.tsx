@@ -59,6 +59,8 @@ import { fillQuickReply, firstName, type QuickReply } from '@/lib/quick-replies'
 import { needsInvoice, type PickableTemplate } from '@/lib/template-picker'
 import { metaWindowFor } from '@/lib/wa-meta-window'
 import { confirmDialog } from '@/components/ui/confirm-dialog'
+import { createClientTokens, createDraftStore, findByClientToken, sendOutcomeUnknown } from '@/lib/wa-send'
+import { escapeShouldClose } from '@/lib/use-dialog-focus'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Polling
@@ -250,7 +252,12 @@ function InboxTab({ initialConversation = null, backToList = 0, pileRequest = nu
   }, [])
   const showSgpPanel = canSeeSgp && sgpPanelOpen
   // What the SGP module hands the reply box — the second copy's text.
-  const [draft, setDraft] = useState<{ id: number; text: string; note?: boolean } | null>(null)
+  // Com a conversa de quem pediu: o texto de uma não entra na caixa de outra.
+  const [draft, setDraft] = useState<{ id: number; text: string; note?: boolean; conversationId: number } | null>(null)
+  // O que o atendente digitou em cada conversa e ainda não enviou (em memória).
+  const [textDrafts] = useState(() => createDraftStore())
+  // Os `clientToken` dos envios que não passam pela caixa: modelo da Meta e encaminhar.
+  const [sendTokens] = useState(() => createClientTokens())
 
   const [conversations, setConversations] = useState<WhatsAppConversation[]>([])
   // Os números do provedor, para cada conversa dizer por qual deles chegou.
@@ -299,7 +306,8 @@ function InboxTab({ initialConversation = null, backToList = 0, pileRequest = nu
   // O provedor ligou "Mostrar grupos"? Vem junto da contagem de não lidas.
   const [showGroups, setShowGroups] = useState(false)
   const [loadingThread, setLoadingThread] = useState(false)
-  const [sending, setSending] = useState(false)
+  // A conversa com envio em curso: a caixa de outra conversa não fica travada por ele.
+  const [sendingId, setSendingId] = useState<number | null>(null)
   const [filing, setFiling] = useState(false)
   const [resendingId, setResendingId] = useState<number | null>(null)
   const [listError, setListError] = useState('')
@@ -313,7 +321,10 @@ function InboxTab({ initialConversation = null, backToList = 0, pileRequest = nu
   // call returns, is what keeps the list from showing the previous filter until
   // the next tick fifteen seconds later.
   const listOwed = useRef(false)
-  const threadInFlight = useRef(false)
+  // A carga do fio em voo: `seq` é o pedido mais novo (a resposta de um mais
+  // velho é ignorada) e `id` a conversa dele (`null` = nenhum em voo).
+  const threadReq = useRef<{ seq: number; id: number | null }>({ seq: 0, id: null })
+  const messagesRef = useRef<WhatsAppMessage[]>([])
   const threadFailures = useRef(0)
   const threadBlockedUntil = useRef(0)
 
@@ -330,6 +341,7 @@ function InboxTab({ initialConversation = null, backToList = 0, pileRequest = nu
   const filterRef = useRef<{ search: string; status: ConversationStatus; assignee: AssigneeFilter; tag: number | null }>({ search: '', status: 'open', assignee: 'all', tag: null })
 
   useEffect(() => { selectedIdRef.current = selectedId }, [selectedId])
+  useEffect(() => { messagesRef.current = messages }, [messages])
 
   // O sino não avisa da conversa que está aberta à vista.
   useEffect(() => {
@@ -350,12 +362,20 @@ function InboxTab({ initialConversation = null, backToList = 0, pileRequest = nu
 
   // ── The open thread ────────────────────────────────────────────────────────
   const loadThread = useCallback(async (id: number, silent: boolean) => {
-    if (threadInFlight.current) return
-    threadInFlight.current = true
+    // A atualização silenciosa da MESMA conversa não empilha pedidos. A carga
+    // de outra conversa (ou a visível) sempre roda: descartá-la deixava a
+    // conversa recém-aberta vazia até o próximo tique.
+    // Só a conversa ABERTA carrega: um pedido com id velho (o `onBound` de um
+    // módulo SGP que já saiu) subiria o `seq` e derrubaria a carga visível.
+    if (selectedIdRef.current !== id) return
+    if (silent && threadReq.current.id === id) return
+    const seq = ++threadReq.current.seq
+    threadReq.current.id = id
     if (!silent) setLoadingThread(true)
     try {
       const res = await whatsappAPI.listMessages(id, { limit: MESSAGE_PAGE })
-      if (!alive.current || selectedIdRef.current !== id) return
+      // Um pedido mais novo saiu depois deste: a resposta velha não vale.
+      if (!alive.current || selectedIdRef.current !== id || threadReq.current.seq !== seq) return
       if (!res.success || !res.data) {
         // A conversa não existe para esta sessão — apagada, ou de outro
         // provedor, vinda de um `state` de navegação antigo. Manter o cabeçalho
@@ -386,8 +406,12 @@ function InboxTab({ initialConversation = null, backToList = 0, pileRequest = nu
       // may have paged back through several older ones — replacing would throw
       // away everything they scrolled to, on a 45 s timer they did not ask for.
       const page = res.data.messages
+      // Um envio cuja resposta se perdeu e cuja mensagem está aqui: confirmado.
+      for (const message of page) if (message.clientToken) sendTokens.confirmToken(message.clientToken)
+      // A carga silenciosa que encontra o fio ainda vazio é a primeira página
+      // dele: é ela que diz se há mensagens mais antigas a carregar.
+      if (!silent || messagesRef.current.length === 0) setHasOlder(page.length >= MESSAGE_PAGE)
       setMessages((current) => (silent ? mergeNewest(page, current) : page))
-      if (!silent) setHasOlder(page.length >= MESSAGE_PAGE)
       threadStampRef.current = res.data.conversation.lastMessageAt
 
       // Reconciling the badge the server just cleared.
@@ -401,10 +425,14 @@ function InboxTab({ initialConversation = null, backToList = 0, pileRequest = nu
         row.id === id && row.unreadCount !== 0 ? { ...row, unreadCount: 0 } : row
       )))
     } finally {
-      threadInFlight.current = false
-      if (!silent) setLoadingThread(false)
+      // Só o pedido mais novo encerra: o que foi ultrapassado não apaga o
+      // "carregando" do que ainda está em voo.
+      if (threadReq.current.seq === seq) {
+        threadReq.current.id = null
+        if (alive.current) setLoadingThread(false)
+      }
     }
-  }, [t, toast])
+  }, [t, toast, sendTokens])
 
   const loadThreadRef = useRef(loadThread)
   useEffect(() => { loadThreadRef.current = loadThread }, [loadThread])
@@ -572,6 +600,24 @@ function InboxTab({ initialConversation = null, backToList = 0, pileRequest = nu
     return () => clearInterval(timer)
   }, [])
 
+  // A gaveta do Módulo SGP (abaixo de `lg`) fecha com Esc, como qualquer
+  // gaveta. Ao lado do fio ela é coluna, não gaveta, e o Esc não a tira.
+  const sgpDrawerOpen = showSgpPanel && conversation !== null && !conversation.isGroup
+  useEffect(() => {
+    if (!sgpDrawerOpen) return undefined
+    const onKey = (event: KeyboardEvent) => {
+      // Com texto digitado num campo do módulo (o chamado), o Esc não o joga fora.
+      const typed = Boolean((event.target as { value?: unknown } | null)?.value)
+      if (event.key !== 'Escape' || !escapeShouldClose(event, event.target, typed)) return
+      if (!window.matchMedia('(max-width: 1023px)').matches) return
+      // Uma janela aberta por cima (encerrar, encaminhar) fecha primeiro.
+      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return
+      toggleSgpPanel()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [sgpDrawerOpen, toggleSgpPanel])
+
   const select = useCallback((next: WhatsAppConversation) => {
     if (next.id === selectedIdRef.current) return
     selectedIdRef.current = next.id
@@ -584,6 +630,8 @@ function InboxTab({ initialConversation = null, backToList = 0, pileRequest = nu
     setMessages([])
     setHasOlder(false)
     setReplyTo(null)
+    // O texto entregue à caixa da conversa anterior já foi consumido por ela.
+    setDraft(null)
     setSelectedId(next.id)
     // No celular a conversa é "uma tela": o Voltar do sistema tem que fechá-la
     // e voltar à lista, e não sair do WhatsApp. Uma entrada de histórico para a
@@ -759,26 +807,64 @@ function InboxTab({ initialConversation = null, backToList = 0, pileRequest = nu
   }, [file])
 
   // ── Sending ────────────────────────────────────────────────────────────────
+  // `id` é a conversa da caixa que enviou (capturada no clique), não a que
+  // está aberta agora: o upload demora, e o atendente pode ter trocado.
   const submit = useCallback(async (
+    id: number,
     body: string,
     isNote: boolean,
     attachment?: ComposerAttachment,
-    metaTemplate?: MetaTemplatePayload
+    metaTemplate?: MetaTemplatePayload,
+    clientToken?: string
   ): Promise<boolean> => {
-    const id = selectedIdRef.current
-    if (id === null) return false
+    // The composer uploads the file first and hands back what the upload
+    // route stored; this call is what puts it on a row. A caption is
+    // optional, so `body` can be empty as long as there is a file.
+    // A citação só vale se for de uma mensagem desta conversa.
+    const held = replyToRef.current
+    const citada = !isNote && !metaTemplate && held && held.conversationId === id && selectedIdRef.current === id ? held : null
+    let res: Awaited<ReturnType<typeof whatsappAPI.sendMessage>> | null
     try {
-      // The composer uploads the file first and hands back what the upload
-      // route stored; this call is what puts it on a row. A caption is
-      // optional, so `body` can be empty as long as there is a file.
-      const citada = !isNote && !metaTemplate ? replyToRef.current : null
-      const res = await whatsappAPI.sendMessage(id, { body, attachment, isNote, metaTemplate, ...(citada ? { replyToId: citada.id } : {}) })
-      if (!alive.current) return false
-      if (!res.success || !res.data) {
+      res = await whatsappAPI.sendMessage(id, { body, attachment, isNote, metaTemplate, ...(citada ? { replyToId: citada.id } : {}), ...(clientToken ? { clientToken } : {}) })
+    } catch {
+      res = null
+    }
+    if (!alive.current) return false
+    try {
+      if (sendOutcomeUnknown(res)) {
+        // Sem confirmação (rede cortada, prazo, resposta que não é a do
+        // painel): o servidor pode ter gravado. O fio é relido ANTES de a
+        // caixa liberar o botão; se a mensagem deste `clientToken` está lá,
+        // ela saiu, e reenviar seria duplicar.
+        let page: WhatsAppMessage[] | null = null
+        try {
+          const again = await whatsappAPI.listMessages(id, { limit: MESSAGE_PAGE })
+          if (again.success && again.data) page = again.data.messages
+        } catch {
+          page = null
+        }
+        if (!alive.current) return false
+        const fresh = page
+        if (fresh && selectedIdRef.current === id) setMessages((rows) => mergeNewest(fresh, rows))
+        const found = fresh ? findByClientToken(fresh, clientToken) : null
+        if (found) {
+          if (selectedIdRef.current === id) {
+            if (citada) setReplyTo((current) => (current?.id === citada.id ? null : current))
+            threadStampRef.current = found.createdAt ?? threadStampRef.current
+          }
+          setConversations((rows) => rows.map((row) => (
+            row.id === id ? { ...row, lastMessageAt: found.createdAt ?? row.lastMessageAt } : row
+          )))
+          return true
+        }
+        toast.error(res ? whatsappErrorMessage(t, res.code) : t('api.requestFailed'), { title: t('whatsapp.inbox.sendFailed') })
+        return false
+      }
+      if (!res || !res.success || !res.data) {
         // Only the machine `code` is ever translated. The `message` beside it
         // can carry the Evolution server's own words, and those belong in a log,
         // not in front of an operator.
-        toast.error(whatsappErrorMessage(t, res.code), { title: t('whatsapp.inbox.sendFailed') })
+        toast.error(whatsappErrorMessage(t, res?.code), { title: t('whatsapp.inbox.sendFailed') })
         return false
       }
       const created = citada
@@ -787,14 +873,19 @@ function InboxTab({ initialConversation = null, backToList = 0, pileRequest = nu
           replyTo: { id: citada.id, direction: citada.direction, body: citada.body ? citada.body.slice(0, 200) : null, attachmentType: citada.attachment?.type ?? null }
         }
         : res.data
-      if (citada) setReplyTo(null)
-      // The route answers with the row it wrote, so this is the real message,
-      // not an optimistic stand-in — nothing here can disagree with the server.
-      if (selectedIdRef.current === id) setMessages((rows) => [created, ...rows])
+      // O que é da conversa ABERTA (a citação, o fio, o carimbo dele) só muda
+      // se ela ainda é a que enviou.
+      if (selectedIdRef.current === id) {
+        if (citada) setReplyTo((current) => (current?.id === citada.id ? null : current))
+        // The route answers with the row it wrote, so this is the real message,
+        // not an optimistic stand-in — nothing here can disagree with the server.
+        // Fundida, não empilhada: a carga do fio pode tê-la trazido antes.
+        setMessages((rows) => mergeNewest([created], rows))
+        threadStampRef.current = created.createdAt ?? threadStampRef.current
+      }
       setConversations((rows) => rows.map((row) => (
         row.id === id ? { ...row, lastMessageAt: created.createdAt ?? row.lastMessageAt } : row
       )))
-      threadStampRef.current = created.createdAt ?? threadStampRef.current
       return true
     } catch {
       toast.error(t('api.requestFailed'), { title: t('whatsapp.inbox.sendFailed') })
@@ -802,12 +893,12 @@ function InboxTab({ initialConversation = null, backToList = 0, pileRequest = nu
     }
   }, [t, toast])
 
-  const send = useCallback(async (body: string, isNote: boolean, attachment?: ComposerAttachment) => {
-    setSending(true)
+  const send = useCallback(async (id: number, body: string, isNote: boolean, attachment?: ComposerAttachment, clientToken?: string) => {
+    setSendingId(id)
     try {
-      return await submit(body, isNote, attachment)
+      return await submit(id, body, isNote, attachment, undefined, clientToken)
     } finally {
-      if (alive.current) setSending(false)
+      if (alive.current) setSendingId((current) => (current === id ? null : current))
     }
   }, [submit])
 
@@ -844,29 +935,39 @@ function InboxTab({ initialConversation = null, backToList = 0, pileRequest = nu
 
   /** Encaminha o texto de uma mensagem para outra conversa; o que sai é uma mensagem nova. */
   const forwardTo = useCallback(async (message: WhatsAppMessage, target: WhatsAppConversation): Promise<boolean> => {
+    // Um token por par mensagem/destino: tentar de novo na mesma janela depois
+    // de uma resposta perdida devolve a linha já gravada, em vez de duplicar.
+    // O fio do destino não é relido aqui (ler marca a conversa como lida).
+    const key = `fwd|${message.id}|${target.id}`
     try {
-      const res = await whatsappAPI.sendMessage(target.id, { body: message.body ?? '' })
+      const res = await whatsappAPI.sendMessage(target.id, { body: message.body ?? '', clientToken: sendTokens.tokenFor(key) })
       if (!res.success) {
         toast.error(whatsappErrorMessage(t, res.code), { title: t('whatsapp.inbox.sendFailed') })
         return false
       }
+      sendTokens.confirm(key)
       toast.success(t('whatsapp.msg.forwarded', { name: conversationTitle(target) }))
       return true
     } catch {
       toast.error(t('api.requestFailed'), { title: t('whatsapp.inbox.sendFailed') })
       return false
     }
-  }, [t, toast])
+  }, [t, toast, sendTokens])
 
   /** Fora da janela de 24 h num número oficial: um modelo aprovado da Meta. */
-  const sendTemplate = useCallback(async (metaTemplate: MetaTemplatePayload) => {
-    setSending(true)
+  const sendTemplate = useCallback(async (id: number, metaTemplate: MetaTemplatePayload) => {
+    // Um token por modelo preenchido e conversa: o segundo clique depois de
+    // uma resposta perdida não manda o modelo (que é cobrado) duas vezes.
+    const key = `tpl|${id}|${JSON.stringify(metaTemplate)}`
+    setSendingId(id)
     try {
-      return await submit('', false, undefined, metaTemplate)
+      const ok = await submit(id, '', false, undefined, metaTemplate, sendTokens.tokenFor(key))
+      if (ok) sendTokens.confirm(key)
+      return ok
     } finally {
-      if (alive.current) setSending(false)
+      if (alive.current) setSendingId((current) => (current === id ? null : current))
     }
-  }, [submit])
+  }, [submit, sendTokens])
 
   const quickReplyVars = useMemo(() => ({
     nome: conversation?.clientName ?? conversation?.pushName ?? null,
@@ -886,7 +987,11 @@ function InboxTab({ initialConversation = null, backToList = 0, pileRequest = nu
     if (!conversation) return null
     if (needsInvoice(template.body)) {
       if (conversation.contract && can('whatsapp.send')) {
-        const res = await whatsappAPI.subscriberSecondCopy(conversation.id, { contract: conversation.contract, template: String(template.id) })
+        const id = conversation.id
+        const res = await whatsappAPI.subscriberSecondCopy(id, { contract: conversation.contract, template: String(template.id) })
+        // Trocou de conversa enquanto o servidor relia a fatura: o texto (com
+        // o boleto DESTE assinante) não entra na caixa de outra.
+        if (selectedIdRef.current !== id) return null
         if (res.success && res.data) return res.data.text
         toast.error(res.message || whatsappErrorMessage(t, res.code))
         return null
@@ -1314,17 +1419,27 @@ function InboxTab({ initialConversation = null, backToList = 0, pileRequest = nu
                       toast.error(res.message || whatsappErrorMessage(t, res.code))
                       return null
                     } : undefined}
-                    onSummaryToNote={(text) => setDraft({ id: Date.now(), text, note: true })}
+                    onSummaryToNote={(text) => setDraft({ id: Date.now(), text, note: true, conversationId: conversation.id })}
                     compact={keyboardHeight !== null}
                   />
                   <ThreadComposer
+                    // Uma caixa por conversa: texto, anexos, modo nota, "Desfazer",
+                    // campos do modelo e gravação não atravessam. O texto volta
+                    // pelo rascunho guardado ao sair (`onLeave`).
+                    key={conversation.id}
+                    conversationId={conversation.id}
+                    openConversationId={() => selectedIdRef.current}
+                    initialText={textDrafts.read(conversation.id)?.text ?? ''}
+                    initialNote={textDrafts.read(conversation.id)?.isNote ?? false}
+                    onLeave={textDrafts.save}
+                    threadMessages={messages}
                     compact={keyboardHeight !== null}
                     optedOut={conversation.optedOut}
-                    sending={sending}
+                    sending={sendingId === conversation.id}
                     onSend={send}
                     replyTo={replyTo}
                     onCancelReply={() => setReplyTo(null)}
-                    draft={draft}
+                    draft={draft && draft.conversationId === conversation.id ? draft : null}
                     quickReplies={canQuickReply ? quickReplies ?? [] : null}
                     metaWindow={metaWindowFor(accounts.get(conversation.accountId), conversation)}
                     metaTemplates={metaTemplates.filter((m) => m.accountId === conversation.accountId)}
@@ -1377,19 +1492,28 @@ function InboxTab({ initialConversation = null, backToList = 0, pileRequest = nu
             {showSgpPanel && conversation && !conversation.isGroup && (
               <div className="fixed inset-y-0 inset-e-0 z-1500 w-[min(22rem,100vw)] border-s border-border bg-card pr-[env(safe-area-inset-right)] shadow-xl lg:static lg:pr-0 lg:z-auto lg:h-full lg:min-h-0 lg:w-auto lg:shadow-none">
                 <SubscriberPanel
+                  // Um módulo por conversa: o que foi digitado ou aberto para um
+                  // assinante não fica na tela do próximo.
+                  key={conversation.id}
                   conversationId={conversation.id}
                   boundContract={conversation.contract}
                   onClose={toggleSgpPanel}
-                  onDraft={(text) => setDraft((current) => ({ id: (current?.id ?? 0) + 1, text }))}
+                  onDraft={(text) => {
+                    // A 2ª via pedida numa conversa só entra na caixa dela.
+                    if (selectedIdRef.current !== conversation.id) return
+                    setDraft((current) => ({ id: (current?.id ?? 0) + 1, text, conversationId: conversation.id }))
+                  }}
                   onSent={(sent) => {
                     // As linhas que a rota gravou, como no `submit`: a mais nova primeiro.
                     if (sent.length === 0) return
                     const last = sent[sent.length - 1]
-                    if (selectedIdRef.current === conversation.id) setMessages((rows) => [...[...sent].reverse(), ...rows])
+                    if (selectedIdRef.current === conversation.id) {
+                      setMessages((rows) => mergeNewest([...sent].reverse(), rows))
+                      threadStampRef.current = last.createdAt ?? threadStampRef.current
+                    }
                     setConversations((rows) => rows.map((row) => (
                       row.id === conversation.id ? { ...row, lastMessageAt: last.createdAt ?? row.lastMessageAt } : row
                     )))
-                    threadStampRef.current = last.createdAt ?? threadStampRef.current
                   }}
                   onBound={() => {
                     void loadList(false)
@@ -1421,7 +1545,12 @@ function InboxTab({ initialConversation = null, backToList = 0, pileRequest = nu
           message={forwarding}
           conversations={conversations}
           currentId={selectedId}
-          onClose={() => setForwarding(null)}
+          onClose={() => {
+            // Um reenvio de verdade acontece com a janela aberta; fechada, o
+            // mesmo encaminhamento pedido de novo é mensagem nova.
+            sendTokens.forgetPrefix('fwd|')
+            setForwarding(null)
+          }}
           onForward={(target) => forwardTo(forwarding, target)}
         />
       )}

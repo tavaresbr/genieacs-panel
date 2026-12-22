@@ -6850,6 +6850,8 @@ export interface WhatsAppMessage {
    */
   source: 'operator' | 'bot' | 'campaign' | 'alert'
   externalId: string | null
+  /** A chave de idempotência que a tela mandou no envio (`sendMessage`), devolvida em cada mensagem. */
+  clientToken?: string | null
   /** O id local da mensagem que esta responde, e um recorte dela (só na lista). */
   replyToId?: number | null
   /** O emoji que o painel pôs nesta mensagem, e quando ela foi apagada. */
@@ -8148,7 +8150,9 @@ export const whatsappAPI = {
 
   // Enqueues and returns; the outbox worker delivers. An internal note is
   // stored and never sent.
-  sendMessage: (conversationId: number, payload: { body?: string; attachment?: { url: string; type?: string; name?: string }; isNote?: boolean; metaTemplate?: MetaTemplatePayload; replyToId?: number }) =>
+  // `clientToken` é a chave de idempotência do item: repetido (um reenvio depois
+  // de uma resposta que não chegou), o servidor devolve a mensagem que já gravou.
+  sendMessage: (conversationId: number, payload: { body?: string; attachment?: { url: string; type?: string; name?: string }; isNote?: boolean; metaTemplate?: MetaTemplatePayload; replyToId?: number; clientToken?: string }) =>
     apiClient.post<WhatsAppMessage>(`/whatsapp/conversations/${conversationId}/messages`, payload),
 
   /** Reage a uma mensagem; `emoji` vazio tira a reação. */

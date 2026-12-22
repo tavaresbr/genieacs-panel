@@ -28,7 +28,12 @@ export function canRecordAudio(): boolean {
  * descarta tudo. O microfone é solto assim que a gravação termina: a luz do
  * navegador não fica acesa com a aba parada.
  */
-export function VoiceRecorder({ disabled, onRecorded }: { disabled: boolean; onRecorded: (file: File) => void }) {
+export function VoiceRecorder({ disabled, onRecorded, onRecordingChange }: {
+  disabled: boolean
+  onRecorded: (file: File) => void
+  /** Avisa a caixa de que há gravação em curso, para ela não desmontar o gravador. */
+  onRecordingChange?: (recording: boolean) => void
+}) {
   const { t } = useTranslation()
   const toast = useToast()
   const [recording, setRecording] = useState(false)
@@ -39,6 +44,8 @@ export function VoiceRecorder({ disabled, onRecorded }: { disabled: boolean; onR
   const discard = useRef(false)
   const timer = useRef<number | null>(null)
   const format = useRef<RecordingFormat | null>(null)
+  // A caixa saiu da tela (trocou de conversa) com o pedido do microfone pendente.
+  const gone = useRef(false)
 
   const release = () => {
     if (timer.current !== null) window.clearInterval(timer.current)
@@ -48,6 +55,10 @@ export function VoiceRecorder({ disabled, onRecorded }: { disabled: boolean; onR
   }
 
   // Sair da conversa no meio da gravação descarta e solta o microfone.
+  useEffect(() => {
+    gone.current = false
+    return () => { gone.current = true }
+  }, [])
   useEffect(() => () => {
     discard.current = true
     if (recorder.current?.state === 'recording') recorder.current.stop()
@@ -68,6 +79,11 @@ export function VoiceRecorder({ disabled, onRecorded }: { disabled: boolean; onR
       toast.error(t(name === 'NotAllowedError' || name === 'SecurityError' ? 'whatsapp.audio.micDenied' : 'whatsapp.audio.micUnavailable'))
       return
     }
+    // A permissão chegou depois de a caixa sair: solta o microfone e não grava.
+    if (gone.current) {
+      media.getTracks().forEach((track) => track.stop())
+      return
+    }
     stream.current = media
     format.current = escolhido
     chunks.current = []
@@ -79,6 +95,7 @@ export function VoiceRecorder({ disabled, onRecorded }: { disabled: boolean; onR
     rec.onstop = () => {
       release()
       setRecording(false)
+      onRecordingChange?.(false)
       if (discard.current || !format.current) return
       const blob = new Blob(chunks.current, { type: format.current.upload })
       chunks.current = []
@@ -89,6 +106,7 @@ export function VoiceRecorder({ disabled, onRecorded }: { disabled: boolean; onR
     rec.start(1000)
     setSeconds(0)
     setRecording(true)
+    onRecordingChange?.(true)
     const began = Date.now()
     timer.current = window.setInterval(() => {
       const elapsed = Math.floor((Date.now() - began) / 1000)

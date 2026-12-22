@@ -71,6 +71,11 @@ class WaMessage {
     return (await tdb('wa_messages').where({ id }).first()) || null;
   }
 
+  /** A linha que o envio com este `clientToken` criou, no provedor corrente. */
+  static async getByClientToken(clientToken) {
+    return (await tdb('wa_messages').where({ client_token: clientToken }).first()) || null;
+  }
+
   static async getByExternalId(externalId) {
     return (await tdb('wa_messages').where({ external_id: externalId }).first()) || null;
   }
