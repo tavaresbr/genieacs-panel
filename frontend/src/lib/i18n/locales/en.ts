@@ -5173,6 +5173,7 @@ const en = {
   "audit.action.portalCustomerInitialLogin": "Subscriber signed in with the initial password (CPF)",
   'audit.action.portalCustomerTrustUnlock': 'Subscriber requested a trust unlock in the portal',
   'audit.action.portalPasswordReset': 'Portal password reset',
+  'audit.action.serviceCitiesUpdated': 'Service cities saved',
   'audit.action.serviceCitiesNormalized': 'Old city names fixed',
   'audit.action.genieacsUrlChanged': 'GenieACS address changed',
   'audit.action.genieacsAuthChanged': 'GenieACS credentials changed',

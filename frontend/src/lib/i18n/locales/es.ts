@@ -5171,6 +5171,7 @@ const es: Dictionary = {
   "audit.action.portalCustomerInitialLogin": "Subscriber signed in with the initial password (CPF)",
   'audit.action.portalCustomerTrustUnlock': 'El abonado solicitó un desbloqueo de confianza en el portal',
   'audit.action.portalPasswordReset': 'Contraseña del portal restablecida',
+  'audit.action.serviceCitiesUpdated': 'Ciudades de servicio guardadas',
   'audit.action.serviceCitiesNormalized': 'Ciudades antiguas corregidas',
   'audit.action.genieacsUrlChanged': 'Dirección de GenieACS modificada',
   'audit.action.genieacsAuthChanged': 'Credenciales de GenieACS modificadas',

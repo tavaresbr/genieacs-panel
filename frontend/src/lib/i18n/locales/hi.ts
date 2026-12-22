@@ -5179,6 +5179,7 @@ const hi: Dictionary = {
   "audit.action.portalCustomerInitialLogin": "Subscriber signed in with the initial password (CPF)",
   'audit.action.portalCustomerTrustUnlock': 'ग्राहक ने पोर्टल में भरोसे पर अनलॉक का अनुरोध किया',
   'audit.action.portalPasswordReset': 'पोर्टल का पासवर्ड रीसेट किया गया',
+  'audit.action.serviceCitiesUpdated': 'सेवा शहर सहेजे गए',
   'audit.action.serviceCitiesNormalized': 'पुराने शहर ठीक किए गए',
   'audit.action.genieacsUrlChanged': 'GenieACS का पता बदला गया',
   'audit.action.genieacsAuthChanged': 'GenieACS के क्रेडेंशियल बदले गए',

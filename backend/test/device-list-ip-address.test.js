@@ -41,6 +41,19 @@ describe('lista de equipamentos: ipAddress', () => {
     }
   });
 
+  it('descarta faixas não alcançáveis e mantém privadas e CGNAT', () => {
+    for (const bad of ['0.1.2.3', '127.0.0.1', '169.254.10.1', '224.0.0.1', '240.0.0.1', '255.255.255.255']) {
+      assert.equal(DeviceService.processDeviceData({ _id: 'J', ...wan(1, 'WANPPPConnection', bad) }, vp).ipAddress, null, bad);
+    }
+    for (const ok of ['10.0.0.2', '172.16.0.2', '192.168.0.2', '100.64.0.2']) {
+      assert.equal(DeviceService.processDeviceData({ _id: 'K', ...wan(1, 'WANPPPConnection', ok) }, vp).ipAddress, ok);
+    }
+    // O descartado não esconde o IP bom de outra conexão.
+    const item = { _id: 'L', ...wan(1, 'WANPPPConnection', '169.254.1.1') };
+    item.InternetGatewayDevice.WANDevice[1].WANConnectionDevice[2] = { WANIPConnection: { 1: { ExternalIPAddress: { _value: '203.0.113.8' } } } };
+    assert.equal(DeviceService.processDeviceData(item, vp).ipAddress, '203.0.113.8');
+  });
+
   it('a projeção da lista pede só folhas, nunca a subárvore WAN', () => {
     const projection = DeviceService.buildDeviceListProjection({});
     for (const path of WAN_IP_FALLBACK_PATHS) {

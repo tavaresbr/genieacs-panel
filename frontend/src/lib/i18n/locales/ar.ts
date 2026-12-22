@@ -5180,6 +5180,7 @@ const ar: Dictionary = {
   "audit.action.portalCustomerInitialLogin": "Subscriber signed in with the initial password (CPF)",
   'audit.action.portalCustomerTrustUnlock': 'طلب المشترك فتح الخدمة بالثقة من البوابة',
   'audit.action.portalPasswordReset': 'تمت إعادة تعيين كلمة مرور البوابة',
+  'audit.action.serviceCitiesUpdated': 'تم حفظ مدن الخدمة',
   'audit.action.serviceCitiesNormalized': 'تم تصحيح المدن القديمة',
   'audit.action.genieacsUrlChanged': 'تم تغيير عنوان GenieACS',
   'audit.action.genieacsAuthChanged': 'تم تغيير بيانات اعتماد GenieACS',

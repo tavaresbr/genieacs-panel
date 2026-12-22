@@ -92,7 +92,16 @@ function ipv4(value) {
   const ip = String(value ?? '').trim();
   const octets = ip.split('.');
   const valid = octets.length === 4 && octets.every((o) => /^\d{1,3}$/.test(o) && Number(o) <= 255);
-  return valid && ip !== '0.0.0.0' ? ip : null;
+  return valid && !isUnreachableIpv4(octets.map(Number)) ? ip : null;
+}
+
+/**
+ * O IP vem do equipamento e vira link no painel: faixas que nunca são o painel
+ * de uma CPE ficam de fora (0/8, loopback, link-local, multicast, reservada e
+ * broadcast). As privadas e a do CGNAT (100.64/10) valem: são a rede do provedor.
+ */
+function isUnreachableIpv4([a, b]) {
+  return a === 0 || a === 127 || (a === 169 && b === 254) || a >= 224;
 }
 
 const leaf = (node) => (node && typeof node === 'object' && '_value' in node ? node._value : node);
@@ -104,7 +113,8 @@ const numbered = (node) => Object.entries(node && typeof node === 'object' ? nod
 /**
  * O primeiro IPv4 WAN que a linha trouxe: percorre o que a projeção devolveu,
  * então vale para o catálogo e para o que foi aprendido. PPPoE antes do IP
- * roteado, TR-098 antes de TR-181; 0.0.0.0 e texto que não é IPv4 não contam.
+ * roteado, TR-098 antes de TR-181; faixas não alcançáveis (0.0.0.0, loopback,
+ * 169.254…) e texto que não é IPv4 não contam.
  */
 export function findWanIpAddress(item) {
   const wanDevices = numbered(item?.InternetGatewayDevice?.WANDevice);

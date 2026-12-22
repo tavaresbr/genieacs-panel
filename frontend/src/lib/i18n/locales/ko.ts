@@ -5178,6 +5178,7 @@ const ko: Dictionary = {
   "audit.action.portalCustomerInitialLogin": "Subscriber signed in with the initial password (CPF)",
   'audit.action.portalCustomerTrustUnlock': '가입자가 포털에서 신뢰 해제를 요청',
   'audit.action.portalPasswordReset': '포털 비밀번호 재설정',
+  'audit.action.serviceCitiesUpdated': '서비스 도시 저장됨',
   'audit.action.serviceCitiesNormalized': '예전 도시명 수정됨',
   'audit.action.genieacsUrlChanged': 'GenieACS 주소 변경',
   'audit.action.genieacsAuthChanged': 'GenieACS 자격 증명 변경',

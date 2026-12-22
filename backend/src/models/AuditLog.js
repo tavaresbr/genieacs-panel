@@ -240,6 +240,8 @@ class AuditLog {
     // O provedor mudou o próprio nome — o que aparece na barra lateral, na
     // tela de login e na aba do navegador.
     TENANT_RENAMED: 'tenant.renamed',
+    // A lista de cidades de atuação do provedor foi salva. O `detail` guarda a quantidade.
+    SERVICE_CITIES_UPDATED: 'service_cities.updated',
     // O lote que acerta a grafia das cidades dos endereços digitados pelo operador.
     SERVICE_CITIES_NORMALIZED: 'service_cities.normalized',
     // E o endereço em que o painel dele responde mudou — feito de fora, pelo
@@ -355,6 +357,15 @@ class AuditLog {
    * que ser resolvido ANTES, e não com um `record` no fim do handler.
    */
 
+  /** Teto do `detail` serializado, em caracteres. */
+  static DETAIL_MAX = 2000;
+
+  /**
+   * As ações que guardam mais que o teto: o lote lista os aparelhos (até 200
+   * ids). Cortar o JSON no meio deixaria a linha sem detalhe na tela.
+   */
+  static DETAIL_MAX_BY_ACTION = Object.freeze({ 'device.batch_action': 16000 });
+
   /**
    * Escreve uma linha. Não lança: ver a regra 1.
    *
@@ -377,7 +388,7 @@ class AuditLog {
         subject_id: subjectId === null || subjectId === undefined
           ? null
           : String(subjectId).slice(0, 128),
-        detail: AuditLog.serializeDetail(detail),
+        detail: AuditLog.serializeDetail(detail, action),
         ip: ip ? String(ip).slice(0, 64) : null
       });
       return true;
@@ -389,10 +400,10 @@ class AuditLog {
     }
   }
 
-  static serializeDetail(detail) {
+  static serializeDetail(detail, action) {
     if (detail === null || detail === undefined) return null;
     try {
-      return JSON.stringify(detail).slice(0, 2000);
+      return JSON.stringify(detail).slice(0, AuditLog.DETAIL_MAX_BY_ACTION[action] ?? AuditLog.DETAIL_MAX);
     } catch {
       return null;
     }

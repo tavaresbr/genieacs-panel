@@ -5171,6 +5171,7 @@ const zhCN: Dictionary = {
   "audit.action.portalCustomerInitialLogin": "Subscriber signed in with the initial password (CPF)",
   'audit.action.portalCustomerTrustUnlock': '用户在门户中申请了信任解封',
   'audit.action.portalPasswordReset': '重置了门户密码',
+  'audit.action.serviceCitiesUpdated': '已保存服务城市',
   'audit.action.serviceCitiesNormalized': '已修正旧城市名',
   'audit.action.genieacsUrlChanged': '修改了 GenieACS 地址',
   'audit.action.genieacsAuthChanged': '修改了 GenieACS 凭据',

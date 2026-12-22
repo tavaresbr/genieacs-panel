@@ -7,6 +7,7 @@ import TeiahService from './teiahService.js';
 import AsaasProviderService from './asaasProviderService.js';
 import AsaasInvoiceService from './asaasInvoiceService.js';
 import { normalizeTaxId } from '../utils/taxId.js';
+import { CITY_MAX_LENGTH, stateCodeOf } from './serviceCitiesService.js';
 import { normalizarTelefoneBr } from '../utils/wa/waDestino.js';
 
 const CONTACT_KEY = /^c:(\d+)$/;
@@ -75,10 +76,23 @@ function text(value, field, max) {
 }
 
 /**
+ * One part of an address. The state is kept as its UF and the city is capped;
+ * `lenientPlace` lets through what would be refused, for the spreadsheet, which
+ * only complains when the row would change the address.
+ */
+function addressPart(value, part, lenientPlace = false) {
+  const cleaned = text(value, part, part === 'city' && !lenientPlace ? CITY_MAX_LENGTH : 255);
+  if (part !== 'state' || !cleaned) return cleaned;
+  const code = stateCodeOf(cleaned);
+  if (!code && !lenientPlace) throw invalid('state');
+  return code ?? cleaned;
+}
+
+/**
  * One edited field, checked and put in the shape the record keeps. `null`
  * means "restore the SGP's value", and is returned as is.
  */
-function cleanField(field, value) {
+function cleanField(field, value, { lenientPlace = false } = {}) {
   if (value === null) return null;
   switch (field) {
     case 'name': return text(value, field, 255);
@@ -94,7 +108,7 @@ function cleanField(field, value) {
       if (typeof value !== 'object' || Array.isArray(value)) throw invalid(field);
       const address = {};
       for (const part of ADDRESS_PARTS) {
-        const cleaned = value[part] === undefined ? null : text(value[part], field, 255);
+        const cleaned = value[part] === undefined ? null : addressPart(value[part], part, lenientPlace);
         if (cleaned) address[part] = cleaned;
       }
       return address;
@@ -107,7 +121,7 @@ function cleanField(field, value) {
         const address = {};
         for (const part of ADDRESS_PARTS) {
           if (part === 'line') continue;
-          const cleaned = item[part] === undefined ? null : text(item[part], field, 255);
+          const cleaned = item[part] === undefined ? null : addressPart(item[part], part);
           if (cleaned) address[part] = cleaned;
         }
         // A block left empty in the form is no address.
@@ -161,8 +175,8 @@ export function shownValue(field, client, row) {
  * One edited field, checked and put in the shape the record keeps — the same
  * check a PATCH goes through, for the spreadsheet import.
  */
-export function checkField(field, value) {
-  return cleanField(field, value);
+export function checkField(field, value, options) {
+  return cleanField(field, value, options);
 }
 
 function isSgpId(clientId) {

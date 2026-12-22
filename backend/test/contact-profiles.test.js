@@ -196,6 +196,27 @@ describe('editar no painel', () => {
     assert.equal(perfil.notes, 'Prefere contato à tarde');
   });
 
+  it('o endereço só aceita UF de verdade e cidade de até 80 caracteres', async () => {
+    for (const [address, extra] of [
+      [{ state: 'XX' }], [{ state: 'Texas' }], [{ city: 'x'.repeat(81), state: 'PA' }],
+      [{ state: 'XX' }, true], [{ city: 'x'.repeat(81) }, true]
+    ]) {
+      // eslint-disable-next-line no-await-in-loop -- uma tentativa por vez
+      const res = await editar('373', extra ? { extraAddresses: [address] } : { address });
+      assert.equal(res.status, 400, JSON.stringify(address));
+      assert.equal(res.body.code, 'invalid_field');
+    }
+    // Sigla em minúscula e nome por extenso viram a UF; vazio continua valendo.
+    const ok = await editar('373', {
+      address: { street: 'Av. Nova', number: '5', city: 'Santarém', state: 'pará' },
+      extraAddresses: [{ city: 'x'.repeat(80), state: 'sp' }, { street: 'Sem estado', state: '' }]
+    });
+    assert.equal(ok.status, 200, JSON.stringify(ok.body));
+    assert.equal(ok.body.data.fields.address.value.state, 'PA');
+    assert.deepEqual(ok.body.data.fields.extraAddresses.value.map((a) => a.state), ['SP', undefined]);
+    assert.equal((await editar('373', { extraAddresses: null })).status, 200);
+  });
+
   it('restaurar do SGP devolve o valor de lá', async () => {
     const res = await editar('373', { name: null });
     assert.equal(res.body.data.fields.name.value, '7 - Elane Patriqui');
@@ -315,6 +336,22 @@ describe('a planilha', () => {
     assert.equal(res.body.data.updates, 0, JSON.stringify(res.body.data.rows));
     assert.equal(res.body.data.creates, 0);
     assert.deepEqual(res.body.data.errors, []);
+  });
+
+  it('estado torto que veio do SGP não trava a reimportação; escrever um estado torto, sim', async () => {
+    await getDb()('sgp_clients').insert({
+      tenant_id: 1, sgp_client_id: 'cli-uf-torta', name: 'Estado Torto', address: JSON.stringify({ city: 'Itaituba', state: 'ZZ' })
+    });
+    await getDb()('sgp_contacts').insert({
+      tenant_id: 1, contract: 'UF-1', client_ref: 'cli-uf-torta', client_name: 'Estado Torto', state: 'active'
+    });
+    const csv = await (await exportar()).text();
+    const igual = await importar(csv, 'preview');
+    assert.deepEqual(igual.body.data.errors, []);
+    assert.equal(igual.body.data.updates, 0, JSON.stringify(igual.body.data.rows));
+    const torto = await importar('Contrato;Cidade;UF\nUF-1;Itaituba;QQ', 'preview');
+    assert.equal(torto.body.data.errors.length, 1);
+    assert.equal(torto.body.data.updates, 0);
   });
 
   it('com "Sem telefone", exporta só quem a lista mostra nesse filtro', async () => {

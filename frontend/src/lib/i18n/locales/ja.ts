@@ -5171,6 +5171,7 @@ const ja: Dictionary = {
   "audit.action.portalCustomerInitialLogin": "Subscriber signed in with the initial password (CPF)",
   'audit.action.portalCustomerTrustUnlock': '加入者がポータルで信頼解除を申請',
   'audit.action.portalPasswordReset': 'ポータルのパスワードを再設定',
+  'audit.action.serviceCitiesUpdated': 'サービス提供都市を保存',
   'audit.action.serviceCitiesNormalized': '古い市名を修正',
   'audit.action.genieacsUrlChanged': 'GenieACS のアドレスを変更',
   'audit.action.genieacsAuthChanged': 'GenieACS の認証情報を変更',

@@ -5179,6 +5179,7 @@ const ru: Dictionary = {
   "audit.action.portalCustomerInitialLogin": "Subscriber signed in with the initial password (CPF)",
   'audit.action.portalCustomerTrustUnlock': 'Абонент запросил разблокировку в доверие через портал',
   'audit.action.portalPasswordReset': 'Пароль портала сброшен',
+  'audit.action.serviceCitiesUpdated': 'Города обслуживания сохранены',
   'audit.action.serviceCitiesNormalized': 'Старые города исправлены',
   'audit.action.genieacsUrlChanged': 'Адрес GenieACS изменён',
   'audit.action.genieacsAuthChanged': 'Учётные данные GenieACS изменены',

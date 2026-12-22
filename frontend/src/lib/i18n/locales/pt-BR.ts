@@ -5171,6 +5171,7 @@ const ptBR: Dictionary = {
   "audit.action.portalCustomerInitialLogin": "Assinante entrou com a senha inicial (CPF)",
   'audit.action.portalCustomerTrustUnlock': 'Assinante pediu liberação em confiança no portal',
   'audit.action.portalPasswordReset': 'Senha do portal redefinida',
+  'audit.action.serviceCitiesUpdated': 'Cidades de atuação salvas',
   'audit.action.serviceCitiesNormalized': 'Cidades antigas corrigidas',
   'audit.action.genieacsUrlChanged': 'Endereço do GenieACS alterado',
   'audit.action.genieacsAuthChanged': 'Credenciais do GenieACS alteradas',

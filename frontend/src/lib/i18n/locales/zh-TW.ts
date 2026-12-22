@@ -5172,6 +5172,7 @@ const zhTW: Dictionary = {
   "audit.action.portalCustomerInitialLogin": "Subscriber signed in with the initial password (CPF)",
   'audit.action.portalCustomerTrustUnlock': '用戶在入口網站申請了信任解鎖',
   'audit.action.portalPasswordReset': '重設了入口網站密碼',
+  'audit.action.serviceCitiesUpdated': '已儲存服務城市',
   'audit.action.serviceCitiesNormalized': '已修正舊城市名',
   'audit.action.genieacsUrlChanged': '變更了 GenieACS 位址',
   'audit.action.genieacsAuthChanged': '變更了 GenieACS 憑證',

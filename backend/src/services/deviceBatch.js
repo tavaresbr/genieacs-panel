@@ -30,6 +30,26 @@ export function normalizeBatchIds(raw) {
   return [...vistos];
 }
 
+/** Caracteres reservados aos ids no `detail` da trilha (ver `AuditLog.DETAIL_MAX_BY_ACTION`). */
+const DEVICES_DETAIL_MAX = 14_000;
+
+/**
+ * Os aparelhos do lote para a trilha. Ids reais cabem todos (200 × ~50
+ * caracteres); os que passarem do teto viram só a contagem `devicesOmitted`,
+ * para o JSON nunca ser cortado no meio.
+ */
+export function batchDevicesDetail(ids) {
+  const devices = [];
+  let size = 0;
+  for (const id of ids.slice(0, BATCH_LIMIT)) {
+    size += JSON.stringify(id).length + 1;
+    if (size > DEVICES_DETAIL_MAX) break;
+    devices.push(id);
+  }
+  const omitted = ids.length - devices.length;
+  return { devices, ...(omitted ? { devicesOmitted: omitted } : {}) };
+}
+
 /**
  * O recorte que a tela usou, para a trilha dizer "reiniciou os 37 offline do
  * bairro X" e não só "reiniciou 37". Só os campos que o filtro da lista tem, e
