@@ -1,4 +1,5 @@
-import { cityOf } from './reports/customerBaseReport.js';
+import { cityOf, clientCities, sameCity } from './reports/customerBaseReport.js';
+import { getServiceCities } from './serviceCitiesService.js';
 import WaConversation from '../models/WaConversation.js';
 import { optOutOf } from '../utils/wa/waOptOutTipos.js';
 import WaMarketingOptOut from '../models/WaMarketingOptOut.js';
@@ -120,14 +121,15 @@ class WaContactService {
   }
 
   /**
-   * Só quem mora na cidade (a do cadastro do SGP), sem diferenciar maiúsculas.
+   * Só quem mora na cidade, sem diferenciar maiúsculas nem acento — a mesma
+   * comparação do relatório "Base de clientes", que abre esta lista filtrada.
    * A cidade restringe o universo antes dos filtros, então as contagens das
    * abas já vêm dentro dela.
    */
   static inCity(everyone, city) {
-    const wanted = String(city ?? '').trim().toLowerCase();
+    const wanted = String(city ?? '').trim();
     if (!wanted) return everyone;
-    return everyone.filter((subscriber) => String(subscriber.city ?? '').trim().toLowerCase() === wanted);
+    return everyone.filter((subscriber) => sameCity(subscriber.city, wanted));
   }
 
   /**
@@ -189,12 +191,26 @@ class WaContactService {
     return this.markTeiah(await this.markAsaas(everyone));
   }
 
-  /** A cidade do cadastro do SGP em cada assinante (o de ONT a busca no cadastro do contrato). */
+  /**
+   * A cidade de cada assinante (o de ONT a busca no cadastro do contrato; o sem
+   * contrato, na própria linha), resolvida como no relatório "Base de
+   * clientes": o endereço corrigido pelo operador no cadastro do cliente
+   * (`client_ref`) vale sobre o que o SGP mandou.
+   */
   static async fillCities(everyone) {
-    const rows = await tdb('sgp_contacts').whereNotNull('contract').select('contract', 'address_parts');
-    const byContract = new Map(rows.map((row) => [String(row.contract), cityOf(row.address_parts)]));
+    const rows = await tdb('sgp_contacts').select('id', 'contract', 'address_parts', 'client_ref');
+    const serviceCities = await getServiceCities();
+    const cityByClient = await clientCities(rows.map((row) => row.client_ref), serviceCities);
+    const byContract = new Map();
+    const byId = new Map();
+    for (const row of rows) {
+      const city = (row.client_ref && cityByClient.get(String(row.client_ref))) || cityOf(row.address_parts, serviceCities);
+      if (row.contract) byContract.set(String(row.contract), city);
+      else byId.set(Number(row.id), city);
+    }
     for (const subscriber of everyone) {
-      subscriber.city = subscriber.city || (subscriber.contract ? byContract.get(String(subscriber.contract)) : '') || '';
+      const city = subscriber.contract ? byContract.get(String(subscriber.contract)) : byId.get(Number(subscriber.contactId));
+      subscriber.city = city ?? subscriber.city ?? '';
     }
   }
 
