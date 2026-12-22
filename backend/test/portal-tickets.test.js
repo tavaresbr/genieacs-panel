@@ -368,7 +368,7 @@ describe('endurecimento do chamado', () => {
     const [a, b] = await Promise.all([abrir('cadu', { subject: 'slow' }), abrir('cadu', { subject: 'slow' })]);
     const codigos = [a.status, b.status].sort();
     assert.deepEqual(codigos, [201, 429]);
-    assert.equal((await db('portal_tickets').where({ contract: 'T-300', status: 'open' }).count({ n: '*' }).first()).n, 3);
+    assert.equal(Number((await db('portal_tickets').where({ contract: 'T-300', status: 'open' }).count({ n: '*' }).first()).n), 3);
     await limpar();
   });
 
