@@ -8,6 +8,9 @@ const { default: WhatsAppConfigService } = await import('../src/services/whatsap
 const { default: WhatsAppAccount } = await import('../src/models/WhatsAppAccount.js');
 const { default: WaOptOut } = await import('../src/models/WaOptOut.js');
 const { default: Setting } = await import('../src/models/Setting.js');
+const { default: WaDunningService } = await import('../src/services/waDunningService.js');
+const { default: AddonService } = await import('../src/services/addonService.js');
+const { default: BillingStatusService } = await import('../src/services/billingStatusService.js');
 const { default: ResellerNoticeService } = await import('../src/services/resellerNoticeService.js');
 
 /** Avisos à revenda por WhatsApp: comissão paga e cliente que atrasou. */
@@ -15,6 +18,14 @@ const { default: ResellerNoticeService } = await import('../src/services/reselle
 const DAY = 86_400_000;
 const ymd = (offsetDays) => new Date(Date.now() + offsetDays * DAY).toISOString().slice(0, 10);
 const PHONE = '5593991100001';
+const janela = (closed) => ({
+  timezone: 'America/Sao_Paulo',
+  week: [0, 1, 2, 3, 4, 5, 6].map((day) => ({ day, closed, open: '00:00', close: '23:59' }))
+});
+// Meio-dia de hoje em São Paulo (15h UTC): dentro de SEMPRE a qualquer hora que o teste rode.
+const MEIO_DIA = new Date(new Date().setUTCHours(15, 0, 0, 0));
+const passada = (opts = {}) => asTenant(() => ResellerNoticeService.latePass({ force: true, now: MEIO_DIA, ...opts }));
+const vagas = (linkId) => getDb()('reseller_notices').where({ link_id: linkId });
 
 let panelUrl;
 let token;
@@ -64,6 +75,7 @@ before(async () => {
   token = setup.body.data.token;
   tenantId = await defaultTenantId();
   await asTenant(async () => {
+    await WaDunningService.saveRule({ window: janela(false) });
     await WhatsAppConfigService.saveConfig({
       enabled: true, webhookBaseUrl: 'https://painel.provedor.test/api/whatsapp-webhook', rateLimitPerMin: 600
     });
@@ -85,7 +97,7 @@ describe('aviso de atraso', () => {
     const phone = '5593991100009';
     const r = await revenda(phone);
     const c = await cliente(r.id);
-    const first = await asTenant(() => ResellerNoticeService.latePass({ force: true }));
+    const first = await passada();
     assert.equal(first.notified, 0);
     assert.equal((await messagesTo(phone)).length, 0);
     assert.equal((await getDb()('reseller_notices').where({ link_id: c.linkId })).length, 1);
@@ -99,7 +111,7 @@ describe('aviso de atraso', () => {
     await getDb()('reseller_notices').insert({
       tenant_id: tenantId, reseller_id: r.id, link_id: c.linkId, kind: 'late', ref: ymd(-3), created_at: new Date(Date.now() - 5 * DAY)
     });
-    const out = await asTenant(() => ResellerNoticeService.latePass({ force: true }));
+    const out = await passada();
     assert.equal(out.notified, 0);
     assert.equal((await messagesTo(phone)).length, 0);
   });
@@ -108,14 +120,14 @@ describe('aviso de atraso', () => {
     const r = await revenda();
     await cliente(r.id, { name: 'JOANA PEREIRA LIMA' });
     await cliente(r.id, { name: 'CARLOS ALBERTO SOUZA' });
-    const first = await asTenant(() => ResellerNoticeService.latePass({ force: true }));
+    const first = await passada();
     assert.equal(first.notified, 1);
     const msgs = await messagesTo(PHONE);
     assert.equal(msgs.length, 1);
     assert.match(msgs[0].body, /Joana L\./);
     assert.match(msgs[0].body, /Carlos S\./);
     assert.ok(!/@|CLN-|RVN-/.test(msgs[0].body));
-    const again = await asTenant(() => ResellerNoticeService.latePass({ force: true }));
+    const again = await passada();
     assert.equal(again.notified, 0);
     assert.equal((await messagesTo(PHONE)).length, 1);
   });
@@ -124,10 +136,10 @@ describe('aviso de atraso', () => {
     const semFone = await revenda('');
     const c = await cliente(semFone.id);
     await asTenant(() => Setting.upsert('resellerNotices', 'false'));
-    const off = await asTenant(() => ResellerNoticeService.latePass({ force: true }));
+    const off = await passada();
     assert.equal(off.ran, false);
     await asTenant(() => Setting.upsert('resellerNotices', 'true'));
-    const semNumero = await asTenant(() => ResellerNoticeService.latePass({ force: true }));
+    const semNumero = await passada();
     assert.equal(semNumero.notified, 0);
     assert.equal((await getDb()('reseller_notices').where({ link_id: c.linkId })).length, 0);
   });
@@ -137,7 +149,7 @@ describe('aviso de atraso', () => {
     const r = await revenda(phone);
     await cliente(r.id);
     await asTenant(() => WaOptOut.record({ waPhone: phone, origin: 'customer', reasonText: 'sair' }));
-    const out = await asTenant(() => ResellerNoticeService.latePass({ force: true }));
+    const out = await passada();
     assert.equal((await messagesTo(phone)).length, 0, JSON.stringify(out));
   });
 });
@@ -162,5 +174,139 @@ describe('aviso de comissão paga', () => {
     const none = await asTenant(() => ResellerNoticeService.commissionPaid({ contract: r.contract }, { paidCents: 500, count: 1 }));
     assert.equal(none, false);
     await asTenant(() => Setting.upsert('resellerNotices', 'true'));
+  });
+});
+
+describe('travas dos avisos à revenda', () => {
+  it('sem o complemento de WhatsApp nada sai e nenhuma vaga é reservada', async () => {
+    const phone = '5593991100020';
+    const r = await revenda(phone);
+    const c = await cliente(r.id);
+    const real = AddonService.allows;
+    AddonService.allows = async (feature) => (feature === 'whatsapp' ? false : real.call(AddonService, feature));
+    try {
+      const late = await passada();
+      assert.equal(late.notified, 0);
+      const paid = await asTenant(() => ResellerNoticeService.commissionPaid({ contract: r.contract }, { paidCents: 500, count: 1 }));
+      assert.equal(paid, false);
+    } finally {
+      AddonService.allows = real;
+    }
+    assert.equal((await messagesTo(phone)).length, 0);
+    assert.equal((await vagas(c.linkId)).length, 0);
+    await passada();
+    assert.equal((await messagesTo(phone)).length, 1);
+  });
+
+  it('fora da janela não envia nem gasta o intervalo de 6 h; quando abre, a passada seguinte envia', async () => {
+    const phone = '5593991100021';
+    const r = await revenda(phone);
+    const c = await cliente(r.id);
+    // Um dia à frente: os testes anteriores já gastaram o intervalo de hoje.
+    const now = new Date(MEIO_DIA.getTime() + DAY);
+    await asTenant(() => WaDunningService.saveRule({ window: janela(true) }));
+    try {
+      const fechada = await asTenant(() => ResellerNoticeService.latePass({ now }));
+      assert.equal(fechada.ran, false);
+      assert.equal((await passada()).ran, false, 'force não pula a janela');
+      assert.equal((await messagesTo(phone)).length, 0);
+      assert.equal((await vagas(c.linkId)).length, 0);
+    } finally {
+      await asTenant(() => WaDunningService.saveRule({ window: janela(false) }));
+    }
+    const aberta = await asTenant(() => ResellerNoticeService.latePass({ now: new Date(now.getTime() + 60_000) }));
+    assert.equal(aberta.ran, true);
+    assert.equal((await messagesTo(phone)).length, 1);
+  });
+
+  it('o "não perturbe" que vale é o de cobrança, não o de promoção', async () => {
+    const soPromo = '5593991100022';
+    const semCobranca = '5593991100023';
+    const a = await revenda(soPromo);
+    const b = await revenda(semCobranca);
+    await cliente(a.id);
+    await cliente(b.id);
+    await asTenant(() => WaOptOut.record({ waPhone: soPromo, origin: 'operator', categories: ['marketing'] }));
+    await asTenant(() => WaOptOut.record({ waPhone: semCobranca, origin: 'operator', categories: ['billing'] }));
+    await passada();
+    const msgs = await messagesTo(soPromo);
+    assert.equal(msgs.length, 1);
+    assert.ok(msgs[0].billing);
+    assert.equal((await messagesTo(semCobranca)).length, 0);
+  });
+
+  it('o nome do cliente é o que o operador editou na ficha', async () => {
+    const phone = '5593991100024';
+    const r = await revenda(phone);
+    const c = await cliente(r.id, { name: 'NOME DO SGP' });
+    await getDb()('sgp_clients').insert({
+      tenant_id: tenantId, sgp_client_id: 'ed-1', overrides: JSON.stringify({ name: { value: 'Roberta Nunes Alves' } }),
+      created_at: new Date(), updated_at: new Date()
+    });
+    await getDb()('sgp_contacts').where({ contract: c.contract }).update({ client_ref: 'ed-1' });
+    await passada();
+    const [msg] = await messagesTo(phone);
+    assert.match(msg.body, /Roberta A\./);
+    assert.doesNotMatch(msg.body, /Nome/i);
+  });
+
+  it('número oficial fora da janela de 24 h: a vaga fica, sem repetir a cada varredura, com um só aviso no log', async () => {
+    const conta = await getDb()('whatsapp_accounts').where({ purpose: 'billing' }).first();
+    const a = await revenda('5593991100025');
+    const b = await revenda('5593991100026');
+    const ca = await cliente(a.id);
+    const cb = await cliente(b.id);
+    const logs = [];
+    const realWarn = console.warn;
+    await getDb()('whatsapp_accounts').where({ id: conta.id }).update({ integration: 'cloud' });
+    try {
+      console.warn = (line) => logs.push(String(line));
+      const first = await passada();
+      assert.equal(first.notified, 0);
+      const vagaA = await vagas(ca.linkId);
+      assert.equal(vagaA.length, 1);
+      assert.equal((await vagas(cb.linkId)).length, 1);
+      assert.equal(logs.filter((l) => l.includes('aviso de atraso')).length, 1, logs.join('\n'));
+      logs.length = 0;
+      await passada();
+      assert.equal((await vagas(ca.linkId))[0].id, vagaA[0].id);
+      assert.equal(logs.filter((l) => l.includes('aviso de atraso')).length, 0, logs.join('\n'));
+    } finally {
+      console.warn = realWarn;
+      await getDb()('whatsapp_accounts').where({ id: conta.id }).update({ integration: conta.integration });
+    }
+    assert.equal((await messagesTo('5593991100025')).length, 0);
+  });
+
+  it('revenda que falha na linha de base a refaz em silêncio, sem rajada e sem calar as outras', async () => {
+    await asTenant(async () => {
+      await Setting.delete('resellerNoticesSeeded');
+      await Setting.delete('resellerNoticesUnseeded');
+    });
+    const phoneFalha = '5593991100027';
+    const phoneOk = '5593991100028';
+    const falha = await revenda(phoneFalha);
+    const ok = await revenda(phoneOk);
+    const antigo = await cliente(falha.id);
+    const realForContracts = BillingStatusService.forContracts;
+    BillingStatusService.forContracts = async (contracts, now) => {
+      if (contracts.includes(antigo.contract)) throw new Error('SGP fora');
+      return realForContracts.call(BillingStatusService, contracts, now);
+    };
+    try {
+      await passada();
+      await cliente(ok.id);
+      await passada();
+      assert.equal((await messagesTo(phoneOk)).length, 1, 'quem não falhou segue recebendo');
+    } finally {
+      BillingStatusService.forContracts = realForContracts;
+    }
+    const recuperada = await passada();
+    assert.equal(recuperada.notified, 0);
+    assert.equal((await messagesTo(phoneFalha)).length, 0);
+    assert.equal((await vagas(antigo.linkId)).length, 1);
+    await cliente(falha.id);
+    await passada();
+    assert.equal((await messagesTo(phoneFalha)).length, 1);
   });
 });
