@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { stat } from 'node:fs/promises';
 import WaConversation from '../models/WaConversation.js';
 import WaMessage from '../models/WaMessage.js';
 import WaMarketingOptOut from '../models/WaMarketingOptOut.js';
@@ -31,6 +32,7 @@ import WaAssignmentService from './waAssignmentService.js';
 const TEXT_LIMIT = 4096;
 const CAPTION_LIMIT = 1000;
 const SIGNATURE_NAME_LIMIT = 40;
+const CUSTOMER_NAME_LIMIT = 20;
 /**
  * Prazo do pedido de envio de mídia ao Evolution. O texto cabe nos 15 s do cliente; um PDF para
  * um grupo, não: o servidor baixa o arquivo, sobe para o WhatsApp e cifra para cada participante.
@@ -46,11 +48,51 @@ export const MEDIA_SEND_TIMEOUT_MS = 90_000;
 export const MEDIA_SEND_MAX_RESPONSE_BYTES = 32 * 1024 * 1024;
 
 /**
+ * O teto da resposta para UM anexo, porque ela é guardada inteira na memória. O eco em
+ * base64 ocupa ~1,37× o arquivo; o dobro cobre isso, a miniatura e o envelope. Sem o
+ * tamanho do arquivo, vale o teto máximo.
+ */
+export function mediaResponseCap(attachmentBytes) {
+  const bytes = Number(attachmentBytes);
+  if (!Number.isFinite(bytes) || bytes <= 0) return MEDIA_SEND_MAX_RESPONSE_BYTES;
+  return Math.min(MEDIA_SEND_MAX_RESPONSE_BYTES, Math.max(1024 * 1024, bytes * 2 + 64 * 1024));
+}
+
+async function attachmentBytes(attachmentPath) {
+  try {
+    return (await stat(path.resolve(DATA_DIR, attachmentPath))).size;
+  } catch {
+    return null;
+  }
+}
+
+const INVISIBLE_MARKS = /[\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g;
+
+/**
+ * O que o CLIENTE vê de um login. O login é metade de uma credencial do painel (e os
+ * antigos podem ser e-mail): sai só o primeiro nome (`joao.silva@…` → `Joao`). Vazio
+ * quando não sobra nada com cara de nome.
+ */
+export function customerName(login) {
+  const first = String(login ?? '')
+    .replace(INVISIBLE_MARKS, '')
+    .split('@')[0]
+    // eslint-disable-next-line no-control-regex -- controle separa como espaço
+    .split(/[\s._\-*~`\d\u0000-\u001f\u007f]+/)
+    .find(Boolean) || '';
+  if ((first.match(/\p{L}/gu)?.length ?? 0) < 2) return '';
+  const [head, ...rest] = [...first.toLowerCase()].slice(0, CUSTOMER_NAME_LIMIT);
+  return head.toUpperCase() + rest.join('');
+}
+
+/**
  * O nome que vai na assinatura: sem as marcas de formatação do WhatsApp (`*`, `_`,
  * `~`, crase), sem quebra de linha ou caractere de controle, e curto. Vazio = sem assinatura.
  */
 export function signatureName(value) {
   return String(value ?? '')
+    // Marcas invisíveis e de direção: deixariam o texto da mensagem se disfarçar.
+    .replace(INVISIBLE_MARKS, '')
     // eslint-disable-next-line no-control-regex -- é exatamente o que se quer tirar
     .replace(/[\u0000-\u001f\u007f\u2028\u2029*_~`]/g, ' ')
     .replace(/\s+/g, ' ')
@@ -415,7 +457,7 @@ class WaSendService {
       if (conversation?.is_group || message.meta_template) return message;
       if (message.attachment_path && mediaKind(message.attachment_type) === 'audio') return message;
       const names = await this.namesFor([message]);
-      const signed = signedText(message.body, names.get(Number(message.sent_by)), message.attachment_path ? CAPTION_LIMIT : TEXT_LIMIT);
+      const signed = signedText(message.body, customerName(names.get(Number(message.sent_by))), message.attachment_path ? CAPTION_LIMIT : TEXT_LIMIT);
       return signed ? { ...message, body: signed } : message;
     } catch (error) {
       // A assinatura nunca bloqueia o envio.
@@ -758,13 +800,17 @@ async function sendThrough(client, account, message, number, config) {
   }
 
   const kind = mediaKind(message.attachment_type);
+  // O áudio é convertido pelo servidor: o eco não guarda proporção com o arquivo daqui.
+  const maxBytes = kind === 'audio'
+    ? MEDIA_SEND_MAX_RESPONSE_BYTES
+    : mediaResponseCap(await attachmentBytes(message.attachment_path));
   // Número oficial não tem a rota de voz do Baileys: o áudio vai como mídia.
   if (kind === 'audio' && !WhatsAppAccount.isCloud(account)) {
     // Null on Evolution GO, whose PTT route has never been measured — and a
     // guessed path is exactly the mistake this integration already paid for.
     const request = sendAudioRequest(flavor, name, { number, url: mediaUrl });
     if (request) {
-      const result = await client.send({ ...request, timeoutMs: MEDIA_SEND_TIMEOUT_MS, maxBytes: MEDIA_SEND_MAX_RESPONSE_BYTES });
+      const result = await client.send({ ...request, timeoutMs: MEDIA_SEND_TIMEOUT_MS, maxBytes });
       // ONLY a non-2xx falls through to sendMedia. Retrying after a 2xx sends
       // the audio twice, and nobody can unsend the second copy. A transport
       // failure or a 401 does not reach here at all: `send` throws on those,
@@ -791,7 +837,7 @@ async function sendThrough(client, account, message, number, config) {
     // O tipo sem parâmetros e só se for um tipo MIME de verdade — a coluna veio
     // de um request. Sem tipo guardado, nada: o servidor deduz como fazia antes.
     mimetype: message.attachment_type ? safeContentType(message.attachment_type) : undefined
-  }), timeoutMs: MEDIA_SEND_TIMEOUT_MS, maxBytes: MEDIA_SEND_MAX_RESPONSE_BYTES });
+  }), timeoutMs: MEDIA_SEND_TIMEOUT_MS, maxBytes });
   return readSentId(data);
 }
 

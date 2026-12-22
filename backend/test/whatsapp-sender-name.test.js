@@ -225,7 +225,7 @@ after(async () => {
 });
 
 
-const { signatureName, signedText, originOf } = await import('../src/services/waSendService.js');
+const { customerName, signatureName, signedText, originOf } = await import('../src/services/waSendService.js');
 
 const setSigning = (on) => asTenant(() => WhatsAppConfigService.saveConfig({ signAgentName: on }));
 const textoEnviado = () => sendTextCalls().at(-1)?.payload.text;
@@ -257,7 +257,7 @@ describe('o nome de quem mandou', () => {
     assert.equal(body.data.body, 'bom dia');
     assert.equal(body.data.sentByName, 'operator');
     await WaOutboxWorker.tick();
-    assert.equal(textoEnviado(), '*operator:*\nbom dia');
+    assert.equal(textoEnviado(), '*Operator:*\nbom dia');
     assert.equal((await listar(conversa.id)).find((m) => m.id === body.data.id).body, 'bom dia');
   });
 
@@ -275,7 +275,7 @@ describe('o nome de quem mandou', () => {
     requests.length = 0;
     await getDb()('wa_messages').where({ conversation_id: conversa.id }).update({ delivery_status: 'queued', attempts: 0, next_attempt_at: null });
     await WaOutboxWorker.tick();
-    assert.equal(textoEnviado(), '*operator:*\ntente de novo');
+    assert.equal(textoEnviado(), '*Operator:*\ntente de novo');
   });
 
   it('bot, campanha e alerta nunca levam nome', async () => {
@@ -318,7 +318,7 @@ describe('o nome de quem mandou', () => {
     const conversa = await newConversation();
     await post(conversa.id, { body: 'segue o arquivo', attachment: anexoDeSaida('doc.pdf', 'application/pdf') });
     await WaOutboxWorker.tick();
-    assert.equal(mediaCalls().at(-1).payload.caption, '*operator:*\nsegue o arquivo');
+    assert.equal(mediaCalls().at(-1).payload.caption, '*Operator:*\nsegue o arquivo');
 
     await clearOutbox();
     const outra = await newConversation();
@@ -362,6 +362,23 @@ describe('o nome de quem mandou', () => {
   });
 });
 
+describe('a assinatura sai do login, nunca é o login', () => {
+  const assinar = async (login) => {
+    await getDb()('users').where({ id: userId }).update({ username: login });
+    try {
+      const mensagem = { body: 'oi', source: 'operator', sent_by: userId };
+      return (await asTenant(() => WaSendService.withSignature(mensagem, {}, { signAgentName: true }))).body;
+    } finally {
+      await getDb()('users').where({ id: userId }).update({ username: 'operator' });
+    }
+  };
+
+  it('login em e-mail ou com ponto manda só o primeiro nome; curto demais sai sem assinatura', async () => {
+    assert.equal(await assinar('sabrina.alves@provedor.com.br'), '*Sabrina:*\noi');
+    assert.equal(await assinar('s.alves'), 'oi');
+  });
+});
+
 describe('o eco do servidor com a assinatura', () => {
   it('adota a linha do painel em vez de inserir uma segunda bolha', async () => {
     const conversa = await newConversation();
@@ -384,6 +401,20 @@ describe('o nome na assinatura (funções puras)', () => {
     assert.equal(signatureName('a'.repeat(80)).length, 40);
     assert.equal(signatureName('***'), '');
     assert.equal(signatureName(null), '');
+  });
+  it('tira marcas invisíveis e de direção', () => {
+    assert.equal(signatureName('An\u200ba\u202e \u2066Lu\u2069\u200f'), 'Ana Lu');
+  });
+  it('o cliente vê só o primeiro nome tirado do login', () => {
+    assert.equal(customerName('joao.silva@provedor.com.br'), 'Joao');
+    assert.equal(customerName('joao.silva'), 'Joao');
+    assert.equal(customerName('MARIA_souza'), 'Maria');
+    assert.equal(customerName('ana-paula'), 'Ana');
+    assert.equal(customerName('carlos1987'), 'Carlos');
+    assert.equal(customerName('01.pedro'), 'Pedro');
+    assert.equal(customerName('\u202ejo\u200bana'), 'Joana');
+    assert.equal(customerName('a'.repeat(50)).length, 20);
+    for (const curto of ['j.silva', 'x', '42', '@dominio.com', '___', '', null]) assert.equal(customerName(curto), '', String(curto));
   });
   it('assina só se couber e se houver nome e texto', () => {
     assert.equal(signedText('oi', 'Ana', 4096), '*Ana:*\noi');

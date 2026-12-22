@@ -3218,7 +3218,7 @@ const ko: Dictionary = {
   'settings.whatsapp.showGroups': "Show WhatsApp groups in Conversations",
   'settings.whatsapp.showGroupsHint': "Groups the company number belongs to appear in the Groups tab, apart from customers. In a group the bot, the AI, the billing ruler, campaigns and surveys never answer. Evolution v2 connections only (not the official Meta API). Applies from the next message in the group.",
   'settings.whatsapp.signAgentName': "Send the agent name in the message to the customer",
-  'settings.whatsapp.signAgentNameHint': "The message goes out as \"*Sabrina:* text\". Only for what a person types in the panel; bot, AI, billing, campaigns, internal notes, Meta templates, audio and groups carry no name. When off, the name shows to the team only, in the panel.",
+  'settings.whatsapp.signAgentNameHint': "The message goes out as \"*Sabrina:* text\". The customer sees only the first name taken from the login (sabrina.alves becomes Sabrina), never the whole login; a login without a name of at least 2 letters is sent unsigned. Only for what a person types in the panel; bot, AI, billing, campaigns, internal notes, Meta templates, audio and groups carry no name. When off, the name shows to the team only, in the panel.",
   'settings.whatsapp.bulkPaceHint': '시간당 약 {perHour}개. 자동 독촉, 개별 독촉, 캠페인에 적용되며 대량 발송으로 번호가 차단되지 않도록 메시지 사이에 무작위 대기를 둡니다. 답장은 즉시 나갑니다. "N개마다 휴지"를 0으로 하면 휴지하지 않습니다.',
   'settings.whatsapp.mediaRetention': '첨부 파일 보관 기간(일)',
   'settings.whatsapp.mediaRetentionHint': '0은 무기한 보관이며 기본값입니다. 그 기간이 지나면 파일이 삭제되고 메시지에는 첨부가 더 이상 디스크에 없다고 표시됩니다. 대화의 글은 그대로 남습니다.',

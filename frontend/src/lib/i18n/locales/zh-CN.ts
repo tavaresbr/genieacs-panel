@@ -3214,7 +3214,7 @@ const zhCN: Dictionary = {
   'settings.whatsapp.showGroups': "Show WhatsApp groups in Conversations",
   'settings.whatsapp.showGroupsHint': "Groups the company number belongs to appear in the Groups tab, apart from customers. In a group the bot, the AI, the billing ruler, campaigns and surveys never answer. Evolution v2 connections only (not the official Meta API). Applies from the next message in the group.",
   'settings.whatsapp.signAgentName': "Send the agent name in the message to the customer",
-  'settings.whatsapp.signAgentNameHint': "The message goes out as \"*Sabrina:* text\". Only for what a person types in the panel; bot, AI, billing, campaigns, internal notes, Meta templates, audio and groups carry no name. When off, the name shows to the team only, in the panel.",
+  'settings.whatsapp.signAgentNameHint': "The message goes out as \"*Sabrina:* text\". The customer sees only the first name taken from the login (sabrina.alves becomes Sabrina), never the whole login; a login without a name of at least 2 letters is sent unsigned. Only for what a person types in the panel; bot, AI, billing, campaigns, internal notes, Meta templates, audio and groups carry no name. When off, the name shows to the team only, in the panel.",
   'settings.whatsapp.bulkPaceHint': '约每小时 {perHour} 条。适用于自动催缴、单次催缴和群发，每条之间随机等待，避免号码因群发被封；回复会立即发出。「每 N 条暂停」填 0 表示不暂停。',
   'settings.whatsapp.mediaRetention': '附件保留天数',
   'settings.whatsapp.mediaRetentionHint': '0 表示永久保留，也是默认值。超过这个天数文件会被删除，消息会显示附件已不在磁盘上——会话的文字内容不会被动到。',
