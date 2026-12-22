@@ -238,6 +238,8 @@ class AuditLog {
     // O provedor mudou o próprio nome — o que aparece na barra lateral, na
     // tela de login e na aba do navegador.
     TENANT_RENAMED: 'tenant.renamed',
+    // O lote que acerta a grafia das cidades dos endereços digitados pelo operador.
+    SERVICE_CITIES_NORMALIZED: 'service_cities.normalized',
     // E o endereço em que o painel dele responde mudou — feito de fora, pelo
     // plano de controle, porque o slug é o subdomínio e só o console o troca.
     // Ação própria e não `TENANT_RENAMED`: a frase "provedor renomeado" não

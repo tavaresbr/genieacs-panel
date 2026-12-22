@@ -19,6 +19,7 @@ import { panelBaseDomain, usesTenantSubdomains } from '../middleware/tenantResol
 import { normalizeTaxId, isValidTaxId, isValidCnpj } from '../utils/taxId.js';
 import { lookupCnpj } from '../services/cnpjLookupService.js';
 import { lookupCep, geocodeAddress } from '../services/addressLookupService.js';
+import { run as runCityNormalize } from '../services/cityNormalizeService.js';
 import { saveServiceCities, ServiceCitiesError } from '../services/serviceCitiesService.js';
 import ReferralService from '../services/referralService.js';
 import { readBranding, readBrandingImage } from '../services/platformBrandingService.js';
@@ -433,6 +434,29 @@ class TenantController {
       }
       console.error('Update service cities error:', error);
       return res.status(500).json(createErrorResponse(req.t('serviceCities.failed'), error.message));
+    }
+  }
+
+  /**
+   * `POST /api/tenant/service-cities/normalize` — acerta a grafia das cidades dos
+   * endereços digitados pelo operador. `{ apply: true }` grava; sem isso é simulação.
+   */
+  static async normalizeServiceCities(req, res) {
+    try {
+      const apply = req.body?.apply === true;
+      const data = await runCityNormalize({ apply });
+      if (apply) {
+        await AuditLog.fromRequest(req, {
+          action: AuditLog.ACTIONS.SERVICE_CITIES_NORMALIZED,
+          subjectType: 'tenant',
+          subjectId: req.tenantId,
+          detail: { scanned: data.scanned, changed: data.changed, unmatched: data.unmatched }
+        });
+      }
+      return res.json(createResponse(req.t('serviceCities.normalized'), data));
+    } catch (error) {
+      console.error('Normalize service cities error:', error);
+      return res.status(500).json(createErrorResponse(req.t('serviceCities.normalizeFailed'), error.message));
     }
   }
 
