@@ -95,10 +95,10 @@ before(async () => {
   adminToken = setup.body.data.token;
 
   const userId = await runInTenant(tenantId, () => User.create({
-    username: 'so-leitura', password: bcrypt.hashSync('senha-leitura-1', 10), role: 'viewer'
+    username: 'so-leitura', password: bcrypt.hashSync('Aa1!aaaa', 10), role: 'viewer'
   }));
   await runInTenant(tenantId, () => TenantUser.create({ tenantId, userId, role: 'viewer' }));
-  viewerToken = (await call(`${panelUrl}/api/auth/login`, { method: 'POST', body: { username: 'so-leitura', password: 'senha-leitura-1' } })).body.data.token;
+  viewerToken = (await call(`${panelUrl}/api/auth/login`, { method: 'POST', body: { username: 'so-leitura', password: 'Aa1!aaaa' } })).body.data.token;
 
   await asTenant(() => WhatsAppConfigService.saveConfig({ enabled: true, webhookBaseUrl: 'https://painel.provedor.test/api/whatsapp-webhook' }));
   const suporte = await asTenant(() => WhatsAppAccount.create({
