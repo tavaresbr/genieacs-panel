@@ -147,7 +147,8 @@ describe('o mesmo clientToken não cria duas mensagens', () => {
     const depoisDoPrimeiro = await conversa(c.id);
 
     // A marca da conversa recua de propósito: se o segundo POST a escrevesse de novo, ela voltaria.
-    const antiga = new Date(Date.now() - 3_600_000);
+    // segundo inteiro: o TIMESTAMP do MySQL não guarda os milissegundos
+    const antiga = new Date(Math.floor(Date.now() / 1000) * 1000 - 3_600_000);
     await getDb()('wa_conversations').where({ id: c.id }).update({ last_message_at: antiga });
 
     const segundo = await post(c.id, { body: 'segue o boleto', clientToken });
