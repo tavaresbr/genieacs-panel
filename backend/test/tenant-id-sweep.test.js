@@ -342,6 +342,15 @@ async function semear(tenantId, slug) {
       delivery_status: 'failed',
       attempts: 1
     });
+    // A do reenvio é outra linha: a de cima é apagada pelo caso de exclusão, e a
+    // mensagem apagada não volta para a fila.
+    alvo.requeueMessage = await semearLinha('wa_messages', {
+      conversation_id: alvo.conversation,
+      direction: 'out',
+      body: 'Segunda via em anexo (reenvio)',
+      delivery_status: 'failed',
+      attempts: 1
+    });
 
     // O Messenger: a Página (sem token, para que o controle de desconectar não
     // alcance a rede) e uma conversa dela, sem mensagem recente — o controle de

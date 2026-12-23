@@ -1,5 +1,5 @@
 import AppState from '../models/AppState.js';
-import WaMessage, { MAX_ATTEMPTS } from '../models/WaMessage.js';
+import WaMessage, { MAX_ATTEMPTS, ORDERED_SOURCES, SIBLING_WINDOW_MS } from '../models/WaMessage.js';
 import WaSendService from './waSendService.js';
 import WaDunningService from './waDunningService.js';
 import WaNoContactService from './waNoContactService.js';
@@ -27,6 +27,17 @@ const BATCH_LIMIT = 20;
 const WINDOW_MS = 60_000;
 
 export { MAX_ATTEMPTS };
+
+/**
+ * Quanto tempo uma passada de um provedor pode ficar pegando mensagens novas.
+ *
+ * Vinte mensagens contra um servidor lento (15 s de prazo cada, 90 s na mídia) são minutos
+ * numa passada só, e nesse tempo o resto da fila do provedor — a resposta que o atendente
+ * acabou de digitar — espera atrás de uma lista lida minutos antes. Passado o orçamento, a
+ * passada termina a mensagem em curso e para; a seguinte relê a fila, com as prioridades de
+ * agora. Só é conferido ENTRE mensagens: nunca deixa uma linha em 'sending'.
+ */
+export const PASS_BUDGET_MS = 25_000;
 
 /**
  * The wait after the first failed attempt, doubling from there.
@@ -97,12 +108,27 @@ class WaOutboxWorker {
   static timer = null;
 
   /**
-   * Há uma passada em andamento. Uma chamada HTTP lenta de um provedor não pode
-   * empilhar passadas por cima dela: a seguinte é pulada até esta terminar. A
-   * fila é segura contra duas passadas (o claim é um UPDATE condicional); isto
-   * evita só o acúmulo.
+   * Os provedores com uma passada em andamento.
+   *
+   * Uma chamada HTTP lenta não pode empilhar passadas por cima dela: a seguinte é pulada
+   * até esta terminar. A fila é segura contra duas passadas (o claim é um UPDATE
+   * condicional); isto evita só o acúmulo.
+   *
+   * Por PROVEDOR, e não uma trava do processo inteiro como era: com a trava global, um só
+   * provedor com o servidor lento segurava o `tick` de todos — a passada só terminava
+   * quando ele terminava, e nesse meio-tempo a fila dos outros não era nem lida.
    */
-  static running = false;
+  static busy = new Set();
+
+  /** Há alguma passada em andamento (o que a trava global dizia). */
+  static get running() {
+    return this.busy.size > 0;
+  }
+
+  /** `running = false` solta todas as travas (testes e desligamento). */
+  static set running(value) {
+    if (!value) this.busy.clear();
+  }
 
   /**
    * Os instantes dos envios tentados no último minuto, POR PROVEDOR.
@@ -207,29 +233,41 @@ class WaOutboxWorker {
    * @returns {Promise<{ sent: number, failed: number, skipped: string|null }>}
    */
   static async tick() {
-    if (this.running) return { sent: 0, failed: 0, skipped: 'busy' };
-    this.running = true;
+    const pendentes = await WaMessage.providersWithSendable();
+    // Até `TENANT_JOB_CONCURRENCY` provedores lado a lado: um provedor com a
+    // API lenta não atrasa o envio dos outros. O claim da linha é atômico, e
+    // cada provedor só drena a própria fila.
+    const summaries = await forEachTenant(() => this.lockedPass(), {
+      only: pendentes,
+      concurrency: TENANT_JOB_CONCURRENCY
+    });
+    return summaries.reduce(
+      (total, one) => ({
+        sent: total.sent + one.sent,
+        failed: total.failed + one.failed,
+        // The first reason given, so a caller still learns why a pass did
+        // nothing rather than seeing a bare pair of zeros.
+        skipped: total.skipped ?? one.skipped
+      }),
+      { sent: 0, failed: 0, skipped: null }
+    );
+  }
+
+  /**
+   * A passada do provedor em escopo, se ele não tiver outra em andamento.
+   *
+   * Conferir e tomar a trava acontecem na mesma volta síncrona, então duas passadas
+   * sobrepostas não entram as duas; o `finally` a solta mesmo que a passada lance (ela não
+   * lança, mas a trava não pode depender disso).
+   */
+  static async lockedPass() {
+    const tenantId = currentTenantId();
+    if (this.busy.has(tenantId)) return { sent: 0, failed: 0, skipped: 'busy' };
+    this.busy.add(tenantId);
     try {
-      const pendentes = await WaMessage.providersWithSendable();
-      // Até `TENANT_JOB_CONCURRENCY` provedores lado a lado: um provedor com a
-      // API lenta não atrasa o envio dos outros. O claim da linha é atômico, e
-      // cada provedor só drena a própria fila.
-      const summaries = await forEachTenant(() => this.tickForTenant(), {
-        only: pendentes,
-        concurrency: TENANT_JOB_CONCURRENCY
-      });
-      return summaries.reduce(
-        (total, one) => ({
-          sent: total.sent + one.sent,
-          failed: total.failed + one.failed,
-          // The first reason given, so a caller still learns why a pass did
-          // nothing rather than seeing a bare pair of zeros.
-          skipped: total.skipped ?? one.skipped
-        }),
-        { sent: 0, failed: 0, skipped: null }
-      );
+      return await this.tickForTenant();
     } finally {
-      this.running = false;
+      this.busy.delete(tenantId);
     }
   }
 
@@ -240,7 +278,13 @@ class WaOutboxWorker {
    */
   static async tickForTenant() {
     const summary = { sent: 0, failed: 0, skipped: null };
+    const inicio = Date.now();
     try {
+      // A arrumação vem antes de tudo, inclusive do "WhatsApp desligado": fechar a apagada e
+      // soltar a linha que já tem id não envia nada, e não pode esperar a fila andar.
+      await WaMessage.closeDeletedPending();
+      await WaMessage.releaseStuckSending();
+
       const config = await WhatsAppConfigService.getConfig();
       if (!WhatsAppConfigService.isReady(config)) {
         summary.skipped = 'disabled';
@@ -257,8 +301,19 @@ class WaOutboxWorker {
 
       // Primeiro o que tem gente esperando: uma campanha de mil nunca fica na
       // frente da resposta de um atendente.
-      const ids = await WaMessage.listSendable(Math.min(budget, BATCH_LIMIT), { bulk: false });
-      for (const id of ids) {
+      const rows = await WaMessage.listSendableRows(Math.min(budget, BATCH_LIMIT), { bulk: false });
+      // As partes de uma resposta (robô, aviso, régua) saem na ordem. `listSendable` já segura
+      // a que tem uma irmã em espera; aqui é o caso em que a irmã entra em espera NESTA
+      // passada: a primeira parte falha agora e as seguintes já estavam na lista.
+      const emEspera = [];
+      let estourou = false;
+      for (const row of rows) {
+        const { id } = row;
+        if (Date.now() - inicio >= PASS_BUDGET_MS) {
+          estourou = true;
+          break;
+        }
+        if (overtakes(row, emEspera)) continue;
         // Reserved before the claim rather than after it. A slot burnt on a
         // message another pass had already taken is a rounding error; a slot
         // taken after the send would let two overlapping passes both decide
@@ -272,11 +327,18 @@ class WaOutboxWorker {
         const outcome = await this.deliver(id);
         if (outcome === 'sent') summary.sent += 1;
         else if (outcome !== 'claimed_elsewhere') summary.failed += 1;
+        if (outcome === 'retry' && ORDERED_SOURCES.includes(row.source)) emEspera.push(row);
+      }
+      if (estourou) {
+        // O resto fica para a passada seguinte, que relê a fila. Não é falha nem teto.
+        summary.skipped = 'pass_budget';
+        return summary;
       }
       // Depois, no máximo UMA automática, e só se o ritmo já deixa. A passada
       // roda a cada cinco segundos, então o intervalo real fica entre o
       // sorteado e o sorteado mais cinco — folga a favor do número.
-      if (summary.skipped !== 'rate_limited' && this.budget(config.rateLimitPerMin) > 0) {
+      if (summary.skipped !== 'rate_limited' && this.budget(config.rateLimitPerMin) > 0
+        && Date.now() - inicio < PASS_BUDGET_MS) {
         await this.deliverBulk(config, summary);
       }
       // Reported whether the pass ran out of budget mid-loop or was cut to the
@@ -380,6 +442,15 @@ class WaOutboxWorker {
         await WaNoContactService.blockOptedOut(message);
         return 'opted_out';
       }
+      // Relida logo antes do pedido: entre o `claim` e aqui (as duas consultas acima) o eco
+      // da tentativa ANTERIOR pode ter chegado e gravado o id nesta linha (`adoptEcho` grava
+      // também na linha que a fila acabou de pegar). Com id, ela já saiu: não vai de novo.
+      // O limite que sobra: o eco que chega depois de o pedido partir não segura mais nada.
+      const atual = await WaMessage.getById(message.id);
+      if (!atual || atual.external_id) {
+        await WaMessage.markSentIfSending(message.id);
+        return 'sent';
+      }
       const { externalId, sentAs = null } = await WaSendService.dispatch(message);
 
       // ── Ponto de não-retorno ────────────────────────────────────────────
@@ -424,12 +495,8 @@ class WaOutboxWorker {
   static async gravarEnvio(message, externalId, sentAs, esperas = [200, 800, 2000]) {
     for (let tentativa = 0; ; tentativa += 1) {
       try {
-        await WaMessage.update(message.id, {
-          external_id: externalId,
-          delivery_status: 'sent',
-          delivery_error: null,
-          sent_as: sentAs
-        });
+        // Estado e id numa escrita só (`WaMessage.recordSent`).
+        await WaMessage.recordSent(message.id, { externalId, sentAs });
         return;
       } catch (error) {
         if (isUniqueViolation(error)) {
@@ -437,7 +504,7 @@ class WaOutboxWorker {
           // (dois textos iguais em sequência, ou um id que já existe). O
           // `external_id` fica com quem o registrou primeiro e esta linha sai da
           // fila pelo estado. O que NÃO pode acontecer é ela continuar 'queued'.
-          await WaMessage.update(message.id, { delivery_status: 'sent', delivery_error: null, sent_as: sentAs });
+          await WaMessage.recordSent(message.id, { sentAs });
           console.warn(
             `[wa] mensagem ${message.id}: o eco de entrada gravou ${externalId} antes `
             + 'da confirmação de saída; a linha sai da fila sem reenvio'
@@ -616,6 +683,18 @@ class WaOutboxWorker {
     }
     this.paces.set(tenantId, ritmo);
   }
+}
+
+/**
+ * Se esta linha passaria na frente de uma irmã que entrou em espera nesta passada: mesma
+ * conversa e origem, mais nova, e criada até `SIBLING_WINDOW_MS` depois dela (a mesma regra
+ * de `WaMessage.withoutOvertakers`, que só enxerga o que já estava em espera ao listar).
+ */
+function overtakes(row, emEspera) {
+  return emEspera.some((early) => early.conversation_id === row.conversation_id
+    && early.source === row.source
+    && Number(early.id) < Number(row.id)
+    && new Date(row.created_at).getTime() - new Date(early.created_at).getTime() <= SIBLING_WINDOW_MS);
 }
 
 /**

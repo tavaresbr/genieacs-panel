@@ -6,7 +6,7 @@ import { ATTACHMENT_TYPES, ATTACHMENT_TYPE_ALIASES } from '../config/waAttachmen
 export const RECLAIM_MS = 5 * 60 * 1000;
 
 /** Sources whose messages are held behind an earlier sibling in retry wait: the bot, alerts and the dunning ruler send replies in parts. */
-const ORDERED_SOURCES = ['bot', 'alert', 'campaign'];
+export const ORDERED_SOURCES = ['bot', 'alert', 'campaign'];
 
 /** How close in time two messages are to count as parts of the same reply. */
 export const SIBLING_WINDOW_MS = 2 * 60 * 1000;
@@ -98,9 +98,63 @@ function attachmentKind(attachmentType) {
   return /^(image|video|audio)(\/|$)/.exec(raw)?.[1] || 'document';
 }
 
+/**
+ * A ordem em que o eco escolhe a linha, quando mais de uma serve.
+ *
+ * Primeiro a que está saindo agora (`sending`), depois a que já saiu e ainda não tem id
+ * (`sent`), depois a que parou sem confirmação (`failed` + `maybe_sent`) e, só se nenhuma
+ * despachada servir, a que voltou para a fila (`queued`). Sem isto, com duas mensagens de
+ * mesmo corpo, o eco da que ACABOU de sair confirmava a mais antiga, que estava na fila e
+ * nunca tinha saído: ela virava `sent` com o id da outra e não era mais enviada.
+ * Dentro da mesma faixa vale a mais antiga, que é a ordem de envio.
+ */
+export const ECHO_BAND = Object.freeze({ sending: 0, sent: 1, failed: 2, queued: 3 });
+
+/** Quantas vezes o eco relê as candidatas quando a linha escolhida muda de estado antes da escrita. */
+const ECHO_REREADS = 3;
+
+/** Quantas candidatas o eco lê de cada vez. */
+const ECHO_CANDIDATES = 50;
+
+/** O erro da linha apagada que ainda esperava na fila: fechada sem sair, e sem `maybe_sent`. */
+export const DELETED_MARK = 'deleted';
+const DELETED_ERROR = `${DELETED_MARK} | apagada antes de sair`;
+
+/** O erro da linha que ficou em 'sending' além do prazo e não pode sair duas vezes. */
+const INTERRUPTED_ERROR = 'maybe_sent | interrupted | o envio foi interrompido (reinício do painel) antes da confirmação';
+
 function echoFollows(echoedAt, claimedAt) {
   if (!claimedAt) return false;
   return new Date(echoedAt).getTime() >= new Date(claimedAt).getTime() - ECHO_CLOCK_SKEW_MS;
+}
+
+/**
+ * Das candidatas, a que este eco confirma: as que batem em mídia, tipo e nome, e entre elas
+ * a da melhor faixa (`ECHO_BAND`); na mesma faixa, a mais antiga (a lista já vem por id).
+ */
+function pickEchoRow(candidatas, { hasMedia, fileName, kind, echoedAt }) {
+  // Mídia casa com mídia e, quando o eco diz o nome do arquivo, o nome tem de bater: dois PDFs
+  // sem legenda têm o mesmo corpo (nulo), e o eco de um não pode confirmar o outro.
+  const nome = String(fileName || '').trim().toLowerCase();
+  const servem = candidatas.filter((row) => {
+    if (hasMedia === undefined) return true;
+    if (Boolean(row.attachment_path) !== Boolean(hasMedia)) return false;
+    if (!hasMedia) return true;
+    // Imagem não confirma PDF, áudio não confirma vídeo.
+    const guardadoKind = attachmentKind(row.attachment_type);
+    if (kind && guardadoKind && kind !== guardadoKind) return false;
+    const guardado = String(row.attachment_name || '').trim().toLowerCase();
+    if (nome && guardado) return nome === guardado;
+    // Sem nome para comparar: o eco tem de ser posterior à tentativa de envio.
+    return echoFollows(echoedAt, row.claimed_at);
+  });
+  let escolhida = null;
+  for (const row of servem) {
+    const faixa = ECHO_BAND[row.delivery_status];
+    if (faixa === undefined) continue;
+    if (!escolhida || faixa < ECHO_BAND[escolhida.delivery_status]) escolhida = row;
+  }
+  return escolhida;
 }
 
 class WaMessage {
@@ -179,7 +233,12 @@ class WaMessage {
    * `external_id` na linha que o operador vê, e o recibo passando a encontrá-la.
    *
    * A mais ANTIGA primeiro, que é a ordem de envio: com dois textos iguais
-   * seguidos, casar pelo fim trocaria os dois ids entre si.
+   * seguidos, casar pelo fim trocaria os dois ids entre si. Antes da idade vem a
+   * faixa (`ECHO_BAND`): a linha já despachada ganha da que voltou para a fila.
+   *
+   * O limite que sobra: o eco só dispensa a nova tentativa se chegar ANTES de o
+   * pedido dela partir (o recuo de 30 s, ou o instante entre a releitura de
+   * `WaOutboxWorker.deliver` e o pedido). Depois disso o segundo envio já saiu.
    *
    * @returns {Promise<number|null>} o id adotado, ou null para inserir normal.
    */
@@ -188,24 +247,78 @@ class WaMessage {
   }) {
     // Eco repetido: o id já tem linha. Adotar outra violaria o índice único.
     if (await this.getByExternalId(externalId)) return null;
+    // A linha escolhida pode mudar de estado entre a leitura e a escrita (a fila a pega, o
+    // envio falha, o atendente a reenvia). A escrita confere o estado LIDO; se ele mudou,
+    // lê de novo e decide de novo, em vez de gravar por cima do que não viu.
+    for (let volta = 0; volta < ECHO_REREADS; volta += 1) {
+      // eslint-disable-next-line no-await-in-loop -- cada volta depende do que a anterior encontrou
+      const candidatas = await this.echoCandidates({ conversationId, body });
+      const candidata = pickEchoRow(candidatas, { hasMedia, fileName, kind, echoedAt });
+      if (!candidata) return null;
+
+      const lido = candidata.delivery_status;
+      // `sending` e `sent` só recebem o id: quem fecha a linha em `sending` é o próprio envio
+      // (`recordSent`, ou `recordFailure` ao ver o id). As outras duas saem do estado em que
+      // estavam: confirmadas pelo eco, estão enviadas, sem erro pendurado.
+      const confirma = lido === 'failed' || lido === 'queued';
+      // eslint-disable-next-line no-await-in-loop
+      const mudou = await tdb('wa_messages')
+        // O `whereNull` de novo, e não é redundante: entre a leitura e esta escrita a
+        // confirmação de saída pode ter gravado o `external_id`. Aí esta atualização casa
+        // zero linhas, a releitura não acha mais a linha, quem chamou insere, e o índice
+        // único decide — que é o mesmo desenho da garra do outbox.
+        .where({ id: candidata.id, delivery_status: lido })
+        .whereNull('external_id')
+        .whereNull('deleted_at')
+        .update({
+          external_id: externalId,
+          updated_at: new Date(),
+          ...(confirma ? { delivery_status: 'sent', delivery_error: null, next_attempt_at: null } : {})
+        });
+      if (mudou > 0) return candidata.id;
+    }
+    return null;
+  }
+
+  /**
+   * As linhas de saída que um eco com este corpo pode ser, da mais antiga para a mais nova.
+   *
+   * Separada do `adoptEcho` porque é a leitura que ele repete quando perde uma corrida.
+   *
+   * O que serve:
+   *
+   * - `sending` e `sent` sem id: o despacho já aconteceu;
+   * - `failed` com `maybe_sent`: o envio SEM CONFIRMAÇÃO (ver `recordFailure`). A fila parou
+   *   nele, e o eco é a prova de que o servidor enviou. Só a marcada: uma recusa de verdade
+   *   não saiu;
+   * - `queued` que já teve tentativa (`attempts >= 1`) ou leva a marca `echo_pending`: a
+   *   tentativa anterior pode ter saído (502 de um proxy depois de o servidor enviar, texto
+   *   automático que falhou sem confirmação), e o eco dispensa a nova. A que o atendente
+   *   reenviou (`requeue` zera `attempts` e o erro) não entra: ali manda o novo envio.
+   *
+   * Todas dentro da janela de `ECHO_RETRY_WINDOW_MS` desde a última tentativa: um "ok"
+   * digitado no celular hoje não pode confirmar um "ok" que ficou sem id na semana passada.
+   * A linha que nunca passou pela fila (sem `claimed_at`) é medida pela criação.
+   *
+   * Linha apagada não é adotada: quem apagou não quer vê-la confirmada.
+   */
+  static async echoCandidates({ conversationId, body }) {
     const desde = new Date(Date.now() - ECHO_RETRY_WINDOW_MS);
-    const candidatas = await tdb('wa_messages')
+    return tdb('wa_messages')
       .where({ conversation_id: conversationId, direction: 'out', is_note: false })
       .whereNull('external_id')
+      .whereNull('deleted_at')
       .where((q) => q
-        // Estas duas são os estados em que o despacho já aconteceu.
+        .where('claimed_at', '>=', desde)
+        .orWhere((nunca) => nunca.whereNull('claimed_at').where('created_at', '>=', desde)))
+      .where((q) => q
         .whereIn('delivery_status', ['sending', 'sent'])
-        // O envio SEM CONFIRMAÇÃO (ver `recordFailure`): a fila parou nele, e o eco é a prova de
-        // que o servidor enviou. Só a marcada: uma recusa de verdade não saiu.
         .orWhere((unconfirmed) => unconfirmed
           .where({ delivery_status: 'failed' })
-          .where('delivery_error', 'like', 'maybe_sent%')
-          .where('claimed_at', '>=', desde))
-        // O texto automático que falhou sem confirmação e espera a nova tentativa: o eco a dispensa.
+          .where('delivery_error', 'like', 'maybe_sent%'))
         .orWhere((retrying) => retrying
           .where({ delivery_status: 'queued' })
-          .where('delivery_error', 'like', 'echo_pending%')
-          .where('claimed_at', '>=', desde)))
+          .where((q2) => q2.where('attempts', '>=', 1).orWhere('delivery_error', 'like', 'echo_pending%'))))
       .where((q) => {
         if (body === null) return q.whereNull('body');
         // Com a assinatura do atendente ligada, o eco traz "*Nome:*\ntexto" e a linha
@@ -214,46 +327,7 @@ class WaMessage {
         return semAssinatura ? q.whereIn('body', [body, semAssinatura]) : q.where({ body });
       })
       .orderBy('id', 'asc')
-      .limit(20);
-    // Mídia casa com mídia e, quando o eco diz o nome do arquivo, o nome tem de bater: dois PDFs
-    // sem legenda têm o mesmo corpo (nulo), e o eco de um não pode confirmar o outro.
-    const nome = String(fileName || '').trim().toLowerCase();
-    const candidata = candidatas.find((row) => {
-      if (hasMedia === undefined) return true;
-      if (Boolean(row.attachment_path) !== Boolean(hasMedia)) return false;
-      if (!hasMedia) return true;
-      // Imagem não confirma PDF, áudio não confirma vídeo.
-      const guardadoKind = attachmentKind(row.attachment_type);
-      if (kind && guardadoKind && kind !== guardadoKind) return false;
-      const guardado = String(row.attachment_name || '').trim().toLowerCase();
-      if (nome && guardado) return nome === guardado;
-      // Sem nome para comparar: o eco tem de ser posterior à tentativa de envio.
-      return echoFollows(echoedAt, row.claimed_at);
-    });
-    if (!candidata) return null;
-
-    // O `whereNull` de novo, e não é redundante: entre a leitura acima e esta
-    // escrita, a confirmação de saída pode ter gravado o `external_id`. Aí esta
-    // atualização casa zero linhas, quem chamou insere, e o índice único decide
-    // — que é o mesmo desenho da garra do outbox.
-    const naoConfirmada = candidata.delivery_status === 'failed';
-    const aguardando = candidata.delivery_status === 'queued';
-    const mudou = await tdb('wa_messages')
-      .where({ id: candidata.id })
-      .whereNull('external_id')
-      // Se o atendente a reenviou nesse meio-tempo, não é mais esta adoção que manda.
-      .modify((q) => {
-        if (naoConfirmada) q.where({ delivery_status: 'failed' });
-        // A fila pode tê-la pego agora mesmo; o eco continua valendo para a tentativa anterior.
-        if (aguardando) q.whereIn('delivery_status', ['queued', 'sending']);
-      })
-      .update({
-        external_id: externalId,
-        updated_at: new Date(),
-        // Confirmada pelo eco: está enviada, sem erro pendurado.
-        ...(naoConfirmada || aguardando ? { delivery_status: 'sent', delivery_error: null, next_attempt_at: null } : {})
-      });
-    return mudou > 0 ? candidata.id : null;
+      .limit(ECHO_CANDIDATES);
   }
 
   /**
@@ -310,6 +384,8 @@ class WaMessage {
     const changed = await tdb('wa_messages')
       .where({ id, delivery_status: 'failed' })
       .whereNull('external_id')
+      // A apagada não volta: reenviar mandaria ao cliente o que o atendente tirou da tela.
+      .whereNull('deleted_at')
       .update(requeuePatch());
     return changed > 0 ? this.getById(id) : null;
   }
@@ -336,6 +412,7 @@ class WaMessage {
     return tdb('wa_messages')
       .where({ delivery_status: 'failed' })
       .whereNull('external_id')
+      .whereNull('deleted_at')
       // O envio sem confirmação pode ter chegado: reenviar em massa duplicaria. Só um a um, por decisão do atendente.
       .where((q) => q.whereNull('delivery_error').orWhere('delivery_error', 'not like', 'maybe_sent%'))
       .where('created_at', '>=', since)
@@ -377,6 +454,100 @@ class WaMessage {
       .update({ delivery_status: 'sent', delivery_error: null, next_attempt_at: null, updated_at: new Date() });
   }
 
+  /**
+   * Registra que o envio deu certo: estado e `external_id` numa ÚNICA escrita.
+   *
+   * Em duas (estado primeiro, id depois) a linha ficava um instante `sent` sem id, que é
+   * justamente quando o eco do Evolution chega — e ele a tratava como mais uma candidata.
+   *
+   * - Promove a `sent` a linha em `sending`, a `queued` (outro processo a devolveu à fila
+   *   enquanto este envio estava aberto) e a `failed` com `maybe_sent` (o `claim` de outro
+   *   processo a deu por interrompida): o servidor respondeu que enviou. A `failed` sem a
+   *   marca é uma recusa de verdade e continua `failed`; `delivered`/`read` não regridem.
+   * - O id da RESPOSTA manda: se um eco já gravou outro id nesta linha (o eco de uma
+   *   mensagem vizinha, de mesmo corpo), ele é trocado, com um aviso no log. Resposta sem
+   *   id não apaga o que o eco gravou.
+   * - A violação do índice único (`external_id` já em outra linha) SOBE: quem chama
+   *   (`WaOutboxWorker.gravarEnvio`) sabe o que ela significa.
+   *
+   * A escrita confere o que foi lido e relê se a linha mudou no meio (até 3 vezes).
+   *
+   * @returns {Promise<object|null>} a linha como ficou, ou null se ela não existe
+   */
+  static async recordSent(id, { externalId = null, sentAs = null } = {}) {
+    for (let volta = 0; volta < 3; volta += 1) {
+      // eslint-disable-next-line no-await-in-loop -- cada volta depende do que a anterior encontrou
+      const row = await this.getById(id);
+      if (!row) return null;
+      const promove = ['sending', 'queued'].includes(row.delivery_status)
+        || (row.delivery_status === 'failed' && String(row.delivery_error || '').startsWith('maybe_sent'));
+      const trocaId = Boolean(externalId) && row.external_id !== externalId;
+      const patch = { sent_as: sentAs, updated_at: new Date() };
+      if (promove) Object.assign(patch, { delivery_status: 'sent', delivery_error: null, next_attempt_at: null });
+      if (trocaId) patch.external_id = externalId;
+      // eslint-disable-next-line no-await-in-loop
+      const mudou = await tdb('wa_messages')
+        .where({ id, delivery_status: row.delivery_status })
+        .modify((q) => (row.external_id ? q.where({ external_id: row.external_id }) : q.whereNull('external_id')))
+        .update(patch);
+      if (mudou > 0) {
+        if (trocaId && row.external_id) {
+          console.warn(`[wa] mensagem ${Number(id)}: o id da resposta do envio substituiu o que o eco tinha gravado`);
+        }
+        return this.getById(id);
+      }
+    }
+    return this.getById(id);
+  }
+
+  /**
+   * Fecha o que foi apagado e ainda esperava para sair, no provedor corrente.
+   *
+   * A tela não deixa apagar uma mensagem `queued`/`sending`, mas a falha apagada e depois
+   * reenviada (antes de o reenvio recusar a apagada) e dados antigos chegam a esse estado.
+   * Ninguém a tomava nem a fechava: ficava "na fila" para sempre, com a saúde mostrando
+   * fila parada. Ela vira `failed` com `deleted | apagada antes de sair` — sem `maybe_sent`,
+   * porque não saiu.
+   *
+   * A apagada presa em `sending` além do prazo, sem id, é de uma passada que morreu no meio
+   * do envio: pode ter saído, então fica como qualquer interrompida (`maybe_sent`).
+   *
+   * @returns {Promise<number>} quantas linhas foram fechadas
+   */
+  static async closeDeletedPending() {
+    const now = new Date();
+    const fechadas = await tdb('wa_messages')
+      .where({ delivery_status: 'queued' })
+      .whereNotNull('deleted_at')
+      .whereNull('external_id')
+      .update({ delivery_status: 'failed', delivery_error: DELETED_ERROR, next_attempt_at: null, updated_at: now });
+    const interrompidas = await tdb('wa_messages')
+      .where({ delivery_status: 'sending' })
+      .whereNotNull('deleted_at')
+      .whereNull('external_id')
+      .where('claimed_at', '<', new Date(now.getTime() - RECLAIM_MS))
+      .update({ delivery_status: 'failed', delivery_error: INTERRUPTED_ERROR, next_attempt_at: null, updated_at: now });
+    return Number(fechadas || 0) + Number(interrompidas || 0);
+  }
+
+  /**
+   * Solta a linha que ficou em `sending` COM `external_id` além do prazo.
+   *
+   * O eco gravou o id enquanto o envio estava aberto e o processo morreu antes de fechar a
+   * linha. A fila só olha `external_id` nulo, então ninguém mais a tocava e o balão ficava
+   * "enviando" até um recibo chegar. Com id, ela saiu: vira `sent`.
+   *
+   * @returns {Promise<number>} quantas linhas foram soltas
+   */
+  static async releaseStuckSending() {
+    const now = new Date();
+    return tdb('wa_messages')
+      .where({ delivery_status: 'sending' })
+      .whereNotNull('external_id')
+      .where('claimed_at', '<', new Date(now.getTime() - RECLAIM_MS))
+      .update({ delivery_status: 'sent', delivery_error: null, next_attempt_at: null, updated_at: now });
+  }
+
   static async update(id, patch) {
     await tdb('wa_messages')
       .where({ id })
@@ -400,6 +571,9 @@ class WaMessage {
    * O critério é o MESMO `sendable` da listagem e da garra. Um critério próprio
    * aqui divergiria dos dois na primeira vez que alguém mexesse num deles, e o
    * provedor com mensagem vencida ficaria sem visita — uma fila parada sem erro.
+   *
+   * A apagada que ainda espera NÃO é filtrada aqui, de propósito: o provedor é visitado
+   * uma vez e a passada a fecha (`closeDeletedPending`).
    */
   static async providersWithSendable() {
     const now = new Date();
@@ -408,8 +582,14 @@ class WaMessage {
       // tenant-scope-exempt: só `tenant_id` sai daqui; a fila é lida no escopo de cada um.
       () => getDb()('wa_messages')
         .distinct('tenant_id')
-        .whereNull('external_id')
-        .where((q) => sendable(q, now))
+        .where((q) => q
+          .where((fila) => fila.whereNull('external_id').where((due) => sendable(due, now)))
+          // O provedor que só tem uma linha presa em 'sending' já com id (`releaseStuckSending`)
+          // também é visitado: sem isto ela esperava a próxima mensagem dele para ser solta.
+          .orWhere((presa) => presa
+            .where({ delivery_status: 'sending' })
+            .whereNotNull('external_id')
+            .where('claimed_at', '<', new Date(now.getTime() - RECLAIM_MS))))
     );
     return rows.map((row) => Number(row.tenant_id)).filter(Number.isInteger);
   }
@@ -432,6 +612,7 @@ class WaMessage {
     const waiting = await tdb('wa_messages')
       .whereIn('conversation_id', conversations)
       .whereNull('external_id')
+      .whereNull('deleted_at')
       .where({ delivery_status: 'queued' })
       .whereIn('source', ORDERED_SOURCES)
       .where('next_attempt_at', '>', now)
@@ -452,16 +633,29 @@ class WaMessage {
    * worker; `bulk: false` todas as outras, que saem na hora. Sem a opção, a
    * fila inteira.
    */
-  static async listSendable(limit, { bulk } = {}) {
+  static async listSendable(limit, options = {}) {
+    return (await this.listSendableRows(limit, options)).map((row) => row.id);
+  }
+
+  /**
+   * O mesmo, com o que a passada precisa para não furar a ordem DENTRO dela: conversa,
+   * origem e criação de cada linha (ver `WaOutboxWorker.passForTenant`).
+   *
+   * A apagada não entra: quem a fecha é `closeDeletedPending`, e o `claim` a recusa.
+   *
+   * @returns {Promise<Array<{id:number, conversation_id:number, source:string, created_at:Date}>>}
+   */
+  static async listSendableRows(limit, { bulk } = {}) {
     const now = new Date();
     // O `limit` vale DEPOIS de tirar as irmãs seguradas: cortado no SQL, uma só parte em espera
     // na ponta da fila escondia as mensagens de todas as outras conversas. A janela de "irmã" é
     // conta de datas, que cada banco escreve de um jeito, então a fila é lida em levas.
     const size = Math.max(limit * 20, LIST_PAGE_MIN);
-    const ids = [];
-    for (let page = 0; page < LIST_MAX_PAGES && ids.length < limit; page += 1) {
+    const escolhidas = [];
+    for (let page = 0; page < LIST_MAX_PAGES && escolhidas.length < limit; page += 1) {
       const query = tdb('wa_messages')
         .whereNull('external_id')
+        .whereNull('deleted_at')
         .where((q) => sendable(q, now));
       if (bulk === true) query.where('source', 'campaign');
       else if (bulk === false) query.whereNot('source', 'campaign');
@@ -475,10 +669,11 @@ class WaMessage {
         .offset(page * size)
         .select('id', 'conversation_id', 'source', 'created_at');
       // eslint-disable-next-line no-await-in-loop
-      ids.push(...await this.withoutOvertakers(rows, now));
+      const livres = new Set(await this.withoutOvertakers(rows, now));
+      escolhidas.push(...rows.filter((row) => livres.has(row.id)));
       if (rows.length < size) break;
     }
-    return ids.slice(0, limit);
+    return escolhidas.slice(0, limit);
   }
 
   /**
@@ -522,14 +717,23 @@ class WaMessage {
     // texto automático é retomado, como em qualquer falha sem confirmação — até `MAX_ATTEMPTS`:
     // um processo que morre sempre no meio do envio (ou um registro de sucesso que nunca grava)
     // mandaria o mesmo texto a cada 5 minutos para sempre.
+    // A apagada que ainda esperava na fila não sai: é fechada aqui (ver `closeDeletedPending`).
+    const apagada = await tdb('wa_messages')
+      .where({ id, delivery_status: 'queued' })
+      .whereNotNull('deleted_at')
+      .whereNull('external_id')
+      .update({ delivery_status: 'failed', delivery_error: DELETED_ERROR, next_attempt_at: null, updated_at: now });
+    if (apagada > 0) return null;
     const interrompida = await tdb('wa_messages')
       .where({ id, delivery_status: 'sending' })
       .whereNull('external_id')
-      .where((q) => q.whereNotNull('attachment_path').orWhere('source', 'operator').orWhere('attempts', '>=', MAX_ATTEMPTS))
+      // A apagada também para aqui: nem o texto automático apagado é retomado.
+      .where((q) => q.whereNotNull('attachment_path').orWhere('source', 'operator').orWhere('attempts', '>=', MAX_ATTEMPTS)
+        .orWhereNotNull('deleted_at'))
       .where('claimed_at', '<', stale)
       .update({
         delivery_status: 'failed',
-        delivery_error: 'maybe_sent | interrupted | o envio foi interrompido (reinício do painel) antes da confirmação',
+        delivery_error: INTERRUPTED_ERROR,
         next_attempt_at: null,
         updated_at: now
       });
@@ -537,6 +741,7 @@ class WaMessage {
     const changed = await tdb('wa_messages')
       .where({ id })
       .whereNull('external_id')
+      .whereNull('deleted_at')
       .where((q) => sendable(q, now))
       .update({
         delivery_status: 'sending',
