@@ -7,6 +7,26 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.118.0] - 2026-12-23
+
+### New
+
+- Mensagens de erro dizem o que fazer, por status e para a rede (`27bee3b1`)
+- Avisos de falha das telas juntam a razão que a API traz (`ee9a7a23`)
+
+### Fixed
+
+- O painel ajusta o nome do arquivo antes de enviar (`f7b4f303`)
+- Filtro por cidade com termo no teto e normalizado uma vez só (`456a163f`)
+- Detalhe da trilha sempre em JSON válido dentro do teto (`80fa74e3`)
+- Reenviar um endereço já guardado não é recusado (`ce29c1f0`)
+- Revenda inativa na linha de base começa em silêncio ao ser ativada (`3e31e067`)
+- Parte em espera não trava as outras conversas e texto retomado respeita o teto de tentativas (`3872f176`)
+- Reenvio idempotente apaga o anexo subido de novo (`d381a28d`)
+- Assinatura usa só letras do login como primeiro nome (`bf15f5e3`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/dbb47de3be2e...b14f3b7ae57a)
+
 ## [1.117.1] - 2026-12-23
 
 ### Fixed

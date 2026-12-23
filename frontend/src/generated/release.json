@@ -1,88 +1,70 @@
 {
-  "version": "1.117.1",
-  "build": 2465,
-  "sourceCommit": "4d5442c50385",
+  "version": "1.118.0",
+  "build": 2479,
+  "sourceCommit": "b14f3b7ae57a",
   "releasedAt": "2026-12-23",
-  "basedOnTag": "v1.117.0",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/571558c90ea2...4d5442c50385",
+  "basedOnTag": "v1.117.1",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/dbb47de3be2e...b14f3b7ae57a",
   "changes": [
     {
-      "shortHash": "98fc4f4c",
-      "date": "2026-12-22",
-      "title": "Data fixa 2027-01-01 passou a colidir com o período corrente da assinatura de teste",
-      "category": "Maintenance"
+      "shortHash": "27bee3b1",
+      "date": "2026-12-23",
+      "title": "Mensagens de erro dizem o que fazer, por status e para a rede",
+      "category": "New"
     },
     {
-      "shortHash": "8e5d71c0",
-      "date": "2026-12-22",
-      "title": "Mensagem não vai mais para a conversa errada; envio do atendente idempotente",
+      "shortHash": "ee9a7a23",
+      "date": "2026-12-23",
+      "title": "Avisos de falha das telas juntam a razão que a API traz",
+      "category": "New"
+    },
+    {
+      "shortHash": "f7b4f303",
+      "date": "2026-12-23",
+      "title": "O painel ajusta o nome do arquivo antes de enviar",
       "category": "Fixed"
     },
     {
-      "shortHash": "d25e15bc",
-      "date": "2026-12-22",
-      "title": "Mysql2 3.27.0 (aviso alto GHSA-f763-mv98-7rv9; mesma mudança do #701)",
-      "category": "Maintenance"
-    },
-    {
-      "shortHash": "0923ddbe",
-      "date": "2026-12-22",
-      "title": "Horário de segundo inteiro no teste de idempotência (TIMESTAMP do MySQL não guarda milissegundos)",
-      "category": "Maintenance"
-    },
-    {
-      "shortHash": "9a8ed2f8",
-      "date": "2026-12-22",
-      "title": "Avisos por WhatsApp respeitam complemento, janela e não perturbe de cobrança",
+      "shortHash": "456a163f",
+      "date": "2026-12-23",
+      "title": "Filtro por cidade com termo no teto e normalizado uma vez só",
       "category": "Fixed"
     },
     {
-      "shortHash": "9b4be29e",
-      "date": "2026-12-22",
-      "title": "Trilha da troca de senha sem \"reseller:null\" quando não há CPF/CNPJ",
+      "shortHash": "80fa74e3",
+      "date": "2026-12-23",
+      "title": "Detalhe da trilha sempre em JSON válido dentro do teto",
       "category": "Fixed"
     },
     {
-      "shortHash": "627eecde",
-      "date": "2026-12-22",
-      "title": "Vaga vencida do teto por documento volta a valer mesmo se a limpeza falhar",
+      "shortHash": "ce29c1f0",
+      "date": "2026-12-23",
+      "title": "Reenviar um endereço já guardado não é recusado",
       "category": "Fixed"
     },
     {
-      "shortHash": "00edacb6",
-      "date": "2026-12-22",
-      "title": "A assinatura leva só o primeiro nome tirado do login, e o teto da resposta acompanha o anexo",
+      "shortHash": "3e31e067",
+      "date": "2026-12-23",
+      "title": "Revenda inativa na linha de base começa em silêncio ao ser ativada",
       "category": "Fixed"
     },
     {
-      "shortHash": "91adc72d",
-      "date": "2026-12-22",
-      "title": "Texto automático volta a ser reenviado após falha sem confirmação, e o eco adota só a linha certa",
+      "shortHash": "3872f176",
+      "date": "2026-12-23",
+      "title": "Parte em espera não trava as outras conversas e texto retomado respeita o teto de tentativas",
       "category": "Fixed"
     },
     {
-      "shortHash": "03608fb4",
-      "date": "2026-12-22",
-      "title": "Contrato descreve a nova regra do envio sem confirmação",
-      "category": "Maintenance"
-    },
-    {
-      "shortHash": "261d38f6",
-      "date": "2026-12-22",
-      "title": "Cidade dos contatos igual à do relatório e quedas por dia de calendário",
+      "shortHash": "d381a28d",
+      "date": "2026-12-23",
+      "title": "Reenvio idempotente apaga o anexo subido de novo",
       "category": "Fixed"
     },
     {
-      "shortHash": "d3192f3e",
-      "date": "2026-12-22",
-      "title": "IP da CPE sem link para faixas especiais, trilha de lote e validação de endereço",
+      "shortHash": "bf15f5e3",
+      "date": "2026-12-23",
+      "title": "Assinatura usa só letras do login como primeiro nome",
       "category": "Fixed"
-    },
-    {
-      "shortHash": "8d4a0e0d",
-      "date": "2026-12-22",
-      "title": "A falha de limpeza provocada por gatilho roda só no SQLite",
-      "category": "Maintenance"
     }
   ]
 }
