@@ -7,6 +7,23 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.119.0] - 2026-12-23
+
+### New
+
+- Menu Roteadores para gerenciar clientes PPPoE de MikroTik (RouterOS 7) (`f77ccfb9`)
+- Gerar script de preparo da RB no cadastro de Roteadores (`f4132862`)
+
+### Fixed
+
+- Roteadores satisfaz as guardas de dossiê, LGPD, rotação de chaves e egresso (`3198d14e`)
+
+### Maintenance
+
+- Telas propostas do menu Roteadores (MikroTik PPPoE) (`e4cb32bd`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/288251635d2a...33cf2a4b52b0)
+
 ## [1.118.0] - 2026-12-23
 
 ### New

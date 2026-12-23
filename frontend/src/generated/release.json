@@ -1,70 +1,34 @@
 {
-  "version": "1.118.0",
-  "build": 2479,
-  "sourceCommit": "b14f3b7ae57a",
+  "version": "1.119.0",
+  "build": 2486,
+  "sourceCommit": "33cf2a4b52b0",
   "releasedAt": "2026-12-23",
-  "basedOnTag": "v1.117.1",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/dbb47de3be2e...b14f3b7ae57a",
+  "basedOnTag": "v1.118.0",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/288251635d2a...33cf2a4b52b0",
   "changes": [
     {
-      "shortHash": "27bee3b1",
+      "shortHash": "e4cb32bd",
       "date": "2026-12-23",
-      "title": "Mensagens de erro dizem o que fazer, por status e para a rede",
+      "title": "Telas propostas do menu Roteadores (MikroTik PPPoE)",
+      "category": "Maintenance"
+    },
+    {
+      "shortHash": "f77ccfb9",
+      "date": "2026-12-23",
+      "title": "Menu Roteadores para gerenciar clientes PPPoE de MikroTik (RouterOS 7)",
       "category": "New"
     },
     {
-      "shortHash": "ee9a7a23",
+      "shortHash": "3198d14e",
       "date": "2026-12-23",
-      "title": "Avisos de falha das telas juntam a razão que a API traz",
+      "title": "Roteadores satisfaz as guardas de dossiê, LGPD, rotação de chaves e egresso",
+      "category": "Fixed"
+    },
+    {
+      "shortHash": "f4132862",
+      "date": "2026-12-23",
+      "title": "Gerar script de preparo da RB no cadastro de Roteadores",
       "category": "New"
-    },
-    {
-      "shortHash": "f7b4f303",
-      "date": "2026-12-23",
-      "title": "O painel ajusta o nome do arquivo antes de enviar",
-      "category": "Fixed"
-    },
-    {
-      "shortHash": "456a163f",
-      "date": "2026-12-23",
-      "title": "Filtro por cidade com termo no teto e normalizado uma vez só",
-      "category": "Fixed"
-    },
-    {
-      "shortHash": "80fa74e3",
-      "date": "2026-12-23",
-      "title": "Detalhe da trilha sempre em JSON válido dentro do teto",
-      "category": "Fixed"
-    },
-    {
-      "shortHash": "ce29c1f0",
-      "date": "2026-12-23",
-      "title": "Reenviar um endereço já guardado não é recusado",
-      "category": "Fixed"
-    },
-    {
-      "shortHash": "3e31e067",
-      "date": "2026-12-23",
-      "title": "Revenda inativa na linha de base começa em silêncio ao ser ativada",
-      "category": "Fixed"
-    },
-    {
-      "shortHash": "3872f176",
-      "date": "2026-12-23",
-      "title": "Parte em espera não trava as outras conversas e texto retomado respeita o teto de tentativas",
-      "category": "Fixed"
-    },
-    {
-      "shortHash": "d381a28d",
-      "date": "2026-12-23",
-      "title": "Reenvio idempotente apaga o anexo subido de novo",
-      "category": "Fixed"
-    },
-    {
-      "shortHash": "bf15f5e3",
-      "date": "2026-12-23",
-      "title": "Assinatura usa só letras do login como primeiro nome",
-      "category": "Fixed"
     }
   ]
 }
