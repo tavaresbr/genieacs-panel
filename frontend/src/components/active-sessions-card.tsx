@@ -6,6 +6,7 @@ import { dropPushOnLogout } from '@/lib/push'
 import { useToast } from '@/components/ui/toast'
 import { useTranslation } from '@/contexts/language-context'
 import { formatDate, formatRelativeTime } from '@/lib/utils'
+import { failureText } from '@/lib/failure-message'
 
 /**
  * 127.0.0.1 / ::1 não diz nada sobre o aparelho: é o proxy reverso falando com
@@ -117,7 +118,8 @@ export function ActiveSessionsCard() {
     try {
       // Sem rota própria: é o mesmo "Encerrar" de cada linha, uma a uma.
       const resultados = await Promise.all(outras.map((sessao) => authAPI.revokeSession(sessao.id)))
-      if (resultados.some((res) => !res.success)) toast.error(t('settings.sessions.revokeFailed'))
+      const falha = resultados.find((res) => !res.success)
+      if (falha) toast.error(failureText(t('settings.sessions.revokeFailed'), falha))
       else toast.success(t('settings.sessions.revokedOthers'))
       await carregar()
     } finally {

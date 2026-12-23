@@ -6,6 +6,7 @@ import { messengerErrorKey } from '@/lib/messenger'
 import { Icon } from '@/components/ui/icon'
 import { useToast } from '@/components/ui/toast'
 import { useTranslation } from '@/contexts/language-context'
+import { failureText } from '@/lib/failure-message'
 
 const SEARCH_DEBOUNCE_MS = 350
 const RESULTS = 8
@@ -59,7 +60,7 @@ export function MessengerSubscriberLinker({
       if (!alive.current || mine !== seq.current) return
       setLoading(false)
       if (res.success && res.data) setResults(res.data.contacts)
-      else toast.error(t('messenger.link.searchFailed'))
+      else toast.error(failureText(t('messenger.link.searchFailed'), res))
     }, SEARCH_DEBOUNCE_MS)
     return () => clearTimeout(timer)
   }, [search, t, toast])

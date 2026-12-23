@@ -21,6 +21,7 @@ import {
   monthlyReportWithoutChannel,
   toggleChannel
 } from '@/lib/platform-alerts'
+import { failureText } from '@/lib/failure-message'
 
 const HORAS = Array.from({ length: 24 }, (_, h) => h)
 const ROTULO_CANAL = { whatsapp: 'platform.alerts.channel.whatsapp', email: 'platform.alerts.channel.email' } as const
@@ -114,7 +115,7 @@ export function PlatformAlertsSettings() {
       const res = await platformAPI.testPlatformAlert()
       if (res.success) toast.success(t('platform.alerts.testSent'))
       else if (res.code === 'no_destination') toast.error(t('platform.alerts.noDestination'))
-      else toast.error(t('platform.alerts.testFailed'))
+      else toast.error(failureText(t('platform.alerts.testFailed'), res))
     } catch {
       toast.error(t('platform.alerts.testFailed'))
     } finally {
@@ -130,7 +131,7 @@ export function PlatformAlertsSettings() {
       const res = await platformReportsAPI.sendMonthlyReport()
       if (res.success) toast.success(t('platform.alerts.monthlySent', { month: res.data?.month ?? '' }))
       else if (res.code === 'no_destination') toast.error(t('platform.alerts.noDestination'))
-      else toast.error(t('platform.alerts.monthlyFailed'))
+      else toast.error(failureText(t('platform.alerts.monthlyFailed'), res))
     } catch {
       toast.error(t('platform.alerts.monthlyFailed'))
     } finally {
