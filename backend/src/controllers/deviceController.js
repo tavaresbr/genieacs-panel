@@ -730,18 +730,18 @@ class DeviceController {
     try {
       const { results, file } = await DeviceService.runBatch(action, ids, { fileId });
       const summary = batchSummary(results);
+      const detail = {
+        action,
+        ...summary,
+        ...(file ? { file: file.id.slice(0, 128), version: file.version ? file.version.slice(0, 64) : null } : {}),
+        filter: batchFilterLabel(filter)
+      };
       await AuditLog.fromRequest(req, {
         action: AuditLog.ACTIONS.DEVICE_BATCH_ACTION,
         subjectType: 'device',
         subjectId: null,
-        detail: {
-          action,
-          ...summary,
-          ...(file ? { file: file.id.slice(0, 128), version: file.version ? file.version.slice(0, 64) : null } : {}),
-          filter: batchFilterLabel(filter),
-          // Quais aparelhos: por último, para a tela mostrar antes o resumo.
-          ...batchDevicesDetail(ids)
-        }
+        // Quais aparelhos: por último, para a tela mostrar antes o resumo.
+        detail: { ...detail, ...batchDevicesDetail(ids, detail) }
       });
       if (summary.sent + summary.queued > 0) DeviceService.invalidateDashboard();
       return res.json(createResponse(req.t('device.batchDone'), { action, summary, results, file }));

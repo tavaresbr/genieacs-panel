@@ -403,10 +403,30 @@ class AuditLog {
   static serializeDetail(detail, action) {
     if (detail === null || detail === undefined) return null;
     try {
-      return JSON.stringify(detail).slice(0, AuditLog.DETAIL_MAX_BY_ACTION[action] ?? AuditLog.DETAIL_MAX);
+      const max = AuditLog.DETAIL_MAX_BY_ACTION[action] ?? AuditLog.DETAIL_MAX;
+      const json = JSON.stringify(detail);
+      if (json === undefined || json.length <= max) return json ?? null;
+      return AuditLog.truncatedDetail(detail, max);
     } catch {
       return null;
     }
+  }
+
+  /**
+   * O que se guarda de um `detail` maior que o teto. Cortar o texto daria um JSON
+   * inválido, que a tela mostra como linha sem detalhe: fica a marca `truncated`
+   * e os campos simples (texto, número, sim/não) que couberem.
+   */
+  static truncatedDetail(detail, max) {
+    let kept = { truncated: true };
+    if (typeof detail === 'object' && !Array.isArray(detail)) {
+      for (const [key, value] of Object.entries(detail)) {
+        if (value !== null && !['string', 'number', 'boolean'].includes(typeof value)) continue;
+        const next = { ...kept, [key]: value, truncated: true };
+        if (JSON.stringify(next).length <= max) kept = next;
+      }
+    }
+    return JSON.stringify(kept);
   }
 
   /**
