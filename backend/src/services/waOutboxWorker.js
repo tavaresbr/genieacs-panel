@@ -1,5 +1,5 @@
 import AppState from '../models/AppState.js';
-import WaMessage from '../models/WaMessage.js';
+import WaMessage, { MAX_ATTEMPTS } from '../models/WaMessage.js';
 import WaSendService from './waSendService.js';
 import WaDunningService from './waDunningService.js';
 import WaNoContactService from './waNoContactService.js';
@@ -26,20 +26,7 @@ const BATCH_LIMIT = 20;
 /** The rolling window the per-minute ceiling is measured over. */
 const WINDOW_MS = 60_000;
 
-/**
- * Attempts a message gets before the outbox gives up on it.
- *
- * `WaMessage.claim()` increments the counter, so the value read after a claim
- * is the number of the attempt now under way.
- *
- * Seven, not the three this started with. Three only made sense while the
- * attempts were instantaneous: a failed row went straight back to 'queued', the
- * loop woke five seconds later, and the whole allowance burned in fifteen
- * seconds — so an Evolution restart taking twenty failed every message in the
- * queue for good. What matters is not the count but the window the count buys
- * with the backoff below, and that window has to outlast a restart.
- */
-export const MAX_ATTEMPTS = 7;
+export { MAX_ATTEMPTS };
 
 /**
  * The wait after the first failed attempt, doubling from there.

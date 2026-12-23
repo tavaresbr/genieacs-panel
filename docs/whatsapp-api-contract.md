@@ -863,7 +863,11 @@ desconectado: recusá-la perderia as palavras do operador sem proteger ninguém.
 no shutdown. `wa_messages` **é** a fila; não existe tabela paralela.
 
 - Cada passada: `WaMessage.listSendable(n)` e `WaMessage.claim(id)` por
-  mensagem. Claim nulo = outra passada já pegou a linha — silêncio, não erro. É
+  mensagem. O `n` conta só o que pode sair: a parte segurada atrás de uma irmã em
+  espera (mesma conversa e origem) não ocupa vaga nem esconde as outras conversas.
+  Uma linha presa em `sending` é retomada depois de 5 min só se for texto
+  automático com menos de `MAX_ATTEMPTS` (7) tentativas; as demais viram `failed`
+  (`maybe_sent | interrupted`). Claim nulo = outra passada já pegou a linha — silêncio, não erro. É
   isso que torna duas passadas simultâneas seguras, e por isso nada aqui
   serializa os ticks.
 - Teto de `rateLimitPerMin` envios por minuto corrido, **uma janela por
