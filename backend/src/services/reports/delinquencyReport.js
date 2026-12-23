@@ -1,7 +1,7 @@
 import { tdb } from '../../config/database.js';
 import { hojeNoFuso } from '../../utils/wa/waCobranca.js';
 import { TranslatableError } from '../../i18n/index.js';
-import { cityOf, clientCities, sameCity } from './customerBaseReport.js';
+import { cityMatcher, cityOf, clientCities } from './customerBaseReport.js';
 import { getServiceCities } from '../serviceCitiesService.js';
 
 export const DELINQUENCY_MAX = 20000;
@@ -119,11 +119,11 @@ export async function delinquencyReport({ today, range, q, city, plan } = {}) {
   const [{ n: asaasCount }] = await tdb('asaas_charges').count({ n: '*' });
 
   const text = String(q ?? '').trim().toLowerCase();
-  const wantedCity = String(city ?? '').trim();
+  const inCity = cityMatcher(city);
   const wantedPlan = String(plan ?? '').trim();
   const kept = rows
     .filter((r) => (!RANGES.includes(range) || rangeOf(r.daysLate) === range))
-    .filter((r) => !wantedCity || sameCity(r.city, wantedCity))
+    .filter((r) => !inCity || inCity(r.city))
     .filter((r) => !wantedPlan || r.plan === wantedPlan)
     .filter((r) => !text || `${r.name} ${r.contract} ${r.document}`.toLowerCase().includes(text))
     .sort((a, b) => b.daysLate - a.daysLate);

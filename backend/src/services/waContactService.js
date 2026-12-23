@@ -1,4 +1,4 @@
-import { cityOf, clientCities, sameCity } from './reports/customerBaseReport.js';
+import { cityMatcher, cityOf, clientCities } from './reports/customerBaseReport.js';
 import { getServiceCities } from './serviceCitiesService.js';
 import WaConversation from '../models/WaConversation.js';
 import { optOutOf } from '../utils/wa/waOptOutTipos.js';
@@ -127,9 +127,9 @@ class WaContactService {
    * abas já vêm dentro dela.
    */
   static inCity(everyone, city) {
-    const wanted = String(city ?? '').trim();
-    if (!wanted) return everyone;
-    return everyone.filter((subscriber) => sameCity(subscriber.city, wanted));
+    const matches = cityMatcher(city);
+    if (!matches) return everyone;
+    return everyone.filter((subscriber) => matches(subscriber.city));
   }
 
   /**

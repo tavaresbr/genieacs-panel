@@ -3,7 +3,7 @@ import { TranslatableError } from '../../i18n/index.js';
 import SgpClient from '../../models/SgpClient.js';
 import WaConversation from '../../models/WaConversation.js';
 import { canonicalizeAddressCity, normalizeCityName } from '../../utils/brCities.js';
-import { getServiceCities } from '../serviceCitiesService.js';
+import { CITY_MAX_LENGTH, getServiceCities } from '../serviceCitiesService.js';
 
 /** Teto de linhas da resposta e da planilha; passando dele, refine o filtro. */
 export const CUSTOMER_REPORT_MAX = 20000;
@@ -45,9 +45,23 @@ export function cityOf(raw, serviceCities = []) {
   return cityOfAddress(addressOfParts(raw), serviceCities);
 }
 
-/** Igualdade de cidade sem diferenciar caixa, acento nem espaços (um filtro salvo com a grafia antiga continua valendo). */
-export function sameCity(a, b) {
-  return normalizeCityName(a) === normalizeCityName(b);
+/** O termo do filtro de cidade como chega do pedido: aparado e no teto de um nome de cidade. */
+export const capCityFilter = (value) => String(value ?? '').trim().slice(0, CITY_MAX_LENGTH);
+
+/**
+ * O filtro por cidade, sem diferenciar caixa, acento nem espaços (um filtro
+ * salvo com a grafia antiga continua valendo). O termo é normalizado uma vez só,
+ * fora do laço. `null` quando não há filtro (vazio ou só espaços); um termo que
+ * não sobra nada depois de normalizado (só acentos soltos) não casa com ninguém.
+ *
+ * @returns {((city: unknown) => boolean) | null}
+ */
+export function cityMatcher(wanted) {
+  const term = capCityFilter(wanted);
+  if (!term) return null;
+  const key = normalizeCityName(term);
+  if (!key) return () => false;
+  return (city) => normalizeCityName(city) === key;
 }
 
 /**
@@ -111,7 +125,7 @@ export async function customerBaseReport({ status, plan, city, q } = {}) {
   }
   const serviceCities = await getServiceCities();
   const cityByClient = await clientCities(found.map((r) => r.client_ref), serviceCities);
-  const wantedCity = String(city ?? '').trim();
+  const inCity = cityMatcher(city);
   const rows = found.map((r) => ({
     contract: r.contract ?? '',
     name: r.client_name ?? '',
@@ -119,7 +133,7 @@ export async function customerBaseReport({ status, plan, city, q } = {}) {
     plan: r.plan ?? '',
     city: (r.client_ref && cityByClient.get(String(r.client_ref))) || cityOf(r.address_parts, serviceCities),
     login: r.login ?? ''
-  })).filter((r) => !wantedCity || sameCity(r.city, wantedCity));
+  })).filter((r) => !inCity || inCity(r.city));
   const byStatus = {};
   const byPlan = new Map();
   const byCity = new Map();

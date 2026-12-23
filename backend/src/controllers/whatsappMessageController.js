@@ -5,6 +5,7 @@ import WaSendService from '../services/waSendService.js';
 import WaReferralInviteService from '../services/waReferralInviteService.js';
 import WaConversationService from '../services/waConversationService.js';
 import WaContactService from '../services/waContactService.js';
+import { capCityFilter } from '../services/reports/customerBaseReport.js';
 import WaAssignmentService from '../services/waAssignmentService.js';
 import WaTagService from '../services/waTagService.js';
 import WaMarketingOptOutService from '../services/waMarketingOptOutService.js';
@@ -513,7 +514,7 @@ class WhatsAppMessageController {
         device: String(req.query?.device ?? ''),
         asaas: req.query?.asaas === 'true',
         teiahHigh: req.query?.teiahHigh === 'true',
-        city: String(req.query?.city ?? '')
+        city: capCityFilter(req.query?.city)
       });
       return res.json(createResponse(
         req.t('whatsapp.contactsLoaded', { count: data.contacts.length }),
