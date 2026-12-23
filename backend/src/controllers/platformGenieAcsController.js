@@ -292,7 +292,7 @@ class PlatformGenieAcsController {
         if (mudouUrl) await Setting.upsert('genieAcsUrl', urlNova);
         if (mudouModo) {
           await GenieAcsConnection.setMode(corpo.mode);
-          afterModeChange(antes.mode, corpo.mode);
+          await afterModeChange(antes.mode, corpo.mode);
         }
         if (mudouDono) await GenieAcsConnection.setOwnership(corpo.ownership);
         if (mudouTag) await Setting.upsert(DEVICE_SCOPE_KEY, tagNova);

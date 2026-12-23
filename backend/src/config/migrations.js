@@ -9609,6 +9609,26 @@ export const migrations = [
       const falta = await missingColumns(db, 'wa_messages', WA_MESSAGE_EDIT_COLUMNS);
       if (falta.length) await db.schema.alterTable('wa_messages', (t) => { for (const add of falta) add(t); });
     }
+  },
+  {
+    /**
+     * Como o painel alcança a RB (0178): `direct` (o egresso do painel, o que
+     * sempre foi) ou `agent` (pelo agente do provedor, para RB em rede privada).
+     */
+    id: '0178_routers_transport',
+    async isApplied(db) {
+      if (!(await db.schema.hasTable('tenants'))) return true;
+      if (!(await db.schema.hasTable('routers'))) return true;
+      return db.schema.hasColumn('routers', 'transport');
+    },
+    async up(db) {
+      if (!(await db.schema.hasTable('tenants'))) return;
+      if (!(await db.schema.hasTable('routers'))) return;
+      if (await db.schema.hasColumn('routers', 'transport')) return;
+      await db.schema.alterTable('routers', (t) => {
+        t.string('transport', 16).notNullable().defaultTo('direct');
+      });
+    }
   }
 ];
 export default migrations;

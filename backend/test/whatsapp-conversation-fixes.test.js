@@ -801,7 +801,8 @@ describe('12. as colunas da edição (0177)', () => {
   it('a migração é idempotente e repõe as colunas em quem não tem', async () => {
     const m = migrations.find((x) => x.id === '0177_wa_message_edit_trail');
     assert.ok(m);
-    assert.equal(migrations.at(-1).id, m.id, 'é a última');
+    // Não precisa ser a última (outras migrações chegam depois), só não pode ficar fora de ordem.
+    assert.ok(migrations.slice(migrations.indexOf(m) + 1).every((x) => x.id > m.id), 'as seguintes têm id maior');
     const db = getDb();
     const rodar = (fn) => runUnscoped('teste da migração 0177', fn);
     assert.equal(await rodar(() => m.isApplied(db)), true, 'o esquema novo já nasce com elas');

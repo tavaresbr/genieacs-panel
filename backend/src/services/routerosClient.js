@@ -1,4 +1,6 @@
 import GenieAcsEgress from './genieacsEgress.js';
+import agentHub, { AgentOfflineError, AgentRequestError } from './genieacs/agentHub.js';
+import { versaoAoMenos, AGENT_ROUTER_VERSION } from './genieacs/agent.js';
 import { TranslatableError } from '../i18n/index.js';
 
 /**
@@ -68,8 +70,90 @@ export function shapeSecret(row, activeByName) {
   };
 }
 
+function unreachable(reason) {
+  return new RouterError('routers.unreachable', { reason: String(reason).slice(0, 120) }, { status: 502, code: 'router_unreachable' });
+}
+
+/**
+ * O transporte `direct`: o egresso do painel, com a guarda de endereço dele.
+ * `send` recebe a requisição já montada e devolve algo que o cliente lê
+ * (`status`, `ok`, `text()`).
+ */
+export const directTransport = Object.freeze({
+  name: 'direct',
+  send: ({ url, method, headers, body, signal, verifyTls }) => GenieAcsEgress.fetch(url, {
+    method,
+    headers,
+    body,
+    signal,
+    rejectUnauthorized: verifyTls,
+    redirect: 'manual'
+  })
+});
+
+/** A frase do agente, em uma linha e sem a credencial da RB, para a mensagem de recusa. */
+function cleanAgentDetail(text, secrets) {
+  let out = String(text ?? '').replace(/[\r\n]+/g, ' ').trim();
+  for (const secret of secrets) {
+    if (secret) out = out.split(secret).join('***');
+  }
+  return out.slice(0, 160);
+}
+
+/**
+ * O transporte `agent`: o pedido desce pelo agente do provedor (alvo `router`)
+ * e é a máquina do provedor, na rede privada dele, que fala com a RB.
+ *
+ * Confere a versão do hello ANTES de mandar: um agente sem o alvo `router`
+ * trataria o pedido como NBI e entregaria a credencial da RB ao GenieACS.
+ */
+export function agentTransport(tenantId) {
+  return Object.freeze({
+    name: 'agent',
+    async send({ url, method, headers, body, signal, verifyTls, useTls, host, port, secrets }) {
+      if (!agentHub.isConnected(tenantId)) {
+        throw new RouterError('routers.agentOffline', null, { status: 503, code: 'router_agent_offline' });
+      }
+      const version = agentHub.versionOf(tenantId);
+      if (!versaoAoMenos(version, AGENT_ROUTER_VERSION)) {
+        throw new RouterError('routers.agentOutdated', { version: version ?? 'unknown' }, { status: 409, code: 'router_agent_outdated' });
+      }
+      let resposta;
+      try {
+        resposta = await agentHub.request(tenantId, {
+          target: 'router',
+          router: { host, port, tls: useTls, verifyTls },
+          method,
+          path: `${url.pathname}${url.search}`,
+          headers: Object.fromEntries(Object.entries(headers).map(([k, v]) => [k.toLowerCase(), v])),
+          body: body === undefined ? null : Buffer.from(body, 'utf8'),
+          timeoutMs: ROUTER_TIMEOUT_MS,
+          signal
+        });
+      } catch (error) {
+        if (error instanceof AgentOfflineError) {
+          throw new RouterError('routers.agentOffline', null, { status: 503, code: 'router_agent_offline' });
+        }
+        if (error instanceof AgentRequestError) {
+          if (error.agentCode === 'bad_request') {
+            const detail = cleanAgentDetail(error.agentDetail ?? 'bad_request', secrets);
+            throw new RouterError('routers.agentRefused', { detail }, { status: 502, code: 'router_agent_refused' });
+          }
+          throw unreachable(error.agentCode);
+        }
+        throw error;
+      }
+      const text = resposta.body.toString('utf8');
+      return { status: resposta.status, ok: resposta.status >= 200 && resposta.status < 300, text: async () => text };
+    }
+  });
+}
+
 export class RouterOsClient {
-  constructor({ host, port, useTls = true, verifyTls = false, username, password }) {
+  constructor({
+    host, port, useTls = true, verifyTls = false, username, password, transport = directTransport
+  }) {
+    this.transport = transport;
     this.host = host;
     this.port = port;
     this.useTls = useTls;
@@ -89,23 +173,29 @@ export class RouterOsClient {
 
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), ROUTER_TIMEOUT_MS);
+    const basic = Buffer.from(`${this.username}:${this.password}`).toString('base64');
     let response;
     try {
-      response = await GenieAcsEgress.fetch(url, {
+      response = await this.transport.send({
+        url,
         method,
         headers: {
-          Authorization: `Basic ${Buffer.from(`${this.username}:${this.password}`).toString('base64')}`,
+          Authorization: `Basic ${basic}`,
           Accept: 'application/json',
           ...(body === undefined ? {} : { 'Content-Type': 'application/json' })
         },
         body: body === undefined ? undefined : JSON.stringify(body),
         signal: controller.signal,
-        rejectUnauthorized: this.verifyTls,
-        redirect: 'manual'
+        verifyTls: this.verifyTls,
+        useTls: this.useTls,
+        host: this.host,
+        port: this.port,
+        secrets: [this.password, basic]
       });
     } catch (error) {
+      if (error instanceof RouterError) throw error;
       const reason = controller.signal.aborted ? 'timeout' : (error?.code || error?.message || 'unreachable');
-      throw new RouterError('routers.unreachable', { reason: String(reason).slice(0, 120) }, { status: 502, code: 'router_unreachable' });
+      throw unreachable(reason);
     } finally {
       clearTimeout(timer);
     }

@@ -54,6 +54,7 @@ export default function RouterDetailPage() {
     setRefreshing(true)
     const mine = ++seq.current
     const res = await routersAPI.clients(routerId)
+    const agentOffline = res.code === 'router_agent_offline'
     if (mine !== seq.current) return
     if (res.success && res.data) {
       setRouter(res.data.router)
@@ -64,8 +65,11 @@ export default function RouterDetailPage() {
       setSelected((atual) => new Set([...atual].filter((id) => res.data!.clients.some((c) => c.id === id))))
     } else if (res.message || !loadedRef.current) {
       // Com a lista já na tela, uma falha do refresh automático vira aviso e não apaga a tabela.
-      if (loadedRef.current) toastRef.current.error(res.message || t('routers.loadFailed'))
-      else setError(res.message || t('routers.loadFailed'))
+      const text = agentOffline
+        ? `${res.message || t('routers.loadFailed')} ${t('routers.agent.offlineHelp')}`
+        : res.message || t('routers.loadFailed')
+      if (loadedRef.current) toastRef.current.error(text)
+      else setError(text)
     }
     loadedRef.current = true
     setLoaded(true)
@@ -190,6 +194,9 @@ export default function RouterDetailPage() {
             {router && (
               <p className="page-description font-mono text-xs">
                 {router.host}:{router.port}{router.version ? ` · RouterOS ${router.version}` : ''}
+                {router.transport === 'agent' && (
+                  <span className="modern-badge ml-2 align-middle font-sans" title={t('routers.agent.viaAgentHint')} data-testid="via-agent">{t('routers.agent.viaAgent')}</span>
+                )}
               </p>
             )}
           </div>

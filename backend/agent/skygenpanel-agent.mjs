@@ -23,6 +23,11 @@
  *   PANEL_URL=https://painel.exemplo.com.br
  *   AGENT_TOKEN=sgpa_...
  *   GENIEACS_URL=http://127.0.0.1:7557
+ *   ROUTER_HOSTS=10.0.0.1:443,[fd00::1]:443   (opcional, veja "Roteadores")
+ *   ROUTER_TLS_STRICT=1                        (opcional)
+ *
+ * Pelo menos um entre GENIEACS_URL e ROUTER_HOSTS é obrigatório: o agente pode
+ * servir só o GenieACS, só as RBs, ou os dois.
  *
  * O token NUNCA vem por argumento de linha de comando: a linha de comando de
  * qualquer processo é legível por qualquer usuário da máquina (`ps`,
@@ -35,7 +40,9 @@
  *   Bearer <token>` e manda `hello` com a versão;
  * - executa pedidos `request` do painel contra a NBI em `GENIEACS_URL` e
  *   devolve `response` (status, cabeçalhos, corpo em base64) ou `error`;
- * - reconecta sozinho, com espera crescente, quando a conexão cai.
+ * - reconecta sozinho, com espera crescente, quando a conexão cai;
+ * - desde a 1.2.0, executa também pedidos para RBs MikroTik (RouterOS 7, REST)
+ *   que estão na rede privada do provedor (alvo `router`, veja abaixo).
  *
  * ## O que ele se recusa a fazer
  *
@@ -57,6 +64,29 @@
  * a query do caminho (ela carrega número de série de cliente). O journal
  * recebe estado e contagem — conectado, desconectado, reconectando, pedidos
  * por minuto por método e primeiro segmento do caminho.
+ *
+ * ## Roteadores (alvo `router`, 1.2.0)
+ *
+ * Para as RBs o risco é ainda maior que para a NBI: com a credencial de uma RB
+ * dá para reconfigurar a rede inteira do provedor. Um painel comprometido NÃO
+ * pode virar proxy para a rede interna, então o agente decide sozinho, sem
+ * confiar no painel:
+ *
+ * - só fala com RB listada por EXATO (host:porta) em `ROUTER_HOSTS`, no arquivo
+ *   de configuração local do provedor — sem curinga, sem faixa de rede. Se o
+ *   painel pudesse escolher o destino, o agente seria um scanner de porta;
+ * - só executa uma tabela FECHADA de chamadas REST (`ROUTER_ROUTES`): consulta
+ *   de recursos e de PPPoE, e criar/alterar/remover segredo e derrubar sessão.
+ *   Nada de `/rest/system/script`, `/rest/user`, `/rest/file`, `/rest/execute`…
+ *   — é a diferença entre "gerenciar clientes PPPoE" e "executar código na RB";
+ * - monta a URL sozinho a partir de campos validados (nunca usa a do painel),
+ *   não segue redirecionamento, não reaproveita socket entre RBs;
+ * - `ROUTER_TLS_STRICT=1` obriga a conferência do certificado, mesmo que o
+ *   painel peça para não conferir (o padrão do painel é não conferir, porque
+ *   RB costuma ter certificado autoassinado).
+ *
+ * No log: nunca o endereço da RB, a credencial, o corpo nem a query; só
+ * `ROUTER <método> /rest/<recurso>` e contagens.
  */
 
 import http from 'node:http';
@@ -66,7 +96,11 @@ import { realpathSync } from 'node:fs';
 import { isIP } from 'node:net';
 import { pathToFileURL } from 'node:url';
 
-export const AGENT_VERSION = '1.1.0';
+/**
+ * 1.2.0: alvo `router`. O painel só manda pedido de RB a agente >= 1.2.0, porque
+ * um 1.1.0 trataria o pedido como NBI e entregaria a credencial da RB ao GenieACS.
+ */
+export const AGENT_VERSION = '1.2.0';
 
 /** Onde o painel espera o agente, relativo à `PANEL_URL`. */
 const CONNECT_PATH = '/api/genieacs-agent/connect';
@@ -108,6 +142,76 @@ const MAX_PATH_LENGTH = 32 * 1024;
 const MAX_ID_LENGTH = 200;
 
 const METHODS = new Set(['GET', 'POST', 'PUT', 'DELETE']);
+
+/** Teto da resposta de uma RB: lista de segredos PPPoE de um provedor grande cabe com folga. */
+const ROUTER_MAX_RESPONSE_BYTES = 4 * 1024 * 1024;
+/** Teto do corpo que o painel manda à RB: um segredo PPPoE tem poucas centenas de bytes. */
+const ROUTER_MAX_BODY_BYTES = 64 * 1024;
+/** RB que não responde em 30 s não vai responder; segurar a vaga mais que isso só atrasa as outras. */
+const ROUTER_MAX_TIMEOUT_MS = 30_000;
+const ROUTER_MAX_PATH_LENGTH = 1024;
+
+/** O id interno do RouterOS (`*1A`): `*` e hexadecimal, literal ou como `%2A`. Nada mais. */
+const ROUTER_ID = /^(?:\*|%2[aA])[0-9A-Fa-f]{1,16}$/;
+/** A ÚNICA query aceita (e só em GET): quais campos devolver. Valor restrito, sem `&`, `=` ou `%`. */
+// A vírgula pode vir como `%2C`: é como o `URLSearchParams` do painel a escreve. Nenhum outro escape vale.
+const ROUTER_QUERY = /^\.proplist=(?:[A-Za-z0-9._-]|,|%2[Cc]){1,300}$/;
+
+/** O nome de cliente e o de plano no RouterOS: o mesmo padrão que o painel valida (`PPP_NAME`). */
+const ROUTER_NAME = /^[A-Za-z0-9._@:+-]{1,64}$/;
+/** Campo que o agente NUNCA deixa o painel pedir de volta: a senha PPPoE do cliente. */
+const ROUTER_FORBIDDEN_FIELD = 'password';
+
+/**
+ * O que o painel pode ESCREVER no secret PPPoE, chave por chave. Sem isto, a
+ * tabela de caminhos deixaria passar qualquer chave do secret: `service=any`
+ * ou `l2tp` cria credencial de VPN na RB, `routes`/`remote-address` desviam
+ * tráfego, `password` num PATCH troca a senha de quem já existe. O agente é a
+ * única barreira que vale contra um painel comprometido, então ele confere o
+ * CORPO e não só o caminho. Valor sempre texto; tudo fora da lista é recusado.
+ */
+const ROUTER_BODY_SCHEMAS = {
+  secretCreate: {
+    required: ['name', 'password', 'service'],
+    fields: {
+      name: (v) => ROUTER_NAME.test(v),
+      // A senha é livre (é a do cliente), mas só texto, de tamanho razoável e sem controle.
+      // eslint-disable-next-line no-control-regex
+      password: (v) => v.length >= 1 && v.length <= 256 && !/[\u0000-\u001f\u007f]/.test(v),
+      service: (v) => v === 'pppoe',
+      profile: (v) => ROUTER_NAME.test(v),
+      // eslint-disable-next-line no-control-regex
+      comment: (v) => v.length <= 128 && !/[\u0000-\u001f\u007f]/.test(v)
+    }
+  },
+  secretPatch: {
+    required: [],
+    fields: {
+      disabled: (v) => v === 'true' || v === 'false',
+      profile: (v) => ROUTER_NAME.test(v),
+      // eslint-disable-next-line no-control-regex
+      comment: (v) => v.length <= 128 && !/[\u0000-\u001f\u007f]/.test(v)
+    }
+  }
+};
+
+/**
+ * A tabela FECHADA de chamadas à RB. `fixed` é o caminho exato; `idPrefix` é o
+ * caminho antes do `{id}`. Tudo que não está aqui é recusado — não existe
+ * "passagem livre" para a REST do RouterOS, que tem comandos que executam
+ * scripts, criam usuários e leem arquivos da RB.
+ */
+const ROUTER_ROUTES = [
+  { method: 'GET', fixed: '/rest/system/resource', label: 'ROUTER GET /rest/system/resource' },
+  { method: 'GET', fixed: '/rest/ppp/secret', label: 'ROUTER GET /rest/ppp/secret' },
+  { method: 'GET', fixed: '/rest/ppp/active', label: 'ROUTER GET /rest/ppp/active' },
+  { method: 'GET', fixed: '/rest/ppp/profile', label: 'ROUTER GET /rest/ppp/profile' },
+  { method: 'PUT', fixed: '/rest/ppp/secret', label: 'ROUTER PUT /rest/ppp/secret', body: 'secretCreate' },
+  { method: 'PATCH', idPrefix: '/rest/ppp/secret/', label: 'ROUTER PATCH /rest/ppp/secret', body: 'secretPatch' },
+  { method: 'DELETE', idPrefix: '/rest/ppp/secret/', label: 'ROUTER DELETE /rest/ppp/secret' },
+  { method: 'DELETE', idPrefix: '/rest/ppp/active/', label: 'ROUTER DELETE /rest/ppp/active' }
+];
+const ROUTER_METHODS = new Set(ROUTER_ROUTES.map((route) => route.method));
 
 /**
  * Os cabeçalhos que o agente repassa ao GenieACS. Lista PERMITIDA, não
@@ -342,10 +446,173 @@ function decodeBody(raw) {
   return Buffer.from(raw, 'base64');
 }
 
-function pickTimeout(raw) {
-  if (raw === undefined || raw === null) return DEFAULT_TIMEOUT_MS;
+function pickTimeout(raw, maxMs = MAX_TIMEOUT_MS) {
+  if (raw === undefined || raw === null) return Math.min(DEFAULT_TIMEOUT_MS, maxMs);
   if (typeof raw !== 'number' || !Number.isFinite(raw) || raw <= 0) throw new Refusal('prazo inválido');
-  return Math.min(Math.ceil(raw), MAX_TIMEOUT_MS);
+  return Math.min(Math.ceil(raw), maxMs);
+}
+
+/* ------------------------------------------------------------------------ */
+/* O que é pedido de RB                                                     */
+/* ------------------------------------------------------------------------ */
+
+const HOSTNAME = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/;
+
+/**
+ * `host` e `porta` normalizados (minúsculas, IPv6 sem colchetes e na forma
+ * canônica) ou `null` se não servem como destino. Sem esquema, caminho, espaço,
+ * controle, `@` ou `%` (zona de IPv6): é o que impede um "host" de carregar
+ * outro destino. Nome cujo último rótulo é só dígitos é recusado: o resolvedor
+ * do sistema leria `10.0.1` como `10.0.0.1`, e o que a lista conferiu não seria
+ * o que o agente discou.
+ */
+function normalizeRouterEndpoint(rawHost, rawPort) {
+  if (typeof rawHost !== 'string' || rawHost.length === 0 || rawHost.length > 255) return null;
+  if (!Number.isInteger(rawPort) || rawPort < 1 || rawPort > 65535) return null;
+  let host = rawHost.toLowerCase();
+  if (host.startsWith('[') && host.endsWith(']')) host = host.slice(1, -1);
+  if (isIP(host) === 6) {
+    try {
+      host = new URL(`http://[${host}]/`).hostname.slice(1, -1);
+    } catch {
+      return null;
+    }
+    if (isIP(host) !== 6) return null;
+  } else if (isIP(host) === 4) {
+    // já canônico: `isIP` recusa zeros à esquerda e formas abreviadas
+  } else {
+    if (!HOSTNAME.test(host) || /^\d+$/.test(host.split('.').at(-1))) return null;
+  }
+  return { host, port: rawPort, key: `${host}:${rawPort}` };
+}
+
+/**
+ * `ROUTER_HOSTS` (CSV ou array) → `Set` de `host:porta` normalizados. Qualquer
+ * entrada que não seja exatamente `host:porta` derruba a partida: uma lista
+ * "quase certa" que o agente interpretasse com boa vontade (curinga, faixa,
+ * sem porta) liberaria mais do que o provedor escreveu.
+ */
+function parseRouterHosts(raw) {
+  if (raw === undefined || raw === null) return new Set();
+  let entries;
+  if (typeof raw === 'string') entries = raw.trim() === '' ? [] : raw.split(',');
+  else if (Array.isArray(raw)) entries = raw;
+  else throw new AgentConfigError('ROUTER_HOSTS precisa ser uma lista separada por vírgula de host:porta.');
+  const allowed = new Set();
+  entries.forEach((entry, index) => {
+    const bad = (why) => new AgentConfigError(`ROUTER_HOSTS: a entrada ${index + 1} ${why} (use host:porta, ex.: 10.0.0.1:443 ou [fd00::1]:443; sem curinga, faixa ou esquema).`);
+    if (typeof entry !== 'string') throw bad('não é texto');
+    const text = entry.trim();
+    if (!text) throw bad('está vazia');
+    let hostPart;
+    let portPart;
+    if (text.startsWith('[')) {
+      const match = /^\[([^\]]+)\]:(\d+)$/.exec(text);
+      if (!match || isIP(match[1]) !== 6) throw bad('não é um IPv6 entre colchetes seguido de :porta');
+      [, hostPart, portPart] = match;
+    } else {
+      const cut = text.lastIndexOf(':');
+      if (cut <= 0) throw bad('não tem porta');
+      hostPart = text.slice(0, cut);
+      portPart = text.slice(cut + 1);
+      if (hostPart.includes(':')) throw bad('tem mais de um ":" (IPv6 precisa de colchetes)');
+    }
+    if (!/^\d{1,5}$/.test(portPart)) throw bad('tem porta inválida');
+    const endpoint = normalizeRouterEndpoint(hostPart, Number(portPart));
+    if (!endpoint) throw bad('não é um IP ou nome de host válido, ou a porta está fora de 1..65535');
+    allowed.add(endpoint.key);
+  });
+  return allowed;
+}
+
+/**
+ * Método + caminho + query do pedido de RB conferidos contra `ROUTER_ROUTES`.
+ * Devolve `{ route, path }` (o `path` já sem fragmento), ou `Refusal`.
+ *
+ * As regras gerais de caminho são as da NBI (`resolveNbiUrl`, com uma origem
+ * descartável): começa com `/`, sem `//`, `\`, controle ou `..` (nem codificado).
+ * Em cima delas: sem `#`; o `pathname` que o parser de URL devolve tem que ser
+ * IDÊNTICO ao que o painel mandou (o parser reescreve `/./`, `%2e`, unicode…, e
+ * o que ele reescreve não é o que foi conferido); e só então a tabela.
+ */
+function resolveRouterRoute(method, path) {
+  if (typeof method !== 'string' || !ROUTER_METHODS.has(method)) throw new Refusal('método não permitido para RB');
+  if (typeof path === 'string' && path.length > ROUTER_MAX_PATH_LENGTH) throw new Refusal('caminho longo demais');
+  if (typeof path === 'string' && path.includes('#')) throw new Refusal("'#' no caminho");
+  const url = resolveNbiUrl(path, 'http://rb.invalid');
+  const queryAt = path.indexOf('?');
+  const rawPathname = queryAt < 0 ? path : path.slice(0, queryAt);
+  const rawQuery = queryAt < 0 ? null : path.slice(queryAt + 1);
+  if (url.pathname !== rawPathname) throw new Refusal('caminho não canônico');
+
+  let route = ROUTER_ROUTES.find((candidate) => candidate.method === method && candidate.fixed === rawPathname);
+  if (!route) {
+    route = ROUTER_ROUTES.find((candidate) => {
+      if (candidate.method !== method || !candidate.idPrefix || !rawPathname.startsWith(candidate.idPrefix)) return false;
+      return ROUTER_ID.test(rawPathname.slice(candidate.idPrefix.length));
+    });
+  }
+  if (!route) throw new Refusal('chamada fora da tabela permitida para RB');
+
+  if (rawQuery !== null) {
+    if (method !== 'GET') throw new Refusal('query só é aceita em GET');
+    if (!ROUTER_QUERY.test(rawQuery)) throw new Refusal('query não permitida (só .proplist)');
+    // Quais campos voltam é escolha do agente, não do painel: a senha PPPoE de todos os clientes não sai.
+    const fields = rawQuery.slice('.proplist='.length).replace(/%2[Cc]/g, ',').split(',');
+    if (fields.some((field) => field.toLowerCase() === ROUTER_FORBIDDEN_FIELD)) throw new Refusal('campo não permitido em .proplist');
+  } else if (method === 'GET') {
+    // Sem `.proplist` a RB devolve TODOS os campos, a senha incluída.
+    throw new Refusal('GET sem .proplist');
+  }
+  return { route, path };
+}
+
+/** Só `authorization` (Basic), `accept` e `content-type` (JSON) vão para a RB; o resto é descartado. */
+function pickRouterHeaders(raw) {
+  if (raw === undefined || raw === null) return {};
+  if (typeof raw !== 'object' || Array.isArray(raw)) throw new Refusal('cabeçalhos inválidos');
+  const headers = {};
+  for (const [name, value] of Object.entries(raw)) {
+    const key = String(name).toLowerCase();
+    if (key !== 'authorization' && key !== 'accept' && key !== 'content-type') continue;
+    // eslint-disable-next-line no-control-regex
+    if (typeof value !== 'string' || value.length > 2048 || /[\u0000-\u001f\u007f]/.test(value)) {
+      throw new Refusal('cabeçalho inválido');
+    }
+    if (key === 'authorization' && !/^Basic [A-Za-z0-9+/=_-]+$/.test(value)) throw new Refusal('authorization precisa ser Basic');
+    if (key === 'content-type' && !/^application\/json\s*(?:;\s*charset=utf-8)?$/i.test(value)) throw new Refusal('content-type precisa ser application/json');
+    headers[key] = value;
+  }
+  return headers;
+}
+
+/** Corpo de PUT/PATCH: base64 estrito, até 64 KiB, JSON de objeto. GET/DELETE não levam corpo. */
+function pickRouterBody(method, raw, route) {
+  const body = decodeBody(raw);
+  const takesBody = method === 'PUT' || method === 'PATCH';
+  if (body === null) return null;
+  if (!takesBody) throw new Refusal(`${method} com corpo`);
+  if (body.length > ROUTER_MAX_BODY_BYTES) throw new Refusal('corpo acima de 64 KiB');
+  let parsed;
+  try {
+    parsed = JSON.parse(body.toString('utf8'));
+  } catch {
+    throw new Refusal('corpo não é JSON');
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Refusal('corpo precisa ser um objeto JSON');
+  const schema = ROUTER_BODY_SCHEMAS[route?.body];
+  if (!schema) throw new Refusal('corpo não permitido nesta chamada');
+  const keys = Object.keys(parsed);
+  if (keys.length === 0) throw new Refusal('corpo vazio');
+  for (const key of keys) {
+    const check = Object.hasOwn(schema.fields, key) ? schema.fields[key] : null;
+    if (!check) throw new Refusal(`campo não permitido no corpo (${/^[A-Za-z0-9._-]{1,32}$/.test(key) ? key : '…'})`);
+    if (typeof parsed[key] !== 'string' || !check(parsed[key])) throw new Refusal(`valor inválido no corpo (${key})`);
+  }
+  for (const key of schema.required) {
+    if (!Object.hasOwn(parsed, key)) throw new Refusal(`campo obrigatório ausente no corpo (${key})`);
+  }
+  return body;
 }
 
 /**
@@ -439,6 +706,10 @@ function probeUpgrade(connectUrl, token, signal) {
  * instalação ficam os padrões. `backoff.resetAfterMs` é quanto tempo conectado
  * zera a espera de reconexão (60 s).
  *
+ * `genieacsUrl` é opcional se `routerHosts` (array de 'host:porta' ou a string
+ * CSV) tiver ao menos uma RB, e vice-versa; sem nenhum dos dois não há o que
+ * servir. `routerTlsStrict: true` obriga a conferência do certificado das RBs.
+ *
  * Lança `AgentConfigError` (código `AGENT_CONFIG`) se a configuração não serve
  * — antes de abrir qualquer conexão.
  */
@@ -446,6 +717,8 @@ export function startAgent({
   panelUrl,
   token,
   genieacsUrl,
+  routerHosts,
+  routerTlsStrict = false,
   logger = console,
   WebSocketImpl = globalThis.WebSocket,
   fetchImpl = globalThis.fetch,
@@ -463,14 +736,23 @@ export function startAgent({
   }
   const connectUrl = connectUrlFor(panel);
 
-  const acs = parseHttpUrl(genieacsUrl, 'GENIEACS_URL');
-  // Só a origem: os caminhos vêm do painel relativos à raiz da NBI, como no
-  // modo direto (`DirectConnector.rootUrl`). Um caminho em GENIEACS_URL não
-  // seria prefixo de nada — avisar é melhor que fingir que é.
-  if (acs.pathname !== '/' || acs.search || acs.hash) {
-    log.warn(`GENIEACS_URL: só a origem (${acs.origin}) é usada; o caminho e a query foram ignorados.`);
+  const routerAllowed = parseRouterHosts(routerHosts);
+  const tlsStrict = routerTlsStrict === true;
+  const hasAcs = !(genieacsUrl === undefined || genieacsUrl === null || String(genieacsUrl).trim() === '');
+  if (!hasAcs && routerAllowed.size === 0) {
+    throw new AgentConfigError('configure GENIEACS_URL e/ou ROUTER_HOSTS: sem nenhum dos dois o agente não tem o que atender.');
   }
-  const genieacsOrigin = acs.origin;
+  let genieacsOrigin = null;
+  if (hasAcs) {
+    const acs = parseHttpUrl(genieacsUrl, 'GENIEACS_URL');
+    // Só a origem: os caminhos vêm do painel relativos à raiz da NBI, como no
+    // modo direto (`DirectConnector.rootUrl`). Um caminho em GENIEACS_URL não
+    // seria prefixo de nada — avisar é melhor que fingir que é.
+    if (acs.pathname !== '/' || acs.search || acs.hash) {
+      log.warn(`GENIEACS_URL: só a origem (${acs.origin}) é usada; o caminho e a query foram ignorados.`);
+    }
+    genieacsOrigin = acs.origin;
+  }
 
   const secret = typeof token === 'string' ? token.trim() : '';
   if (!secret) throw new AgentConfigError('AGENT_TOKEN está vazio.');
@@ -503,7 +785,12 @@ export function startAgent({
   const statsTimer = setInterval(() => flushStats(false), STATS_INTERVAL_MS);
   statsTimer.unref?.();
 
-  log.info(`agente ${version} iniciado; painel ${panel.origin}, GenieACS ${genieacsOrigin}`);
+  // Só a CONTAGEM de RBs: o endereço delas é da rede interna do provedor e o
+  // journal é copiado para onde o provedor quiser.
+  log.info(`agente ${version} iniciado; painel ${panel.origin}, GenieACS ${genieacsOrigin ?? 'não configurado'}, ${routerAllowed.size} RB(s) liberada(s)`);
+  if (routerAllowed.size > 0 && !tlsStrict) {
+    log.warn('ROUTER_TLS_STRICT não está ativo: o certificado das RBs só é conferido quando o painel pede, e o padrão do painel é não conferir. Com certificado válido (ou a CA do provedor instalada), ative ROUTER_TLS_STRICT=1.');
+  }
   connect();
 
   // --- conexão ------------------------------------------------------------
@@ -708,22 +995,37 @@ export function startAgent({
     const { id } = message;
     let job;
     try {
-      if (typeof message.method !== 'string' || !METHODS.has(message.method)) throw new Refusal('método não permitido');
-      const url = resolveNbiUrl(message.path, genieacsOrigin);
-      const headers = pickHeaders(message.headers);
-      const body = decodeBody(message.body);
-      if (body && message.method === 'GET') throw new Refusal('GET com corpo');
-      const timeoutMs = pickTimeout(message.timeoutMs);
+      // Sem `target` (ou 'acs') é o NBI de sempre; só o `execute` e a conferência
+      // do pedido mudam por alvo — fila, concorrência, prazo e cancelamento são
+      // os mesmos, para que as RBs não abram um caminho sem os limites do ACS.
+      const target = message.target === undefined ? 'acs' : message.target;
+      let prepared;
+      if (target === 'acs') {
+        if (!genieacsOrigin) throw new Refusal('agente sem GenieACS configurado');
+        if (typeof message.method !== 'string' || !METHODS.has(message.method)) throw new Refusal('método não permitido');
+        const url = resolveNbiUrl(message.path, genieacsOrigin);
+        const headers = pickHeaders(message.headers);
+        const body = decodeBody(message.body);
+        if (body && message.method === 'GET') throw new Refusal('GET com corpo');
+        prepared = { target, method: message.method, url, headers, body, label: routeLabel(message.method, message.path), maxMs: MAX_TIMEOUT_MS };
+      } else if (target === 'router') {
+        prepared = prepareRouterRequest(message);
+      } else {
+        throw new Refusal('alvo desconhecido');
+      }
+      const timeoutMs = pickTimeout(message.timeoutMs, prepared.maxMs);
       if (queue.length >= MAX_QUEUE) throw new Refusal('fila do agente cheia');
       job = {
         id,
         conn,
-        method: message.method,
-        url,
-        headers,
-        body,
+        target: prepared.target,
+        method: prepared.method,
+        url: prepared.url,
+        router: prepared.router,
+        headers: prepared.headers,
+        body: prepared.body,
         timeoutMs,
-        label: routeLabel(message.method, message.path),
+        label: prepared.label,
         controller: new AbortController(),
         abortReason: null,
         queued: true,
@@ -757,12 +1059,52 @@ export function startAgent({
     pump();
   }
 
+  /**
+   * Confere um pedido de alvo `router` e o devolve pronto para `executeRouter`,
+   * ou `Refusal`. Nada daqui lê a lista de volta na mensagem de recusa.
+   */
+  function prepareRouterRequest(message) {
+    if (routerAllowed.size === 0) throw new Refusal('agente sem roteadores configurados');
+    const { route, path } = resolveRouterRoute(message.method, message.path);
+    const raw = message.router;
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Refusal('RB ausente');
+    if (typeof raw.tls !== 'boolean') throw new Refusal('router.tls precisa ser booleano');
+    // Com ROUTER_TLS_STRICT, HTTP puro também é recusado: a credencial da RB viaja em todo pedido.
+    if (tlsStrict && raw.tls !== true) throw new Refusal('ROUTER_TLS_STRICT exige TLS');
+    if (raw.verifyTls !== undefined && typeof raw.verifyTls !== 'boolean') throw new Refusal('router.verifyTls precisa ser booleano');
+    const endpoint = normalizeRouterEndpoint(raw.host, raw.port);
+    if (!endpoint) throw new Refusal('RB inválida');
+    // O ponto de tudo: quem escolhe o destino é o arquivo do provedor, não o painel.
+    if (!routerAllowed.has(endpoint.key)) throw new Refusal('RB fora de ROUTER_HOSTS');
+    const headers = pickRouterHeaders(message.headers);
+    const body = pickRouterBody(route.method, message.body, route);
+    if (body && !headers['content-type']) headers['content-type'] = 'application/json';
+    return {
+      target: 'router',
+      method: route.method,
+      url: null,
+      router: {
+        host: endpoint.host,
+        port: endpoint.port,
+        tls: raw.tls,
+        path,
+        // Booleano estrito: `"false"`, `1` e `undefined` não conferem... e nem
+        // desconferem por engano — só `true` liga a conferência pedida pelo painel.
+        rejectUnauthorized: tlsStrict || raw.verifyTls === true
+      },
+      headers,
+      body,
+      label: route.label,
+      maxMs: ROUTER_MAX_TIMEOUT_MS
+    };
+  }
+
   function pump() {
     while (running < MAX_CONCURRENCY && queue.length > 0) {
       const job = queue.shift();
       job.queued = false;
       running += 1;
-      execute(job)
+      (job.target === 'router' ? executeRouter(job) : execute(job))
         .catch(() => fail(job, null))
         .finally(() => {
           running -= 1;
@@ -839,11 +1181,95 @@ export function startAgent({
     finishJob(job, { type: 'response', id: job.id, status: response.status, headers, body }, 'served');
   }
 
+  /**
+   * O pedido à RB por `node:http(s)`. `agent: false`: um socket por pedido, sem
+   * reuso entre RBs (e sem keep-alive pendurado na rede do provedor). Redirecionamento
+   * nunca é seguido — `request` não segue — e o 3xx volta ao painel como está.
+   */
+  function executeRouter(job) {
+    return new Promise((resolve) => {
+      const { router, controller } = job;
+      const client = router.tls ? https : http;
+      const headers = { ...job.headers, 'accept-encoding': 'identity', connection: 'close' };
+      if (job.body) headers['content-length'] = String(job.body.length);
+      const options = {
+        hostname: router.host,
+        port: router.port,
+        method: job.method,
+        path: router.path,
+        headers,
+        agent: false,
+        signal: controller.signal
+      };
+      if (router.tls) {
+        options.rejectUnauthorized = router.rejectUnauthorized;
+        // SNI e conferência de nome só para nome de host: com IP o servername
+        // seria o próprio IP, que não é permitido como SNI.
+        options.servername = isIP(router.host) ? '' : router.host;
+      }
+      let req;
+      try {
+        req = client.request(options);
+      } catch (error) {
+        fail(job, error);
+        resolve();
+        return;
+      }
+      let finished = false;
+      const end = (action) => {
+        if (finished) return;
+        finished = true;
+        action();
+        resolve();
+      };
+      req.on('error', (error) => end(() => fail(job, error)));
+      req.on('response', (res) => {
+        const declared = Number(res.headers['content-length']);
+        if (Number.isFinite(declared) && declared > ROUTER_MAX_RESPONSE_BYTES) {
+          job.abortReason = 'too_large';
+          end(() => finishJob(job, tooLarge(job), 'tooLarge'));
+          req.destroy();
+          return;
+        }
+        const chunks = [];
+        let total = 0;
+        res.on('data', (chunk) => {
+          if (finished) return;
+          total += chunk.length;
+          if (total > ROUTER_MAX_RESPONSE_BYTES) {
+            job.abortReason = 'too_large';
+            chunks.length = 0;
+            end(() => finishJob(job, tooLarge(job), 'tooLarge'));
+            req.destroy();
+            return;
+          }
+          chunks.push(chunk);
+        });
+        res.on('end', () => end(() => {
+          if (job.done) return;
+          // O nome do cabeçalho vem da RB: só nomes comuns de cabeçalho HTTP, sem `__proto__`.
+          const out = Object.fromEntries(
+            Object.entries(res.headers)
+              .filter(([name]) => /^[a-z0-9-]{1,64}$/.test(name) && !DROPPED_RESPONSE_HEADERS.has(name))
+              .map(([name, value]) => [name, Array.isArray(value) ? value.join(', ') : value])
+          );
+          const body = total > 0 ? Buffer.concat(chunks, total).toString('base64') : null;
+          finishJob(job, { type: 'response', id: job.id, status: res.statusCode, headers: out, body }, 'served');
+        }));
+        // Conexão cortada no meio do corpo.
+        res.on('error', (error) => end(() => fail(job, error)));
+        res.on('close', () => end(() => fail(job, { code: 'ECONNRESET' })));
+      });
+      req.on('close', () => end(() => fail(job, { code: 'ECONNRESET' })));
+      req.end(job.body ?? undefined);
+    });
+  }
+
   /** Traduz a falha de um pedido para o código do contrato — ou silêncio, se ninguém espera mais. */
   function fail(job, error) {
     if (job.done) return;
     if (job.abortReason === 'timeout') {
-      finishJob(job, { type: 'error', id: job.id, code: 'timeout', message: 'o GenieACS local não respondeu no prazo' }, 'timeout');
+      finishJob(job, { type: 'error', id: job.id, code: 'timeout', message: `${job.target === 'router' ? 'a RB' : 'o GenieACS local'} não respondeu no prazo` }, 'timeout');
       return;
     }
     if (job.abortReason === 'too_large') {
@@ -858,7 +1284,7 @@ export function startAgent({
       type: 'error',
       id: job.id,
       code: 'upstream_unreachable',
-      message: `o GenieACS local não respondeu${cause ? ` (${cause})` : ''}`
+      message: `${job.target === 'router' ? 'a RB' : 'o GenieACS local'} não respondeu${cause ? ` (${cause})` : ''}`
     }, 'unreachable');
   }
 
@@ -867,7 +1293,9 @@ export function startAgent({
       type: 'error',
       id: job.id,
       code: 'too_large',
-      message: `resposta do GenieACS acima de ${Math.floor(maxResponseBytes / (1024 * 1024))} MiB`
+      message: job.target === 'router'
+        ? `resposta da RB acima de ${ROUTER_MAX_RESPONSE_BYTES / (1024 * 1024)} MiB`
+        : `resposta do GenieACS acima de ${Math.floor(maxResponseBytes / (1024 * 1024))} MiB`
     };
   }
 
@@ -910,7 +1338,7 @@ export function startAgent({
     const refused = sum(stats.refused);
     if (refused) parts.push(`${refused} recusado(s) [${describe(stats.refused)}]`);
     if (stats.timeout) parts.push(`${stats.timeout} com prazo esgotado`);
-    if (stats.unreachable) parts.push(`${stats.unreachable} com GenieACS inalcançável`);
+    if (stats.unreachable) parts.push(`${stats.unreachable} com GenieACS/RB inalcançável`);
     if (stats.tooLarge) parts.push(`${stats.tooLarge} com resposta grande demais`);
     if (stats.malformed) parts.push(`${stats.malformed} mensagem(ns) malformada(s) ignorada(s)`);
     if (stats.ignored) parts.push(`${stats.ignored} mensagem(ns) de tipo desconhecido ignorada(s)`);
@@ -1011,13 +1439,16 @@ function main() {
   if (process.argv.length > 2) {
     // Não repetimos os argumentos: se alguém passou o token por aqui, ele não
     // precisa ir também para o journal.
-    console.warn(`${prefix} ${process.argv.length - 2} argumento(s) de linha de comando ignorado(s): a configuração vem só do ambiente (PANEL_URL, AGENT_TOKEN, GENIEACS_URL). Nunca passe a chave na linha de comando — ela fica visível para qualquer usuário da máquina.`);
+    console.warn(`${prefix} ${process.argv.length - 2} argumento(s) de linha de comando ignorado(s): a configuração vem só do ambiente (PANEL_URL, AGENT_TOKEN, GENIEACS_URL, ROUTER_HOSTS, ROUTER_TLS_STRICT). Nunca passe a chave na linha de comando — ela fica visível para qualquer usuário da máquina.`);
   }
   if (typeof globalThis.WebSocket !== 'function' || typeof globalThis.fetch !== 'function') {
     console.error(`${prefix} este agente precisa do Node 22 ou mais novo (encontrado ${process.version}).`);
     process.exit(2);
   }
-  const missing = ['PANEL_URL', 'AGENT_TOKEN', 'GENIEACS_URL'].filter((name) => !process.env[name]?.trim());
+  const has = (name) => Boolean(process.env[name]?.trim());
+  // GENIEACS_URL só é obrigatória quando não há RB listada (agente só de RBs).
+  const missing = ['PANEL_URL', 'AGENT_TOKEN'].filter((name) => !has(name));
+  if (!has('GENIEACS_URL') && !has('ROUTER_HOSTS')) missing.push('GENIEACS_URL (ou ROUTER_HOSTS)');
   if (missing.length) {
     console.error(`${prefix} faltando no ambiente: ${missing.join(', ')}. Configure no arquivo de ambiente do serviço (ex.: /etc/skygenpanel-agent.env, permissão 0600).`);
     process.exit(2);
@@ -1028,7 +1459,9 @@ function main() {
     agent = startAgent({
       panelUrl: process.env.PANEL_URL,
       token: process.env.AGENT_TOKEN,
-      genieacsUrl: process.env.GENIEACS_URL
+      genieacsUrl: has('GENIEACS_URL') ? process.env.GENIEACS_URL : undefined,
+      routerHosts: has('ROUTER_HOSTS') ? process.env.ROUTER_HOSTS : undefined,
+      routerTlsStrict: ['1', 'true'].includes(process.env.ROUTER_TLS_STRICT?.trim().toLowerCase())
     });
   } catch (error) {
     if (error?.code === 'AGENT_CONFIG') {

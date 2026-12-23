@@ -1501,9 +1501,25 @@ export interface RouterSummaryCounts {
   error?: string
 }
 
+/** Como o painel alcança a RB: direto (IP público) ou pelo agente na rede do provedor. */
+export type RouterTransport = 'direct' | 'agent'
+
+/** O agente do provedor (`/api/routers/agent`): o mesmo que atende o GenieACS. */
+export interface RouterAgentInfo {
+  tokenHint: string | null
+  tokenCreatedAt: string | null
+  connected: boolean
+  connectedAt: string | null
+  lastSeenAt: string | null
+  version: string | null
+  supportsRouters: boolean
+}
+
 export interface RouterInfo {
   id: number
   name: string
+  /** Opcional no tipo para não quebrar quem monta o objeto à mão; o backend sempre manda. */
+  transport?: RouterTransport
   host: string
   port: number
   useTls: boolean
@@ -1540,6 +1556,7 @@ export interface RouterClient {
 
 export interface RouterInput {
   name: string
+  transport?: RouterTransport
   host: string
   port?: number | null
   useTls: boolean
@@ -1607,6 +1624,11 @@ export interface AutosuspendRunResult {
 }
 
 export const routersAPI = {
+  agent: {
+    get: () => apiClient.get<RouterAgentInfo>('/routers/agent'),
+    /** A chave `sgpa_…` só existe nesta resposta; gerar outra derruba o agente conectado. */
+    issueToken: () => apiClient.post<{ token: string; agent: RouterAgentInfo }>('/routers/agent/token', {})
+  },
   autosuspend: {
     get: () => apiClient.get<AutosuspendState>('/routers/autosuspend'),
     save: (config: AutosuspendConfig) => apiClient.put<{ config: AutosuspendConfig }>('/routers/autosuspend', config),

@@ -439,7 +439,7 @@ class SettingsController {
       const antes = await GenieAcsConnection.mode();
       if (antes !== mode) {
         await GenieAcsConnection.setMode(mode);
-        afterModeChange(antes, mode);
+        await afterModeChange(antes, mode);
         forgetSharedAcs();
         await AuditLog.fromRequest(req, {
           action: AuditLog.ACTIONS.GENIEACS_CONNECTION_CHANGED,

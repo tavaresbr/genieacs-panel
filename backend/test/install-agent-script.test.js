@@ -324,6 +324,205 @@ describe('o instalador, rodando', () => {
   });
 });
 
+describe('RBs em rede privada: --routers, --routers-tls-strict e --no-genieacs', () => {
+  const PAINEL = 'https://alfa.painel.exemplo.test';
+  const lerEnv = () => fs.readFileSync(caminhos().envFile, 'utf8');
+  const limpar = () => {
+    fs.rmSync(caminhos().envFile, { force: true });
+    fs.rmSync(registro, { force: true });
+  };
+  const instalar = (args = [], env = {}) => rodar(args, {
+    AGENT_TOKEN_FILE: arquivoDeChave(CHAVE),
+    PANEL_URL: PAINEL,
+    GENIEACS_URL: 'http://127.0.0.1:7557',
+    ...env
+  });
+
+  it('--routers válido grava ROUTER_HOSTS (0600), com IPv4, nome e IPv6', () => {
+    limpar();
+    const lista = '10.10.0.1:443,[fd00::1]:8729,rb-torre.interna:443';
+    const r = instalar(['--routers', lista]);
+    assert.equal(r.status, 0, r.saida);
+    assert.equal(fs.statSync(caminhos().envFile).mode & 0o777, 0o600);
+    assert.ok(lerEnv().split('\n').includes(`ROUTER_HOSTS=${lista}`), lerEnv());
+    assert.match(lerEnv(), /^GENIEACS_URL=http:\/\/127\.0\.0\.1:7557$/m, 'o GenieACS continua');
+    assert.ok(!/ROUTER_TLS_STRICT/.test(lerEnv()));
+    // O resumo final mostra a lista que ficou.
+    assert.match(r.saida, /RBs:\s+10\.10\.0\.1:443,\[fd00::1\]:8729,rb-torre\.interna:443/);
+    assert.ok(!argvs().includes(CHAVE));
+    assert.ok(!r.saida.includes(CHAVE));
+  });
+
+  it('aceita o que o agente aceita: IPv4, nome com hífen e nome que começa por número', () => {
+    limpar();
+    assert.equal(instalar(['--routers', '10.0.0.1:443,rb-torre.interna:8729,1.rb:443,a-b.c:80']).status, 0);
+    assert.match(lerEnv(), /^ROUTER_HOSTS=10\.0\.0\.1:443,rb-torre\.interna:8729,1\.rb:443,a-b\.c:80$/m);
+  });
+
+  it('aceita a forma --routers=lista', () => {
+    limpar();
+    assert.equal(instalar(['--routers=192.168.88.1:443']).status, 0);
+    assert.match(lerEnv(), /^ROUTER_HOSTS=192\.168\.88\.1:443$/m);
+  });
+
+  it('recusa item inválido, mostrando só o item, e não grava nada', () => {
+    const invalidos = [
+      ['192.168.88.1', 'sem porta'],
+      ['192.168.88.1:0', 'porta 0'],
+      ['192.168.88.1:70000', 'porta acima de 65535'],
+      ['*', 'curinga'],
+      ['*.interna:443', 'curinga com porta'],
+      ['10.0.0.0/8', 'CIDR'],
+      ['10.0.0.0/8:443', 'CIDR com porta'],
+      ['https://x:443', 'esquema'],
+      ['usuario@10.0.0.1:443', 'arroba'],
+      ['10.0.0.1 :443', 'espaço'],
+      ['fd00::1:443', 'IPv6 sem colchetes'],
+      ['[fd00]:443', 'IPv6 incompleto'],
+      ['10.0.0.1:44x', 'porta não numérica'],
+      // O que o agente recusa na partida: o instalador tem de recusar antes, senão o serviço reinicia em loop.
+      ['10.0.1:443', 'IPv4 incompleto (o resolvedor leria 10.0.0.1)'],
+      ['10.0.0.256:443', 'octeto acima de 255'],
+      ['010.0.0.1:443', 'octeto com zero à esquerda'],
+      ['10.0.0.1.5:443', 'IPv4 com cinco números'],
+      ['a..b:443', 'ponto duplo'],
+      ['.rb:443', 'ponto no começo'],
+      ['rb.:443', 'ponto no fim'],
+      ['rb.1:443', 'último rótulo numérico'],
+      ['-rb:443', 'hífen no começo do rótulo'],
+      ['rb-:443', 'hífen no fim do rótulo'],
+      ['', 'vazio']
+    ];
+    for (const [item, motivo] of invalidos) {
+      limpar();
+      const boa = '10.0.0.9:443';
+      const r = instalar(['--routers', item === '' ? '' : `${boa},${item}`]);
+      assert.notEqual(r.status, 0, motivo);
+      assert.match(r.saida, /Opção --routers/, motivo);
+      if (item) assert.ok(r.saida.includes(`'${item}'`), `${motivo}: o item inválido devia ser mostrado`);
+      assert.ok(!r.saida.includes(boa), `${motivo}: nada além do item inválido é repetido`);
+      assert.ok(!fs.existsSync(caminhos().envFile), `${motivo}: nada foi gravado`);
+      assert.ok(!argvs().includes('agent.mjs'), `${motivo}: nada foi baixado`);
+    }
+  });
+
+  it('recusa lista vazia, vírgula sobrando e --routers sem valor', () => {
+    for (const args of [['--routers', ''], ['--routers='], ['--routers', '10.0.0.1:443,'], ['--routers', ',10.0.0.1:443'], ['--routers', 'a:1,,b:2'], ['--routers']]) {
+      limpar();
+      const r = instalar(args);
+      assert.notEqual(r.status, 0, JSON.stringify(args));
+      assert.match(r.saida, /--routers/);
+      assert.ok(!fs.existsSync(caminhos().envFile));
+    }
+  });
+
+  it('não repete na tela uma chave colada no lugar da lista', () => {
+    limpar();
+    const r = instalar(['--routers', CHAVE]);
+    assert.notEqual(r.status, 0);
+    assert.ok(!r.saida.includes(CHAVE));
+    assert.ok(!r.saida.includes(CHAVE.slice(5, 20)));
+  });
+
+  it('--routers-tls-strict grava ROUTER_TLS_STRICT=1; sem RB, é erro', () => {
+    limpar();
+    const r = instalar(['--routers', '10.0.0.1:443', '--routers-tls-strict']);
+    assert.equal(r.status, 0, r.saida);
+    assert.match(lerEnv(), /^ROUTER_TLS_STRICT=1$/m);
+    assert.match(r.saida, /certificado:\s+conferido/);
+
+    limpar();
+    const sem = instalar(['--routers-tls-strict']);
+    assert.notEqual(sem.status, 0);
+    assert.match(sem.saida, /--routers-tls-strict só faz sentido/);
+  });
+
+  it('--no-genieacs omite GENIEACS_URL, mesmo com ela no ambiente', () => {
+    limpar();
+    const r = instalar(['--routers', '10.0.0.1:443', '--no-genieacs']);
+    assert.equal(r.status, 0, r.saida);
+    const env = lerEnv();
+    assert.ok(!/GENIEACS_URL/.test(env), env);
+    assert.match(env, /^ROUTER_HOSTS=10\.0\.0\.1:443$/m);
+    assert.match(r.saida, /GENIEACS_URL foi ignorada/);
+    assert.match(r.saida, /só de RBs/);
+    // E o instalador nem tentou falar com a NBI.
+    assert.ok(!/devices\/\?limit=1/.test(argvs()));
+  });
+
+  it('--no-genieacs sem --routers e sem lista gravada falha, sem gravar', () => {
+    limpar();
+    const r = instalar(['--no-genieacs']);
+    assert.notEqual(r.status, 0);
+    assert.match(r.saida, /sem alvo/);
+    assert.ok(!fs.existsSync(caminhos().envFile));
+  });
+
+  it('reexecução sem as opções mantém ROUTER_HOSTS, ROUTER_TLS_STRICT e GENIEACS_URL', () => {
+    limpar();
+    assert.equal(instalar(['--routers', '10.0.0.1:443,10.0.0.2:443', '--routers-tls-strict']).status, 0);
+    const antes = lerEnv();
+    const r = rodar([], { PANEL_URL: PAINEL });
+    assert.equal(r.status, 0, r.saida);
+    assert.equal(lerEnv(), antes);
+    assert.match(r.saida, /RBs:\s+10\.0\.0\.1:443,10\.0\.0\.2:443/);
+  });
+
+  it('--routers de novo SUBSTITUI a lista, sem acumular, e mantém o resto', () => {
+    limpar();
+    assert.equal(instalar(['--routers', '10.0.0.1:443,10.0.0.2:443', '--routers-tls-strict']).status, 0);
+    const r = rodar(['--routers', '10.0.0.3:443'], { PANEL_URL: PAINEL });
+    assert.equal(r.status, 0, r.saida);
+    const env = lerEnv();
+    assert.match(env, /^ROUTER_HOSTS=10\.0\.0\.3:443$/m);
+    assert.ok(!env.includes('10.0.0.1:443') && !env.includes('10.0.0.2:443'));
+    assert.match(env, /^ROUTER_TLS_STRICT=1$/m, 'a conferência do certificado é mantida');
+    assert.match(env, new RegExp(`^AGENT_TOKEN=${CHAVE}$`, 'm'));
+    assert.match(r.saida, /RBs:\s+10\.0\.0\.3:443$/m);
+  });
+
+  it('reexecutar um agente só de RBs não volta a perguntar pelo GenieACS', () => {
+    limpar();
+    assert.equal(instalar(['--routers', '10.0.0.1:443', '--no-genieacs'], { GENIEACS_URL: '' }).status, 0);
+    const r = rodar([], { PANEL_URL: PAINEL });
+    assert.equal(r.status, 0, r.saida);
+    assert.ok(!/GENIEACS_URL/.test(lerEnv()));
+    assert.match(lerEnv(), /^ROUTER_HOSTS=10\.0\.0\.1:443$/m);
+  });
+
+  it('sem as opções novas, o comportamento antigo: GENIEACS_URL gravada, nenhuma RB', () => {
+    limpar();
+    const r = instalar();
+    assert.equal(r.status, 0, r.saida);
+    assert.match(lerEnv(), /^GENIEACS_URL=http:\/\/127\.0\.0\.1:7557$/m);
+    assert.ok(!/ROUTER_/.test(lerEnv()));
+    assert.match(r.saida, /RBs:\s+\(nenhuma/);
+  });
+
+  it('a chave não aparece em argv nem na saída em nenhum desses caminhos', () => {
+    limpar();
+    const r = instalar(['--routers', '10.0.0.1:443', '--routers-tls-strict', '--no-genieacs']);
+    assert.equal(r.status, 0, r.saida);
+    assert.ok(!argvs().includes(CHAVE));
+    assert.ok(!r.saida.includes(CHAVE));
+  });
+
+  it('--uninstall continua removendo o arquivo de ambiente com as RBs', () => {
+    limpar();
+    assert.equal(instalar(['--routers', '10.0.0.1:443']).status, 0);
+    assert.equal(rodar(['--uninstall'], { STUB_USER_EXISTS: '1' }).status, 0);
+    assert.ok(!fs.existsSync(caminhos().envFile));
+  });
+
+  it('a ajuda mostra as opções novas', () => {
+    const r = rodar(['--help']);
+    assert.equal(r.status, 0);
+    for (const opcao of ['--routers <lista>', '--routers-tls-strict', '--no-genieacs']) {
+      assert.ok(r.saida.includes(opcao), `faltou ${opcao} na ajuda`);
+    }
+  });
+});
+
 /** As linhas do script que não são comentário, com o número de cada uma. */
 const linhas = fonte.split('\n')
   .map((texto, i) => ({ texto, n: i + 1 }))

@@ -690,7 +690,7 @@ describe('as rotas da chave e do modo', () => {
     assert.equal(status, 200, JSON.stringify(body));
     assert.equal(body.data.mode, 'direct');
     assert.equal(body.data.modeEditable, true);
-    assert.deepEqual(Object.keys(body.data.agent).sort(), ['connected', 'connectedAt', 'lastSeenAt', 'tokenCreatedAt', 'tokenHint', 'version']);
+    assert.deepEqual(Object.keys(body.data.agent).sort(), ['connected', 'connectedAt', 'lastSeenAt', 'supportsRouters', 'tokenCreatedAt', 'tokenHint', 'version']);
     assert.equal(JSON.stringify(body).includes('hash'), false);
   });
 

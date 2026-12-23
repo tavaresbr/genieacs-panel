@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { currentTenantId } from '../../config/tenantContext.js';
 import GenieAcsConnection from '../../models/GenieAcsConnection.js';
+import Router from '../../models/Router.js';
 import GenieAcsAuthService from '../genieacsAuthService.js';
 import { TranslatableError } from '../../i18n/index.js';
 import DirectConnector from './direct.js';
@@ -47,7 +48,7 @@ export const AGENT_MAX_REQUEST_BODY = 48 * 1024 * 1024;
 export const AGENT_FILE_UPLOAD_VERSION = '1.1.0';
 
 /** `a >= b` entre versões `x.y.z`; o que não for versão é tido como antiga. */
-function versaoAoMenos(a, b) {
+export function versaoAoMenos(a, b) {
   const partes = (v) => (/^\d+\.\d+\.\d+/.test(String(v ?? '')) ? String(v).split(/[.-]/).slice(0, 3).map(Number) : null);
   const x = partes(a);
   const y = partes(b);
@@ -57,6 +58,13 @@ function versaoAoMenos(a, b) {
   }
   return true;
 }
+
+/**
+ * A primeira versão do agente que executa o alvo `router` (a API REST das RBs
+ * em rede privada). Um agente mais velho trataria o pedido como NBI e mandaria
+ * a credencial da RB ao GenieACS: quem envia confere antes.
+ */
+export const AGENT_ROUTER_VERSION = '1.2.0';
 
 /** O agente do provedor em escopo anunciou uma versão que sabe enviar arquivo? */
 export async function agentSupportsFileUpload() {
@@ -193,7 +201,8 @@ export async function agentStatus() {
     connected: agentHub.isConnected(currentTenantId()),
     connectedAt: toIso(agentHub.connectedSince(currentTenantId())),
     lastSeenAt: toIso(info.lastSeenAt),
-    version: info.version
+    version: info.version,
+    supportsRouters: versaoAoMenos(info.version, AGENT_ROUTER_VERSION)
   };
 }
 
@@ -214,14 +223,24 @@ export async function issueAgentToken() {
 }
 
 /**
- * Chamado por quem acabou de gravar o modo do provedor em escopo: saindo de
- * `agent`, a conexão do agente cai com `4003`, porque o painel não vai mais
- * mandar nada por ela e o agente precisa saber por quê.
+ * Derruba (4003) a conexão do agente do provedor em escopo se ele não precisa
+ * mais dela: nem em modo `agent` nem com alguma RB alcançada pelo agente. O
+ * painel não vai mais mandar nada por ela, e o agente precisa saber por quê.
+ * Devolve se derrubou.
  */
-export function afterModeChange(from, to) {
-  if (from === 'agent' && to !== 'agent') {
-    agentHub.disconnect(currentTenantId(), AGENT_CLOSE.MODE_CHANGED, 'mode changed');
-  }
+export async function releaseAgentIfUnused() {
+  if ((await GenieAcsConnection.mode()) === 'agent') return false;
+  if (await Router.anyUsesAgent()) return false;
+  return agentHub.disconnect(currentTenantId(), AGENT_CLOSE.MODE_CHANGED, 'mode changed');
+}
+
+/**
+ * Chamado por quem acabou de gravar o modo do provedor em escopo: saindo de
+ * `agent`, a conexão do agente cai com `4003` — a não ser que alguma RB ainda
+ * use o agente (ver `releaseAgentIfUnused`).
+ */
+export async function afterModeChange(from, to) {
+  if (from === 'agent' && to !== 'agent') await releaseAgentIfUnused();
 }
 
 export default AgentConnector;
