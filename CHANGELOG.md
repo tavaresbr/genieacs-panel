@@ -7,6 +7,29 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.117.1] - 2026-12-23
+
+### Fixed
+
+- Mensagem não vai mais para a conversa errada; envio do atendente idempotente (`8e5d71c0`)
+- Avisos por WhatsApp respeitam complemento, janela e não perturbe de cobrança (`9a8ed2f8`)
+- Trilha da troca de senha sem "reseller:null" quando não há CPF/CNPJ (`9b4be29e`)
+- Vaga vencida do teto por documento volta a valer mesmo se a limpeza falhar (`627eecde`)
+- A assinatura leva só o primeiro nome tirado do login, e o teto da resposta acompanha o anexo (`00edacb6`)
+- Texto automático volta a ser reenviado após falha sem confirmação, e o eco adota só a linha certa (`91adc72d`)
+- Cidade dos contatos igual à do relatório e quedas por dia de calendário (`261d38f6`)
+- IP da CPE sem link para faixas especiais, trilha de lote e validação de endereço (`d3192f3e`)
+
+### Maintenance
+
+- Data fixa 2027-01-01 passou a colidir com o período corrente da assinatura de teste (`98fc4f4c`)
+- Mysql2 3.27.0 (aviso alto GHSA-f763-mv98-7rv9; mesma mudança do #701) (`d25e15bc`)
+- Horário de segundo inteiro no teste de idempotência (TIMESTAMP do MySQL não guarda milissegundos) (`0923ddbe`)
+- Contrato descreve a nova regra do envio sem confirmação (`03608fb4`)
+- A falha de limpeza provocada por gatilho roda só no SQLite (`8d4a0e0d`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/571558c90ea2...4d5442c50385)
+
 ## [1.117.0] - 2026-12-22
 
 ### New

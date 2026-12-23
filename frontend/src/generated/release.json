@@ -1,51 +1,87 @@
 {
-  "version": "1.117.0",
-  "build": 2447,
-  "sourceCommit": "dc9f7fda9e28",
-  "releasedAt": "2026-12-22",
-  "basedOnTag": "v1.116.0",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/eb0181c12cd2...dc9f7fda9e28",
+  "version": "1.117.1",
+  "build": 2465,
+  "sourceCommit": "4d5442c50385",
+  "releasedAt": "2026-12-23",
+  "basedOnTag": "v1.117.0",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/571558c90ea2...4d5442c50385",
   "changes": [
     {
-      "shortHash": "4fe9c66c",
+      "shortHash": "98fc4f4c",
       "date": "2026-12-22",
-      "title": "Ficha do contato: botão Ver como revenda (diálogo compartilhado com Indicações › Revendas)",
+      "title": "Data fixa 2027-01-01 passou a colidir com o período corrente da assinatura de teste",
       "category": "Maintenance"
     },
     {
-      "shortHash": "272e5578",
+      "shortHash": "8e5d71c0",
       "date": "2026-12-22",
-      "title": "Chamados do assinante e aviso de falha na região",
+      "title": "Mensagem não vai mais para a conversa errada; envio do atendente idempotente",
+      "category": "Fixed"
+    },
+    {
+      "shortHash": "d25e15bc",
+      "date": "2026-12-22",
+      "title": "Mysql2 3.27.0 (aviso alto GHSA-f763-mv98-7rv9; mesma mudança do #701)",
       "category": "Maintenance"
     },
     {
-      "shortHash": "7e62b646",
+      "shortHash": "0923ddbe",
       "date": "2026-12-22",
-      "title": "Senha de teste do usuário somente-leitura com baixa entropia (gitleaks)",
+      "title": "Horário de segundo inteiro no teste de idempotência (TIMESTAMP do MySQL não guarda milissegundos)",
       "category": "Maintenance"
     },
     {
-      "shortHash": "13f0b9b0",
+      "shortHash": "9a8ed2f8",
       "date": "2026-12-22",
-      "title": "IP da lista também em conexões WAN 5–8 e interfaces TR-181 5–6",
-      "category": "New"
+      "title": "Avisos por WhatsApp respeitam complemento, janela e não perturbe de cobrança",
+      "category": "Fixed"
     },
     {
-      "shortHash": "0fad1da7",
+      "shortHash": "9b4be29e",
       "date": "2026-12-22",
-      "title": "Contagem do limite de chamados neutra entre bancos (Postgres devolve texto)",
+      "title": "Trilha da troca de senha sem \"reseller:null\" quando não há CPF/CNPJ",
+      "category": "Fixed"
+    },
+    {
+      "shortHash": "627eecde",
+      "date": "2026-12-22",
+      "title": "Vaga vencida do teto por documento volta a valer mesmo se a limpeza falhar",
+      "category": "Fixed"
+    },
+    {
+      "shortHash": "00edacb6",
+      "date": "2026-12-22",
+      "title": "A assinatura leva só o primeiro nome tirado do login, e o teto da resposta acompanha o anexo",
+      "category": "Fixed"
+    },
+    {
+      "shortHash": "91adc72d",
+      "date": "2026-12-22",
+      "title": "Texto automático volta a ser reenviado após falha sem confirmação, e o eco adota só a linha certa",
+      "category": "Fixed"
+    },
+    {
+      "shortHash": "03608fb4",
+      "date": "2026-12-22",
+      "title": "Contrato descreve a nova regra do envio sem confirmação",
       "category": "Maintenance"
     },
     {
-      "shortHash": "220e219a",
+      "shortHash": "261d38f6",
       "date": "2026-12-22",
-      "title": "Períodos fixos de 2027 colidiam com o período corrente",
-      "category": "Maintenance"
+      "title": "Cidade dos contatos igual à do relatório e quedas por dia de calendário",
+      "category": "Fixed"
     },
     {
-      "shortHash": "758d6717",
+      "shortHash": "d3192f3e",
       "date": "2026-12-22",
-      "title": "Limite de 3 em fila por contrato (corrida no MySQL) e teste do aviso sem milissegundos",
+      "title": "IP da CPE sem link para faixas especiais, trilha de lote e validação de endereço",
+      "category": "Fixed"
+    },
+    {
+      "shortHash": "8d4a0e0d",
+      "date": "2026-12-22",
+      "title": "A falha de limpeza provocada por gatilho roda só no SQLite",
       "category": "Maintenance"
     }
   ]
