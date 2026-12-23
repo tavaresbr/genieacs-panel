@@ -50,6 +50,7 @@ const RX_POWER = -22.4;
 const LINHA_DIGITAVEL = '34191790010104351004791020150008699999999999';
 const PIX = '00020126580014BR.GOV.BCB.PIX0136bot-teste-chave-pix5204000053039865802BR';
 const LINK_BOLETO = 'https://provedor.example/boleto/900123/';
+const TEM_LINK_BOLETO = /https:\/\/provedor\.example\/boleto\/900123\//;
 
 /**
  * Etapa 2: o número que o cadastro não conhece se identifica pelo CPF/CNPJ.
@@ -69,6 +70,8 @@ const pedidosSgp = [];
 let liberacaoRecusada = false;
 /** Faturas por contrato, só nos testes de vários contratos: `{ '4322': [titulo...] }`. */
 let titulosPorContrato = null;
+// Contratos marcados 'erro-uma-vez' cuja primeira leitura já falhou.
+const titulosJaFalharam = new Set();
 
 let panelUrl;
 let token;
@@ -119,7 +122,8 @@ function startSgpStub() {
         // 'erro': o SGP não responde por este contrato (a leitura falha).
         // 'erro-uma-vez': a primeira leitura falha e a repetição encontra o contrato sem fatura.
         if (titulosPorContrato && payload.contrato && titulosPorContrato[String(payload.contrato)] === 'erro-uma-vez') {
-          titulosPorContrato[String(payload.contrato)] = [];
+          if (titulosJaFalharam.has(String(payload.contrato))) return send({ status: 1, titulos: [] });
+          titulosJaFalharam.add(String(payload.contrato));
           res.writeHead(500, { 'Content-Type': 'application/json' });
           return res.end('{}');
         }
@@ -1541,7 +1545,7 @@ describe('vários contratos no mesmo cadastro: o bot olha todos e pergunta qual'
     }
     titulosPorContrato = null;
   });
-  afterEach(() => { titulosPorContrato = null; });
+  afterEach(() => { titulosPorContrato = null; titulosJaFalharam.clear(); });
 
   it('só o outro contrato do cadastro tem fatura: ela sai direto, sem perguntar', async () => {
     titulosPorContrato = { [CONTRACT]: [], [OUTRO]: [titulo('119,50')] };
@@ -2292,7 +2296,7 @@ describe('o cadastro é o do link, nunca o da conversa ligada a outro contrato',
     await receber(ASSINANTE, 'segunda via do boleto');
     let saidas = await respostas(ASSINANTE);
     assert.ok(saidas.length >= 1, 'o bot respondeu');
-    const semCodigo = (lista) => lista.every((m) => !m.includes(LINHA_DIGITAVEL) && !m.includes(PIX) && !m.includes(LINK_BOLETO));
+    const semCodigo = (lista) => lista.every((m) => !m.includes(LINHA_DIGITAVEL) && !m.includes(PIX) && !TEM_LINK_BOLETO.test(m));
     assert.ok(semCodigo(saidas), saidas.join(' | '));
     assert.ok(saidas.every((m) => !m.includes('Rua B') && !m.includes('Rua C')), 'nem o endereço do terceiro');
 
@@ -2304,7 +2308,7 @@ describe('o cadastro é o do link, nunca o da conversa ligada a outro contrato',
   });
 
   describe('vínculo sem marca (`bound_via` nulo: anterior à 0125, ou telefone corrigido depois) num contrato que não é o do telefone', () => {
-    const semCodigo = (lista) => lista.every((m) => !m.includes(LINHA_DIGITAVEL) && !m.includes(PIX) && !m.includes(LINK_BOLETO));
+    const semCodigo = (lista) => lista.every((m) => !m.includes(LINHA_DIGITAVEL) && !m.includes(PIX) && !TEM_LINK_BOLETO.test(m));
     const liberacoes = () => pedidosSgp.filter((p) => p.url.startsWith('/api/ura/liberacaopromessa')).length;
     const ligarLiberacao = (valor) => asTenant(() => WhatsAppConfigService.saveConfig({ botUnlockEnabled: valor }));
     const ligadaAoTerceiro = async (via) => {

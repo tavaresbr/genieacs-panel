@@ -1477,7 +1477,7 @@ describe('a IA atendendo', () => {
     assert.match(pedidosIa[0].payload.messages.at(-1).content, /senha do wifi/);
     assert.equal(saidas.length, 2, saidas.join(' | '));
     assert.match(saidas[0], /^Tudo bem!/);
-    assert.ok(saidas[1].includes('https://painel.provedor.example'), `a resposta fixa do portal não saiu: ${saidas.join(' | ')}`);
+    assert.match(saidas[1], /https:\/\/painel\.provedor\.example(?:[/\s]|$)/, `a resposta fixa do portal não saiu: ${saidas.join(' | ')}`);
     assert.ok(!saidas.join(' ').includes(SENHA_WIFI));
     const segunda = resultados.find((r) => r.body === 'qual a senha do wifi');
     assert.equal(segunda.replied, true, segunda.reason ?? '');

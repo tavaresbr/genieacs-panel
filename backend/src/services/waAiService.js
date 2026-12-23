@@ -547,7 +547,7 @@ class WaAiService {
   /** A falha da IA no atendimento: registrada para a tela, e `null` para o menu seguir. Nunca lança. */
   static async falhou({ ai, conversation, error }) {
     const code = error?.code && String(error.code).startsWith('ai_') ? error.code : 'ai_failed';
-    console.warn(`[wa] IA: conversa ${conversation.id}: ${code}${code === 'ai_failed' ? ` (${JSON.stringify(logSafe(error?.message, 200))})` : ''}`);
+    console.warn(`[wa] IA: conversa ${Number(conversation?.id) || 0}: ${logSafe(code, 40)}${code === 'ai_failed' ? ` (${JSON.stringify(logSafe(error?.message, 200))})` : ''}`);
     if (['ai_unauthorized', 'ai_no_balance', 'ai_timeout', 'ai_unreachable'].includes(code)) iaPausadaAte.set(`${conversation?.tenant_id ?? ''}:${ai.apiKey}`, Date.now() + IA_PAUSADA_MS);
     await WaBotConfigService.recordAiError(code, error?.details, { automatico: true });
     return null;
