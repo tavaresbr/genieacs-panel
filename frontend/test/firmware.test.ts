@@ -7,6 +7,7 @@ import {
   firmwareErrorKind,
   firmwareFileProblem,
   firmwareMetaProblem,
+  firmwareSafeName,
   firmwareUploadHeaders,
   formatFileSize,
   reassignSizeMatches,
@@ -116,5 +117,27 @@ describe('o erro do envio', () => {
     expect(firmwareErrorKind({ message: '<html>502 Bad Gateway</html>' })).toBe('generic')
     expect(firmwareErrorKind({})).toBe('generic')
     expect(firmwareErrorKind({ message: 'Sem conexão' })).toBeNull()
+  })
+})
+
+describe('firmwareSafeName', () => {
+  it('troca o que o servidor recusa por _, e mantém o que ele aceita', () => {
+    expect(firmwareSafeName('21.01 FE49568HJII87')).toBe('21.01_FE49568HJII87')
+    expect(firmwareSafeName('ção v2 (final).bin')).toBe('cao_v2_final_.bin')
+    expect(firmwareSafeName('G-1425G-A_V9.0.bin')).toBe('G-1425G-A_V9.0.bin')
+  })
+
+  it('nunca começa por ponto, nem passa do teto, nem fica vazio', () => {
+    expect(firmwareSafeName('.hidden.bin')).toBe('hidden.bin')
+    expect(firmwareSafeName('../etc/passwd')).toBe('etc_passwd')
+    expect(firmwareSafeName('x'.repeat(300)).length).toBeLessThanOrEqual(120)
+    expect(firmwareSafeName('???')).toBe('firmware.bin')
+  })
+
+  it('o resultado passa na regra do servidor', () => {
+    const regra = /^[A-Za-z0-9_-][A-Za-z0-9._-]*$/
+    for (const nome of ['a b.bin', '..', 'ã é.bin', ' ', '/x', 'a/../b']) {
+      expect(firmwareSafeName(nome)).toMatch(regra)
+    }
   })
 })
