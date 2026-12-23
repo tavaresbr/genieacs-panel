@@ -2466,7 +2466,14 @@ const ptBR: Dictionary = {
   'api.requestFailed': 'A requisição falhou',
   'api.missingPermission': 'Seu papel não permite esta ação.',
   'api.unknownError': 'Erro desconhecido',
-  'api.networkError': 'Ocorreu um erro de rede',
+  'api.networkError': 'Sem conexão com o servidor. Confira sua internet e tente de novo.',
+  'api.statusInvalid': 'Os dados enviados não foram aceitos. Confira os campos e tente de novo.',
+  'api.statusUnauthorized': 'Sua sessão expirou. Entre de novo.',
+  'api.statusNotFound': 'Não encontrado. Pode ter sido removido; atualize a tela.',
+  'api.statusConflict': 'Isto conflita com o estado atual. Atualize a tela e tente de novo.',
+  'api.statusRateLimited': 'Muitas tentativas em pouco tempo. Aguarde um instante e tente de novo.',
+  'api.statusServer': 'Erro interno do servidor. Tente de novo; se continuar, avise o suporte.',
+  'api.statusUnavailable': 'O servidor está indisponível no momento. Tente de novo em instantes.',
   'api.timeout': 'O servidor demorou demais para responder. Tente de novo.',
 
   // Senha do portal do cliente (detalhe do equipamento)

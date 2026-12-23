@@ -2468,7 +2468,14 @@ const ko: Dictionary = {
   'api.requestFailed': '요청이 실패했습니다',
   'api.missingPermission': '현재 역할로는 이 작업을 수행할 수 없습니다.',
   'api.unknownError': '알 수 없는 오류',
-  'api.networkError': '네트워크 오류가 발생했습니다',
+  'api.networkError': '서버에 연결할 수 없습니다. 인터넷을 확인하고 다시 시도하세요.',
+  'api.statusInvalid': '전송한 데이터가 받아들여지지 않았습니다. 입력 항목을 확인하고 다시 시도하세요.',
+  'api.statusUnauthorized': '세션이 만료되었습니다. 다시 로그인하세요.',
+  'api.statusNotFound': '찾을 수 없습니다. 삭제되었을 수 있으니 화면을 새로고침하세요.',
+  'api.statusConflict': '현재 상태와 충돌합니다. 화면을 새로고침하고 다시 시도하세요.',
+  'api.statusRateLimited': '짧은 시간에 시도가 너무 많습니다. 잠시 기다린 뒤 다시 시도하세요.',
+  'api.statusServer': '서버 내부 오류입니다. 다시 시도하고, 계속되면 지원팀에 문의하세요.',
+  'api.statusUnavailable': '지금은 서버를 사용할 수 없습니다. 잠시 후 다시 시도하세요.',
   'api.timeout': 'The server took too long to respond. Try again.',
 
   // 고객 포털 비밀번호 (장비 상세)

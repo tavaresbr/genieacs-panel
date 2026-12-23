@@ -2468,7 +2468,14 @@ const en = {
   'api.requestFailed': 'The request failed',
   'api.missingPermission': 'Your role does not allow this action.',
   'api.unknownError': 'Unknown error',
-  'api.networkError': 'A network error occurred',
+  'api.networkError': 'No connection to the server. Check your internet and try again.',
+  'api.statusInvalid': 'The data sent was not accepted. Check the fields and try again.',
+  'api.statusUnauthorized': 'Your session expired. Sign in again.',
+  'api.statusNotFound': 'Not found. It may have been removed; refresh the page.',
+  'api.statusConflict': 'This conflicts with the current state. Refresh the page and try again.',
+  'api.statusRateLimited': 'Too many attempts in a short time. Wait a moment and try again.',
+  'api.statusServer': 'Internal server error. Try again; if it continues, contact support.',
+  'api.statusUnavailable': 'The server is unavailable right now. Try again in a moment.',
   'api.timeout': 'The server took too long to respond. Try again.',
 
   // Customer portal password (device detail)

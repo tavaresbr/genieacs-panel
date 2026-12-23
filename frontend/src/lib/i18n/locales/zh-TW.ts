@@ -2466,7 +2466,14 @@ const zhTW: Dictionary = {
   'api.requestFailed': '要求失敗',
   'api.missingPermission': '目前的角色無法執行此操作。',
   'api.unknownError': '未知的錯誤',
-  'api.networkError': '發生網路錯誤',
+  'api.networkError': '無法連線到伺服器。請檢查網路後再試一次。',
+  'api.statusInvalid': '傳送的資料未被接受。請檢查各欄位後再試一次。',
+  'api.statusUnauthorized': '您的工作階段已過期。請重新登入。',
+  'api.statusNotFound': '找不到。可能已被刪除；請重新整理頁面。',
+  'api.statusConflict': '這與目前狀態衝突。請重新整理頁面後再試一次。',
+  'api.statusRateLimited': '短時間內嘗試次數過多。請稍候再試。',
+  'api.statusServer': '伺服器內部錯誤。請再試一次；若持續發生，請聯絡支援。',
+  'api.statusUnavailable': '伺服器目前無法使用。請稍後再試一次。',
   'api.timeout': 'The server took too long to respond. Try again.',
 
   // 客戶入口網站密碼（設備詳細資料）

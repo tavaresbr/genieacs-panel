@@ -1,7 +1,7 @@
 import type { PortalReseller } from '@/lib/referrals'
 import type { ConversationBilling } from '@/lib/wa-billing-status'
 import type { NotificationItem } from '@/lib/wa-notify'
-import { getActiveLocale, translate } from '@/lib/i18n'
+import { getActiveLocale, translate, type TranslationKey } from '@/lib/i18n'
 import type { LoginResponse, OperatorRole, User } from '@/types'
 import { MFA_ENROLLMENT_EVENT, isMfaEnrollmentRefusal } from '@/lib/mfa-enrollment'
 import type { LiveStatus } from '@/lib/map-status'
@@ -359,6 +359,23 @@ export function readTimeoutSignal(method: string | undefined, given?: AbortSigna
     : undefined
 }
 
+/**
+ * A frase de reserva quando o servidor recusa SEM mensagem própria. "A requisição
+ * falhou" manda a pessoa tentar de novo mesmo quando repetir não adianta; pelo
+ * status dá para dizer o que fazer: entrar de novo, atualizar, esperar, avisar.
+ */
+export function statusFallbackKey(status: number | undefined, code?: string): TranslationKey {
+  if (code === 'missing_permission') return 'api.missingPermission'
+  if (status === 400 || status === 422) return 'api.statusInvalid'
+  if (status === 401) return 'api.statusUnauthorized'
+  if (status === 404) return 'api.statusNotFound'
+  if (status === 409) return 'api.statusConflict'
+  if (status === 429) return 'api.statusRateLimited'
+  if (status === 502 || status === 503 || status === 504) return 'api.statusUnavailable'
+  if (status !== undefined && status >= 500) return 'api.statusServer'
+  return 'api.requestFailed'
+}
+
 /** O que derrubou o pedido: o teto de tempo (`AbortSignal.timeout` lança `TimeoutError`) ou a rede. */
 export function readFailure(error: unknown): 'timeout' | 'network' {
   return (error as { name?: string } | null)?.name === 'TimeoutError' ? 'timeout' : 'network'
@@ -536,10 +553,7 @@ class ApiClient {
           // pessoa tentar de novo para sempre falhar igual — e é vizinha do
           // `invalid_token` logo acima, cujo caminho termina em tela de login.
           // Nada aqui derruba a sessão, e é justamente esse o ponto.
-          message: data.message || translate(
-            getActiveLocale(),
-            data.code === 'missing_permission' ? 'api.missingPermission' : 'api.requestFailed'
-          ),
+          message: data.message || translate(getActiveLocale(), statusFallbackKey(response.status, data.code)),
           error: data.error || translate(getActiveLocale(), 'api.unknownError'),
           // O 413 sem corpo de API é do servidor web na frente do painel (o nginx
           // com `client_max_body_size` curto): a tela precisa de um código para

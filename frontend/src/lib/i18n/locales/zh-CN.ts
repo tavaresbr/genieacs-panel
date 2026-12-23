@@ -2466,7 +2466,14 @@ const zhCN: Dictionary = {
   'api.requestFailed': '请求失败',
   'api.missingPermission': '当前角色无法执行此操作。',
   'api.unknownError': '未知错误',
-  'api.networkError': '发生了网络错误',
+  'api.networkError': '无法连接到服务器。请检查网络后重试。',
+  'api.statusInvalid': '发送的数据未被接受。请检查各字段后重试。',
+  'api.statusUnauthorized': '您的会话已过期。请重新登录。',
+  'api.statusNotFound': '未找到。可能已被删除；请刷新页面。',
+  'api.statusConflict': '这与当前状态冲突。请刷新页面后重试。',
+  'api.statusRateLimited': '短时间内尝试次数过多。请稍候再试。',
+  'api.statusServer': '服务器内部错误。请重试；如果持续出现，请联系支持。',
+  'api.statusUnavailable': '服务器暂时不可用。请稍后重试。',
   'api.timeout': 'The server took too long to respond. Try again.',
 
   // 客户门户密码（设备详情）

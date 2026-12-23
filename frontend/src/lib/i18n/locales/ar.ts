@@ -2441,7 +2441,14 @@ const ar: Dictionary = {
   'api.requestFailed': 'فشل الطلب',
   'api.missingPermission': 'دورك لا يسمح بهذا الإجراء.',
   'api.unknownError': 'خطأ غير معروف',
-  'api.networkError': 'حدث خطأ شبكي',
+  'api.networkError': 'لا يوجد اتصال بالخادم. تحقق من الإنترنت وحاول مرة أخرى.',
+  'api.statusInvalid': 'لم يتم قبول البيانات المرسلة. تحقق من الحقول وحاول مرة أخرى.',
+  'api.statusUnauthorized': 'انتهت جلستك. سجّل الدخول مرة أخرى.',
+  'api.statusNotFound': 'غير موجود. ربما تمت إزالته؛ حدّث الصفحة.',
+  'api.statusConflict': 'هذا يتعارض مع الحالة الحالية. حدّث الصفحة وحاول مرة أخرى.',
+  'api.statusRateLimited': 'محاولات كثيرة في وقت قصير. انتظر قليلاً وحاول مرة أخرى.',
+  'api.statusServer': 'خطأ داخلي في الخادم. حاول مرة أخرى؛ وإذا استمر فتواصل مع الدعم.',
+  'api.statusUnavailable': 'الخادم غير متاح حاليًا. حاول مرة أخرى بعد قليل.',
   'api.timeout': 'The server took too long to respond. Try again.',
 
   // كلمة مرور بوابة المشترك (تفاصيل الجهاز)

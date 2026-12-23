@@ -2466,7 +2466,14 @@ const es: Dictionary = {
   'api.requestFailed': 'La solicitud falló',
   'api.missingPermission': 'Tu rol no permite esta acción.',
   'api.unknownError': 'Error desconocido',
-  'api.networkError': 'Ocurrió un error de red',
+  'api.networkError': 'Sin conexión con el servidor. Revisa tu internet e inténtalo de nuevo.',
+  'api.statusInvalid': 'Los datos enviados no fueron aceptados. Revisa los campos e inténtalo de nuevo.',
+  'api.statusUnauthorized': 'Tu sesión expiró. Inicia sesión de nuevo.',
+  'api.statusNotFound': 'No encontrado. Puede haberse eliminado; actualiza la pantalla.',
+  'api.statusConflict': 'Esto entra en conflicto con el estado actual. Actualiza la pantalla e inténtalo de nuevo.',
+  'api.statusRateLimited': 'Demasiados intentos en poco tiempo. Espera un momento e inténtalo de nuevo.',
+  'api.statusServer': 'Error interno del servidor. Inténtalo de nuevo; si continúa, avisa al soporte.',
+  'api.statusUnavailable': 'El servidor no está disponible ahora. Inténtalo de nuevo en unos instantes.',
   'api.timeout': 'El servidor tardó demasiado en responder. Inténtalo de nuevo.',
 
   // Contraseña del portal del cliente (detalle del equipo)
