@@ -13,6 +13,27 @@ export const BRAZILIAN_STATES = Object.freeze([
 ]);
 const STATES = new Set(BRAZILIAN_STATES);
 
+/** Os nomes por extenso, na ordem de `BRAZILIAN_STATES`. */
+const STATE_NAMES = [
+  'acre', 'alagoas', 'amapa', 'amazonas', 'bahia', 'ceara', 'distrito federal', 'espirito santo', 'goias',
+  'maranhao', 'mato grosso', 'mato grosso do sul', 'minas gerais', 'para', 'paraiba', 'parana', 'pernambuco',
+  'piaui', 'rio de janeiro', 'rio grande do norte', 'rio grande do sul', 'rondonia', 'roraima',
+  'santa catarina', 'sao paulo', 'sergipe', 'tocantins'
+];
+const STATE_BY_NAME = new Map(STATE_NAMES.map((name, i) => [name, BRAZILIAN_STATES[i]]));
+
+/**
+ * A UF de um texto: a sigla em qualquer caixa, ou o nome por extenso (o que o
+ * SGP e agendas importadas costumam trazer). `null` quando não é um estado.
+ */
+export function stateCodeOf(value) {
+  const text = String(value ?? '').trim();
+  const code = text.toUpperCase();
+  if (STATES.has(code)) return code;
+  const name = text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s+/g, ' ');
+  return STATE_BY_NAME.get(name) ?? null;
+}
+
 export class ServiceCitiesError extends TranslatableError {
   constructor(key, { code = 'invalid_service_cities', status = 400, vars = null } = {}) {
     super(key, vars, { code, status });

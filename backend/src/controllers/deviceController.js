@@ -14,7 +14,7 @@ import { ownPasswordMatches } from '../middleware/confirmPassword.js';
 import { createResponse, createErrorResponse } from '../utils/helpers.js';
 import { translateError } from '../i18n/index.js';
 import { exportDevicesCsv } from '../services/deviceExport.js';
-import { BATCH_ACTIONS, BATCH_LIMIT, batchFilterLabel, batchSummary, normalizeBatchIds } from '../services/deviceBatch.js';
+import { BATCH_ACTIONS, BATCH_LIMIT, batchDevicesDetail, batchFilterLabel, batchSummary, normalizeBatchIds } from '../services/deviceBatch.js';
 import { acsAgentOfflineBody, isAgentOffline } from '../services/genieacs/agent.js';
 import { ACS_UNREACHABLE_STATUS, acsUnreachableBody, acsFailureOf, getAcsHealth } from '../services/genieacs/acsHealth.js';
 import FirmwareStore, { readUploadHeaders } from '../services/firmwareStore.js';
@@ -738,7 +738,9 @@ class DeviceController {
           action,
           ...summary,
           ...(file ? { file: file.id.slice(0, 128), version: file.version ? file.version.slice(0, 64) : null } : {}),
-          filter: batchFilterLabel(filter)
+          filter: batchFilterLabel(filter),
+          // Quais aparelhos: por último, para a tela mostrar antes o resumo.
+          ...batchDevicesDetail(ids)
         }
       });
       if (summary.sent + summary.queued > 0) DeviceService.invalidateDashboard();

@@ -76,6 +76,17 @@ describe('service cities', () => {
     assert.deepEqual((await get()).body.data.cities, [{ city: 'Itaituba', state: 'PA' }]);
   });
 
+  it('a gravação entra na trilha; a recusada não', async () => {
+    const linhas = () => getDb()('audit_log').where({ action: 'service_cities.updated' }).orderBy('id');
+    const antes = (await linhas()).length;
+    assert.equal((await put([{ city: 'Itaituba', state: 'PA' }])).status, 200);
+    assert.equal((await put([{ city: 'Itaituba', state: 'XX' }])).status, 400);
+    const depois = await linhas();
+    assert.equal(depois.length, antes + 1);
+    assert.equal(depois.at(-1).actor_username, 'dona');
+    assert.deepEqual(JSON.parse(depois.at(-1).detail), { count: 1 });
+  });
+
   it('returns [] when the stored JSON is malformed', async () => {
     await runInTenant(alfa, () => Setting.upsert('service_cities', '{nao é json'));
     assert.deepEqual((await get()).body.data.cities, []);

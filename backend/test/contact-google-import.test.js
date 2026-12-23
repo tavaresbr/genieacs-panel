@@ -169,6 +169,26 @@ describe('o CSV do Outlook como o Gmail exporta', () => {
   });
 });
 
+describe('região da agenda que não é UF', () => {
+  it('sai do endereço em vez de derrubar a importação', async () => {
+    const csv = [
+      'First Name,Last Name,Phone 1 - Label,Phone 1 - Value,Address 1 - Street,Address 1 - City,Address 1 - Region',
+      'Hugo,Exterior,Mobile,(93) 99333-0001,Main St 1,Austin,Texas',
+      'Iara,Extenso,Mobile,(93) 99333-0002,Rua B 2,Santarém,Pará'
+    ].join('\n');
+    const res = await importar(csv, 'apply');
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    const enderecoDe = async (nome) => {
+      const linha = (await importados()).find((entry) => entry.client_name === nome);
+      const ficha = await call(`${panelUrl}/api/contacts/c:${linha.id}`, { headers: authHeaders(token) });
+      return ficha.body.data.fields.address.value;
+    };
+    assert.equal((await enderecoDe('Hugo Exterior')).state, undefined);
+    assert.equal((await enderecoDe('Hugo Exterior')).city, 'Austin');
+    assert.equal((await enderecoDe('Iara Extenso')).state, 'PA');
+  });
+});
+
 describe('o arquivo comprimido pelo navegador', () => {
   // O painel manda a planilha em gzip: um proxy na frente costuma barrar
   // corpos acima de 1 MB, e a agenda de um provedor passa disso.

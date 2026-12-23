@@ -1,6 +1,8 @@
 import { after, before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import { mkdir, writeFile } from 'node:fs/promises';
+import path from 'node:path';
 import { asTenant, authHeaders, call, getDb, insertReturningId, runInTenant, startTestServers, stopTestServers } from './helpers/harness.js';
 import { rotearBaseReal } from './helpers/evolutionRoute.js';
 
@@ -242,6 +244,8 @@ const { retryDelayMs } = await import('../src/services/waOutboxWorker.js');
 const { isUnconfirmedFailure, isPermanentFailure } = await import('../src/services/waSendFailure.js');
 const { WaError } = await import('../src/services/whatsappConfigService.js');
 const { migrations } = await import('../src/config/migrations.js');
+const { mediaResponseCap, MEDIA_SEND_MAX_RESPONSE_BYTES } = await import('../src/services/waSendService.js');
+const { DATA_DIR } = await import('../src/config/paths.js');
 
 const pdf = (nome = 'ordem.pdf') => anexoDeSaida(nome, 'application/pdf');
 const linha = (id) => getDb()('wa_messages').where({ id }).first();
@@ -371,6 +375,154 @@ describe('envio sem confirmação não é reenviado sozinho', () => {
     assert.equal(depois.delivery_status, 'sent');
     assert.equal(depois.external_id, 'ECO-MEIO-1');
     assert.equal(depois.delivery_error, null);
+  });
+});
+
+describe('texto automático tenta de novo; o que não pode duplicar espera o eco', () => {
+  const vencer = (id) => getDb()('wa_messages').where({ id }).update({ next_attempt_at: new Date(Date.now() - 1000) });
+  const falha500 = () => Object.assign(stub, { textStatus: 500, textBody: { message: 'boom' } });
+  const sarar = () => { repor(); stub.textBody = null; };
+
+  async function enfileirar(extra = {}) {
+    await clearOutbox();
+    const conversa = await newConversation();
+    const mensagem = await asTenant(() => WaSendService.enqueue({
+      conversationId: conversa.id, body: 'sua fatura vence amanhã', source: 'alert', ...extra
+    }));
+    return { conversa, id: mensagem.id };
+  }
+
+  async function primeiraFalha(id) {
+    falha500();
+    try {
+      await WaOutboxWorker.tick();
+    } finally { sarar(); }
+    return linha(id);
+  }
+
+  it('500 no texto automático: volta à fila e sai uma vez', async () => {
+    const { id } = await enfileirar();
+    const depois = await primeiraFalha(id);
+    assert.equal(depois.delivery_status, 'queued');
+    assert.match(depois.delivery_error, /^echo_pending \| http_error/);
+    requests.length = 0;
+    await vencer(id);
+    await WaOutboxWorker.tick();
+    await WaOutboxWorker.tick();
+    assert.equal(sendTextCalls().length, 1);
+    const enviada = await linha(id);
+    assert.equal(enviada.delivery_status, 'sent');
+    assert.equal(enviada.delivery_error, null);
+  });
+
+  it('o eco chega antes da nova tentativa: a linha vira enviada e nada sai', async () => {
+    const { conversa, id } = await enfileirar();
+    assert.equal((await primeiraFalha(id)).delivery_status, 'queued');
+    const adotada = await asTenant(() => WaMessage.adoptEcho({
+      conversationId: conversa.id, body: 'sua fatura vence amanhã', externalId: 'ECO-FILA-1', hasMedia: false
+    }));
+    assert.equal(adotada, id);
+    const depois = await linha(id);
+    assert.equal(depois.delivery_status, 'sent');
+    assert.equal(depois.delivery_error, null);
+    assert.equal(depois.next_attempt_at, null);
+    await semReenvio(id);
+  });
+
+  it('esgotadas as tentativas, fica em falha sem a marca e entra no "Reenviar falhas"', async () => {
+    const { id } = await enfileirar();
+    await getDb()('wa_messages').where({ id }).update({ attempts: 6 });
+    const depois = await primeiraFalha(id);
+    assert.equal(depois.delivery_status, 'failed');
+    assert.match(depois.delivery_error, /^http_error/);
+  });
+
+  it('500 no texto do atendente e no anexo automático: não confirmado, como antes', async () => {
+    const doAtendente = await enfileirar({ source: 'operator', userId });
+    assert.match((await primeiraFalha(doAtendente.id)).delivery_error, /^maybe_sent \| /);
+    await semReenvio(doAtendente.id);
+
+    const comAnexo = await enfileirar({ attachment: pdf() });
+    stub.mediaStatus = 500;
+    try {
+      await WaOutboxWorker.tick();
+    } finally { repor(); }
+    const depois = await linha(comAnexo.id);
+    assert.equal(depois.delivery_status, 'failed');
+    assert.match(depois.delivery_error, /^maybe_sent \| /);
+    await semReenvio(comAnexo.id);
+  });
+
+  it('interrompida no meio: o texto automático é retomado', async () => {
+    const { id } = await enfileirar();
+    await getDb()('wa_messages').where({ id }).update({
+      delivery_status: 'sending', attempts: 1, claimed_at: new Date(Date.now() - RECLAIM_MS - 60_000)
+    });
+    await WaOutboxWorker.tick();
+    assert.equal(sendTextCalls().length, 1);
+    assert.equal((await linha(id)).delivery_status, 'sent');
+  });
+});
+
+describe('o eco não adota a linha errada', () => {
+  const linhaNc = (conversationId, extra = {}) => insertReturningId('wa_messages', {
+    conversation_id: conversationId, direction: 'out', body: null, is_note: false, source: 'operator',
+    external_id: null, delivery_status: 'failed', delivery_error: 'maybe_sent | timeout', attempts: 1,
+    claimed_at: new Date(), attachment_path: 'wa-media/t1/out/x.pdf', attachment_name: 'x.pdf',
+    attachment_type: 'application/pdf', created_at: new Date(), updated_at: new Date(), ...extra
+  });
+  const eco = (conversationId, extra) => asTenant(() => WaMessage.adoptEcho({
+    conversationId, body: null, externalId: `ECO-${Math.random()}`, hasMedia: true, ...extra
+  }));
+
+  it('o tipo de mídia tem de bater', async () => {
+    const conversa = await newConversation();
+    const id = await linhaNc(conversa.id);
+    assert.equal(await eco(conversa.id, { kind: 'image' }), null);
+    assert.equal(await eco(conversa.id, { kind: 'document' }), id);
+  });
+
+  it('mídia sem nome: só um eco posterior à tentativa', async () => {
+    const conversa = await newConversation();
+    const foto = { attachment_name: 'foto.jpg', attachment_type: 'image/jpeg' };
+    const id = await linhaNc(conversa.id, foto);
+    assert.equal(await eco(conversa.id, { kind: 'image', echoedAt: new Date(Date.now() - 5 * 60_000) }), null);
+    assert.equal(await eco(conversa.id, { kind: 'image', echoedAt: new Date() }), id);
+    const semTentativa = await linhaNc(conversa.id, { ...foto, delivery_status: 'sending', delivery_error: null, claimed_at: null });
+    assert.equal(await eco(conversa.id, { kind: 'image' }), null);
+    assert.equal((await linha(semTentativa)).external_id, null);
+  });
+
+  it('várias candidatas: a mais antiga, uma de cada vez', async () => {
+    const conversa = await newConversation();
+    const primeira = await linhaNc(conversa.id);
+    const segunda = await linhaNc(conversa.id);
+    assert.equal(await eco(conversa.id, { kind: 'document' }), primeira);
+    assert.equal(await eco(conversa.id, { kind: 'document' }), segunda);
+  });
+});
+
+describe('o teto da resposta acompanha o anexo', () => {
+  it('2× o arquivo mais 64 KiB, entre 1 MiB e 32 MiB', () => {
+    const MiB = 1024 * 1024;
+    assert.equal(mediaResponseCap(10_000), MiB);
+    assert.equal(mediaResponseCap(4 * MiB), 8 * MiB + 64 * 1024);
+    assert.equal(mediaResponseCap(16 * MiB), MEDIA_SEND_MAX_RESPONSE_BYTES);
+    for (const semTamanho of [null, undefined, 0, NaN]) assert.equal(mediaResponseCap(semTamanho), MEDIA_SEND_MAX_RESPONSE_BYTES);
+  });
+
+  it('o envio usa o teto do arquivo: uma resposta muito maior que ele não é lida', async () => {
+    await clearOutbox();
+    const conversa = await newConversation();
+    const pasta = path.resolve(DATA_DIR, saida);
+    await mkdir(pasta, { recursive: true });
+    await writeFile(path.join(pasta, 'pequeno.pdf'), Buffer.alloc(1000, 1));
+    const { body } = await post(conversa.id, { body: '', attachment: pdf('pequeno.pdf') });
+    stub.mediaEchoBytes = 2 * 1024 * 1024;
+    try {
+      await WaOutboxWorker.tick();
+    } finally { repor(); }
+    assert.match((await linha(body.data.id)).delivery_error, /^maybe_sent \| /);
   });
 });
 

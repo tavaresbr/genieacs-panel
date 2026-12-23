@@ -424,6 +424,12 @@ class TenantController {
   static async updateServiceCities(req, res) {
     try {
       const cities = await saveServiceCities(req.body?.cities);
+      await AuditLog.fromRequest(req, {
+        action: AuditLog.ACTIONS.SERVICE_CITIES_UPDATED,
+        subjectType: 'tenant',
+        subjectId: req.tenantId,
+        detail: { count: cities.length }
+      });
       return res.json(createResponse(req.t('serviceCities.saved'), { cities }));
     } catch (error) {
       if (error instanceof ServiceCitiesError) {

@@ -1,5 +1,6 @@
 import { getDb, tdb, tinsertReturningId, tbatchInsert, isUniqueViolation } from '../config/database.js';
 import { runUnscoped } from '../config/tenantContext.js';
+import { ATTACHMENT_TYPES, ATTACHMENT_TYPE_ALIASES } from '../config/waAttachmentTypes.js';
 
 /** How long a message may sit in 'sending' before another pass may retake it. */
 export const RECLAIM_MS = 5 * 60 * 1000;
@@ -65,6 +66,23 @@ const ECHO_RETRY_WINDOW_MS = 10 * 60 * 1000;
 
 /** O texto que o WaSendService assina: `*Nome:*` numa linha e o texto na seguinte. */
 const SIGNED_ECHO = /^\*[^*\n]{1,40}:\*\n([\s\S]+)$/;
+
+/** Folga entre o relógio do servidor (carimbo em segundos) e o do painel. */
+const ECHO_CLOCK_SKEW_MS = 60 * 1000;
+
+/** `image`, `video`, `audio` ou `document`, como `mediaKind` manda; vazio sem tipo guardado. */
+function attachmentKind(attachmentType) {
+  const raw = String(attachmentType || '').split(';')[0].trim().toLowerCase();
+  if (!raw) return '';
+  const known = ATTACHMENT_TYPES.find((row) => row.type === (ATTACHMENT_TYPE_ALIASES[raw] || raw));
+  if (known) return known.kind;
+  return /^(image|video|audio)(\/|$)/.exec(raw)?.[1] || 'document';
+}
+
+function echoFollows(echoedAt, claimedAt) {
+  if (!claimedAt) return false;
+  return new Date(echoedAt).getTime() >= new Date(claimedAt).getTime() - ECHO_CLOCK_SKEW_MS;
+}
 
 class WaMessage {
   static async getById(id) {
@@ -146,7 +164,11 @@ class WaMessage {
    *
    * @returns {Promise<number|null>} o id adotado, ou null para inserir normal.
    */
-  static async adoptEcho({ conversationId, body, externalId, hasMedia = undefined, fileName = '' }) {
+  static async adoptEcho({
+    conversationId, body, externalId, hasMedia = undefined, fileName = '', kind = '', echoedAt = new Date()
+  }) {
+    // Eco repetido: o id já tem linha. Adotar outra violaria o índice único.
+    if (await this.getByExternalId(externalId)) return null;
     const desde = new Date(Date.now() - ECHO_RETRY_WINDOW_MS);
     const candidatas = await tdb('wa_messages')
       .where({ conversation_id: conversationId, direction: 'out', is_note: false })
@@ -159,6 +181,11 @@ class WaMessage {
         .orWhere((unconfirmed) => unconfirmed
           .where({ delivery_status: 'failed' })
           .where('delivery_error', 'like', 'maybe_sent%')
+          .where('claimed_at', '>=', desde))
+        // O texto automático que falhou sem confirmação e espera a nova tentativa: o eco a dispensa.
+        .orWhere((retrying) => retrying
+          .where({ delivery_status: 'queued' })
+          .where('delivery_error', 'like', 'echo_pending%')
           .where('claimed_at', '>=', desde)))
       .where((q) => {
         if (body === null) return q.whereNull('body');
@@ -175,8 +202,14 @@ class WaMessage {
     const candidata = candidatas.find((row) => {
       if (hasMedia === undefined) return true;
       if (Boolean(row.attachment_path) !== Boolean(hasMedia)) return false;
+      if (!hasMedia) return true;
+      // Imagem não confirma PDF, áudio não confirma vídeo.
+      const guardadoKind = attachmentKind(row.attachment_type);
+      if (kind && guardadoKind && kind !== guardadoKind) return false;
       const guardado = String(row.attachment_name || '').trim().toLowerCase();
-      return !(hasMedia && nome && guardado && nome !== guardado);
+      if (nome && guardado) return nome === guardado;
+      // Sem nome para comparar: o eco tem de ser posterior à tentativa de envio.
+      return echoFollows(echoedAt, row.claimed_at);
     });
     if (!candidata) return null;
 
@@ -185,16 +218,21 @@ class WaMessage {
     // atualização casa zero linhas, quem chamou insere, e o índice único decide
     // — que é o mesmo desenho da garra do outbox.
     const naoConfirmada = candidata.delivery_status === 'failed';
+    const aguardando = candidata.delivery_status === 'queued';
     const mudou = await tdb('wa_messages')
       .where({ id: candidata.id })
       .whereNull('external_id')
       // Se o atendente a reenviou nesse meio-tempo, não é mais esta adoção que manda.
-      .modify((q) => { if (naoConfirmada) q.where({ delivery_status: 'failed' }); })
+      .modify((q) => {
+        if (naoConfirmada) q.where({ delivery_status: 'failed' });
+        // A fila pode tê-la pego agora mesmo; o eco continua valendo para a tentativa anterior.
+        if (aguardando) q.whereIn('delivery_status', ['queued', 'sending']);
+      })
       .update({
         external_id: externalId,
         updated_at: new Date(),
         // Confirmada pelo eco: está enviada, sem erro pendurado.
-        ...(naoConfirmada ? { delivery_status: 'sent', delivery_error: null, next_attempt_at: null } : {})
+        ...(naoConfirmada || aguardando ? { delivery_status: 'sent', delivery_error: null, next_attempt_at: null } : {})
       });
     return mudou > 0 ? candidata.id : null;
   }
@@ -448,9 +486,12 @@ class WaMessage {
     // Uma linha presa em 'sending' além do prazo é de uma passada que morreu NO MEIO do envio
     // (reinício, atualização): o servidor pode ter enviado, e retomá-la mandava a mensagem de
     // novo cinco minutos depois. Ela para em "não confirmado" e o atendente decide.
+    // Só quem não pode sair duas vezes (anexo ou digitada por uma pessoa; `duplicateIsWorse`): o
+    // texto automático é retomado, como em qualquer falha sem confirmação.
     const interrompida = await tdb('wa_messages')
       .where({ id, delivery_status: 'sending' })
       .whereNull('external_id')
+      .where((q) => q.whereNotNull('attachment_path').orWhere('source', 'operator'))
       .where('claimed_at', '<', new Date(now.getTime() - RECLAIM_MS))
       .update({
         delivery_status: 'failed',

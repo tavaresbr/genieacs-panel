@@ -1,6 +1,7 @@
 import { after, before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
+const { batchDevicesDetail } = await import('../src/services/deviceBatch.js');
 const {
   asTenant, authHeaders, call, getDb, startTestServers, stopTestServers
 } = await import('./helpers/harness.js');
@@ -104,6 +105,18 @@ describe('o lote, sem rede', () => {
   });
 });
 
+describe('os aparelhos na trilha', () => {
+  it('um lote cheio cabe inteiro, em JSON válido; id gigante vira contagem', () => {
+    const ids = Array.from({ length: 200 }, (_, i) => `001122-F670L-ZTEGC${String(i).padStart(30, '0')}`);
+    const texto = AuditLog.serializeDetail({ action: 'reboot', ...batchDevicesDetail(ids) }, AuditLog.ACTIONS.DEVICE_BATCH_ACTION);
+    assert.deepEqual(JSON.parse(texto).devices, ids);
+    const enormes = Array.from({ length: 200 }, (_, i) => `${i}-${'x'.repeat(250)}`);
+    const cortado = batchDevicesDetail(enormes);
+    assert.equal(cortado.devices.length + cortado.devicesOmitted, 200);
+    assert.ok(JSON.stringify(cortado).length < 16000);
+  });
+});
+
 describe('reiniciar em lote', () => {
   it('cada ONT recebe o reinício e tem o seu resultado; o id que o ACS não conhece falha sozinho', async () => {
     const antes = (await linhas()).length;
@@ -123,7 +136,8 @@ describe('reiniciar em lote', () => {
     const depois = await linhas();
     assert.equal(depois.length, antes + 1, 'um lote é UMA linha');
     assert.deepEqual(JSON.parse(depois.at(-1).detail), {
-      action: 'reboot', total: 4, sent: 3, queued: 0, failed: 1, filter: { status: 'offline', search: 'vila' }
+      action: 'reboot', total: 4, sent: 3, queued: 0, failed: 1, filter: { status: 'offline', search: 'vila' },
+      devices: [...IDS, 'NAO-EXISTE']
     });
   });
 
@@ -231,7 +245,8 @@ describe('firmware em lote', () => {
       const linha = (await linhas()).at(-1);
       assert.equal((await linhas()).length, antes + 1);
       assert.deepEqual(JSON.parse(linha.detail), {
-        action: 'firmware', total: 4, sent: 1, queued: 0, failed: 3, file: 'f670l-v2.bin', version: 'V2.0', filter: null
+        action: 'firmware', total: 4, sent: 1, queued: 0, failed: 3, file: 'f670l-v2.bin', version: 'V2.0', filter: null,
+        devices: [IDS[0], IDS[1], 'ONT-OUTRO-MODELO', 'NAO-EXISTE']
       });
     } finally {
       versao(IDS[1])._value = original;

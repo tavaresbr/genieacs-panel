@@ -1,5 +1,7 @@
 import { tdb } from '../../config/database.js';
 import { hojeNoFuso } from '../../utils/wa/waCobranca.js';
+import { inicioDoDiaSp } from '../accountingExportService.js';
+import { shiftDay } from './compare.js';
 
 export const OUTAGES_MAX = 20000;
 
@@ -14,9 +16,16 @@ export const OUTAGES_COLUMNS = Object.freeze([
 
 const iso = (v) => (v ? new Date(v).toISOString() : '');
 
-/** Quedas dos últimos `days` dias: duração, aparelhos afetados e reincidência por ponto. */
+/**
+ * Quedas dos últimos `days` dias de calendário no fuso do provedor (hoje
+ * incluído): duração, aparelhos afetados e reincidência por ponto.
+ */
 export async function outagesReport({ days = 30, now = new Date() } = {}) {
-  const since = new Date(now.getTime() - days * 86_400_000);
+  // A mesma janela do gráfico por dia: do começo do primeiro dia até agora.
+  // Com "agora - days × 24 h" o total contava quedas da véspera que não tinham coluna.
+  const lastDay = hojeNoFuso(now);
+  const firstDay = shiftDay(lastDay, -(days - 1));
+  const since = new Date(inicioDoDiaSp(firstDay));
   const incidents = await tdb('outage_incidents')
     .where('started_at', '>=', since)
     .where('started_at', '<', now)
@@ -52,8 +61,6 @@ export async function outagesReport({ days = 30, now = new Date() } = {}) {
     const day = hojeNoFuso(new Date(i.started_at));
     perDay.set(day, (perDay.get(day) || 0) + 1);
   }
-  const lastDay = hojeNoFuso(now);
-  const firstDay = hojeNoFuso(new Date(now.getTime() - (days - 1) * 86_400_000));
   const daily = [];
   for (let t = Date.parse(`${firstDay}T00:00:00Z`); t <= Date.parse(`${lastDay}T00:00:00Z`); t += 86_400_000) {
     const date = new Date(t).toISOString().slice(0, 10);

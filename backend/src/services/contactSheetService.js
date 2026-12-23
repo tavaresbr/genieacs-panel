@@ -1,6 +1,7 @@
 import { tdb } from '../config/database.js';
 import SgpClient from '../models/SgpClient.js';
 import ContactProfileService, { ContactProfileError, checkField, shownValue } from './contactProfileService.js';
+import { CITY_MAX_LENGTH, stateCodeOf } from './serviceCitiesService.js';
 import WaContactService from './waContactService.js';
 import { normalizarTelefoneBr } from '../utils/wa/waDestino.js';
 import { toCsvWith } from '../utils/csv.js';
@@ -130,6 +131,8 @@ function comparable(field, value) {
   if (field === 'address' && shaped) {
     const { line, ...parts } = shaped;
     shaped = line && !parts.street ? { ...parts, street: line } : parts;
+    // "Pará" no SGP e "PA" na planilha são o mesmo estado, não uma mudança.
+    if (shaped.state) shaped = { ...shaped, state: stateCodeOf(shaped.state) ?? shaped.state };
   }
   if (shaped && typeof shaped === 'object' && !Array.isArray(shaped)) {
     return JSON.stringify(Object.fromEntries(Object.entries(shaped).sort(([a], [b]) => a.localeCompare(b))));
@@ -481,12 +484,18 @@ class ContactSheetService {
     // que o Excel cortou ainda "normaliza" para 8 a 15 dígitos e mandaria a
     // conversa do cliente para outra pessoa. Mesma regra: erro só se mudaria.
     const badPhone = patch.whatsappPhone && !/^55\d{10,11}$/.test(patch.whatsappPhone);
+    // Estado e cidade, a mesma regra: erro só se mudaria o que está gravado.
+    const { state, city } = patch.address ?? {};
+    let badPlace = null;
+    if (state && !stateCodeOf(state)) badPlace = 'state';
+    else if (city && city.length > CITY_MAX_LENGTH) badPlace = 'city';
 
     if (!row) {
       if (cells.key || cells.contract) throw sheetError('contacts.import.rowNotFound');
       if (!patch.name) throw sheetError('contacts.import.rowNoName');
       if (badDocument) throw sheetError('contacts.error.invalidField', { field: 'document' });
       if (badPhone) throw sheetError('contacts.error.invalidField', { field: 'whatsappPhone' });
+      if (badPlace) throw sheetError('contacts.error.invalidField', { field: badPlace });
       return { kind: 'create', name: patch.name, patch, changed: Object.keys(patch) };
     }
 
@@ -501,6 +510,7 @@ class ContactSheetService {
     });
     if (badDocument && changed.includes('document')) throw sheetError('contacts.error.invalidField', { field: 'document' });
     if (badPhone && changed.includes('whatsappPhone')) throw sheetError('contacts.error.invalidField', { field: 'whatsappPhone' });
+    if (badPlace && changed.includes('address')) throw sheetError('contacts.error.invalidField', { field: badPlace });
     return {
       kind: 'update',
       key,
@@ -548,7 +558,8 @@ class ContactSheetService {
     }
     const parts = ADDRESS_PARTS.filter((part) => cells[part]);
     if (parts.length > 0) {
-      patch.address = checkField('address', Object.fromEntries(parts.map((part) => [part, cells[part]])));
+      // Estado ou cidade tortos passam aqui; `planRow` recusa se mudarem algo.
+      patch.address = checkField('address', Object.fromEntries(parts.map((part) => [part, cells[part]])), { lenientPlace: true });
     }
     return patch;
   }

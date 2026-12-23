@@ -45,6 +45,19 @@ describe('janelas', () => {
     const vazio = await runInTenant(alfa, () => satisfactionReport({ days: 7, now: agora }));
     assert.equal(vazio.summary.asked, 0);
   });
+  it('quedas: o total e o gráfico olham os mesmos dias de calendário do provedor', async () => {
+    const agora = new Date('2026-05-16T12:00:00Z'); // 09:00 em São Paulo
+    await runInTenant(alfa, async () => {
+      const queda = (n, quando) => tinsert('outage_incidents', { node_id: n, node_name: n, status: 'resolved', started_at: new Date(quando), resolved_at: new Date(quando) });
+      await queda('vespera', '2026-05-15T20:00:00Z'); // menos de 24 h atrás, mas ontem
+      await queda('madrugada', '2026-05-16T02:30:00Z'); // ainda dia 15 no fuso do provedor
+      await queda('hoje', '2026-05-16T04:00:00Z');
+    });
+    const r = await runInTenant(alfa, () => outagesReport({ days: 1, now: agora }));
+    assert.equal(r.summary.total, 1);
+    assert.deepEqual(r.rows.map((x) => x.node), ['hoje']);
+    assert.deepEqual(r.summary.daily, [{ date: '2026-05-16', count: 1 }]);
+  });
   it('meses e dias deslocam certo', () => {
     assert.equal(monthsBack('2026-12-16', 12), '2025-12-01');
     assert.equal(monthsBack('2026-02-10', 3), '2025-11-01');

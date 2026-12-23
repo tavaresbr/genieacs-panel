@@ -1,6 +1,6 @@
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { authHeaders, call, getDb, startTestServers, stopTestServers } from './helpers/harness.js';
+import { asTenant, authHeaders, call, getDb, startTestServers, stopTestServers } from './helpers/harness.js';
 
 /** A revenda troca a própria senha do portal (sessão de revenda, sem ONT). */
 let panelUrl;
@@ -71,6 +71,39 @@ describe('POST /api/customer/reseller/password', () => {
     const logs = await getDb()('audit_log').where({ action: 'portal_reseller.credential_changed' });
     assert.equal(logs.length, 1);
     assert.ok(!JSON.stringify(logs[0]).includes('NOVASENHA'));
+  });
+
+  it('sessão de assinante (não revenda) leva 403', async () => {
+    await getDb()('sgp_links').insert({
+      tenant_id: 1, device_id: 'D-ASS', login: 'assinante.senha', contract: '921', client_name: 'ASSINANTE SENHA'
+    });
+    const { default: CustomerAccount } = await import('../src/models/CustomerAccount.js');
+    const { signPortalSession } = await import('../src/middleware/portalAuth.js');
+    const conta = await asTenant(() => CustomerAccount.create({
+      customer_id: 'SKYASS01', device_id: 'D-ASS', password_hash: 'x', identity_hash: 'ass-1', software_id: 'SW-ASS', pppoe_username: 'assinante.senha'
+    }));
+    const assinante = `skygp_portal_session=${signPortalSession(conta)}`;
+    const r = await trocar(assinante, 'QUALQUER123', 'NovaSenhaForte77');
+    assert.equal(r.status, 403, JSON.stringify(r.body));
+    assert.equal(r.body.code, 'reseller_only');
+  });
+
+  it('cadastro sem CPF/CNPJ: a trilha identifica a revenda pelo id, nunca "null"', async () => {
+    const login = await entrar('12345678909', 'NOVASENHAFORTE77');
+    const c = cookieOf(login);
+    await getDb()('sgp_contacts').where({ contract: '920' }).update({ document: null });
+    try {
+      const ok = await trocar(c, 'NOVASENHAFORTE77', 'TerceiraSenha99X');
+      assert.equal(ok.status, 200, JSON.stringify(ok.body));
+      const { id } = await getDb()('reseller_accounts').where({ contract: '920' }).first();
+      const log = await getDb()('audit_log').where({ action: 'portal_reseller.credential_changed' }).orderBy('id', 'desc').first();
+      assert.equal(log.actor_username, `reseller:#${id}`);
+      // Volta a senha para o teste seguinte.
+      const volta = await trocar(cookieOf(ok), 'TerceiraSenha99X', 'NovaSenhaForte77');
+      assert.equal(volta.status, 200, JSON.stringify(volta.body));
+    } finally {
+      await getDb()('sgp_contacts').where({ contract: '920' }).update({ document: '12345678909' });
+    }
   });
 
   it('trava a conta depois de várias senhas atuais erradas', async () => {

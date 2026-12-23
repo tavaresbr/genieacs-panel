@@ -132,12 +132,37 @@ export function isPermanentFailure(error) {
 export default isPermanentFailure;
 
 /**
+ * ── O envio sem confirmação: quem espera o eco e quem tenta de novo ──────
+ *
+ * Depende do que dói mais, a duplicata ou a perda (`duplicateIsWorse`):
+ *
+ * - mensagem com anexo ou digitada por uma pessoa (`source='operator'`): duplicar é
+ *   pior. Fica `failed` + `maybe_sent`, não é reenviada sozinha e espera o eco;
+ * - texto automático (régua, cobrança, campanha, aviso, bot): perder é pior (um
+ *   reinício do Evolution engolia uma leva inteira de cobranças em silêncio). Segue
+ *   no recuo normal, e uma duplicata rara é aceitável. A linha que espera a nova
+ *   tentativa leva a marca `echo_pending`: se o eco chegar antes, ele a confirma
+ *   (`WaMessage.adoptEcho`) e a tentativa não sai.
+ *
+ * Exceção para todos: resposta grande demais para ler. O servidor com certeza
+ * processou o pedido, e repetir traria a mesma resposta e mais uma cópia.
+ */
+
+/** Se, para esta linha, mandar duas vezes é pior do que não mandar. */
+export function duplicateIsWorse(message) {
+  return Boolean(message?.attachment_path) || (message?.source || 'operator') === 'operator';
+}
+
+/** A marca de uma linha na fila cuja tentativa anterior pode ter saído. */
+export const RETRY_ECHO_MARK = 'echo_pending';
+
+/**
  * Falha SEM CONFIRMAÇÃO: o pedido chegou ao servidor e não sabemos o que ele fez — a resposta
  * era grande demais para ler, o prazo estourou depois de o pedido ser entregue, a conexão caiu
  * no meio, ou o Evolution respondeu 500/504/"timed out" depois de despachar.
  *
- * A fila NÃO tenta de novo sozinha: reenviar duplica a mensagem para quem recebe (foi o PDF que
- * saía 2, 3, 7 vezes). A linha fica `failed` com a marca `maybe_sent` e o atendente decide.
+ * Reenviar pode duplicar a mensagem para quem recebe (foi o PDF que saía 2, 3, 7 vezes): o que a
+ * fila faz com isso está na regra acima.
  * O que não chegou ao servidor (conexão recusada, DNS, 502/503) e as recusas (4xx) não entram
  * aqui: seguem no recuo normal.
  *

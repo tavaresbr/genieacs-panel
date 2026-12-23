@@ -1336,6 +1336,10 @@ class WaBotService {
     for (let vaga = 1; vaga <= MAX_CONVERSAS_POR_DOCUMENTO; vaga += 1) {
       let gravou = false;
       try {
+        // A vaga vencida está livre mesmo que a limpeza acima tenha falhado: `insertIfMissing`
+        // a veria ocupada. Apagar só se continua velha mantém o teto na corrida.
+        // eslint-disable-next-line no-await-in-loop
+        await tdb('app_state').where({ key: `${prefixo}${vaga}` }).where('updated_at', '<', corte).del();
         gravou = await AppState.insertIfMissing(`${prefixo}${vaga}`, dono);
       } catch {
         gravou = false; // outra conversa pegou esta vaga na frente

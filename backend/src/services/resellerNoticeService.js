@@ -6,12 +6,15 @@ import Tenant from '../models/Tenant.js';
 import WaConversation from '../models/WaConversation.js';
 import WaOptOut from '../models/WaOptOut.js';
 import WhatsAppAccount from '../models/WhatsAppAccount.js';
+import AddonService from './addonService.js';
+import WaDunningService from './waDunningService.js';
 import WaSendService from './waSendService.js';
 import BillingStatusService from './billingStatusService.js';
-import { contactOfKey } from './resellerLoginService.js';
+import { contactOfKey, contactsOfKeys } from './resellerLoginService.js';
 import { shortName } from './resellerPortalService.js';
-import { whatsappPhoneOf } from './contactProfileService.js';
+import ContactProfileService, { whatsappPhoneOf } from './contactProfileService.js';
 import { normalizarTelefoneBr } from '../utils/wa/waDestino.js';
+import { dentroDaJanela } from '../utils/wa/waJanela.js';
 import { tdb, tinsert, isUniqueViolation } from '../config/database.js';
 import { currentTenantId } from '../config/tenantContext.js';
 import { DEFAULT_LOCALE, translatorFor } from '../i18n/index.js';
@@ -24,6 +27,10 @@ const lastLatePass = new Map();
 /** Quem já foi avisado de um atraso não recebe outro aviso do mesmo cliente dentro deste prazo. */
 const REPEAT_DAYS = 30;
 const SEEDED_KEY = 'resellerNoticesSeeded';
+/** Revendas cuja linha de base falhou: os ids, separados por vírgula, a refazer sem mensagem. */
+const UNSEEDED_KEY = 'resellerNoticesUnseeded';
+/** O código de `WaSendService` para o número oficial (Meta) fora da janela de 24 h. */
+const WINDOW_CLOSED = 'meta_window_closed';
 
 const firstWord = (name) => String(name ?? '').trim().split(/\s+/)[0] || '';
 
@@ -31,7 +38,10 @@ const firstWord = (name) => String(name ?? '').trim().split(/\s+/)[0] || '';
  * Avisos à revenda por WhatsApp: comissão paga e cliente dela que atrasou.
  * Mensagem livre pela conta de cobrança (como o aviso de indicação), desligável
  * em Configurações (`resellerNotices`, ligado por padrão) e sem falhar quem a
- * chamou: aviso que não sai nunca derruba o acerto nem a varredura.
+ * chamou: aviso que não sai nunca derruba o acerto nem a varredura. Exige o
+ * complemento `whatsapp` e respeita o "não perturbe" de cobrança. O de atraso
+ * só sai dentro da janela de envio da régua; o de comissão sai na hora, porque
+ * é resposta a um clique do operador e não fica guardado para depois.
  */
 class ResellerNoticeService {
   static async enabled() {
@@ -45,7 +55,7 @@ class ResellerNoticeService {
     const links = await SgpLink.getByContracts([reseller.contract]);
     const to = normalizarTelefoneBr(whatsappPhoneOf(links[0] ?? null, contact).phone);
     if (!to) return false;
-    if (await WaOptOut.isActive({ waPhone: to, category: 'marketing' })) return false;
+    if (await WaOptOut.isActive({ waPhone: to, category: 'billing' })) return false;
     const account = await WhatsAppAccount.getForPurpose('billing');
     if (!account) return false;
     const provider = await Tenant.findPortalContactById(currentTenantId());
@@ -58,7 +68,8 @@ class ResellerNoticeService {
     await WaSendService.enqueue({
       conversationId: conversation.id,
       body: body(firstWord(contact.client_name), provider?.name || ''),
-      source: 'campaign'
+      source: 'campaign',
+      billing: true
     });
     return true;
   }
@@ -67,6 +78,7 @@ class ResellerNoticeService {
   static async commissionPaid(reseller, { paidCents, count }) {
     try {
       if (!(paidCents > 0) || !count || !(await this.enabled())) return false;
+      if (!(await AddonService.allows('whatsapp'))) return false;
       const t = translatorFor(DEFAULT_LOCALE);
       const valor = (paidCents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
       return await this.#send(reseller, (nome, provedor) => t('whatsapp.reseller.notice.paid', { nome, provedor, valor, quantidade: count }));
@@ -80,29 +92,53 @@ class ResellerNoticeService {
    * Os clientes que passaram a atrasar desde o último aviso, numa mensagem só
    * por revenda. A vaga é reservada antes de enviar (um atraso, um aviso) e
    * devolvida se a mensagem não sair, para a próxima varredura tentar de novo.
+   * A exceção é o número oficial fora da janela de 24 h: a vaga fica, porque
+   * sem modelo aprovado repetir não muda a resposta.
+   *
+   * Fora da janela de envio a varredura não gasta o intervalo de 6 h (`force`
+   * pula o intervalo, nunca a janela): a primeira passada dentro dela envia.
    */
   static async latePass({ now = new Date(), force = false } = {}) {
     const summary = { ran: false, notified: 0 };
     const key = String(currentTenantId() ?? 'none');
     if (!force && now.getTime() - (lastLatePass.get(key) ?? 0) < LATE_PASS_INTERVAL_MS) return summary;
+    const rule = await WaDunningService.getRule();
+    if (!dentroDaJanela(rule.window, now)) return summary;
     lastLatePass.set(key, now.getTime());
     if (!(await this.enabled())) return summary;
+    if (!(await AddonService.allows('whatsapp'))) return summary;
     summary.ran = true;
 
     // Primeira varredura do provedor: o que já está atrasado vira linha de base,
     // sem mensagem, para ligar o recurso não disparar uma rajada de avisos.
-    const silent = !(await Setting.getByKey(SEEDED_KEY));
+    // Quem falhar nela continua sem linha de base só para si, até conseguir.
+    const seeding = !(await Setting.getByKey(SEEDED_KEY));
+    const unseeded = new Set(String(await Setting.getByKey(UNSEEDED_KEY) ?? '').split(',').filter(Boolean));
+    const before = [...unseeded].join(',');
+    let windowClosed = 0;
 
     for (const reseller of await Reseller.list()) {
       if (reseller.status !== 'active') continue;
+      const id = String(reseller.id);
+      const silent = seeding || unseeded.has(id);
       try {
         // eslint-disable-next-line no-await-in-loop
-        if (await this.#lateFor(reseller, now, silent)) summary.notified += 1;
+        const outcome = await this.#lateFor(reseller, now, silent);
+        if (outcome === WINDOW_CLOSED) windowClosed += 1;
+        else if (outcome) summary.notified += 1;
+        unseeded.delete(id);
       } catch (error) {
+        if (silent) unseeded.add(id);
         console.warn(`[revenda] aviso de atraso: ${JSON.stringify(logSafe([error?.code, error?.message].filter(Boolean).join(' '), 300))}`);
       }
     }
-    if (silent) await Setting.upsert(SEEDED_KEY, now.toISOString());
+    // A pendência antes da marca geral: se o processo cair entre as duas, a base se refaz.
+    const after = [...unseeded].join(',');
+    if (after !== before) await Setting.upsert(UNSEEDED_KEY, after);
+    if (seeding) await Setting.upsert(SEEDED_KEY, now.toISOString());
+    if (windowClosed) {
+      console.warn(`[revenda] aviso de atraso: ${windowClosed} revenda(s) fora da janela de 24 h do número oficial; não será reenviado`);
+    }
     return summary;
   }
 
@@ -132,8 +168,7 @@ class ResellerNoticeService {
     if (!claimed.length || silent) return false;
 
     try {
-      const names = await tdb('sgp_contacts').whereIn('contract', claimed.map((l) => l.client_contract)).select('contract', 'client_name');
-      const nameOf = new Map(names.map((n) => [String(n.contract), shortName(n.client_name)]));
+      const nameOf = await this.#shortNamesOf(claimed.map((l) => l.client_contract));
       const listed = claimed.map((l) => nameOf.get(String(l.client_contract))).filter(Boolean);
       const t = translatorFor(DEFAULT_LOCALE);
       const shown = listed.slice(0, MAX_NAMES).join(', ');
@@ -146,9 +181,17 @@ class ResellerNoticeService {
       if (!sent) await this.#releaseClaims(reseller, claimed);
       return sent;
     } catch (error) {
+      if (error?.code === WINDOW_CLOSED) return WINDOW_CLOSED;
       await this.#releaseClaims(reseller, claimed);
       throw error;
     }
+  }
+
+  /** `Map<contrato, nome curto>`, com o nome que o operador editou na ficha valendo mais que o do SGP. */
+  static async #shortNamesOf(contracts) {
+    const contacts = await contactsOfKeys(contracts);
+    const edited = await ContactProfileService.editedNames([...contacts.values()]);
+    return new Map([...contacts].map(([key, c]) => [key, shortName(edited.get(c.client_ref) ?? c.client_name)]));
   }
 
   static async #releaseClaims(reseller, claimed) {

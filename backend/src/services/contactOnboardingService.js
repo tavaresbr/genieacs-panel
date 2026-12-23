@@ -1,4 +1,5 @@
 import { logSafe } from '../utils/logger.js';
+import { CITY_MAX_LENGTH, stateCodeOf } from './serviceCitiesService.js';
 import SgpService, { SgpError } from './sgpService.js';
 import SgpClient from '../models/SgpClient.js';
 import SgpContact from '../models/SgpContact.js';
@@ -475,7 +476,8 @@ class ContactOnboardingService {
     if (!clean(address.district)) throw invalid('district');
     if (!clean(address.city)) throw invalid('city');
     if (zip.length !== 8) throw invalid('zip');
-    if (!/^[A-Z]{2}$/.test(state)) throw invalid('state');
+    // Só UF de verdade: o cadastro no painel recusaria depois de o SGP já ter aceitado.
+    if (stateCodeOf(state) !== state) throw invalid('state');
 
     const phone = input.whatsappPhone ? normalizarTelefoneBr(input.whatsappPhone) : null;
     if (input.whatsappPhone && !phone) throw invalid('whatsappPhone');
@@ -502,7 +504,7 @@ class ContactOnboardingService {
       number: clean(address.number, 32),
       complement: clean(address.complement),
       district: clean(address.district),
-      city: clean(address.city),
+      city: clean(address.city, CITY_MAX_LENGTH),
       state,
       zip,
       reference: clean(address.reference)

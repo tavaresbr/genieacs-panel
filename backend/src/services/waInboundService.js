@@ -122,6 +122,17 @@ function cortar(valor, teto) {
 }
 
 /**
+ * Quando a mensagem ecoada saiu, segundo o servidor: segundos (v2) ou texto ISO (GO).
+ * Ilegível vale a hora da chegada. Só a adoção do eco usa isto.
+ */
+function horaDoEco(carimbo) {
+  const numero = Number(carimbo);
+  if (Number.isFinite(numero) && numero > 0) return new Date(numero > 1e12 ? numero : numero * 1000);
+  const data = new Date(typeof carimbo === 'string' ? carimbo : NaN);
+  return Number.isNaN(data.getTime()) ? new Date() : data;
+}
+
+/**
  * A parte que o webhook devolve quando algo dá errado no meio.
  * `skipped` é o único observável desta rota: sem ele, um evento descartado e um
  * evento gravado respondem o mesmo 200 mudo — que foi exatamente como o sistema
@@ -345,7 +356,9 @@ async function gravarMensagem(account, item) {
       body: texto || null,
       externalId,
       hasMedia: Boolean(midiaDoEco),
-      fileName: midiaDoEco?.fileName || ''
+      fileName: midiaDoEco?.fileName || '',
+      kind: midiaDoEco?.tipo || '',
+      echoedAt: horaDoEco(dados?.messageTimestamp ?? info?.Timestamp)
     });
     if (adotada) return { handled: true, adopted: true, messageId: adotada };
   }

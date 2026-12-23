@@ -1,4 +1,5 @@
 import ContactProfileService, { checkField } from './contactProfileService.js';
+import { CITY_MAX_LENGTH, stateCodeOf } from './serviceCitiesService.js';
 import ContactWhatsappImportService from './contactWhatsappImportService.js';
 import { parseCsv } from './contactSheetService.js';
 import { normalizarTelefoneBr, variantesTelefoneBr } from '../utils/wa/waDestino.js';
@@ -259,6 +260,14 @@ export default class ContactGoogleImportService {
     const address = person.address
       ? Object.fromEntries(Object.entries(person.address).filter(([, value]) => value))
       : null;
+    // Agenda traz região de todo jeito (e do exterior): o que não é UF sai, em
+    // vez de o cadastro recusar o contato no meio da importação.
+    if (address?.state) {
+      const code = stateCodeOf(address.state);
+      if (code) address.state = code;
+      else delete address.state;
+    }
+    if (address?.city) address.city = String(address.city).trim().slice(0, CITY_MAX_LENGTH);
     return {
       name: String(person.name || '').trim().slice(0, 255),
       phones,
