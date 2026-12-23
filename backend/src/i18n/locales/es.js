@@ -1063,6 +1063,7 @@ export default {
   'whatsapp.error.tooManyTags': 'Se alcanzó el límite de {max} etiquetas.',
   'whatsapp.error.tagNotFound': 'Etiqueta no encontrada.',
   'whatsapp.error.invalidAssignee': 'Elija a alguien del equipo que atiende WhatsApp.',
+  'whatsapp.error.conversationAlreadyAssigned': 'Esta conversación ya fue asumida por otro agente.',
   'whatsapp.conversationReopened': 'Conversación reabierta',
   'whatsapp.contactAllowed': 'Mensajes liberados para este cliente',
   'whatsapp.conversationStatusFailed': 'No se pudo actualizar la conversación',

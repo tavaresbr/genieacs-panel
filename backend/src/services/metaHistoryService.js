@@ -158,7 +158,8 @@ async function attachMedia(account, messages, summary) {
     const node = MEDIA_NODES[type];
     if (!node || typeof message.id !== 'string') { count(summary.media, 'not_media'); continue; }
     // eslint-disable-next-line no-await-in-loop
-    const row = await WaMessage.getByExternalId(message.id);
+    // A linha DESTE número: o mesmo id pode existir em outro número do provedor, na outra direção.
+    const row = await WaMessage.getByExternalId(message.id, { accountId: account.id });
     if (!row) { count(summary.media, 'no_message'); continue; }
     if (row.attachment_path) { count(summary.media, 'already_attached'); continue; }
     // eslint-disable-next-line no-await-in-loop
@@ -175,7 +176,7 @@ async function attachMedia(account, messages, summary) {
     });
     if (!anexo) { count(summary.media, 'not_stored'); continue; }
     // eslint-disable-next-line no-await-in-loop
-    await WaMessage.setAttachmentByExternalId(message.id, { ...anexo, body: caption || null });
+    await WaMessage.setAttachmentByExternalId(message.id, { ...anexo, body: caption || null }, { direction: row.direction });
     count(summary.media, 'attached');
   }
 }

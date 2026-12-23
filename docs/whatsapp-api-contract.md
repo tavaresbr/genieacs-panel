@@ -2388,3 +2388,58 @@ campo; bot, campanha, alerta e as outras rotas de envio não mudam.
 - **Sugerir resposta.** `POST /conversations/:id/suggest-reply` não grava nem apaga `bot_step` (o aviso de "fora do prazo"
   vai só para o modelo). Em conversa de grupo responde `409` com `code: 'ai_no_suggestion'`
   (`whatsapp.ai.error.noSuggestion`), sem registrar erro da IA.
+
+## Conversas e entrada: correções
+
+- **Uma pessoa, uma conversa.** `WaConversation.ensure` procura primeiro pelo fio (`external_thread_id`) e pela grafia do nono
+  dígito; não achando, procura **na mesma conta** e fora dos grupos por `wa_phone_e164` (nas duas grafias) e depois por `wa_lid`
+  (`getByIdentity`). O evento endereçado por LID (`150…@lid`, telefone em `senderPn`) cai na conversa que já existe e grava o LID
+  nela. Conversas de grupo e de outra conta nunca são reaproveitadas; conversas já duplicadas antes disto não são fundidas.
+  `WaConversation.find({ accountId, externalThreadId, waPhone, waLid, isGroup })` faz a mesma busca **sem criar** nada.
+- **Atendente que saiu.** Remover o membro (`DELETE /api/users/:id`, e o console da plataforma) ou trocá-lo para um papel sem
+  `whatsapp.send` solta as conversas **abertas** dele (`assigned_user_id`/`assigned_at` nulos; com a distribuição ligada,
+  `waiting_since` é preenchido e a fila é entregue) e apaga a linha em `wa_agents` (`WaAssignmentService.releaseAgent`). Na
+  entrada, o dono que não está em `staff()` vale como "sem dono" e é limpo — também com a distribuição desligada.
+- **Resposta que falhou não responde.** "Não lidas", `awaitingSince`/`awaitingHumanSince` e o tempo de resposta ignoram a saída
+  com `delivery_status = 'failed'`. As que estão `queued` ou `sending` também não respondem: no tempo de resposta e em "cliente
+  esperando", sempre; em "Não lidas" e `awaitingSince`, depois de 2 minutos na fila (a folga cobre o intervalo normal entre
+  Enviar e a saída). `delivery_status` nulo (eco do celular) continua contando.
+- **Reabrir à mão** (`POST /conversations/:id/status` com `open`) uma conversa "encerrada sem enviar nada" chama
+  `WaNoContactService.allowContact`: sai a marca e é revogado o bloqueio de origem `operator` daquele encerramento. O pedido do
+  próprio cliente (SAIR) não é tocado.
+- **Grupos** ficam fora de "cliente esperando" (`GET /api/whatsapp/waiting`, o relatório de tempo de resposta e o alerta).
+- **Mensagem editada** (`editedMessage.message.protocolMessage.editedMessage` ou `protocolMessage{type: MESSAGE_EDIT | 14}`): o
+  corpo da mensagem original (`protocolMessage.key.id`) é trocado e nenhum balão novo nasce; o webhook responde
+  `{ handled: true, edited: true }`. A edição só vale se a original tem a **mesma direção** do evento, é da **mesma conversa**
+  de onde o evento chegou (resolvida sem criar conversa), não é nota e, em grupo, o telefone do participante é o
+  `sender_phone` da original (participante que chega só por LID não edita). Fora disso: `skipped: edit_mismatch` — inclusive
+  quando o id existe só na outra direção. `wa_messages.edited_at` guarda o carimbo do evento, em segundos
+  (`protocolMessage.timestampMs`, senão `messageTimestamp`/`Info.Timestamp`; ausente ou fora de 2009..agora+5 min vale a hora
+  da chegada), e só entra a edição **estritamente mais nova**: a antiga reentregue responde
+  `{ handled: true, edited: false, stale: true }`. `wa_messages.original_body` guarda o texto de antes da primeira edição
+  (migração `0177_wa_message_edit_trail`). Nenhum dos dois campos sai na API. Sem a original no provedor, o texto novo entra
+  como mensagem comum. Outros `protocolMessage` (menos `REVOKE`) respondem `skipped: protocol_message`; `message: null`
+  responde `skipped: no_message`.
+- **Reação e "apagou a mensagem"** viram balão, mas não reabrem a conversa encerrada, não somam não lida, não mexem em
+  `last_inbound_at`/`engaged_at`, não limpam `no_contact_at` e não chamam bot, distribuição, push nem IA.
+- **Deduplicação por id e direção.** O `external_id` é o mesmo nas duas pontas, e o índice único passou a
+  `(tenant_id, external_id, direction)` (`wa_messages_external_dir_uq`, migração `0176_wa_message_direction_dedupe`; no
+  Postgres o índice é criado `CONCURRENTLY` em tabela grande, e o antigo é localizado pelas colunas, não pelo nome): a mensagem
+  de um número do provedor para outro fica nas duas caixas (saída numa, entrada na outra). A entrada é `duplicate` quando já há
+  linha com o id numa conversa da **mesma conta**. O índice **não** é por número: o mesmo id na **mesma direção** em dois
+  números (os dois no mesmo grupo) grava só no primeiro; o segundo responde `skipped: external_id_in_other_account`, conferido
+  antes de criar conversa e de baixar mídia. Uma reentrega que chega com a primeira ainda em curso (trava em memória por
+  provedor + direção + id) espera e responde `{ handled: true, duplicate: true, inProgress: true }` sem baixar a mídia de novo;
+  se a primeira falhar, a segunda responde 500. Recibos seguem por `external_id` e só mexem em linha de saída.
+- **Busca** (`GET /conversations?search=`): o nome do assinante é casado por subconsulta em `sgp_links`/`sgp_contacts`, a partir
+  de 2 caracteres. **Ordem**: `coalesce(last_message_at, created_at) desc, id desc`.
+- **Assumir** (`POST /conversations/:id/assign` com o próprio `userId`): gravação condicional. O corpo aceita
+  `expectedOwnerId` (o dono que a tela mostrava; `null` = ninguém); ausente, vale o dono lido no começo do pedido. Quem perde a
+  corrida para um colega recebe `409` `conversation_already_assigned`; a conversa que está **sem dono** agora é assumida (200)
+  mesmo que a tela mostrasse outro. Transferir para outra pessoa e soltar (`userId: null`) seguem sem condição. Trilha:
+  `whatsapp.conversation_claimed`, `_transferred`, `_released` (detalhe `{ from, to }`), `_closed` e `_reopened` (só quando o
+  estado mudou de fato).
+- **Mídia grande na entrada.** O último recurso de download (`/chat/getBase64FromMediaMessage`) lê até 36 MiB com prazo de
+  25 s — abaixo do tempo que o servidor espera pelo webhook antes de reentregar. O webhook aceita corpo acima de 1 MB (até
+  36 MB) também da instância que autentica pelo cabeçalho `apikey` (sem `?t=`), conferido contra o token da instância; havendo
+  `?t=`, só ele vale.

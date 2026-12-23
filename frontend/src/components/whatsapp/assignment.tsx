@@ -125,9 +125,23 @@ export function AssigneeControl({ conversation, onChange }: {
   const assign = async (userId: number | null) => {
     setSaving(true)
     try {
-      const res = await whatsappAPI.assignConversation(conversation.id, userId)
-      if (res.success && res.data) onChange(res.data)
-      else toast.error(whatsappErrorMessage(t, res.code))
+      // Assumir diz ao servidor quem a tela mostrava como dono: se um colega
+      // assumiu nesse meio-tempo, a conversa não é tomada dele em silêncio.
+      const assumindo = user !== null && user !== undefined && userId === user.id
+      const res = assumindo
+        ? await whatsappAPI.assignConversation(conversation.id, userId, conversation.assignedUserId ?? null)
+        : await whatsappAPI.assignConversation(conversation.id, userId)
+      if (res.success && res.data) {
+        onChange(res.data)
+      } else if (res.code === 'conversation_already_assigned') {
+        // O texto vem do servidor, já no idioma de quem pediu; a conversa é
+        // relida para a tela mostrar quem ficou com ela.
+        toast.error(res.message || whatsappErrorMessage(t, res.code))
+        const atual = await whatsappAPI.getConversation(conversation.id)
+        if (atual.success && atual.data) onChange(atual.data)
+      } else {
+        toast.error(whatsappErrorMessage(t, res.code))
+      }
     } finally {
       setSaving(false)
     }

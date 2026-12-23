@@ -4,6 +4,22 @@ import WaMetaContact from './WaMetaContact.js';
 
 const PHONE_DOMAIN = '@s.whatsapp.net';
 
+/**
+ * Os estados em que uma saída ainda NÃO saiu: recusada, na fila ou no meio do
+ * envio. Uma resposta assim não respondeu ninguém — o cliente continua
+ * esperando. `delivery_status` nulo (o eco do celular do provedor) não está
+ * aqui: aquela mensagem saiu.
+ */
+export const NAO_SAIU = Object.freeze(['failed', 'queued', 'sending']);
+
+/**
+ * Por quanto tempo uma saída na fila ainda conta como resposta. A fila despacha
+ * em segundos; sem esta folga, a conversa piscaria como "esperando" entre o
+ * atendente apertar Enviar e a mensagem sair. Passado isso, é fila parada
+ * (número desconectado) e a resposta deixa de contar.
+ */
+export const CARENCIA_DA_FILA_MS = 2 * 60 * 1000;
+
 /** One thread with one contact on one connected number. */
 class WaConversation {
   static async getById(id) {
@@ -62,15 +78,53 @@ class WaConversation {
   }
 
   /**
+   * A conversa que já existe com ESTA pessoa NESTE número, por identidade.
+   *
+   * O WhatsApp endereça o mesmo contato de dois jeitos: pelo telefone
+   * (`5593…@s.whatsapp.net`) e pelo LID (`150…@lid`). O fio (`external_thread_id`)
+   * muda junto, e sem isto o evento que chega por LID abria uma segunda
+   * conversa com quem o atendente já estava falando. Primeiro o telefone, nas
+   * duas grafias do nono dígito; depois o LID. Sempre na mesma conta e nunca em
+   * grupo: grupo não é pessoa, e a mesma pessoa em outro número do provedor é
+   * outra conversa de propósito. A mais antiga vence.
+   */
+  static async getByIdentity(accountId, { waPhone = '', waLid = '' } = {}) {
+    const base = () => tdb('wa_conversations').where({ account_id: accountId, is_group: false }).orderBy('id', 'asc');
+    const grafias = waPhone ? variantesTelefoneBr(waPhone) : [];
+    if (waPhone && !grafias.includes(String(waPhone))) grafias.push(String(waPhone));
+    if (grafias.length) {
+      const porTelefone = await base().whereIn('wa_phone_e164', grafias).first();
+      if (porTelefone) return porTelefone;
+    }
+    if (waLid) {
+      const porLid = await base().where({ wa_lid: String(waLid) }).first();
+      if (porLid) return porLid;
+    }
+    return null;
+  }
+
+  /**
+   * A conversa a que um evento pertence, SEM criar nada: pelo fio, pela outra
+   * grafia do nono dígito e, fora de grupo, pela identidade (telefone ou LID).
+   * É a busca do `ensure`, e também a de quem só quer saber "de que conversa
+   * veio isto?" — a edição de mensagem, que não pode abrir conversa.
+   */
+  static async find({ accountId, externalThreadId, waPhone = '', waLid = '', isGroup = false }) {
+    return (await this.getByThread(accountId, externalThreadId))
+      || (await this.getByPhoneSpelling(accountId, externalThreadId))
+      || (isGroup ? null : await this.getByIdentity(accountId, { waPhone, waLid }));
+  }
+
+  /**
    * Finds or creates the thread an inbound event belongs to.
    *
    * `external_thread_id` is the key because it is what both server flavors send
    * back on every event; phone and LID are attributes of the contact that may
-   * arrive later, or only one of the two ever.
+   * arrive later, or only one of the two ever. Quando o fio não acha, a
+   * identidade acha (`getByIdentity`): uma pessoa, uma conversa por número.
    */
   static async ensure({ accountId, externalThreadId, waPhone, waLid, pushName, isGroup = false, groupName = null }) {
-    const existing = (await this.getByThread(accountId, externalThreadId))
-      || (await this.getByPhoneSpelling(accountId, externalThreadId));
+    const existing = await this.find({ accountId, externalThreadId, waPhone, waLid, isGroup });
     const now = new Date();
     // Sem nome vindo do evento, a agenda do app (campo `smb_app_state_sync`) dá um:
     // é assim que o contato que chegou DEPOIS da sincronização ganha o nome do
@@ -112,8 +166,7 @@ class WaConversation {
       // Dois cliques, ou um clique e uma mensagem de entrada ao mesmo tempo: a
       // outra chamada criou a conversa primeiro. Vale a que ficou.
       if (!isUniqueViolation(error)) throw error;
-      const winner = (await this.getByThread(accountId, externalThreadId))
-        || (await this.getByPhoneSpelling(accountId, externalThreadId));
+      const winner = await this.find({ accountId, externalThreadId, waPhone, waLid, isGroup });
       if (!winner) throw error;
       return winner;
     }
@@ -193,6 +246,9 @@ class WaConversation {
 
   static LIKE_ESCAPE = "escape '!'";
 
+  /** A partir de quantos caracteres a busca procura também o nome do assinante. */
+  static CLIENT_NAME_MIN = 2;
+
   /**
    * The inbox page.
    *
@@ -226,11 +282,28 @@ class WaConversation {
   }
 
   /**
+   * Restringe uma consulta de SAÍDAS às que valem como resposta: as que saíram.
+   * A recusada (`failed`) nunca vale; a que está na fila ou no meio do envio
+   * (`queued`/`sending`) vale só enquanto é recente (`CARENCIA_DA_FILA_MS`) —
+   * com o número desconectado ela fica lá para sempre, e a conversa não pode
+   * sair de "Não lidas" por causa de uma resposta que o cliente não recebeu.
+   * `delivery_status` nulo (eco do celular) sempre vale.
+   */
+  static naoFalhou(query, { now = new Date() } = {}) {
+    const recente = new Date(now.getTime() - CARENCIA_DA_FILA_MS);
+    return query.where((q) => q
+      .whereNull('delivery_status')
+      .orWhereNotIn('delivery_status', [...NAO_SAIU])
+      .orWhere((fila) => fila.whereIn('delivery_status', ['queued', 'sending']).where('created_at', '>=', recente)));
+  }
+
+  /**
    * Conversas abertas (de cliente) cuja ÚLTIMA mensagem do cliente é mais nova
    * que a última resposta de atendente (`source = 'operator'`, painel ou
    * celular): o cliente falou e ninguém de gente respondeu. Resposta do bot,
-   * cobrança, campanha, alerta e nota interna não contam. Só os últimos 30 dias
-   * e no máximo 1000 conversas, para a consulta ficar barata.
+   * cobrança, campanha, alerta e nota interna não contam — nem a resposta que
+   * não saiu (`naoFalhou`). Só os últimos 30 dias e no máximo 1000 conversas,
+   * para a consulta ficar barata.
    */
   static async awaitingOperatorIds({ days = 30, max = 1000, now = new Date() } = {}) {
     const desde = new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
@@ -251,9 +324,9 @@ class WaConversation {
         .groupBy('conversation_id').select('conversation_id').max({ ultima: 'id' });
       if (entradas.length === 0) continue;
       // eslint-disable-next-line no-await-in-loop
-      const respostas = new Map((await tdb('wa_messages')
+      const respostas = new Map((await this.naoFalhou(tdb('wa_messages')
         .whereIn('conversation_id', entradas.map((r) => r.conversation_id))
-        .where({ direction: 'out', is_note: false, source: 'operator' })
+        .where({ direction: 'out', is_note: false, source: 'operator' }), { now })
         .groupBy('conversation_id').select('conversation_id').max({ ultima: 'id' }))
         .map((r) => [Number(r.conversation_id), Number(r.ultima)]));
       for (const r of entradas) {
@@ -264,7 +337,8 @@ class WaConversation {
   }
 
   static async listRecent({
-    limit = 50, offset = 0, status = 'open', search = '', searchContracts = [], searchContactIds = [], assignee = null, tagId = null, unread = false
+    limit = 50, offset = 0, status = 'open', search = '', searchContracts = [], searchContactIds = [], assignee = null, tagId = null, unread = false,
+    searchClientName = false
   } = {}) {
     const query = tdb('wa_conversations');
 
@@ -326,11 +400,26 @@ class WaConversation {
         // A client with no contract is bound by row, so a name search reaches
         // their thread through `sgp_contact_id`.
         if (searchContactIds.length > 0) match.orWhereIn('sgp_contact_id', searchContactIds);
+        // O nome do assinante, por SUBCONSULTA: a lista de contratos que casam
+        // ia e voltava do banco como um `IN (...)` sem teto, e "a" casava a base
+        // inteira. Escopadas como a de etiquetas, e só a partir de 2 caracteres.
+        if (searchClientName && raw.length >= WaConversation.CLIENT_NAME_MIN) {
+          const nome = (tabela) => tdb(tabela).whereRaw(`lower(client_name) like ? ${this.LIKE_ESCAPE}`, [like]);
+          match
+            .orWhereIn('contract', nome('sgp_links').whereNotNull('contract').select('contract'))
+            .orWhereIn('contract', nome('sgp_contacts').whereNotNull('contract').select('contract'))
+            // O cliente sem contrato é vinculado pela linha (`sgp_contact_id`).
+            .orWhereIn('sgp_contact_id', nome('sgp_contacts').whereNull('contract').select('id'));
+        }
       });
     }
 
+    // A conversa que ainda não tem mensagem (`last_message_at` nulo: aberta pelo
+    // painel, ou só com histórico por vir) entra pela data de criação — no
+    // Postgres o nulo ia para o TOPO da lista, nos outros para o fim. O id
+    // desempata: com a mesma hora, a ordem mudava de uma página para a outra.
     return query
-      .orderBy('last_message_at', 'desc')
+      .orderByRaw('coalesce(last_message_at, created_at) desc, id desc')
       .limit(limit)
       .offset(offset);
   }

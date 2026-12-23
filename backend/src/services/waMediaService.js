@@ -240,6 +240,20 @@ async function lerCorpoLimitado(res) {
  * preguiçosa e a ausência dele NÃO é erro: sem cliente, o anexo simplesmente
  * não desce por aqui, e as duas procedências boas continuam valendo.
  */
+/**
+ * O teto e o prazo do pedido de último recurso.
+ *
+ * A resposta é o arquivo inteiro em base64 dentro de um JSON: 25 MiB de mídia
+ * viram ~33,4 MiB de texto. Com o teto padrão do cliente (1 MiB) qualquer foto
+ * de uns 750 KB para cima se perdia aqui em silêncio.
+ *
+ * O prazo fica ABAIXO do tempo que o Evolution espera pela resposta do webhook
+ * antes de reentregar (30 s): este pedido roda dentro do webhook, e um prazo
+ * maior fazia a reentrega chegar com a primeira ainda baixando.
+ */
+export const FALLBACK_MAX_RESPONSE_BYTES = 36 * 1024 * 1024;
+export const FALLBACK_TIMEOUT_MS = 25_000;
+
 async function pedirAoServidor(account, chave) {
   if (!account?.name || !chave || typeof chave !== 'object' || !chave.id) return null;
   // O GO não publica rota equivalente: ele sempre manda o base64 no evento, e
@@ -254,7 +268,9 @@ async function pedirAoServidor(account, chave) {
     key: 'instance',
     // O servidor quer a mensagem inteira, mas só a `key` é obrigatória: é por
     // ela que ele acha a `mediaKey` guardada e descriptografa o objeto do CDN.
-    body: { message: { key: chave }, convertToMp4: false }
+    body: { message: { key: chave }, convertToMp4: false },
+    maxBytes: FALLBACK_MAX_RESPONSE_BYTES,
+    timeoutMs: FALLBACK_TIMEOUT_MS
   });
   if (!resposta.ok) return null;
   return lerMidiaBase64(resposta.data);
@@ -393,4 +409,5 @@ class WaMediaService {
   }
 }
 
+export { pedirAoServidor };
 export default WaMediaService;

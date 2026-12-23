@@ -126,7 +126,29 @@ class WhatsAppMessageController {
   static async assign(req, res) {
     try {
       const conversation = await WaConversationService.get(req.params?.id);
-      await WaAssignmentService.transfer(conversation, req.body?.userId ?? null);
+      // `expectedOwnerId`: o dono que a tela de quem pede mostrava (`null` =
+      // ninguém). Só vale quando veio no corpo; ausente, vale o dono lido acima.
+      const corpo = req.body && typeof req.body === 'object' ? req.body : {};
+      const opcoes = { actorId: req.user?.userId ?? null };
+      if (Object.prototype.hasOwnProperty.call(corpo, 'expectedOwnerId')) {
+        const esperado = corpo.expectedOwnerId;
+        if (esperado === null || esperado === '') opcoes.expectedOwnerId = null;
+        else if (Number.isInteger(Number(esperado)) && Number(esperado) > 0) opcoes.expectedOwnerId = Number(esperado);
+      }
+      const mudanca = await WaAssignmentService.transfer(conversation, corpo.userId ?? null, opcoes);
+      const acao = {
+        claimed: AuditLog.ACTIONS.WHATSAPP_CONVERSATION_CLAIMED,
+        transferred: AuditLog.ACTIONS.WHATSAPP_CONVERSATION_TRANSFERRED,
+        released: AuditLog.ACTIONS.WHATSAPP_CONVERSATION_RELEASED
+      }[mudanca.kind];
+      if (acao) {
+        await AuditLog.fromRequest(req, {
+          action: acao,
+          subjectType: 'conversation',
+          subjectId: String(conversation.id),
+          detail: { from: mudanca.from, to: mudanca.to }
+        });
+      }
       return res.json(createResponse(
         req.t('whatsapp.conversationAssigned'),
         await WaConversationService.decorate(await WaConversationService.get(conversation.id))
@@ -366,6 +388,8 @@ class WhatsAppMessageController {
       // convite e o resultado da venda são conferidos ANTES de encerrar; a nota só é
       // gravada depois, por quem de fato encerrou.
       const atual = status === 'closed' ? await WaConversationService.get(req.params?.id) : null;
+      // Para a trilha: reabrir só é "reabriu" se a conversa estava encerrada.
+      const estavaEncerrada = status === 'open' ? Boolean((await WaConversationService.get(req.params?.id)).closed_at) : false;
       if (atual && !atual.closed_at) {
         reason = String(req.body?.reason ?? '').trim().replace(/\s+/g, ' ');
         if (reason.length < CLOSE_REASON_MIN || reason.length > CLOSE_REASON_MAX) {
@@ -432,6 +456,15 @@ class WhatsAppMessageController {
           inviteError = error?.code || 'send_failed';
           console.warn(`[wa] convite Indique e Ganhe (conversa ${Number(atual.id) || 0}) não enfileirado: ${String(inviteError).slice(0, 80)}`);
         }
+      }
+      // A trilha de encerrar e reabrir, só quando o estado mudou de fato (o
+      // segundo clique não encerra nem reabre nada).
+      if (closedNow || estavaEncerrada) {
+        await AuditLog.fromRequest(req, {
+          action: closedNow ? AuditLog.ACTIONS.WHATSAPP_CONVERSATION_CLOSED : AuditLog.ACTIONS.WHATSAPP_CONVERSATION_REOPENED,
+          subjectType: 'conversation',
+          subjectId: String(conversation.id)
+        });
       }
       if (status === 'closed' && req.body?.noContact === true && conversation?.noContact) {
         await AuditLog.fromRequest(req, {

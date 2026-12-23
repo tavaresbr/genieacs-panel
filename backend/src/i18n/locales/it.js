@@ -1064,6 +1064,7 @@ export default {
   'whatsapp.error.tooManyTags': 'Raggiunto il limite di {max} etichette.',
   'whatsapp.error.tagNotFound': 'Etichetta non trovata.',
   'whatsapp.error.invalidAssignee': 'Scegli qualcuno del team che risponde su WhatsApp.',
+  'whatsapp.error.conversationAlreadyAssigned': 'This conversation has already been taken over by another agent.',
   'whatsapp.conversationReopened': 'Conversazione riaperta',
   'whatsapp.contactAllowed': 'Messages allowed for this customer',
   'whatsapp.conversationStatusFailed': 'Non è stato possibile aggiornare la conversazione',

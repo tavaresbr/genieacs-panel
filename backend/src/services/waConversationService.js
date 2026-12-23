@@ -522,7 +522,7 @@ class WaConversationService {
    */
   static async contractsMatchingClientName(term) {
     const like = `%${WaConversation.likeTerm(term)}%`;
-    if (like === '%%') return [];
+    if (like === '%%' || String(term ?? '').trim().length < WaConversation.CLIENT_NAME_MIN) return [];
     const links = await tdb('sgp_links').whereRaw(`lower(client_name) like ? ${WaConversation.LIKE_ESCAPE}`, [like]).select('contract');
     const contacts = await tdb('sgp_contacts').whereRaw(`lower(client_name) like ? ${WaConversation.LIKE_ESCAPE}`, [like]).select('contract');
     return [...new Set([...links, ...contacts].map((row) => row.contract).filter(Boolean))];
@@ -531,7 +531,7 @@ class WaConversationService {
   /** Same question for the clients with no contract, who are bound by row id. */
   static async contactIdsMatchingClientName(term) {
     const like = `%${WaConversation.likeTerm(term)}%`;
-    if (like === '%%') return [];
+    if (like === '%%' || String(term ?? '').trim().length < WaConversation.CLIENT_NAME_MIN) return [];
     const rows = await tdb('sgp_contacts')
       .whereNull('contract')
       .whereRaw(`lower(client_name) like ? ${WaConversation.LIKE_ESCAPE}`, [like])
@@ -565,8 +565,9 @@ class WaConversationService {
       offset: Math.max(Number(offset) || 0, 0),
       status: ['open', 'noreply', 'closed', 'all', 'groups'].includes(status) ? status : 'open',
       search: term,
-      searchContracts: term ? await this.contractsMatchingClientName(term) : [],
-      searchContactIds: term ? await this.contactIdsMatchingClientName(term) : []
+      // O nome do assinante é casado dentro da própria consulta (subconsulta em
+      // `sgp_links`/`sgp_contacts`), e não mais por uma lista trazida antes.
+      searchClientName: true
     });
     if (rows.length === 0) return [];
     await this.bindUnlinked(rows);
@@ -666,10 +667,11 @@ class WaConversationService {
       .whereIn('conversation_id', ids).where({ direction: 'in', is_note: false })
       .groupBy('conversation_id').select('conversation_id').max({ ultima: 'id' });
     if (!ultimaEntrada.length) return mapa;
-    const ultimaResposta = new Map((await tdb('wa_messages')
+    // Só a resposta que saiu: a recusada, ou a parada na fila, não respondeu ninguém.
+    const ultimaResposta = new Map((await WaConversation.naoFalhou(tdb('wa_messages')
       .whereIn('conversation_id', ultimaEntrada.map((r) => r.conversation_id))
       .where({ direction: 'out', is_note: false })
-      .whereIn('source', sources)
+      .whereIn('source', sources))
       .groupBy('conversation_id').select('conversation_id').max({ ultima: 'id' }))
       .map((r) => [Number(r.conversation_id), Number(r.ultima)]));
     const esperando = ultimaEntrada
@@ -841,6 +843,12 @@ class WaConversationService {
       ...(closing ? {} : { no_contact_at: null, no_contact_by: null }),
       ...(resultado ?? {})
     };
+    // Reabrir à mão uma conversa "encerrada sem enviar nada" é liberar o
+    // contato: além da marca (o patch acima), sai o "não perturbe" que aquele
+    // encerramento criou. Sem isto a conversa reabria e todo envio continuava
+    // recusado por um bloqueio que a tela já não mostrava. O pedido do próprio
+    // cliente (SAIR) não é tocado.
+    if (!closing && conversation.no_contact_at) await WaNoContactService.allowContact(conversation, userId);
     let updated;
     if (closing && wasOpen) {
       // Encerrar de verdade é atômico: só uma de duas chamadas simultâneas

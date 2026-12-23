@@ -1064,6 +1064,7 @@ export default {
   'whatsapp.error.tooManyTags': '태그 한도({max}개)에 도달했습니다.',
   'whatsapp.error.tagNotFound': '태그를 찾을 수 없습니다.',
   'whatsapp.error.invalidAssignee': 'WhatsApp에 응답하는 팀원을 선택하세요.',
+  'whatsapp.error.conversationAlreadyAssigned': 'This conversation has already been taken over by another agent.',
   'whatsapp.conversationReopened': '대화를 다시 열었습니다',
   'whatsapp.contactAllowed': 'Messages allowed for this customer',
   'whatsapp.conversationStatusFailed': '대화를 업데이트하지 못했습니다',

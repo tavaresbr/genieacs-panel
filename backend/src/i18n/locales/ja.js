@@ -1048,6 +1048,7 @@ export default {
   'whatsapp.error.tooManyTags': 'タグの上限({max}件)に達しました。',
   'whatsapp.error.tagNotFound': 'タグが見つかりません。',
   'whatsapp.error.invalidAssignee': 'WhatsAppに対応するチームメンバーを選んでください。',
+  'whatsapp.error.conversationAlreadyAssigned': 'This conversation has already been taken over by another agent.',
   'whatsapp.conversationReopened': '会話を再開しました',
   'whatsapp.contactAllowed': 'Messages allowed for this customer',
   'whatsapp.conversationStatusFailed': '会話を更新できませんでした',

@@ -118,8 +118,9 @@ class WhatsAppAccount {
   }
 
   /**
-   * Os tokens de webhook de TODAS as contas (em claro, só na memória de quem
-   * chama), para conferir um `?t=` ANTES de ler um corpo grande — a leitura do
+   * Os tokens de webhook e de instância de TODAS as contas (cifrados; quem chama
+   * decifra só na memória), para conferir um `?t=` — ou, sem ele, o cabeçalho
+   * `apikey` — ANTES de ler um corpo grande — a leitura do
    * corpo vem antes da rota, que é quem sabe de que conta é o pedido.
    *
    * tenant-scope-exempt: o pedido ainda não tem sessão nem provedor.
@@ -128,7 +129,8 @@ class WhatsAppAccount {
     return runUnscoped(
       'the webhook body gate checks the URL token before the route knows the provider',
       async () => getDb()('whatsapp_accounts').select(
-        'webhook_token_ciphertext', 'webhook_token_iv', 'webhook_token_tag', 'webhook_token_key_version'
+        'webhook_token_ciphertext', 'webhook_token_iv', 'webhook_token_tag', 'webhook_token_key_version',
+        'token_ciphertext', 'token_iv', 'token_tag', 'token_key_version'
       )
     );
   }
