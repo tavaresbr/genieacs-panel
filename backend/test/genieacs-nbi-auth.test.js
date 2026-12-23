@@ -162,7 +162,11 @@ describe('toda chamada à NBI passa pelo mesmo lugar', () => {
       // é o único ponto que legitimamente NÃO passa pela raiz configurada — e
       // por isso mesmo é o que decide sozinho se leva a credencial, comparando
       // a origem testada com a salva. Ver `settingsController`.
-      path.join(SRC, 'controllers', 'settingsController.js')
+      path.join(SRC, 'controllers', 'settingsController.js'),
+      // O cliente da API REST do MikroTik: não fala com o ACS. Usa o egresso só
+      // pelo que ele dá de graça (bloqueio de rede interna, DNS pinado, prazo),
+      // com a credencial da própria RB e nunca a do GenieACS.
+      path.join(SRC, 'services', 'routerosClient.js')
     ]);
 
     const infratores = [];

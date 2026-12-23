@@ -157,6 +157,12 @@ const COLUNAS_JSON = Object.freeze([
     tabela: 'telegram_customer_bots',
     coluna: 'token',
     contexto: 'skygenpanel-telegram-customer-bot-v1'
+  },
+  {
+    // A senha do usuário que o painel usa na RB MikroTik — ver `routerService`.
+    tabela: 'routers',
+    coluna: 'password',
+    contexto: 'skygenpanel-router-password-v1'
   }
 ]);
 

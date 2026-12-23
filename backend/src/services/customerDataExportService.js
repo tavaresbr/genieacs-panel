@@ -82,6 +82,7 @@ export const SEM_DADO_DE_ASSINANTE = Object.freeze({
   wa_meta_templates: 'modelos aprovados da Meta (texto do provedor, sem assinante)',
   wa_broadcasts: 'campanhas — o destinatário sai em wa_broadcast_recipients',
   subscriptions: 'assinatura do provedor conosco',
+  routers: 'as RBs MikroTik do provedor (endereço e acesso do painel; os clientes PPPoE ficam na própria RB, não aqui)',
   billing_events: 'extrato do provedor conosco',
   billing_charges: 'as cobranças que a plataforma emitiu ao provedor',
   billing_invoices: 'as notas fiscais das cobranças pagas pelo provedor',
