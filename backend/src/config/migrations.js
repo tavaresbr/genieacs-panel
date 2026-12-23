@@ -2588,6 +2588,7 @@ const routersTable = (db) => (t) => {
   t.integer('port').unsigned().notNullable().defaultTo(443);
   t.boolean('use_tls').notNullable().defaultTo(true);
   t.boolean('verify_tls').notNullable().defaultTo(false);
+  t.string('transport', 16).notNullable().defaultTo('direct');
   t.string('username', 128).notNullable();
   t.text('password').notNullable();
   t.string('version', 32).nullable();
@@ -9435,6 +9436,26 @@ export const migrations = [
     async up(db) {
       if (!(await db.schema.hasTable('tenants'))) return;
       await createTableIfMissing(db, 'routers', routersTable(db));
+    }
+  },
+  {
+    /**
+     * Como o painel alcança a RB (0176): `direct` (o egresso do painel, o que
+     * sempre foi) ou `agent` (pelo agente do provedor, para RB em rede privada).
+     */
+    id: '0176_routers_transport',
+    async isApplied(db) {
+      if (!(await db.schema.hasTable('tenants'))) return true;
+      if (!(await db.schema.hasTable('routers'))) return true;
+      return db.schema.hasColumn('routers', 'transport');
+    },
+    async up(db) {
+      if (!(await db.schema.hasTable('tenants'))) return;
+      if (!(await db.schema.hasTable('routers'))) return;
+      if (await db.schema.hasColumn('routers', 'transport')) return;
+      await db.schema.alterTable('routers', (t) => {
+        t.string('transport', 16).notNullable().defaultTo('direct');
+      });
     }
   }
 ];

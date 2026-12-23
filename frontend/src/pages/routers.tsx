@@ -2,13 +2,14 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { routersAPI, type RouterInfo, type RouterInput, type RouterWithSummary } from '@/lib/api'
+import { routersAPI, type RouterInfo, type RouterInput, type RouterTransport, type RouterWithSummary } from '@/lib/api'
 import { useAuth } from '@/contexts/auth-context'
 import { useTranslation } from '@/contexts/language-context'
 import { useToast } from '@/components/ui/toast'
 import { Icon } from '@/components/ui/icon'
 import { confirmDialog } from '@/components/ui/confirm-dialog'
 import { AutosuspendCard } from '@/components/routers/autosuspend-card'
+import { AgentSection } from '@/components/routers/agent-card'
 import { buildRouterScript, generateRouterPassword } from '@/lib/routers'
 
 /**
@@ -91,6 +92,9 @@ export default function RoutersPage() {
                       <p className="truncate font-mono text-xs text-muted-foreground">
                         {router.host}:{router.port}{router.version ? ` · RouterOS ${router.version}` : ''}
                       </p>
+                      {router.transport === 'agent' && (
+                        <span className="modern-badge mt-1.5" title={t('routers.agent.viaAgentHint')} data-testid="via-agent">{t('routers.agent.viaAgent')}</span>
+                      )}
                     </div>
                     <span className={offline ? 'modern-badge-error shrink-0' : 'modern-badge-success shrink-0'}>
                       <span className="status-dot" aria-hidden="true" />
@@ -133,6 +137,8 @@ export default function RoutersPage() {
           </div>
         )}
 
+        {canConfig && routers !== null && <AgentSection routers={routers} />}
+
         {canConfig && <AutosuspendCard />}
 
         <p className="mt-6 max-w-3xl text-xs text-muted-foreground">{t('routers.accessNote')}</p>
@@ -167,6 +173,7 @@ function RouterFormDialog({ router, onClose, onSaved }: { router: RouterInfo | n
   const { t } = useTranslation()
   const toast = useToast()
   const [name, setName] = useState(router?.name ?? '')
+  const [transport, setTransport] = useState<RouterTransport>(router?.transport ?? 'direct')
   const [host, setHost] = useState(router?.host ?? '')
   const [port, setPort] = useState(router ? String(router.port) : '443')
   const [useTls, setUseTls] = useState(router?.useTls ?? true)
@@ -184,11 +191,13 @@ function RouterFormDialog({ router, onClose, onSaved }: { router: RouterInfo | n
   }, [onClose])
 
   const input = (): RouterInput => ({
-    name: name.trim(), host: host.trim(), ...(port ? { port: Number(port) } : {}), useTls, verifyTls, username: username.trim(),
+    name: name.trim(), transport, host: host.trim(), ...(port ? { port: Number(port) } : {}), useTls, verifyTls, username: username.trim(),
     ...(password ? { password } : {})
   })
   // Na criação a senha é obrigatória; na edição, vazia mantém a guardada.
-  const complete = Boolean(name.trim() && host.trim() && username.trim() && (router || password))
+  // Trocar o transporte de uma RB salva também exige a senha de novo.
+  const transportChanged = router !== null && transport !== (router.transport ?? 'direct')
+  const complete = Boolean(name.trim() && host.trim() && username.trim() && ((router && !transportChanged) || password))
 
   const script = buildRouterScript({
     username: username.trim(), password, useTls, port: port ? Number(port) : (useTls ? 443 : 80), allowFrom
@@ -209,12 +218,20 @@ function RouterFormDialog({ router, onClose, onSaved }: { router: RouterInfo | n
     if (port === (next ? '80' : '443')) setPort(next ? '443' : '80')
   }
 
+  /** A message do backend, com a dica do que fazer quando o problema é o agente. */
+  const withAgentHelp = (res: { message?: string; code?: string }, fallback: string) => {
+    const base = res.message || fallback
+    if (res.code === 'router_agent_offline') return `${base} ${t('routers.agent.offlineHelp')}`
+    if (res.code === 'router_agent_outdated') return `${base} ${t('routers.agent.outdated')}`
+    return base
+  }
+
   const test = async () => {
     setBusy('test')
     setTestResult(null)
     // Na edição sem senha nova, testa o cadastro guardado (que tem a senha).
     const res = router && !password ? await routersAPI.test(input(), router.id) : await routersAPI.test(input())
-    setTestResult({ ok: res.success, text: res.message || (res.success ? t('routers.form.testOk') : t('routers.actionFailed')) })
+    setTestResult({ ok: res.success, text: res.success ? (res.message || t('routers.form.testOk')) : withAgentHelp(res, t('routers.actionFailed')) })
     setBusy(null)
   }
 
@@ -228,7 +245,7 @@ function RouterFormDialog({ router, onClose, onSaved }: { router: RouterInfo | n
       toast.success(t('routers.saved'))
       onSaved()
     } else {
-      setTestResult({ ok: false, text: res.message || t('routers.actionFailed') })
+      setTestResult({ ok: false, text: withAgentHelp(res, t('routers.actionFailed')) })
     }
   }
 
@@ -245,10 +262,25 @@ function RouterFormDialog({ router, onClose, onSaved }: { router: RouterInfo | n
           <input id="router-name" className="modern-input" value={name} maxLength={128} onChange={(e) => setName(e.target.value)} autoFocus />
         </div>
 
+        <fieldset className="space-y-2">
+          <legend className="field-label">{t('routers.form.transport')}</legend>
+          {(['direct', 'agent'] as const).map((value) => (
+            <label key={value} className="flex min-h-9 items-start gap-2 text-sm">
+              <input type="radio" name="router-transport" className="mt-1" checked={transport === value} onChange={() => setTransport(value)} />
+              <span>{t(value === 'direct' ? 'routers.form.transportDirect' : 'routers.form.transportAgent')}</span>
+            </label>
+          ))}
+          <p className="field-hint" data-testid="transport-hint">
+            {transport === 'agent' ? t('routers.form.transportAgentHint') : t('routers.form.transportDirectHint')}
+          </p>
+          {transport === 'agent' && <p className="field-hint" data-testid="transport-agent-note">{t('routers.form.transportAgentNote')}</p>}
+          {transportChanged && <p className="field-hint font-medium" data-testid="transport-changed">{t('routers.form.transportChangedPassword')}</p>}
+        </fieldset>
+
         <div className="grid gap-4 sm:grid-cols-[1fr_8rem]">
           <div>
             <label className="field-label" htmlFor="router-host">{t('routers.form.host')}</label>
-            <input id="router-host" className="modern-input font-mono" value={host} placeholder="10.10.0.1" onChange={(e) => setHost(e.target.value)} autoCapitalize="none" spellCheck={false} />
+            <input id="router-host" className="modern-input font-mono" value={host} placeholder={transport === 'agent' ? '10.0.0.1' : '203.0.113.10'} onChange={(e) => setHost(e.target.value)} autoCapitalize="none" spellCheck={false} />
           </div>
           <div>
             <label className="field-label" htmlFor="router-port">{t('routers.form.port')}</label>

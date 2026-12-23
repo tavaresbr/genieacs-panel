@@ -45,6 +45,7 @@ class AuditLog {
     ROUTER_ADDED: 'router.added',
     ROUTER_UPDATED: 'router.updated',
     ROUTER_REMOVED: 'router.removed',
+    ROUTER_AGENT_TOKEN_GENERATED: 'router.agent_token_generated',
     ROUTER_CLIENT_ENABLED: 'router.client_enabled',
     ROUTER_CLIENT_DISABLED: 'router.client_disabled',
     ROUTER_CLIENT_KICKED: 'router.client_kicked',

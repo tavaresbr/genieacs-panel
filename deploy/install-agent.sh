@@ -34,6 +34,17 @@
 #   versão do painel) e a unidade do systemd. A chave gravada é mantida se nenhuma
 #   nova for informada — o script pergunta "manter a chave atual?".
 #
+# RBs EM REDE PRIVADA (MikroTik, RouterOS 7)
+#
+#   `--routers host:porta[,host:porta…]` faz o agente também executar os pedidos
+#   REST do painel para as RBs listadas. A lista é a barreira de segurança: o
+#   agente só fala com o que está nela (ROUTER_HOSTS no arquivo de ambiente), de
+#   modo que um painel comprometido não alcança mais nada da rede. Hosts não são
+#   segredo, mas a lista segue o mesmo cuidado: validada item a item antes de
+#   ser gravada. `--routers-tls-strict` força a conferência do certificado das
+#   RBs; `--no-genieacs` faz um agente só de RBs. Rodar de novo com `--routers`
+#   SUBSTITUI a lista; sem a opção, a lista gravada é mantida.
+#
 # Tudo roda dentro de `main`, chamada na ÚLTIMA linha: com `curl | bash` o bash
 # executa o que já chegou enquanto o resto ainda está a caminho, e um download
 # cortado no meio não pode deixar meio instalador rodando como root.
@@ -66,6 +77,18 @@ TOKEN_RE='^sgpa_[A-Za-z0-9_-]{43}$'
 # de ambiente lido pelo systemd e para a linha do `curl`, e um conjunto fechado
 # de caracteres é o que dispensa pensar em escape nos dois lugares.
 URL_RE='^https?://[][A-Za-z0-9.:-]+(/[A-Za-z0-9._~/-]*)?$'
+# Um item de --routers: host (nome, IPv4 ou IPv6 entre colchetes) + `:porta`,
+# obrigatória. Nada de esquema, caminho, `*`, CIDR, `@` ou espaço.
+ROUTER_ITEM_RE='^(\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?):([0-9]{1,5})$'
+
+# Preenchidos pelos argumentos (ver `main`) e por `resolve_routers`.
+ROUTERS_ARG=''
+ROUTERS_GIVEN=0
+TLS_STRICT_ARG=0
+NO_GENIEACS=0
+ROUTER_HOSTS=''
+ROUTER_TLS_STRICT=''
+ROUTER_LIST_ERROR=''
 
 log()  { printf '\033[1;34m[skygp-agent]\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m[skygp-agent]\033[0m %s\n' "$*" >&2; }
@@ -77,6 +100,20 @@ Instalador do agente do GenieACS do SkyGenPanel.
 
   curl -fsSL https://<painel>/api/genieacs-agent/install.sh | sudo bash
   curl -fsSL https://<painel>/api/genieacs-agent/install.sh | sudo bash -s -- --uninstall
+
+Opções:
+  --routers <lista>      RBs MikroTik (RouterOS 7) em rede privada que o painel pode
+                         alcançar por este agente: host:porta[,host:porta…], com a
+                         porta sempre presente (IPv6 como [fd00::1]:443). Sem curinga,
+                         CIDR nem esquema. Rodar de novo SUBSTITUI a lista; sem a
+                         opção, a lista gravada é mantida. Para tirar uma RB, rode
+                         com a lista nova.
+  --routers-tls-strict   confere o certificado HTTPS das RBs (ROUTER_TLS_STRICT=1;
+                         sem isso vale o que o painel mandar)
+  --no-genieacs          agente só de RBs: não pergunta nem grava GENIEACS_URL
+                         (exige --routers ou uma lista já gravada)
+  --uninstall            remove o agente, a unidade e o arquivo de ambiente
+  -h, --help             esta ajuda
 
 Variáveis de ambiente (todas opcionais; o que faltar é perguntado):
   PANEL_URL         endereço do painel, ex.: https://alfa.painel.exemplo.com
@@ -291,6 +328,111 @@ existing_env_value() {
   done <"$ENV_FILE"
 }
 
+# --- as RBs -----------------------------------------------------------------
+#
+# Valida a lista inteira. Falhou: devolve 1 e deixa a mensagem em
+# ROUTER_LIST_ERROR. Só o item inválido é mostrado — e mesmo ele só se for de
+# caracteres imprimíveis comuns e não parecer uma chave colada no lugar errado.
+router_item_label() {
+  local item="$1"
+  if [[ "$item" == sgpa_* ]]; then
+    printf '(não repetido: parece uma chave)'
+  elif [[ "$item" =~ ^[][A-Za-z0-9.:/*@_+\ -]{1,60}$ ]]; then
+    printf "'%s'" "$item"
+  else
+    printf '(não repetido: caracteres inesperados)'
+  fi
+}
+
+# O mesmo critério do agente (`ROUTER_HOSTS` em skygenpanel-agent.mjs): se o
+# instalador aceitasse algo que o agente recusa na partida, o serviço subiria,
+# morreria e o systemd o reiniciaria a cada 5 s, sem ninguém entender por quê.
+# IPv4 só como quatro números de 0 a 255 sem zero à esquerda; nome só com
+# rótulos de letras, dígitos e hífen (sem hífen nas pontas), sem rótulo vazio e
+# com o último rótulo não numérico (`10.0.1` o resolvedor leria como 10.0.0.1).
+router_host_ok() {
+  local host="$1" label octet
+  local -a parts=()
+  case "$host" in *..*|.*|*.) return 1 ;; esac
+  IFS='.' read -r -a parts <<<"$host"
+  if [[ "$host" =~ ^[0-9.]+$ ]]; then
+    [[ "$host" =~ ^(0|[1-9][0-9]{0,2})(\.(0|[1-9][0-9]{0,2})){3}$ ]] || return 1
+    for octet in "${parts[@]}"; do
+      [ "$octet" -le 255 ] || return 1
+    done
+    return 0
+  fi
+  for label in "${parts[@]}"; do
+    [[ "$label" =~ ^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?$ ]] || return 1
+  done
+  [[ "${parts[${#parts[@]}-1]}" =~ ^[0-9]+$ ]] && return 1
+  return 0
+}
+
+validate_router_list() {
+  local list="$1" item host port
+  local -a items=()
+  ROUTER_LIST_ERROR=""
+  if [ -z "$list" ]; then
+    ROUTER_LIST_ERROR="a lista de RBs está vazia"
+    return 1
+  fi
+  case "$list" in
+    *$'\n'*) ROUTER_LIST_ERROR="a lista de RBs não pode ter quebra de linha"; return 1 ;;
+    ,*|*,|*,,*) ROUTER_LIST_ERROR="a lista de RBs tem um item vazio (vírgula sobrando)"; return 1 ;;
+  esac
+  IFS=',' read -r -a items <<<"$list"
+  for item in "${items[@]}"; do
+    if ! [[ "$item" =~ $ROUTER_ITEM_RE ]]; then
+      ROUTER_LIST_ERROR="item inválido $(router_item_label "$item"): use host:porta, com a porta, sem esquema, caminho, curinga, CIDR, @ ou espaço"
+      return 1
+    fi
+    host="${BASH_REMATCH[1]}"
+    port="$((10#${BASH_REMATCH[3]}))"
+    if [ "$port" -lt 1 ] || [ "$port" -gt 65535 ]; then
+      ROUTER_LIST_ERROR="item inválido $(router_item_label "$item"): a porta tem que ficar entre 1 e 65535"
+      return 1
+    fi
+    if [[ "$host" == \[* ]] && [[ "$host" != *:*:* ]]; then
+      ROUTER_LIST_ERROR="item inválido $(router_item_label "$item"): endereço IPv6 incompleto"
+      return 1
+    fi
+    if [[ "$host" != \[* ]] && ! router_host_ok "$host"; then
+      ROUTER_LIST_ERROR="item inválido $(router_item_label "$item"): o IP ou o nome da RB não é válido (IPv4 com quatro números de 0 a 255; nome sem ponto duplo e sem terminar em número)"
+      return 1
+    fi
+  done
+}
+
+resolve_routers() {
+  local current
+  ROUTER_HOSTS=""
+  ROUTER_TLS_STRICT=""
+
+  if [ "$ROUTERS_GIVEN" = 1 ]; then
+    ROUTER_HOSTS="$ROUTERS_ARG"
+  else
+    current="$(existing_env_value ROUTER_HOSTS)"
+    if [ -n "$current" ]; then
+      validate_router_list "$current" \
+        || die "O ROUTER_HOSTS gravado em ${ENV_FILE} é inválido (${ROUTER_LIST_ERROR}). Rode de novo com --routers <lista>."
+      ROUTER_HOSTS="$current"
+      log "Mantendo as RBs já gravadas: ${ROUTER_HOSTS} (use --routers para trocar a lista)"
+    fi
+  fi
+
+  if [ "$TLS_STRICT_ARG" = 1 ]; then
+    [ -n "$ROUTER_HOSTS" ] || die "--routers-tls-strict só faz sentido junto de --routers."
+    ROUTER_TLS_STRICT=1
+  elif [ -n "$ROUTER_HOSTS" ] && [ "$(existing_env_value ROUTER_TLS_STRICT)" = 1 ]; then
+    ROUTER_TLS_STRICT=1
+  fi
+
+  if [ "$NO_GENIEACS" = 1 ] && [ -z "$ROUTER_HOSTS" ]; then
+    die "--no-genieacs sem nenhuma RB: o agente ficaria sem alvo. Informe --routers host:porta[,host:porta…]."
+  fi
+}
+
 # --- as três respostas ------------------------------------------------------
 resolve_panel_url() {
   local default="${DEFAULT_PANEL_URL:-}"
@@ -317,6 +459,24 @@ resolve_panel_url() {
 
 resolve_genieacs_url() {
   local default code
+  # Reexecução de um agente que já era só de RBs (tem ROUTER_HOSTS e não tem
+  # GENIEACS_URL gravados): continua só de RBs, sem passar a perguntar pela NBI.
+  if [ "$NO_GENIEACS" != 1 ] && [ -z "${GENIEACS_URL:-}" ] \
+      && [ -n "$ROUTER_HOSTS" ] \
+      && [ -n "$(existing_env_value ROUTER_HOSTS)" ] \
+      && [ -z "$(existing_env_value GENIEACS_URL)" ]; then
+    NO_GENIEACS=1
+    log "O agente já era só de RBs: mantendo sem GenieACS (para ligá-lo, rode com GENIEACS_URL=… no ambiente)."
+  fi
+  if [ "$NO_GENIEACS" = 1 ]; then
+    if [ -n "${GENIEACS_URL:-}" ]; then
+      warn "GENIEACS_URL foi ignorada: --no-genieacs faz um agente só de RBs."
+    fi
+    GENIEACS_URL=""
+    log "Agente só de RBs: sem GenieACS."
+    return 0
+  fi
+
   default="$(existing_env_value GENIEACS_URL)"
   default="${default:-$DEFAULT_GENIEACS_URL}"
 
@@ -444,7 +604,17 @@ create_service_user() {
 # `chmod` depois: entre criar e mudar a permissão haveria um instante em que a
 # chave estaria num arquivo legível por todos.
 write_env_file() {
-  local old_umask temp_env
+  local old_umask temp_env optional_lines=""
+  # Só entra no arquivo o que existe: agente só de RBs não tem GENIEACS_URL.
+  if [ -n "$GENIEACS_URL" ]; then
+    printf -v optional_lines '%sGENIEACS_URL=%s\n' "$optional_lines" "$GENIEACS_URL"
+  fi
+  if [ -n "$ROUTER_HOSTS" ]; then
+    printf -v optional_lines '%sROUTER_HOSTS=%s\n' "$optional_lines" "$ROUTER_HOSTS"
+  fi
+  if [ "$ROUTER_TLS_STRICT" = 1 ]; then
+    printf -v optional_lines '%sROUTER_TLS_STRICT=1\n' "$optional_lines"
+  fi
   [ ! -L "$ENV_FILE" ] || die "Recusando arquivo de ambiente que é link simbólico: $ENV_FILE"
   old_umask="$(umask)"
   umask 077
@@ -454,7 +624,7 @@ write_env_file() {
     printf '# Lido pelo systemd como root; nenhum outro usuário precisa abrir este arquivo.\n'
     printf 'PANEL_URL=%s\n' "$PANEL_URL"
     printf 'AGENT_TOKEN=%s\n' "$AGENT_TOKEN"
-    printf 'GENIEACS_URL=%s\n' "$GENIEACS_URL"
+    printf '%s' "$optional_lines"
   } >"$temp_env"
   chown root:root "$temp_env"
   chmod 0600 "$temp_env"
@@ -486,7 +656,7 @@ Restart=always
 RestartSec=5
 
 # Endurecimento. O agente só lê o próprio arquivo e abre conexões TCP de saída
-# (o painel e o GenieACS); tudo o mais é tirado dele.
+# (o painel, o GenieACS e as RBs); tudo o mais é tirado dele.
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes
@@ -552,6 +722,26 @@ start_service() {
   log "Desinstalar:        curl -fsSL ${PANEL_URL}/api/genieacs-agent/install.sh | sudo bash -s -- --uninstall"
 }
 
+print_summary() {
+  log "Resumo:"
+  log "  painel:      ${PANEL_URL}"
+  if [ -n "$GENIEACS_URL" ]; then
+    log "  GenieACS:    ${GENIEACS_URL}"
+  else
+    log "  GenieACS:    (nenhum — agente só de RBs)"
+  fi
+  if [ -n "$ROUTER_HOSTS" ]; then
+    log "  RBs:         ${ROUTER_HOSTS}"
+    if [ "$ROUTER_TLS_STRICT" = 1 ]; then
+      log "  certificado: conferido (ROUTER_TLS_STRICT=1)"
+    else
+      log "  certificado: conforme o painel mandar (RB costuma ter certificado autoassinado)"
+    fi
+  else
+    log "  RBs:         (nenhuma — use --routers para liberar RBs em rede privada)"
+  fi
+}
+
 install_agent() {
   require_root
   require_systemd
@@ -560,6 +750,7 @@ install_agent() {
 
   resolve_panel_url
   resolve_agent_token
+  resolve_routers
   resolve_genieacs_url
 
   download_agent
@@ -569,6 +760,7 @@ install_agent() {
   write_unit_file
   log "Unidade gravada em ${UNIT_FILE}"
   start_service
+  print_summary
 }
 
 # --- desinstalar ------------------------------------------------------------
@@ -594,6 +786,12 @@ uninstall_agent() {
   log "No painel, gere outra chave (ou troque o modo do provedor) para invalidar a que estava aqui."
 }
 
+set_routers() {
+  validate_router_list "$1" || die "Opção --routers: ${ROUTER_LIST_ERROR}."
+  ROUTERS_ARG="$1"
+  ROUTERS_GIVEN=1
+}
+
 main() {
   # Nunca da variável de ambiente, nem para um aviso com o valor: através do
   # `sudo`, a única forma de ela chegar aqui é ter sido digitada na linha de
@@ -608,6 +806,14 @@ main() {
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --uninstall) action=uninstall ;;
+      --routers)
+        [ "$#" -ge 2 ] || die "--routers pede a lista: --routers host:porta[,host:porta…]."
+        shift
+        set_routers "$1"
+        ;;
+      --routers=*) set_routers "${1#--routers=}" ;;
+      --routers-tls-strict) TLS_STRICT_ARG=1 ;;
+      --no-genieacs) NO_GENIEACS=1 ;;
       -h|--help) usage; return 0 ;;
       # O argumento NÃO é repetido: pode ser a chave, colada no lugar errado.
       *) die "Opção desconhecida (não repetida aqui, porque poderia ser a chave). Use --help." ;;

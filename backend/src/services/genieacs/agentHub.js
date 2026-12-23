@@ -6,6 +6,8 @@ import { TRUST_PROXY } from '../../config/proxy.js';
 import { TranslatableError } from '../../i18n/index.js';
 import GenieAcsConnection, { sanitizeAgentVersion } from '../../models/GenieAcsConnection.js';
 import Tenant from '../../models/Tenant.js';
+import Router from '../../models/Router.js';
+import { runInTenant } from '../../config/tenantContext.js';
 
 /**
  * O lado do painel do modo `agent`: onde as conexões dos agentes chegam e por
@@ -106,6 +108,8 @@ export const AGENT_CLOSE_ABUSE = 1008;
 const TOKEN_SHAPE = /^sgpa_[A-Za-z0-9_-]{43}$/;
 
 const METODOS = new Set(['GET', 'POST', 'PUT', 'DELETE']);
+/** O alvo `router` (a API REST da RB) também fala PATCH; o alvo `acs` não. */
+const METODOS_ROUTER = new Set(['GET', 'PUT', 'PATCH', 'DELETE']);
 const PEDIDO_TIMEOUT_PADRAO_MS = 15_000;
 
 /** O sha256 hex de uma chave — a única forma em que ela é guardada. */
@@ -135,8 +139,10 @@ export class AgentOfflineError extends TranslatableError {
  * já distinguem "o ACS não respondeu" reconhecem.
  */
 export class AgentRequestError extends Error {
-  constructor(agentCode, message) {
+  constructor(agentCode, message, detail = null) {
     super(message);
+    /** O texto que o agente mandou no frame `error` (pode faltar). Nunca vai para a `message`. */
+    this.agentDetail = typeof detail === 'string' ? detail : null;
     this.name = agentCode === 'timeout' ? 'TimeoutError' : 'AgentRequestError';
     this.code = `acs_agent_${agentCode}`;
     this.agentCode = agentCode;
@@ -301,8 +307,10 @@ class AgentHub {
 
   /**
    * O provedor dono da chave, ou nulo. Nulo também quando o provedor não está
-   * ativo ou não está em modo `agent`: uma chave que sobrou de quando ele era
-   * agente não pode continuar abrindo conexão depois de ele voltar ao direto.
+   * ativo ou não precisa do agente: nem em modo `agent` nem com alguma RB
+   * cadastrada para ser alcançada por ele. Uma chave que sobrou de quando ele
+   * usava o agente não pode continuar abrindo conexão depois de ele voltar ao
+   * direto.
    */
   async autenticar(token) {
     const hash = hashAgentToken(token);
@@ -314,10 +322,15 @@ class AgentHub {
     const guardado = Buffer.from(String(linha.hash), 'hex');
     const recebido = Buffer.from(hash, 'hex');
     if (guardado.length !== recebido.length || !crypto.timingSafeEqual(guardado, recebido)) return null;
-    if (linha.mode !== 'agent') return null;
     const tenant = await Tenant.findById(linha.tenantId);
     if (!tenant || tenant.status !== 'active') return null;
+    if (linha.mode !== 'agent' && !(await this.usaPorRoteador(linha.tenantId))) return null;
     return { tenantId: Number(linha.tenantId) };
+  }
+
+  /** O provedor tem alguma RB alcançada pelo agente? (A consulta roda no escopo dele.) */
+  usaPorRoteador(tenantId) {
+    return runInTenant(tenantId, () => Router.anyUsesAgent());
   }
 
   bloqueado(ip) {
@@ -477,7 +490,7 @@ class AgentHub {
 
     if (msg.type === 'error') {
       const codigo = CODIGOS_DO_AGENTE.has(msg.code) ? msg.code : 'bad_request';
-      return pendente.falhar(new AgentRequestError(codigo, `GenieACS agent answered ${codigo}`));
+      return pendente.falhar(new AgentRequestError(codigo, `GenieACS agent answered ${codigo}`, msg.message));
     }
 
     const status = Number(msg.status);
@@ -569,6 +582,12 @@ class AgentHub {
     return this.conexoes.get(Number(tenantId)).conectadaEm;
   }
 
+  /** A versão que o agente anunciou no hello da conexão viva, ou nulo. */
+  versionOf(tenantId) {
+    if (!this.isConnected(tenantId)) return null;
+    return this.conexoes.get(Number(tenantId)).version ?? null;
+  }
+
   isConnected(tenantId) {
     const conexao = this.conexoes.get(Number(tenantId));
     return Boolean(conexao && conexao.ws.readyState === WebSocket.OPEN);
@@ -598,18 +617,35 @@ class AgentHub {
    * respondeu erro ou o prazo passou.
    */
   request(tenantId, {
-    method = 'GET', path, headers = {}, body = null, timeoutMs = PEDIDO_TIMEOUT_PADRAO_MS, signal = null
+    method = 'GET', path, headers = {}, body = null, timeoutMs = PEDIDO_TIMEOUT_PADRAO_MS, signal = null,
+    target = null, router = null
   } = {}) {
     const conexao = this.conexoes.get(Number(tenantId));
     if (!conexao || conexao.ws.readyState !== WebSocket.OPEN) {
       return Promise.reject(new AgentOfflineError(null));
     }
     const metodo = String(method).toUpperCase();
-    if (!METODOS.has(metodo)) return Promise.reject(new Error(`Unsupported method for the GenieACS agent: ${metodo}`));
+    const alvoRouter = target === 'router';
+    if (target !== null && target !== undefined && target !== 'acs' && !alvoRouter) {
+      return Promise.reject(new Error(`Unsupported target for the GenieACS agent: ${target}`));
+    }
+    if (!(alvoRouter ? METODOS_ROUTER : METODOS).has(metodo)) {
+      return Promise.reject(new Error(`Unsupported method for the GenieACS agent: ${metodo}`));
+    }
     // O contrato diz "relativo à raiz, nunca URL absoluta", e é aqui que isso
     // vira garantia: `//host` seria lido por um cliente HTTP como outro host.
     if (typeof path !== 'string' || !path.startsWith('/') || path.startsWith('//')) {
       return Promise.reject(new Error('GenieACS agent path must be relative to the NBI root'));
+    }
+    // No alvo router o caminho é o da API REST da RB, inteiro (`/rest/...`), e o
+    // destino vem em `router`: o painel nunca manda a RB como URL.
+    if (alvoRouter) {
+      if (!path.startsWith('/rest/')) return Promise.reject(new Error('GenieACS agent router path must start with /rest/'));
+      const r = router;
+      if (!r || typeof r !== 'object' || typeof r.host !== 'string' || !r.host
+        || !Number.isInteger(r.port) || r.port < 1 || r.port > 65535) {
+        return Promise.reject(new Error('GenieACS agent router target needs host and port'));
+      }
     }
     const prazo = Number.isFinite(Number(timeoutMs)) && Number(timeoutMs) > 0
       ? Number(timeoutMs)
@@ -648,6 +684,12 @@ class AgentHub {
       const frame = JSON.stringify({
         type: 'request',
         id,
+        ...(alvoRouter ? {
+          target: 'router',
+          router: {
+            host: router.host, port: router.port, tls: Boolean(router.tls), verifyTls: Boolean(router.verifyTls)
+          }
+        } : {}),
         method: metodo,
         path,
         headers: headers || {},

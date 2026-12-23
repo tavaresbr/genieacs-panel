@@ -1,4 +1,4 @@
-import type { RouterClient } from '@/lib/api'
+import type { RouterAgentInfo, RouterClient, RouterInfo } from '@/lib/api'
 
 /**
  * As regras puras da tela de Roteadores: em que situação está um cliente PPPoE
@@ -154,4 +154,53 @@ export function buildRouterScript(input: RouterScriptInput): string | null {
     )
   }
   return lines.join('\n')
+}
+
+/** Versão mínima do agente que sabe falar com as RBs. */
+export const AGENT_MIN_VERSION = '1.2.0'
+
+export type AgentState = 'connected' | 'disconnected' | 'never' | 'outdated'
+
+/** Compara `1.10.0` com `1.2.0` número a número; sufixos (`-rc1`) são ignorados. Devolve <0, 0 ou >0. */
+export function compareVersions(a: string, b: string): number {
+  const parts = (v: string) => v.trim().replace(/^v/i, '').split(/[-+]/)[0].split('.').map((n) => Number.parseInt(n, 10) || 0)
+  const pa = parts(a)
+  const pb = parts(b)
+  for (let i = 0; i < Math.max(pa.length, pb.length); i += 1) {
+    const diff = (pa[i] ?? 0) - (pb[i] ?? 0)
+    if (diff !== 0) return diff
+  }
+  return 0
+}
+
+/**
+ * Situação do agente: `outdated` é conectado mas sem suporte a RBs (ou versão
+ * abaixo da mínima); `never` é o que nunca conectou.
+ */
+export function agentState(info: RouterAgentInfo | null | undefined): AgentState {
+  if (!info) return 'never'
+  if (info.connected) {
+    if (!info.supportsRouters) return 'outdated'
+    if (info.version && compareVersions(info.version, AGENT_MIN_VERSION) < 0) return 'outdated'
+    return 'connected'
+  }
+  return info.connectedAt || info.lastSeenAt ? 'disconnected' : 'never'
+}
+
+/** `host:porta` para a lista `--routers` do agente; IPv6 vai entre colchetes. */
+export function agentTarget(router: Pick<RouterInfo, 'host' | 'port'>): string {
+  const host = router.host.trim().replace(/^\[|\]$/g, '')
+  return host.includes(':') ? `[${host}]:${router.port}` : `${host}:${router.port}`
+}
+
+/** O comando de instalação do agente (sem RB via agente, deixa `IP_DA_RB:443` para trocar), com a origem do painel e as RBs cadastradas via agente (sem repetir). */
+export function agentCommand(origin: string, routers: Pick<RouterInfo, 'host' | 'port' | 'transport'>[]): string {
+  const targets: string[] = []
+  for (const router of routers) {
+    if (router.transport !== 'agent') continue
+    const target = agentTarget(router)
+    if (!targets.includes(target)) targets.push(target)
+  }
+  const base = origin.replace(/\/+$/, '')
+  return `curl -fsSL ${base}/api/genieacs-agent/install.sh | sudo bash -s -- --routers ${targets.length > 0 ? targets.join(',') : 'IP_DA_RB:443'} --no-genieacs`
 }

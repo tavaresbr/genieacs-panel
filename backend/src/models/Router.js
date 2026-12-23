@@ -24,6 +24,11 @@ class Router {
     return Router.find(id);
   }
 
+  /** Alguma RB do provedor em escopo é alcançada pelo agente? */
+  static async anyUsesAgent() {
+    return Boolean(await tdb('routers').where({ transport: 'agent' }).first('id'));
+  }
+
   static async remove(id) {
     return tdb('routers').where({ id }).del();
   }

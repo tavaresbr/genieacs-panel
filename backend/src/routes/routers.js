@@ -18,6 +18,11 @@ router.put('/autosuspend', ...config, RouterController.autoSuspendSave);
 router.post('/autosuspend/preview', ...config, RouterController.autoSuspendPreview);
 router.post('/autosuspend/run', ...config, RouterController.autoSuspendRun);
 router.post('/autosuspend/release', ...config, RouterController.autoSuspendRelease);
+// O agente do provedor (para RB em rede privada). Antes de `/:id`.
+router.get('/agent', ...config, RouterController.agentStatus);
+// A chave é a mesma do agente do GenieACS (`settings.write` em /settings/genieacs-connection/agent-token):
+// quem a gera/rotaciona derruba o agente e passa a receber a credencial das RBs, então exige as duas.
+router.post('/agent/token', ...config, requirePermission('settings.write'), RouterController.agentToken);
 router.get('/:id', ...read, RouterController.get);
 router.put('/:id', ...config, RouterController.update);
 router.delete('/:id', ...config, RouterController.remove);

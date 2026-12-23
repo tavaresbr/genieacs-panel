@@ -4,6 +4,7 @@ import AutoSuspend from '../services/routerAutoSuspendService.js';
 import AuditLog from '../models/AuditLog.js';
 import { createResponse, createErrorResponse } from '../utils/helpers.js';
 import { translateError } from '../i18n/index.js';
+import { agentStatus, issueAgentToken } from '../services/genieacs/agent.js';
 
 function handleError(req, res, error, fallbackKey) {
   if (error instanceof RouterError) {
@@ -83,6 +84,26 @@ class RouterController {
       const clients = data.clients.map((client) => ({ ...client, autoSuspended: auto.has(String(client.name ?? '').toLowerCase()) }));
       return res.json(createResponse(req.t('routers.loaded'), { ...data, clients }));
     } catch (error) { return handleError(req, res, error, 'routers.loadFailed'); }
+  }
+
+  /** O agente do provedor: chave (só a dica), conexão e se já sabe falar com RB. */
+  static async agentStatus(req, res) {
+    try {
+      return res.json(createResponse(req.t('routers.agentLoaded'), await agentStatus()));
+    } catch (error) { return handleError(req, res, error, 'routers.loadFailed'); }
+  }
+
+  /** Gera a chave do agente. Em qualquer modo; a chave aparece só nesta resposta. */
+  static async agentToken(req, res) {
+    try {
+      const { token, agent } = await issueAgentToken();
+      await AuditLog.fromRequest(req, {
+        action: AuditLog.ACTIONS.ROUTER_AGENT_TOKEN_GENERATED,
+        subjectType: 'router',
+        detail: { tokenHint: agent.tokenHint }
+      });
+      return res.status(201).json(createResponse(req.t('routers.agentTokenGenerated'), { token, agent }));
+    } catch (error) { return handleError(req, res, error, 'routers.saveFailed'); }
   }
 
   static async autoSuspendStatus(req, res) {

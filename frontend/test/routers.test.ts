@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { RouterClient } from '@/lib/api'
-import { buildRouterScript, clampInt, clientState, isAutoSuspended, parseExemptLogins, countClients, filterClients, generateRouterPassword, PPP_NAME, routerOsQuote, sortClients } from '@/lib/routers'
+import type { RouterAgentInfo, RouterClient } from '@/lib/api'
+import { agentCommand, agentState, compareVersions, buildRouterScript, clampInt, clientState, isAutoSuspended, parseExemptLogins, countClients, filterClients, generateRouterPassword, PPP_NAME, routerOsQuote, sortClients } from '@/lib/routers'
 
 const base: RouterClient = {
   id: '*1', name: 'm100.001', profile: 'profile1', service: 'pppoe', comment: null, disabled: false,
@@ -133,5 +133,40 @@ describe('suspensão automática', () => {
     expect(clampInt('0', 1, 90)).toBe(1)
     expect(clampInt('', 1, 90)).toBe(1)
     expect(clampInt('7.9', 1, 90)).toBe(7)
+  })
+})
+
+describe('agentCommand', () => {
+  const r = (host: string, port: number, transport?: 'direct' | 'agent') => ({ host, port, transport })
+  it('lista só as RBs via agente, sem repetir, com IPv6 entre colchetes', () => {
+    const cmd = agentCommand('https://painel.example.com/', [
+      r('10.0.0.1', 443, 'agent'), r('203.0.113.5', 443, 'direct'), r('10.0.0.1', 443, 'agent'),
+      r('fd00::1', 8729, 'agent'), r('[fd00::2]', 80, 'agent'), r('10.0.0.9', 443)
+    ])
+    expect(cmd).toBe('curl -fsSL https://painel.example.com/api/genieacs-agent/install.sh | sudo bash -s -- --routers 10.0.0.1:443,[fd00::1]:8729,[fd00::2]:80 --no-genieacs')
+  })
+})
+
+describe('agentCommand sem RB via agente', () => {
+  it('deixa um marcador para trocar, em vez de uma lista vazia', () => {
+    expect(agentCommand('https://p.example.com', [{ host: '1.2.3.4', port: 443, transport: 'direct' }])).toContain('--routers IP_DA_RB:443 --no-genieacs')
+  })
+})
+
+describe('agentState', () => {
+  const info = (patch: Partial<RouterAgentInfo>): RouterAgentInfo => ({
+    tokenHint: 'sgpa_ab…', tokenCreatedAt: null, connected: false, connectedAt: null, lastSeenAt: null, version: null, supportsRouters: false, ...patch
+  })
+  it('nunca conectou, desconectado, conectado e desatualizado', () => {
+    expect(agentState(null)).toBe('never')
+    expect(agentState(info({}))).toBe('never')
+    expect(agentState(info({ lastSeenAt: '2026-12-01T10:00:00Z' }))).toBe('disconnected')
+    expect(agentState(info({ connected: true, version: '1.2.0', supportsRouters: true }))).toBe('connected')
+    expect(agentState(info({ connected: true, version: '1.1.9', supportsRouters: true }))).toBe('outdated')
+    expect(agentState(info({ connected: true, version: '1.3.0', supportsRouters: false }))).toBe('outdated')
+  })
+  it('compara versões numericamente', () => {
+    expect(compareVersions('1.10.0', '1.2.0')).toBeGreaterThan(0)
+    expect(compareVersions('v1.2', '1.2.0')).toBe(0)
   })
 })

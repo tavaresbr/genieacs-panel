@@ -51,6 +51,7 @@ export const AUDIT_ACTION_LABEL_KEYS: Record<string, TranslationKey> = {
   'router.autosuspend_changed': 'audit.action.routerAutosuspendChanged',
   'router.auto_suspended': 'audit.action.routerAutoSuspended',
   'router.auto_reactivated': 'audit.action.routerAutoReactivated',
+  'router.agent_token_generated': 'audit.action.routerAgentTokenGenerated',
   'router.auto_released': 'audit.action.routerAutoReleased',
   'operator.role_changed': 'audit.action.operatorRoleChanged',
   'operator.removed': 'audit.action.operatorRemoved',
