@@ -344,7 +344,7 @@ describe('RBs em rede privada: --routers, --routers-tls-strict e --no-genieacs',
     const r = instalar(['--routers', lista]);
     assert.equal(r.status, 0, r.saida);
     assert.equal(fs.statSync(caminhos().envFile).mode & 0o777, 0o600);
-    assert.match(lerEnv(), new RegExp(`^ROUTER_HOSTS=${lista.replace(/[[\]]/g, '\\$&')}$`, 'm'));
+    assert.ok(lerEnv().split('\n').includes(`ROUTER_HOSTS=${lista}`), lerEnv());
     assert.match(lerEnv(), /^GENIEACS_URL=http:\/\/127\.0\.0\.1:7557$/m, 'o GenieACS continua');
     assert.ok(!/ROUTER_TLS_STRICT/.test(lerEnv()));
     // O resumo final mostra a lista que ficou.

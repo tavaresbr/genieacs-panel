@@ -1247,9 +1247,11 @@ export function startAgent({
         });
         res.on('end', () => end(() => {
           if (job.done) return;
-          const out = {};
+          // Sem protótipo e sem `__proto__`: o nome do cabeçalho vem da RB, não é de confiança.
+          const out = Object.create(null);
           for (const [name, value] of Object.entries(res.headers)) {
-            if (!DROPPED_RESPONSE_HEADERS.has(name)) out[name] = Array.isArray(value) ? value.join(', ') : value;
+            if (name === '__proto__' || DROPPED_RESPONSE_HEADERS.has(name)) continue;
+            out[name] = Array.isArray(value) ? value.join(', ') : value;
           }
           const body = total > 0 ? Buffer.concat(chunks, total).toString('base64') : null;
           finishJob(job, { type: 'response', id: job.id, status: res.statusCode, headers: out, body }, 'served');
