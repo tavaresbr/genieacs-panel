@@ -308,11 +308,20 @@ export function SubscriberPanel({ conversationId, boundContract = null, onClose,
     }
   }
 
+  const mounted = useRef(true)
+  useEffect(() => {
+    mounted.current = true
+    return () => { mounted.current = false }
+  }, [])
+
   const prepareSecondCopy = async () => {
     if (!contract || !templateId || !onDraft) return
     setBusy('secondCopy')
     try {
       const res = await whatsappAPI.subscriberSecondCopy(conversationId, { contract, template: templateId })
+      // O módulo é um por conversa: se saiu da tela (trocou de conversa), o
+      // texto desta 2ª via não vai para a caixa da outra, nem o aviso.
+      if (!mounted.current) return
       if (!res.success || !res.data) {
         // The server's own sentence: "no open invoice" and "the template cites
         // a field this invoice lacks" are different fixes.

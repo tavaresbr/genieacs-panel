@@ -1896,6 +1896,17 @@ const WA_MESSAGE_BOT_CLAIM_COLUMNS = [
   ['bot_claimed_at', (t) => t.timestamp('bot_claimed_at').nullable()]
 ];
 
+/**
+ * O id que o navegador dá a cada envio do atendente (0174). Único por provedor:
+ * o mesmo pedido repetido (resposta perdida, clique duplo) encontra a linha da
+ * primeira vez em vez de criar outra. NULL em todo o resto, e NULL repetido não
+ * colide em nenhum dos três bancos.
+ */
+const WA_MESSAGE_CLIENT_TOKEN_COLUMNS = [
+  ['client_token', (t) => t.string('client_token', 48).nullable()]
+];
+const WA_MESSAGE_CLIENT_TOKEN_INDEX = 'wa_messages_client_token_uq';
+
 /** Quando o painel avisou o WhatsApp de que a mensagem do cliente foi lida. */
 const WA_MESSAGE_READ_SENT_COLUMNS = [
   ['read_sent_at', (t) => t.timestamp('read_sent_at').nullable()]
@@ -9361,6 +9372,26 @@ export const migrations = [
     async up(db) {
       if (!(await db.schema.hasTable('tenants'))) return;
       await createTableIfMissing(db, 'portal_tickets', portalTicketsTable(db));
+    }
+  },
+  {
+    /** Idempotência do envio do atendente — ver `WA_MESSAGE_CLIENT_TOKEN_COLUMNS`. */
+    id: '0174_wa_message_client_token',
+    async isApplied(db) {
+      if (!(await db.schema.hasTable('wa_messages'))) return true;
+      if (!(await db.schema.hasColumn('wa_messages', 'tenant_id'))) return true;
+      if ((await missingColumns(db, 'wa_messages', WA_MESSAGE_CLIENT_TOKEN_COLUMNS)).length) return false;
+      return hasIndex(db, 'wa_messages', WA_MESSAGE_CLIENT_TOKEN_INDEX);
+    },
+    async up(db) {
+      if (!(await db.schema.hasTable('wa_messages'))) return;
+      if (!(await db.schema.hasColumn('wa_messages', 'tenant_id'))) return;
+      const missing = await missingColumns(db, 'wa_messages', WA_MESSAGE_CLIENT_TOKEN_COLUMNS);
+      if (missing.length) await db.schema.alterTable('wa_messages', (t) => { for (const add of missing) add(t); });
+      if (await hasIndex(db, 'wa_messages', WA_MESSAGE_CLIENT_TOKEN_INDEX)) return;
+      await db.schema.alterTable('wa_messages', (t) => {
+        t.unique(['tenant_id', 'client_token'], WA_MESSAGE_CLIENT_TOKEN_INDEX);
+      });
     }
   }
 ];

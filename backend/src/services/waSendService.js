@@ -1,6 +1,7 @@
 import path from 'node:path';
 import WaConversation from '../models/WaConversation.js';
 import WaMessage from '../models/WaMessage.js';
+import { isUniqueViolation } from '../config/database.js';
 import WaMarketingOptOut from '../models/WaMarketingOptOut.js';
 import WhatsAppAccount from '../models/WhatsAppAccount.js';
 import WhatsAppConfigService, { WaError } from './whatsappConfigService.js';
@@ -108,6 +109,18 @@ const ATTACHMENT_TYPE_LIMIT = 128;
  */
 export const WA_MESSAGE_SOURCES = Object.freeze(['operator', 'bot', 'campaign', 'alert']);
 
+/** O `clientToken` do envio do atendente: um UUID, ou outro id que o navegador gere. */
+const CLIENT_TOKEN = /^[A-Za-z0-9_-]{8,48}$/;
+
+/** `null` quando não veio; recusa (400) o que não tem a forma combinada. */
+function normalizeClientToken(value) {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== 'string' || !CLIENT_TOKEN.test(value)) {
+    throw new WaError('whatsapp.error.invalidClientToken', { code: 'invalid_client_token', status: 400 });
+  }
+  return value;
+}
+
 /**
  * Composing and delivering one outbound message.
  *
@@ -138,7 +151,40 @@ class WaSendService {
    * recusaria o modelo de qualquer jeito, e cada recusa dessas pesa na nota
    * do número. O que não é promoção — cobrança, aviso, atendimento — sai.
    */
-  static async enqueue({
+  static async enqueue(args = {}) {
+    return (await this.enqueueOnce(args)).message;
+  }
+
+  /**
+   * A linha que este `clientToken` já criou, ou `null`.
+   *
+   * Na mesma conversa é o mesmo envio repetido (a resposta se perdeu e o atendente
+   * clicou de novo): devolve a linha. Em outra conversa o token não pode valer por
+   * dois envios diferentes, e a recusa é melhor que devolver a mensagem errada.
+   */
+  static async priorSend(clientToken, conversation) {
+    const existing = await WaMessage.getByClientToken(clientToken);
+    if (!existing) return null;
+    if (Number(existing.conversation_id) !== Number(conversation.id)) {
+      throw new WaError('whatsapp.error.clientTokenConflict', { code: 'client_token_conflict', status: 409 });
+    }
+    // A mensagem daquele pedido foi APAGADA no painel: devolvê-la como "já enviada" faria a tela
+    // limpar a caixa sem nada sair. É conflito, e quem envia manda de novo com outro token.
+    if (existing.deleted_at) {
+      throw new WaError('whatsapp.error.clientTokenConflict', { code: 'client_token_conflict', status: 409 });
+    }
+    return existing;
+  }
+
+  /**
+   * `enqueue` que também diz se a linha nasceu agora (`created`).
+   *
+   * Com `clientToken`, o mesmo pedido repetido devolve a linha da primeira vez, sem
+   * criar outra e sem repetir os efeitos na conversa. Sem ele, cada chamada cria uma.
+   *
+   * @returns {Promise<{ message: object, created: boolean }>}
+   */
+  static async enqueueOnce({
     conversationId,
     body,
     attachment,
@@ -150,7 +196,8 @@ class WaSendService {
     marketing = false,
     billing = false,
     essential = false,
-    answersMessageId = null
+    answersMessageId = null,
+    clientToken = null
   } = {}) {
     // Defaulting to 'operator' rather than to the caller's intent: a sender
     // that forgets to say must never end up claiming to be the bot, because
@@ -162,7 +209,14 @@ class WaSendService {
       throw new Error(`waSend: unknown message source '${source}'`);
     }
 
+    const token = normalizeClientToken(clientToken);
     const conversation = await this.requireConversation(conversationId);
+    // Antes de qualquer outra recusa: o pedido repetido tem de receber a linha que
+    // já existe mesmo que a conversa tenha mudado desde então (janela, número).
+    if (token) {
+      const prior = await this.priorSend(token, conversation);
+      if (prior) return { message: prior, created: false };
+    }
     const text = String(body ?? '').trim();
     const anexo = normalizeAttachment(attachment);
 
@@ -217,36 +271,49 @@ class WaSendService {
       : null;
 
     const now = new Date();
-    const message = await WaMessage.create({
-      conversation_id: conversation.id,
-      direction: 'out',
-      reply_to_id: citada && Number(citada.conversation_id) === Number(conversation.id) ? citada.id : null,
-      // Só o bot preenche: é a trava "nunca duas vezes pela mesma mensagem"
-      // de `waBotService.rotear`. Não é citação e não vai para o WhatsApp.
-      answers_message_id: source === 'bot' && Number.isInteger(Number(answersMessageId)) && Number(answersMessageId) > 0
-        ? Number(answersMessageId)
-        : null,
-      body: text || textoDoModelo || (modelo ? modelo.name : null),
-      meta_template: modelo ? JSON.stringify(modelo) : null,
-      attachment_path: anexo?.path ?? null,
-      attachment_type: anexo?.type ?? null,
-      attachment_name: anexo?.name ?? null,
-      is_note: note,
-      // Promoção: o envio confere de novo o pedido de parar na hora de sair.
-      marketing: promocional,
-      // Cobrança: única saída que passa por uma conversa encerrada sem mensagens.
-      // `essential`: o que o cliente pediu na hora (código de acesso ao portal,
-      // aviso da própria troca de Wi-Fi) — também passa por conversa encerrada
-      // "sem enviar nada". Mesma coluna da cobrança: "passa pela marca".
-      billing: billing === true || essential === true,
-      // A note has no delivery state at all. 'queued' would hand it to the
-      // worker, and the one thing a note must never do is reach the customer.
-      delivery_status: note ? null : 'queued',
-      sent_by: userId || null,
-      source,
-      created_at: now,
-      updated_at: now
-    });
+    let message;
+    try {
+      message = await WaMessage.create({
+        // Só quando veio: quem não é o envio do atendente não toca na coluna.
+        ...(token ? { client_token: token } : {}),
+        conversation_id: conversation.id,
+        direction: 'out',
+        reply_to_id: citada && Number(citada.conversation_id) === Number(conversation.id) ? citada.id : null,
+        // Só o bot preenche: é a trava "nunca duas vezes pela mesma mensagem"
+        // de `waBotService.rotear`. Não é citação e não vai para o WhatsApp.
+        answers_message_id: source === 'bot' && Number.isInteger(Number(answersMessageId)) && Number(answersMessageId) > 0
+          ? Number(answersMessageId)
+          : null,
+        body: text || textoDoModelo || (modelo ? modelo.name : null),
+        meta_template: modelo ? JSON.stringify(modelo) : null,
+        attachment_path: anexo?.path ?? null,
+        attachment_type: anexo?.type ?? null,
+        attachment_name: anexo?.name ?? null,
+        is_note: note,
+        // Promoção: o envio confere de novo o pedido de parar na hora de sair.
+        marketing: promocional,
+        // Cobrança: única saída que passa por uma conversa encerrada sem mensagens.
+        // `essential`: o que o cliente pediu na hora (código de acesso ao portal,
+        // aviso da própria troca de Wi-Fi) — também passa por conversa encerrada
+        // "sem enviar nada". Mesma coluna da cobrança: "passa pela marca".
+        billing: billing === true || essential === true,
+        // A note has no delivery state at all. 'queued' would hand it to the
+        // worker, and the one thing a note must never do is reach the customer.
+        delivery_status: note ? null : 'queued',
+        sent_by: userId || null,
+        source,
+        created_at: now,
+        updated_at: now
+      });
+    } catch (error) {
+      // Dois pedidos iguais ao mesmo tempo: os dois passaram pela busca acima e o
+      // índice único `(tenant_id, client_token)` deixou entrar só um. Quem perdeu
+      // devolve a linha de quem ganhou, sem mexer na conversa outra vez.
+      if (!token || !isUniqueViolation(error)) throw error;
+      const prior = await this.priorSend(token, conversation);
+      if (!prior) throw error;
+      return { message: prior, created: false };
+    }
 
     // The conversation list is ordered by this column, so a thread the operator
     // just answered has to rise even before the worker despatches the message.
@@ -268,7 +335,7 @@ class WaSendService {
     } else if (source === 'bot' || !conversation.engaged_at) {
       await WaConversation.update(conversation.id, { last_message_at: now });
     }
-    return message;
+    return { message, created: true };
   }
 
   /**
@@ -462,6 +529,8 @@ class WaSendService {
       // one yet. NULL is a row with nothing to wait for: never tried, or done.
       nextAttemptAt: row.next_attempt_at || null,
       sentBy: row.sent_by ?? null,
+      // O id que o navegador deu a este envio (idempotência); `null` no que não veio dele.
+      clientToken: row.client_token || null,
       // Envio sem confirmação do servidor (pode ter chegado): o balão avisa e não reenvia sozinho.
       unconfirmed: row.delivery_status === 'failed' && String(row.delivery_error || '').startsWith('maybe_sent'),
       // Quem mandou, em texto (só de uma pessoa do painel) e de onde a mensagem veio.

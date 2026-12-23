@@ -681,6 +681,8 @@ export default {
   'whatsapp.error.optedOut': 'Ce numéro a demandé à ne pas être contacté',
   'whatsapp.error.messageEmpty': 'Le message est vide',
   'whatsapp.error.messageTooLong': "The message is over 4096 characters, the WhatsApp limit",
+  'whatsapp.error.invalidClientToken': "The send identifier (clientToken) is invalid",
+  'whatsapp.error.clientTokenConflict': "This send identifier was already used in another conversation",
   'whatsapp.error.attachmentNotFound': 'Cette pièce jointe n’est plus sur le disque',
   'whatsapp.error.attachmentTooLarge': 'Le fichier dépasse {max} Mo',
   'whatsapp.error.attachmentEmpty': 'Le fichier est vide',

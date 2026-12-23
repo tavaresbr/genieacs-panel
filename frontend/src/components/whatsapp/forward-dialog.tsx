@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from '@/components/ui/icon'
 import { useTranslation } from '@/contexts/language-context'
 import { conversationTitle } from '@/components/whatsapp/conversation-list'
 import type { WhatsAppConversation, WhatsAppMessage } from '@/lib/api'
+import { escapeShouldClose, useDialogFocus } from '@/lib/use-dialog-focus'
 
 /** Encaminhar o texto de uma mensagem para outra conversa já aberta no painel. */
 export function ForwardDialog({ message, conversations, currentId, onClose, onForward }: {
@@ -15,6 +16,24 @@ export function ForwardDialog({ message, conversations, currentId, onClose, onFo
   const { t } = useTranslation()
   const [term, setTerm] = useState('')
   const [busyId, setBusyId] = useState<number | null>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
+  // Foco na busca ao abrir, Tab preso na janela e foco de volta a quem a abriu.
+  useDialogFocus(panelRef, 'input[type="search"]')
+
+  // Esc fecha — menos com um encaminhamento em curso.
+  const closeRef = useRef(onClose)
+  const busyRef = useRef(false)
+  useEffect(() => {
+    closeRef.current = onClose
+    busyRef.current = busyId !== null
+  }, [onClose, busyId])
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !busyRef.current && escapeShouldClose(event, event.target, false)) closeRef.current()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
 
   const options = useMemo(() => {
     const needle = term.trim().toLowerCase()
@@ -30,7 +49,7 @@ export function ForwardDialog({ message, conversations, currentId, onClose, onFo
 
   return (
     <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="forward-title" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
-      <div className="modal-panel modern-card w-full max-w-md p-5">
+      <div ref={panelRef} className="modal-panel modern-card w-full max-w-md p-5">
         <div className="mb-3 flex items-center justify-between gap-2">
           <h2 id="forward-title" className="text-base font-semibold">{t('whatsapp.msg.forwardTitle')}</h2>
           <button type="button" className="icon-button" aria-label={t('common.close')} onClick={onClose}>
@@ -41,7 +60,6 @@ export function ForwardDialog({ message, conversations, currentId, onClose, onFo
         <input
           type="search"
           className="modern-input mb-2"
-          autoFocus
           value={term}
           onChange={(event) => setTerm(event.target.value)}
           placeholder={t('whatsapp.msg.forwardSearch')}

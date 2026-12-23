@@ -2253,3 +2253,20 @@ o balão avisa "Envio não confirmado. Confira no WhatsApp antes de reenviar."; 
 linha (mesma conversa, mesmo corpo, mídia com mídia e mesmo nome de arquivo) e ela vira `sent`. O que não chegou ao servidor
 (conexão recusada, DNS, 502/503) e as recusas (4xx) seguem no recuo de sempre (30 s, 1, 2, 4… min, 7 tentativas).
 
+
+## Idempotência do envio
+
+`POST /conversations/:id/messages` aceita `clientToken` (opcional): uma string de 8 a 48 caracteres, só `[A-Za-z0-9_-]`
+(um UUID gerado pelo navegador, um por mensagem digitada). Fora dessa forma → 400 `invalid_client_token`. Sem o campo
+(ou `null`), tudo como antes: cada chamada cria uma mensagem.
+
+Com o campo, o envio é idempotente por provedor (coluna `wa_messages.client_token`, índice único
+`(tenant_id, client_token)`, migração `0174`):
+- primeira vez → 201 e a mensagem na fila, com `clientToken` na resposta;
+- o mesmo token de novo **na mesma conversa** (a resposta se perdeu, clique duplo) → **200** e a mensagem da primeira
+  vez, no estado em que estiver; nada novo entra na fila, o corpo do segundo pedido é ignorado e a conversa não é
+  reordenada nem reatribuída outra vez. Dois pedidos simultâneos dão uma linha só (um 201 e um 200);
+- o mesmo token **em outra conversa** → 409 `client_token_conflict`.
+
+Toda mensagem devolvida pela API leva `clientToken` (`null` no que não saiu dessa rota com o campo). Só essa rota lê o
+campo; bot, campanha, alerta e as outras rotas de envio não mudam.

@@ -688,6 +688,8 @@ export default {
   'whatsapp.error.optedOut': '이 번호는 연락을 원하지 않는다고 요청했습니다',
   'whatsapp.error.messageEmpty': '메시지가 비어 있습니다',
   'whatsapp.error.messageTooLong': "The message is over 4096 characters, the WhatsApp limit",
+  'whatsapp.error.invalidClientToken': "The send identifier (clientToken) is invalid",
+  'whatsapp.error.clientTokenConflict': "This send identifier was already used in another conversation",
   'whatsapp.error.attachmentNotFound': '해당 첨부 파일이 디스크에 더 이상 없습니다',
   'whatsapp.error.attachmentTooLarge': '파일이 {max} MB보다 큽니다',
   'whatsapp.error.attachmentEmpty': '파일이 비어 있습니다',

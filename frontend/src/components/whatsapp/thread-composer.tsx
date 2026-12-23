@@ -32,6 +32,7 @@ import type { MetaWindow } from '@/lib/wa-meta-window'
 import { isAudioType } from '@/lib/wa-audio'
 import { playExclusive, stoppedPlaying } from '@/lib/exclusive-audio'
 import { VoiceRecorder, canRecordAudio } from '@/components/whatsapp/voice-recorder'
+import { TEXT_ITEM_PREFIX, batchShouldStop, createClientTokens, draftOnLeave, sendItemKey } from '@/lib/wa-send'
 
 export interface ComposerAttachment {
   url: string
@@ -43,7 +44,31 @@ interface ThreadComposerProps {
   /** Purely informational here. Opt-out never closes this box — see below. */
   optedOut: boolean
   sending: boolean
-  onSend: (body: string, isNote: boolean, attachment?: ComposerAttachment) => Promise<boolean>
+  /**
+   * A conversa desta caixa. Capturada no começo de cada envio e entregue em
+   * `onSend`: o lote vai para ela mesmo que o atendente abra outra no meio.
+   */
+  conversationId: number
+  /** A conversa aberta AGORA na tela; mudou no meio do lote, o lote para. */
+  openConversationId: () => number | null
+  /**
+   * `clientToken` é a chave de idempotência do item; reenviar o mesmo item
+   * depois de uma falha manda o mesmo token.
+   */
+  onSend: (conversationId: number, body: string, isNote: boolean, attachment?: ComposerAttachment, clientToken?: string) => Promise<boolean>
+  /** O rascunho que esta conversa tinha quando o atendente saiu dela. */
+  initialText?: string
+  initialNote?: boolean
+  /**
+   * O texto que ficou na caixa (e se era nota), devolvido quando a caixa sai
+   * da tela — a troca de conversa. Só o texto: anexo e gravação não atravessam.
+   */
+  onLeave?: (conversationId: number, text: string, isNote: boolean) => void
+  /**
+   * O fio da conversa. Uma mensagem que aparece nele com o `clientToken` de um
+   * item pendente confirma aquele envio (a resposta dele pode ter se perdido).
+   */
+  threadMessages?: readonly WhatsAppMessage[]
   /** A mensagem que a próxima resposta cita; o chip acima da caixa a mostra. */
   replyTo?: WhatsAppMessage | null
   onCancelReply?: () => void
@@ -69,7 +94,7 @@ interface ThreadComposerProps {
   /** Os modelos aprovados da Meta do número da conversa (número oficial). */
   metaTemplates?: WhatsAppMetaTemplate[]
   /** Envia um modelo aprovado — o único envio aceito fora da janela. */
-  onSendTemplate?: (payload: MetaTemplatePayload) => Promise<boolean>
+  onSendTemplate?: (conversationId: number, payload: MetaTemplatePayload) => Promise<boolean>
   /**
    * "Sugerir (IA)": pede um rascunho e o põe na caixa. Nada é enviado — o
    * atendente lê, corrige e aperta Enviar. Ausente, o botão não aparece.
@@ -150,11 +175,15 @@ const REWRITE_MODES = [
  * modo nota continua ligado, porque o resto do lote ainda é nota e virar
  * resposta no meio do caminho é justamente a direção perigosa.
  */
-export function ThreadComposer({ optedOut, sending, onSend, replyTo = null, onCancelReply, draft = null, quickReplies = null, quickReplyVars = {}, metaWindow = null, metaTemplates = [], onSendTemplate, onSuggest, onRewrite, templates = null, onPickTemplate, compact = false }: ThreadComposerProps) {
+export function ThreadComposer({ optedOut, sending, conversationId, openConversationId, onSend, initialText = '', initialNote = false, onLeave, threadMessages, replyTo = null, onCancelReply, draft = null, quickReplies = null, quickReplyVars = {}, metaWindow = null, metaTemplates = [], onSendTemplate, onSuggest, onRewrite, templates = null, onPickTemplate, compact = false }: ThreadComposerProps) {
   const { t } = useTranslation()
   const toast = useToast()
-  const [body, setBody] = useState('')
-  const [isNote, setIsNote] = useState(false)
+  const [body, setBody] = useState(initialText)
+  const [isNote, setIsNote] = useState(initialNote)
+  // Gravando: o gravador fica montado mesmo com o teclado aberto (`compact`).
+  const [recordingNow, setRecordingNow] = useState(false)
+  // Um `clientToken` por item, reusado se o mesmo item for reenviado.
+  const [tokens] = useState(() => createClientTokens())
   const [rewriting, setRewriting] = useState(false)
   const [rewriteMenu, setRewriteMenu] = useState(false)
   // O que a caixa tinha antes da reescrita, e o que a IA pôs: o "Desfazer" some assim que o texto muda.
@@ -190,6 +219,41 @@ export function ThreadComposer({ optedOut, sending, onSend, replyTo = null, onCa
       live.forEach((url) => URL.revokeObjectURL(url))
       live.clear()
     }
+  }, [])
+
+  // O que a caixa tem agora, para devolver ao pai quando ela sai da tela
+  // (a caixa é uma por conversa: trocar de conversa a desmonta).
+  const left = useRef({ text: initialText, isNote: initialNote })
+  useEffect(() => { left.current = { text: body, isNote } }, [body, isNote])
+  const mounted = useRef(true)
+  const onLeaveRef = useRef(onLeave)
+  useEffect(() => { onLeaveRef.current = onLeave }, [onLeave])
+  // O texto do lote em curso que ainda não teve o envio confirmado.
+  const flying = useRef<string | null>(null)
+  // Para o aviso de anexos descartados, que só a desmontagem pode dar.
+  const discardNotice = useRef<() => void>(() => {})
+  useEffect(() => {
+    discardNotice.current = () => {
+      if (items.length > 0 && !working) toast.warning(t('whatsapp.inbox.attachmentsDiscarded'))
+    }
+  }, [items.length, working, toast, t])
+  useEffect(() => {
+    if (!threadMessages) return
+    for (const message of threadMessages) if (message.clientToken) tokens.confirmToken(message.clientToken)
+  }, [threadMessages, tokens])
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+      // O texto em voo não é rascunho (a caixa nova nasceria com o que já
+      // saiu); se o envio falhar, o `submit` abaixo é quem o grava.
+      const keep = draftOnLeave(left.current.text, left.current.isNote, flying.current)
+      onLeaveRef.current?.(conversationId, keep.text, keep.isNote)
+      // Anexo não atravessa conversa; quem escolheu e não enviou é avisado.
+      discardNotice.current()
+    }
+  // A caixa não muda de conversa: o pai a remonta (`key`).
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   // Taken in during render rather than in an effect, so the box never paints
@@ -357,11 +421,21 @@ export function ThreadComposer({ optedOut, sending, onSend, replyTo = null, onCa
     // the operator presses it.
     if (empty || busy || windowBlocked) return
 
+    // A conversa do clique. O lote inteiro vai para ela, e para se o
+    // atendente abrir outra: o resto não sai sem ele ver para quem.
+    const sendingTo = conversationId
+    const switched = () => {
+      if (!batchShouldStop(sendingTo, openConversationId(), mounted.current)) return false
+      toast.warning(t('whatsapp.inbox.sendStoppedSwitched'))
+      return true
+    }
     const steps = planSend({ body, files: items, isAudio: (item) => isAudioType(item.type) })
     const total = steps.length
+    flying.current = body.trim() || null
     setWorking(true)
     try {
       for (const [index, step] of steps.entries()) {
+        if (switched()) return
         if (total > 1) setProgress({ n: index + 1, total })
 
         let attachment: ComposerAttachment | undefined
@@ -391,22 +465,38 @@ export function ThreadComposer({ optedOut, sending, onSend, replyTo = null, onCa
           // `path` is the stored reference, relative to the panel's data directory.
           // The send route takes it as `attachment.url` and writes it to the row.
           attachment = { url: stored.data.path, type: stored.data.type, name: stored.data.name }
+          // Trocou de conversa enquanto o arquivo subia: ele não sai.
+          if (switched()) return
         }
 
         // A recusa do envio já vira toast no pai (`whatsappErrorMessage` sobre o
         // código); repetir aqui seria o mesmo aviso duas vezes.
-        const ok = await onSend(step.body, isNote, attachment)
+        const key = sendItemKey({ body: step.body, fileId: step.file?.id ?? null, isNote })
+        const ok = await onSend(sendingTo, step.body, isNote, attachment, tokens.tokenFor(key))
         if (!ok) return
+        tokens.confirm(key)
 
         // O texto saiu com este passo: sai da caixa. Só se ainda for o mesmo —
         // um rascunho do SGP que chegou no meio do lote não é apagado.
-        if (step.body) setBody((current) => (current.trim() === step.body ? '' : current))
+        if (step.body) {
+          flying.current = null
+          setBody((current) => (current.trim() === step.body ? '' : current))
+          // Já vale para a desmontagem, sem esperar a próxima renderização:
+          // o que saiu não volta como rascunho.
+          if (left.current.text.trim() === step.body) left.current = { text: '', isNote: left.current.isNote }
+        }
         if (step.file) removeItem(step.file)
       }
       setIsNote(false)
       if (fileRef.current) fileRef.current.value = ''
       boxRef.current?.focus()
     } finally {
+      // O texto não saiu (falha, ou o lote parou antes dele) e a caixa já foi
+      // embora sem guardá-lo: agora ele é rascunho de novo.
+      if (flying.current !== null && !mounted.current) {
+        onLeaveRef.current?.(sendingTo, left.current.text, left.current.isNote)
+      }
+      flying.current = null
       setWorking(false)
       setProgress(null)
     }
@@ -439,7 +529,7 @@ export function ThreadComposer({ optedOut, sending, onSend, replyTo = null, onCa
             <span>{t('whatsapp.cloud.windowClosed')}</span>
           </p>
           {onSendTemplate && (
-            <MetaTemplatePicker templates={metaTemplates} busy={sending} onSend={onSendTemplate} />
+            <MetaTemplatePicker templates={metaTemplates} busy={sending} onSend={(payload) => onSendTemplate(conversationId, payload)} />
           )}
         </div>
       )}
@@ -501,7 +591,12 @@ export function ThreadComposer({ optedOut, sending, onSend, replyTo = null, onCa
         data-lpignore="true"
         data-1p-ignore="true"
         value={body}
-        onChange={(event) => setBody(event.target.value)}
+        onChange={(event) => {
+          // Editou a caixa: o que sair daqui é mensagem nova, não o reenvio
+          // de um texto cujo envio ficou sem confirmação.
+          tokens.forgetPrefix(TEXT_ITEM_PREFIX)
+          setBody(event.target.value)
+        }}
         onPaste={paste}
         onKeyDown={(event) => {
           if (pickerOpen) {
@@ -804,10 +899,13 @@ export function ThreadComposer({ optedOut, sending, onSend, replyTo = null, onCa
               <span className="hidden @4xl:inline">{t('whatsapp.ai.copilot.undo')}</span>
             </button>
           )}
-          {!compact && canRecord && !isNote && (
+          {/* Gravando, o gravador fica: desmontá-lo (o teclado abrindo no
+              celular) descartaria o áudio. */}
+          {canRecord && ((!compact && !isNote) || recordingNow) && (
             <VoiceRecorder
               disabled={busy || items.length >= MAX_ATTACHMENTS_PER_SEND}
               onRecorded={(file) => addFiles([file])}
+              onRecordingChange={setRecordingNow}
             />
           )}
           <button

@@ -563,8 +563,10 @@ class WhatsAppMessageController {
   static async send(req, res) {
     try {
       const body = req.body ?? {};
-      const message = await WaSendService.enqueue({
+      const { message, created } = await WaSendService.enqueueOnce({
         conversationId: req.params.id,
+        // Idempotência: o mesmo `clientToken` de novo devolve a linha da primeira vez.
+        clientToken: body.clientToken,
         body: body.body,
         attachment: body.attachment,
         isNote: body.isNote === true,
@@ -578,7 +580,8 @@ class WhatsAppMessageController {
         // in its own right and not only by having a `sentBy`.
         source: 'operator'
       });
-      return res.status(201).json(createResponse(
+      // 200 quando a linha já existia: nada novo entrou na fila.
+      return res.status(created ? 201 : 200).json(createResponse(
         req.t('whatsapp.messageQueued'),
         WaSendService.publicMessage(message, await WaSendService.namesFor([message]))
       ));
