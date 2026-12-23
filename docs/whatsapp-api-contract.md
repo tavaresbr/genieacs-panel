@@ -2301,7 +2301,8 @@ campo; bot, campanha, alerta e as outras rotas de envio não mudam.
   anterior: a resposta fixa (`whatsapp.bot.portalHint`) sai sempre. Ele só a para quando a volta DELA já rodou
   (`bot_claimed_at` preenchido), para a mensagem reprocessada não ganhar a resposta fixa outra vez.
 - **A mesma fatura não sai duas vezes em 5 minutos.** Antes de mandar uma fatura, o bot confere o que ele mesmo escreveu na
-  conversa nos últimos 5 min (`wa_messages`, `source: 'bot'`, fora o envio que falhou de vez): se o resumo, os códigos e,
+  conversa nos últimos 5 min (`wa_messages`, `source: 'bot'`, fora o envio que falhou de vez; o envio sem
+  confirmação conta, seja `queued` com `echo_pending` ou `failed` com `maybe_sent`): se o resumo, os códigos e,
   com mais de um contrato, a linha do contrato já estão lá, sai só `whatsapp.bot.invoiceJustSent` ("acabei de enviar, está
   logo acima; digite *atendente*…"), com intent `invoiceJustSent` (etiqueta de financeiro, não conta como 2ª via). Vale
   para o menu, o "sim" da fatura antecipada, "todos" (pula só as que já saíram) e `consultar_fatura` da IA (o modelo é

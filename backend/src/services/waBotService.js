@@ -9,6 +9,7 @@ import AsaasInvoiceService from './asaasInvoiceService.js';
 import AsaasCustomer from '../models/AsaasCustomer.js';
 import WaConversationService from './waConversationService.js';
 import WaSendService from './waSendService.js';
+import { UNCONFIRMED_MARK } from './waSendFailure.js';
 import WhatsAppConfigService from './whatsappConfigService.js';
 import WaBotConfigService from './waBotConfigService.js';
 import OutageIncidentService from './outageIncidentService.js';
@@ -481,7 +482,10 @@ async function pedidoDeFatura(link, { conversation = null, confirmado = false, f
 
 /**
  * O que o bot escreveu nesta conversa nos últimos 5 minutos (`null` sem
- * conversa). O envio que falhou de vez não conta; o "talvez enviado" conta.
+ * conversa). O envio que falhou de vez não conta. Conta tudo o que pode ter
+ * saído: o enviado, o que está na fila (inclusive com a marca `echo_pending`,
+ * de uma tentativa sem confirmação que será repetida) e o `failed` com a marca
+ * `maybe_sent`. A regra das marcas está em `waSendFailure.js`.
  */
 async function enviadasHaPouco(conversation) {
   if (!conversation?.id) return null;
@@ -492,7 +496,7 @@ async function enviadasHaPouco(conversation) {
     .limit(80)
     .select('body', 'delivery_status', 'delivery_error');
   return linhas
-    .filter((m) => m.delivery_status !== 'failed' || String(m.delivery_error || '').startsWith('maybe_sent'))
+    .filter((m) => m.delivery_status !== 'failed' || String(m.delivery_error || '').startsWith(UNCONFIRMED_MARK))
     .map((m) => String(m.body ?? ''));
 }
 

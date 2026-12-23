@@ -16,6 +16,7 @@ import { buildDevice, startGenieAcsStub } from './helpers/genieacs-stub.js';
 const { default: WhatsAppConfigService } = await import('../src/services/whatsappConfigService.js');
 const { default: WhatsAppAccount } = await import('../src/models/WhatsAppAccount.js');
 const { default: WaBotService } = await import('../src/services/waBotService.js');
+const { RETRY_ECHO_MARK, UNCONFIRMED_MARK } = await import('../src/services/waSendFailure.js');
 const { default: WaBotConfigService } = await import('../src/services/waBotConfigService.js');
 const { default: WaSubscriberPanelService } = await import('../src/services/waSubscriberPanelService.js');
 const { INTENT_GROUP } = await import('../src/services/waTagService.js');
@@ -1705,6 +1706,28 @@ describe('vários contratos no mesmo cadastro: o bot olha todos e pergunta qual'
     const saidas = await responder('segunda via do boleto');
     assert.equal(saidas.length, 3, saidas.join(' | '));
     assert.ok(saidas.includes(PIX));
+  });
+
+  it('o envio SEM CONFIRMAÇÃO conta como fatura enviada: na fila com `echo_pending` e `failed` com `maybe_sent`', async () => {
+    const estados = [
+      // Texto do bot cuja tentativa pode ter saído: volta à fila e será repetido (regra do envio sem confirmação).
+      { delivery_status: 'queued', delivery_error: `${RETRY_ECHO_MARK} | timed out` },
+      { delivery_status: 'failed', delivery_error: `${UNCONFIRMED_MARK} | timed out` }
+    ];
+    for (const estado of estados) {
+      titulosPorContrato = { [CONTRACT]: [titulo('129,90')], [OUTRO]: [] };
+      // eslint-disable-next-line no-await-in-loop
+      assert.equal((await pedir('segunda via do boleto')).length, 3, estado.delivery_error);
+      // eslint-disable-next-line no-await-in-loop
+      const fio = await conversaDe(ASSINANTE);
+      // eslint-disable-next-line no-await-in-loop
+      await getDb()('wa_messages').where({ conversation_id: fio.id, direction: 'out' }).update(estado);
+      // eslint-disable-next-line no-await-in-loop
+      const saidas = await responder('segunda via do boleto');
+      assert.equal(saidas.length, 1, `${estado.delivery_error}: ${saidas.join(' | ')}`);
+      assert.match(saidas[0], /Acabei de enviar/);
+      assert.ok(saidas.every((m) => !m.includes(PIX) && !m.includes(LINHA_DIGITAVEL)), 'nenhum código de novo');
+    }
   });
 
   it('a 1ª leitura do contrato vinculado falha e a repetição funciona: "sem fatura em aberto", e não um atendente', async () => {
