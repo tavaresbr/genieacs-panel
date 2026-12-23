@@ -98,9 +98,18 @@ class WaAiClient {
       apiKey, model: model || AI_PROVIDERS[id].defaultModel, messages, tools, maxTokens, hostname, workspaceId
     });
 
+    // A tentativa que SAIU e não deu resposta útil (tempo esgotado, 5xx, 429,
+    // resposta inválida) conta como chamada, com tokens zerados: o provedor
+    // recebeu o pedido, e é a contagem de chamadas que o teto diário lê. Sem
+    // isto, uma queda do provedor era um laço de tentativas que o teto não via.
+    // O pedido que nem saiu (endereço recusado, sem rota) não conta.
+    const modelo = model || AI_PROVIDERS[id].defaultModel;
+    const contarTentativa = () => { void WaAiUsageService.registrar({ task, model: modelo, usage: null }); };
+
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.TIMEOUT_MS);
     let response;
+    let saiu = false;
     try {
       const addresses = await PinnedTransport.vetTarget(hostname, {
         signal: controller.signal,
@@ -109,6 +118,7 @@ class WaAiClient {
       });
       controller.signal.throwIfAborted();
       if (addresses.length === 0) throw erro('ai_unreachable');
+      saiu = true;
       response = await PinnedTransport.request({
         url,
         hostname,
@@ -125,14 +135,21 @@ class WaAiClient {
       });
     } catch (error) {
       if (error instanceof WaError) throw error;
-      if (error?.name === 'AbortError' || controller.signal.aborted) throw erro('ai_timeout', 504);
-      if (error?.code === RESPONSE_TOO_LARGE) throw erro('ai_bad_response');
+      if (error?.name === 'AbortError' || controller.signal.aborted) {
+        if (saiu) contarTentativa();
+        throw erro('ai_timeout', 504);
+      }
+      if (error?.code === RESPONSE_TOO_LARGE) {
+        contarTentativa();
+        throw erro('ai_bad_response');
+      }
       throw erro('ai_unreachable');
     } finally {
       clearTimeout(timer);
     }
 
     if (!response.ok) {
+      contarTentativa();
       let texto = '';
       try {
         texto = await response.text();
@@ -151,12 +168,16 @@ class WaAiClient {
     try {
       data = JSON.parse(await response.text());
     } catch {
+      contarTentativa();
       throw erro('ai_bad_response');
     }
     const parsed = adapter.parse(data);
-    if (!parsed) throw erro('ai_bad_response');
+    if (!parsed) {
+      contarTentativa();
+      throw erro('ai_bad_response');
+    }
     // O consumo por tarefa, em segundo plano: contar não atrasa nem derruba a resposta.
-    void WaAiUsageService.registrar({ task, model: model || AI_PROVIDERS[id].defaultModel, usage: parsed.usage });
+    void WaAiUsageService.registrar({ task, model: modelo, usage: parsed.usage });
     return parsed;
   }
 }

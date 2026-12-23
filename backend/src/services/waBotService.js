@@ -9,6 +9,7 @@ import AsaasInvoiceService from './asaasInvoiceService.js';
 import AsaasCustomer from '../models/AsaasCustomer.js';
 import WaConversationService from './waConversationService.js';
 import WaSendService from './waSendService.js';
+import { UNCONFIRMED_MARK } from './waSendFailure.js';
 import WhatsAppConfigService from './whatsappConfigService.js';
 import WaBotConfigService from './waBotConfigService.js';
 import OutageIncidentService from './outageIncidentService.js';
@@ -91,13 +92,23 @@ import { isValidCnpj, isValidCpf, normalizeTaxId } from '../utils/taxId.js';
 const JANELA_HUMANO_MS = 30 * 60 * 1000;
 
 /**
- * The per-contact ceiling: three automatic answers per hour.
+ * The per-contact ceiling: six ANSWERED customer messages per hour.
+ *
+ * It counts the inbound messages the bot answered (`answers_message_id`,
+ * distinct), not the rows it wrote: one invoice is three rows and "todos" up
+ * to a dozen, and a ceiling of rows silenced the bot in the middle of an
+ * ordinary conversation. When it is reached the customer is told ONCE per
+ * window that a person takes over (`marcarAvisoDoTeto`), and then the bot is quiet.
  *
  * The failure this exists for is a loop. The other end of a WhatsApp thread is
  * sometimes another robot — a business account with an auto-reply, a
  * "mensagem automática" from a company phone — and two auto-responders will
  * happily send each other several thousand messages before anyone notices, on
  * the provider's number, at the provider's cost, until Meta bans it.
+ *
+ * A second ceiling counts ROWS (`TETO_DE_LINHAS_POR_HORA`, 30 an hour), and the
+ * warning also pauses the bot the way "atendente" does (`PAUSA_ATENDENTE_MS`),
+ * so the thread shows up as waiting for a person.
  *
  * It counts the bot's OWN replies and nothing else. It used to count every
  * outbound row with no `sent_by`, which is every automatic sender there is — so
@@ -109,6 +120,26 @@ const JANELA_HUMANO_MS = 30 * 60 * 1000;
  */
 const TETO_POR_HORA = 6;
 const JANELA_TETO_MS = 60 * 60 * 1000;
+/**
+ * O segundo teto, em LINHAS: 30 mensagens do bot por hora por conversa.
+ *
+ * O de cima conta mensagens respondidas, e uma resposta pode ter uma dúzia de
+ * linhas ("todos"): seis respostas dessas, num laço com outro robô, eram quase
+ * 80 mensagens por hora. Uma conversa de gente não chega a 30 linhas do bot
+ * em uma hora; a que chega para no mesmo aviso de passagem.
+ */
+const TETO_DE_LINHAS_POR_HORA = 30;
+/**
+ * A mesma fatura (mesmo contrato, mesmo título) não sai duas vezes para a
+ * mesma conversa em 5 minutos: quem pede de novo ouve que ela está logo acima.
+ */
+const FATURA_REPETIDA_MS = 5 * 60 * 1000;
+/** No passo "qual contrato?", quantas vezes a pergunta é repetida para um número fora da lista. */
+const REPETICOES_DA_ESCOLHA = 2;
+/** "Todos", como resposta INTEIRA à pergunta "qual contrato?" ("tudo bem, obrigado" não é). */
+const TODOS = /^(?:todos|todas|tudo|ambos|ambas|os dois|as duas)$/;
+/** `app_state`: quando o bot avisou esta conversa de que o teto estourou (um aviso por janela). */
+const CHAVE_AVISO_TETO = 'wa_bot_cap:';
 
 /**
  * What the bot writes into `wa_messages.source`, and therefore what it counts.
@@ -309,9 +340,13 @@ const PASSO_LIBERACAO = 'ia_confirmar_liberacao';
 const PASSO_FATURA = 'confirmar_fatura_antecipada';
 /** Como o da liberação: o "sim" de quem volta horas depois não é desta pergunta. */
 const PASSO_FATURA_VALIDADE_MS = 5 * 60 * 1000;
-/** O cliente tem fatura em mais de um contrato e o bot perguntou qual: espera o número ou "todos". */
+/**
+ * O cliente tem fatura em mais de um contrato e o bot perguntou qual: espera o
+ * número ou "todos". Vale os 30 min de `PASSO_VALIDADE_MS`, e não os 5 do
+ * "sim": a resposta é um número, e um "2" atrasado lido pelo MENU seria "sinal"
+ * (ou "4", a liberação em confiança sem confirmar).
+ */
 const PASSO_FATURA_CONTRATO = 'escolhendo_fatura_contrato';
-const PASSO_FATURA_CONTRATO_VALIDADE_MS = 5 * 60 * 1000;
 /** Quantos contratos do cadastro o bot olha, e quantas faturas "todos" manda de uma vez. */
 const MAX_CONTRATOS_DO_CADASTRO = 8;
 const MAX_FATURAS_DE_UMA_VEZ = 3;
@@ -361,22 +396,25 @@ async function faturaAberta(link, { ignorarPrazo = false } = {}) {
   const { invoices } = await SgpService.listInvoices({ contract: link.contract, onlyOpen: true });
   await BillingStatusService.record(link.contract, invoices);
   const asaas = await InvoiceSourceService.asaasInvoicesForContract(link.contract);
-  const { invoice } = await WaBotConfigService.getConfig();
-  return escolherFatura(mergeOpenInvoices(invoices, asaas), ignorarPrazo ? SEM_PRAZO_DIAS : invoice.leadDays);
+  // O dia de hoje é o do fuso que o provedor configurou (aba Chatbot), não o
+  // de São Paulo: em Manaus, à meia-noite e meia de Brasília ainda é ontem.
+  const { invoice, hours } = await WaBotConfigService.getConfig();
+  return escolherFatura(mergeOpenInvoices(invoices, asaas), ignorarPrazo ? SEM_PRAZO_DIAS : invoice.leadDays, hours?.timezone);
 }
 
 /** A mais antiga das abertas, completada se for do Asaas; tenta a seguinte se a lida ao vivo já não estiver aberta. */
 async function maisAntigaDe(faturas) {
-  return (await escolherFatura(faturas, SEM_PRAZO_DIAS)).fatura;
+  const { hours } = await WaBotConfigService.getConfig();
+  return (await escolherFatura(faturas, SEM_PRAZO_DIAS, hours?.timezone)).fatura;
 }
 
-async function escolherFatura(faturas, dias) {
+async function escolherFatura(faturas, dias, timezone) {
   let restantes = [...faturas];
   for (let tentativa = 0; tentativa < 5; tentativa += 1) {
     // Quem PEDIU a fatura recebe a a vencer também, mas só dentro do prazo
     // (`invoice.leadDays`): "você tem uma para o dia 10" cedo demais vira
     // código de pagamento solto na conversa.
-    const escolha = faturaParaPedido(restantes, new Date(), dias);
+    const escolha = faturaParaPedido(restantes, new Date(), dias, timezone || undefined);
     const { fatura } = escolha;
     if (!fatura) return escolha;
     if (fatura.source !== 'asaas') return escolha;
@@ -438,13 +476,63 @@ async function faturaEmPartes(link, opcoes = {}) {
  * agora?"). Com `conversation`, o aviso grava o passo que espera o "sim"; sem
  * ela (a IA, que guarda o próprio passo) só o aviso.
  */
-async function pedidoDeFatura(link, { conversation = null, confirmado = false } = {}) {
-  return pedidoDoItem(link, await faturaAberta(link, { ignorarPrazo: confirmado }), { conversation });
+async function pedidoDeFatura(link, { conversation = null, confirmado = false, fio = null } = {}) {
+  return pedidoDoItem(link, await faturaAberta(link, { ignorarPrazo: confirmado }), { conversation, fio });
 }
 
-/** O pedido de fatura a partir de uma busca já feita (evita reconsultar o SGP). */
-async function pedidoDoItem(link, { fatura, proxima, liberaEm }, { conversation = null } = {}) {
-  if (fatura) return { partes: await partesDaFatura(fatura, link), intent: 'fatura' };
+/**
+ * O que o bot escreveu nesta conversa nos últimos 5 minutos (`null` sem
+ * conversa). O envio que falhou de vez não conta. Conta tudo o que pode ter
+ * saído: o enviado, o que está na fila (inclusive com a marca `echo_pending`,
+ * de uma tentativa sem confirmação que será repetida) e o `failed` com a marca
+ * `maybe_sent`. A regra das marcas está em `waSendFailure.js`.
+ */
+async function enviadasHaPouco(conversation) {
+  if (!conversation?.id) return null;
+  const linhas = await tdb('wa_messages')
+    .where({ conversation_id: conversation.id, direction: 'out', is_note: false, source: ORIGEM_BOT })
+    .where('created_at', '>=', new Date(Date.now() - FATURA_REPETIDA_MS))
+    .orderBy('id', 'desc')
+    .limit(80)
+    .select('body', 'delivery_status', 'delivery_error');
+  return linhas
+    .filter((m) => m.delivery_status !== 'failed' || String(m.delivery_error || '').startsWith(UNCONFIRMED_MARK))
+    .map((m) => String(m.body ?? ''));
+}
+
+/**
+ * Esta fatura já está entre o que o bot acabou de escrever na conversa?
+ *
+ * Lida do que SAIU (`wa_messages`), e não de uma marca à parte: o resumo
+ * (valor, vencimento, link), cada código na sua mensagem e, com mais de um
+ * contrato no cadastro, a linha que diz de qual contrato é. A fala da IA vem
+ * antes do resumo na mesma mensagem, por isso "termina com".
+ */
+function faturaJaEnviada(recentes, partes, rotulo = null) {
+  if (!recentes?.length || !partes?.length) return false;
+  const [topo, ...codigos] = partes.map(String);
+  if (!recentes.some((corpo) => corpo === topo || corpo.endsWith(`\n${topo}`))) return false;
+  if (!codigos.every((codigo) => recentes.includes(codigo))) return false;
+  return !rotulo || recentes.some((corpo) => corpo === rotulo || corpo.includes(`${rotulo}\n`));
+}
+
+/** A resposta a quem pede de novo a fatura que acabou de receber. */
+const faturaAcabouDeSair = (extra = {}) => ({
+  partes: [t('whatsapp.bot.invoiceJustSent')],
+  intent: 'invoiceJustSent',
+  ...extra
+});
+
+/**
+ * O pedido de fatura a partir de uma busca já feita (evita reconsultar o SGP).
+ * `fio`: a conversa onde conferir se esta fatura acabou de sair (sem ela, não confere).
+ */
+async function pedidoDoItem(link, { fatura, proxima, liberaEm }, { conversation = null, fio = null } = {}) {
+  if (fatura) {
+    const partes = await partesDaFatura(fatura, link);
+    if (faturaJaEnviada(await enviadasHaPouco(fio), partes)) return faturaAcabouDeSair();
+    return { partes, intent: 'fatura' };
+  }
   if (!proxima) return { partes: await partesDaFatura(null, link), intent: 'noOpenInvoice', fatura: null };
 
   const aviso = t('whatsapp.bot.invoiceNotYet', {
@@ -462,24 +550,32 @@ async function pedidoDoItem(link, { fatura, proxima, liberaEm }, { conversation 
 }
 
 /**
- * Os contratos do cadastro (mesmo CPF/CNPJ) da conversa, sem os cancelados.
+ * Os contratos do cadastro (mesmo CPF/CNPJ) do `link`, sem os cancelados.
  *
- * Parte sempre da conversa, nunca de um número que o cliente ou o modelo
- * digitou: a lista vem da mesma busca do Módulo SGP, e o contrato vinculado
- * entra sempre. Se a busca falhar, vale só o vinculado (o que valia antes).
+ * Parte sempre do PRÓPRIO link (contrato e aparelho), nunca de um número que o
+ * cliente ou o modelo digitou — e nunca da conversa gravada: `rotear` monta o
+ * link pelo telefone, e a conversa pode estar ligada a outro contrato (um CPF
+ * digitado). Buscar pela conversa listava, e entregava, os contratos do CPF
+ * de um terceiro com a confiança do link do telefone. A lista vem da mesma
+ * busca do Módulo SGP, e o contrato do link entra sempre. Se a busca falhar,
+ * vale só ele (o que valia antes).
  *
  * @returns {Promise<{ contract: string, city: string|null }[]>}
  */
-async function contratosDoCadastro(link, conversation) {
+async function contratosDoCadastro(link) {
   const principal = String(link.contract);
   let achados = [];
-  if (conversation) {
-    try {
-      const found = await WaSubscriberPanelService.findContracts(conversation);
-      if (!found.error || !found.stale) achados = found.contracts ?? [];
-    } catch (error) {
-      console.warn(`waBot contratos do cadastro: ${JSON.stringify(logSafe(error?.code || error?.message, 120))}`);
-    }
+  try {
+    // Sem telefone e sem cadastro avulso: só o contrato e o aparelho do link dizem de quem é o cadastro.
+    const found = await WaSubscriberPanelService.findContracts({
+      contract: principal,
+      device_id: link.device_id ?? null,
+      wa_phone_e164: null,
+      sgp_contact_id: null
+    });
+    if (!found.error || !found.stale) achados = found.contracts ?? [];
+  } catch (error) {
+    console.warn(`waBot contratos do cadastro: ${JSON.stringify(logSafe(error?.code || error?.message, 120))}`);
   }
   const vistos = new Set();
   const lista = [];
@@ -497,8 +593,8 @@ async function contratosDoCadastro(link, conversation) {
 }
 
 /** A fatura a enviar de cada contrato do cadastro (em paralelo; a falha de um não derruba os outros). */
-async function faturasDoCadastro(link, conversation) {
-  const contratos = await contratosDoCadastro(link, conversation);
+async function faturasDoCadastro(link) {
+  const contratos = await contratosDoCadastro(link);
   const itens = await Promise.all(contratos.map(async (c) => {
     try {
       const { fatura, proxima, liberaEm } = await faturaAberta({ ...link, contract: c.contract });
@@ -541,10 +637,26 @@ function textoEscolhaDeFatura(itens, { restrito = false } = {}) {
  *
  * @returns {Promise<{ partes: string[]|null, intent: string, opcoes?: object[], [chave: string]: any }>}
  */
-async function pedidoDeFaturaDoCadastro(link, { conversation = null, contrato = null, todos = false, gravar = false } = {}) {
-  const { contratos, itens } = await faturasDoCadastro(link, conversation);
+async function pedidoDeFaturaDoCadastro(link, { conversation = null, contrato = null, todos = false, gravar = false, semRepetir = true } = {}) {
+  const { contratos, itens } = await faturasDoCadastro(link);
   const com = itens.filter((item) => item.fatura);
   const varios = contratos.length > 1;
+  // A fatura que acabou de sair nesta conversa não sai de novo (ver `FATURA_REPETIDA_MS`).
+  const fio = semRepetir ? conversation : null;
+  let recentes;
+  const repetida = async (item, partes) => {
+    if (!fio) return false;
+    recentes ??= await enviadasHaPouco(fio);
+    return faturaJaEnviada(recentes, partes, varios ? t('whatsapp.bot.invoiceOfContract', { contract: item.contract }) : null);
+  };
+  // Os contratos cuja leitura falhou: "sem fatura" seria mentira, e a fatura
+  // de um contrato não pode calar que o outro ficou sem consultar.
+  const indisponiveis = itens.filter((item) => item.erro).map((item) => item.contract);
+  const avisoIndisponiveis = indisponiveis.length
+    ? t('whatsapp.bot.invoiceContractUnavailable', { contracts: indisponiveis.map((c) => `#${c}`).join(', ') })
+    : null;
+  const comAviso = (partes) => (avisoIndisponiveis ? [...partes, avisoIndisponiveis] : partes);
+  const falhaDeLeitura = () => Object.assign(new Error('invoice_lookup_failed'), { code: 'invoice_lookup_failed' });
   // Com mais de um contrato no cadastro, a fatura diz de qual é.
   const rotular = (partes, contract) => (varios && partes?.length
     ? [`${t('whatsapp.bot.invoiceOfContract', { contract })}\n${partes[0]}`, ...partes.slice(1)]
@@ -554,13 +666,17 @@ async function pedidoDeFaturaDoCadastro(link, { conversation = null, contrato = 
     const alvo = itens.find((item) => item.contract === String(contrato).trim());
     if (!alvo) return { partes: null, intent: 'contractNotInRegistry' };
     // A leitura deste contrato falhou: dizer "sem fatura" seria mentira. Quem chamou passa para um atendente.
-    if (alvo.erro) throw Object.assign(new Error('invoice_lookup_failed'), { code: 'invoice_lookup_failed' });
-    if (alvo.fatura) return { partes: rotular(await partesDaFatura(alvo.fatura, link), alvo.contract), intent: 'fatura', contrato: alvo.contract };
+    if (alvo.erro) throw falhaDeLeitura();
+    if (alvo.fatura) {
+      const partes = await partesDaFatura(alvo.fatura, link);
+      if (await repetida(alvo, partes)) return faturaAcabouDeSair({ contrato: alvo.contract });
+      return { partes: rotular(partes, alvo.contract), intent: 'fatura', contrato: alvo.contract };
+    }
     if (alvo.proxima) {
       // O "quer agora?" do contrato vinculado já funciona (o "sim" relê o dele);
       // o de outro contrato só avisa, sem oferta que o "sim" não saberia honrar.
       if (alvo.contract === String(link.contract)) {
-        const pedido = await pedidoDoItem(link, alvo, { conversation: gravar ? conversation : null });
+        const pedido = await pedidoDoItem(link, alvo, { conversation: gravar ? conversation : null, fio });
         return { ...pedido, partes: rotular(pedido.partes, alvo.contract), contrato: alvo.contract };
       }
       const aviso = t('whatsapp.bot.invoiceNotYet', { dueDate: comoDataBr(alvo.proxima.dueDate), availableFrom: comoDataBr(alvo.liberaEm) });
@@ -578,24 +694,68 @@ async function pedidoDeFaturaDoCadastro(link, { conversation = null, contrato = 
     const partes = [];
     for (const item of com.slice(0, MAX_FATURAS_DE_UMA_VEZ)) {
       // eslint-disable-next-line no-await-in-loop -- a ordem das mensagens importa
-      partes.push(t('whatsapp.bot.invoiceOfContract', { contract: item.contract }), ...await partesDaFatura(item.fatura, link));
+      const daFatura = await partesDaFatura(item.fatura, link);
+      // eslint-disable-next-line no-await-in-loop
+      if (await repetida(item, daFatura)) continue;
+      partes.push(t('whatsapp.bot.invoiceOfContract', { contract: item.contract }), ...daFatura);
     }
-    return { partes, intent: 'fatura', contrato: 'todos' };
+    // "Todos" manda até 3: os que ficaram de fora são ditos, com o número de
+    // cada um, em vez de sumirem sem aviso.
+    const restantes = com.slice(MAX_FATURAS_DE_UMA_VEZ).map((item) => item.contract);
+    if (restantes.length) {
+      partes.push(t('whatsapp.bot.invoiceMoreContracts', {
+        count: restantes.length,
+        contracts: restantes.map((c) => `#${c}`).join(', ')
+      }));
+    }
+    // Todas as que cabiam acabaram de sair: a frase curta no lugar delas.
+    if (!partes.length) return faturaAcabouDeSair({ partes: comAviso([t('whatsapp.bot.invoiceJustSent')]), contrato: 'todos', indisponiveis });
+    return { partes: comAviso(partes), intent: 'fatura', contrato: 'todos', restantes, indisponiveis };
   }
   if (com.length === 1 && contratos.length >= 1) {
-    return { partes: rotular(await partesDaFatura(com[0].fatura, link), com[0].contract), intent: 'fatura', contrato: com[0].contract };
+    const daFatura = await partesDaFatura(com[0].fatura, link);
+    if (await repetida(com[0], daFatura)) {
+      return faturaAcabouDeSair({ partes: comAviso([t('whatsapp.bot.invoiceJustSent')]), contrato: com[0].contract, indisponiveis });
+    }
+    return {
+      partes: comAviso(rotular(daFatura, com[0].contract)),
+      intent: 'fatura',
+      contrato: com[0].contract,
+      indisponiveis
+    };
   }
   if (com.length < 2) {
     // Nenhuma fatura no prazo: o pedido de sempre do contrato vinculado, com o
     // que já foi lido (sem reconsultar o SGP). Se só OUTRO contrato tem uma a
     // vencer, é o aviso dele que sai, dizendo qual é.
     const principal = itens.find((item) => item.contract === String(link.contract)) || itens[0];
-    // A leitura do contrato vinculado falhou: o mesmo caminho de sempre, que repete a consulta e passa para um atendente.
-    if (principal?.erro) return pedidoDeFatura(link, { conversation: gravar ? conversation : null });
+    // "Sem fatura em aberto" com um contrato que não respondeu não é resposta:
+    // quem chamou passa para um atendente, como quando o SGP cai.
+    const semMentir = (pedido) => {
+      if (pedido.intent === 'noOpenInvoice' && indisponiveis.length) throw falhaDeLeitura();
+      return pedido;
+    };
+    // A leitura do contrato vinculado falhou: o mesmo caminho de sempre, que
+    // repete a consulta (se falhar de novo, lança, e quem chamou passa para um
+    // atendente). Se a repetição FUNCIONOU, o contrato vinculado foi lido: ele
+    // sai dos indisponíveis, e "sem fatura em aberto" volta a ser verdade —
+    // a menos que OUTRO contrato continue sem resposta.
+    if (principal?.erro) {
+      const pedido = await pedidoDeFatura(link, { conversation: gravar ? conversation : null, fio });
+      const aindaSemLer = indisponiveis.filter((c) => c !== principal.contract);
+      if (pedido.intent === 'noOpenInvoice' && aindaSemLer.length) throw falhaDeLeitura();
+      if (pedido.intent !== 'fatura') return pedido;
+      const aviso = aindaSemLer.length
+        ? [t('whatsapp.bot.invoiceContractUnavailable', { contracts: aindaSemLer.map((c) => `#${c}`).join(', ') })]
+        : [];
+      return { ...pedido, partes: [...rotular(pedido.partes, principal.contract), ...aviso], contrato: principal.contract, indisponiveis: aindaSemLer };
+    }
     const alvo = principal?.proxima ? principal : (itens.find((item) => item.proxima) || principal);
-    if (!alvo) return pedidoDeFatura(link, { conversation: gravar ? conversation : null });
+    if (!alvo) return semMentir(await pedidoDeFatura(link, { conversation: gravar ? conversation : null, fio }));
     if (alvo.contract === String(link.contract)) {
-      const pedido = await pedidoDoItem(link, alvo, { conversation: gravar ? conversation : null });
+      // Decidido antes de `pedidoDoItem`, que grava o passo da oferta.
+      if (!alvo.proxima && indisponiveis.length) throw falhaDeLeitura();
+      const pedido = await pedidoDoItem(link, alvo, { conversation: gravar ? conversation : null, fio });
       return pedido.intent === 'invoiceNotYet' ? { ...pedido, partes: rotular(pedido.partes, alvo.contract) } : pedido;
     }
     const aviso = t('whatsapp.bot.invoiceNotYet', { dueDate: comoDataBr(alvo.proxima.dueDate), availableFrom: comoDataBr(alvo.liberaEm) });
@@ -617,12 +777,51 @@ async function pedidoDeFaturaDoCadastro(link, { conversation = null, contrato = 
   if (gravar && conversation) {
     await gravarPassoDaConversa(conversation, {
       bot_step: PASSO_FATURA_CONTRATO,
-      bot_step_data: JSON.stringify(opcoes.map((o) => o.contract)),
+      bot_step_data: JSON.stringify({ contratos: opcoes.map((o) => o.contract), repeticoes: 0 }),
       bot_step_at: new Date()
     });
   }
-  return { partes: [textoEscolhaDeFatura(com, { restrito: link?.restrito })], intent: 'chooseInvoice', opcoes };
+  const pergunta = textoEscolhaDeFatura(com, { restrito: link?.restrito });
+  return {
+    partes: [avisoIndisponiveis ? `${pergunta}\n\n${avisoIndisponiveis}` : pergunta],
+    intent: 'chooseInvoice',
+    opcoes,
+    indisponiveis
+  };
 }
+
+/**
+ * A pergunta "qual contrato?" de novo, só com o que o passo guardou (sem
+ * reconsultar o SGP) — e com a saída: quem não acha a opção pode pedir uma pessoa.
+ */
+function textoRepetirEscolha(listados) {
+  const linhas = [t('whatsapp.bot.invoicePickIntro')];
+  listados.forEach((contract, i) => {
+    linhas.push(t('whatsapp.bot.contractOption', { n: i + 1, contract: `#${contract}`, label: '' }));
+  });
+  linhas.push('', t('whatsapp.bot.invoicePickAsk'), t('whatsapp.bot.invoicePickExit'));
+  return linhas.join('\n');
+}
+
+/**
+ * O que o passo "qual contrato?" guardou: os contratos listados e quantas
+ * vezes a pergunta já foi repetida. Lê também a forma antiga (só a lista), de
+ * um passo gravado antes desta versão.
+ */
+function dadosDaEscolha(bruto) {
+  let dados = null;
+  try { dados = JSON.parse(bruto || '[]'); } catch { dados = null; }
+  const contratos = Array.isArray(dados) ? dados : (Array.isArray(dados?.contratos) ? dados.contratos : []);
+  const repeticoes = Array.isArray(dados) ? 0 : Math.max(0, Number(dados?.repeticoes) || 0);
+  return { listados: contratos.map(String), repeticoes };
+}
+
+/**
+ * Para o relatório: "2ª via enviada" é a fatura que saiu, não o pedido
+ * respondido com "você não tem fatura em aberto" nem o aviso de que ainda não
+ * está no prazo.
+ */
+const intencaoDoRelatorio = (intent) => (intent === 'invoiceNotYet' ? 'noOpenInvoice' : intent);
 
 /** A fatura para quem só digitou o CPF/CNPJ: o que há em aberto, e por que não vai mais. */
 function textoFaturaRestrita(fatura) {
@@ -777,7 +976,7 @@ async function responderLiberacao(link, conversation) {
   // Ação que muda o contrato: nunca para quem só digitou o CPF de outra pessoa.
   if (link?.restrito) return t('whatsapp.bot.restrictedAction');
   const { botUnlockEnabled } = await WhatsAppConfigService.getConfig();
-  if (!botUnlockEnabled) return faturaEmPartes(link);
+  if (!botUnlockEnabled) return faturaEmPartes(link, { fio: conversation });
   if (!(await contratoBloqueado(link.contract))) return t('whatsapp.bot.unlockNotBlocked');
   let resultado;
   try {
@@ -828,8 +1027,7 @@ function passoAtivo(conversation) {
   if (!conversation?.bot_step || !conversation.bot_step_at) return null;
   const desde = new Date(conversation.bot_step_at).getTime();
   const validade = conversation.bot_step === PASSO_LIBERACAO ? PASSO_LIBERACAO_VALIDADE_MS
-    : conversation.bot_step === PASSO_FATURA ? PASSO_FATURA_VALIDADE_MS
-      : conversation.bot_step === PASSO_FATURA_CONTRATO ? PASSO_FATURA_CONTRATO_VALIDADE_MS : PASSO_VALIDADE_MS;
+    : conversation.bot_step === PASSO_FATURA ? PASSO_FATURA_VALIDADE_MS : PASSO_VALIDADE_MS;
   return Date.now() - desde < validade ? conversation.bot_step : null;
 }
 
@@ -860,6 +1058,9 @@ class WaBotService {
   static pedeMenu = pedeMenu;
 
   static TETO_POR_HORA = TETO_POR_HORA;
+  static TETO_DE_LINHAS_POR_HORA = TETO_DE_LINHAS_POR_HORA;
+  static FATURA_REPETIDA_MS = FATURA_REPETIDA_MS;
+  static REPETICOES_DA_ESCOLHA = REPETICOES_DA_ESCOLHA;
 
   static PAUSA_ATENDENTE_MS = PAUSA_ATENDENTE_MS;
 
@@ -969,7 +1170,22 @@ class WaBotService {
         })
         .first()
       : null;
-    if (jaRespondida) return { replied: false, reason: 'already_answered' };
+    const intencao = classificarIntencao(texto);
+    if (jaRespondida) {
+      // Uma exceção: o pedido de senha/portal, cuja resposta é a fixa, SEMPRE.
+      // Numa rajada ("oi tudo bem", "qual a senha do wifi") a IA lê as duas na
+      // volta da primeira e a resposta dela fica gravada como resposta à
+      // segunda; parar aqui deixava o cliente sem o link do portal. A volta
+      // desta mensagem ainda não rodou (sem reserva, `bot_claimed_at`): ela
+      // segue e manda a resposta fixa. Com a reserva já feita, foi esta mesma
+      // volta que respondeu, e a mensagem repetida não ganha outra.
+      const propria = intencao === 'portal'
+        ? await tdb('wa_messages').where({ id: Number(messageId), conversation_id: conversation.id }).first('bot_claimed_at')
+        : null;
+      if (intencao !== 'portal' || !propria || propria.bot_claimed_at) {
+        return { replied: false, reason: 'already_answered' };
+      }
+    }
 
     // A human in the thread wins, always — and there are two ways to be one.
     const desde = new Date(Date.now() - JANELA_HUMANO_MS);
@@ -996,10 +1212,16 @@ class WaBotService {
     // query: it was true of the campaign and the alert too, which is how they
     // came to be counted here.
     //
-    // Counted by pulling the ids rather than with COUNT(*): the three engines
-    // disagree on whether a count comes back a number or a string, and the
-    // ceiling is small enough that the rows are cheaper than the disagreement.
-    const automaticas = await tdb('wa_messages')
+    // Counted by pulling the rows rather than with COUNT(DISTINCT): the three
+    // engines disagree on whether a count comes back a number or a string, and
+    // the ceiling is small enough that the rows are cheaper than the
+    // disagreement.
+    //
+    // What is counted is the customer MESSAGES answered, not the rows: an
+    // invoice is three rows and "todos" up to a dozen. A row with no
+    // `answers_message_id` (written outside `responder`'s scope) still counts,
+    // one each, so the loop guard never fails open.
+    const doBot = await tdb('wa_messages')
       .where({
         conversation_id: conversation.id,
         direction: 'out',
@@ -1007,16 +1229,21 @@ class WaBotService {
         source: ORIGEM_BOT
       })
       .where('created_at', '>=', new Date(Date.now() - JANELA_TETO_MS))
-      .limit(TETO_POR_HORA)
-      .pluck('id');
-    if (automaticas.length >= TETO_POR_HORA) return { replied: false, reason: 'rate_limited' };
-
-    const intencao = classificarIntencao(texto);
+      .orderBy('id', 'desc')
+      .limit(TETO_POR_HORA * 40)
+      .select('id', 'answers_message_id');
+    const respondidas = new Set(doBot.map((m) => (m.answers_message_id ? `m${m.answers_message_id}` : `l${m.id}`)));
+    // Os dois tetos: mensagens respondidas e linhas (ver `TETO_DE_LINHAS_POR_HORA`).
+    const estourou = respondidas.size >= TETO_POR_HORA || doBot.length >= TETO_DE_LINHAS_POR_HORA;
 
     // Quem pediu um atendente não recebe o menu de volta a cada mensagem: a
     // conversa fica com os humanos até a pausa vencer — ou até o próprio
     // assinante pedir o menu, que é o que tira a pausa.
     const pausadoAte = conversation.bot_paused_until ? new Date(conversation.bot_paused_until).getTime() : 0;
+    // No teto, nem o "menu" tira a pausa: o bot não vai responder de qualquer jeito.
+    if (estourou && (pausadoAte > Date.now() || await this.tetoJaAvisado(conversation))) {
+      return { replied: false, reason: 'rate_limited' };
+    }
     if (pausadoAte > Date.now()) {
       if (!pedeMenu(texto)) return { replied: false, reason: 'paused' };
       await this.pausar(conversation, null);
@@ -1030,6 +1257,17 @@ class WaBotService {
       return { replied: false, reason: 'already_answered' };
     }
 
+    // O teto estourou: em vez do silêncio no meio da conversa, UMA vez por
+    // janela o cliente fica sabendo que uma pessoa assume — e o bot para.
+    // "Vou passar para um atendente" tem de ser verdade: a mesma pausa de quem
+    // pede um atendente, que é o que põe a conversa na fila de quem atende.
+    if (estourou) {
+      await this.marcarAvisoDoTeto(conversation);
+      await this.pausar(conversation, new Date(Date.now() + PAUSA_ATENDENTE_MS));
+      await this.responderCom(conversation, await textoDePassagem('handoff'));
+      return { replied: true, intent: 'handoff', from: 'rate_limited' };
+    }
+
     // O número da PLATAFORMA (a caixa, `kind = 'platform'`): quem escreve ali é
     // dono de provedor, não assinante de SGP. Depois de todas as travas acima,
     // que valem iguais, e antes da IA e do SGP, que não conhecem provedor.
@@ -1039,7 +1277,9 @@ class WaBotService {
 
     // Atendimento por IA: depois de todas as travas acima, no lugar do menu.
     // Pedido de senha/portal fica de fora: a resposta fixa, sempre. A IA que
-    // falha devolve `null`, e a mensagem segue pelo menu como antes.
+    // falha devolve `null`, e a mensagem segue pelo menu como antes. A que
+    // devolve `already_answered` (a volta anterior já leu e respondeu esta
+    // mensagem, numa rajada) para aqui: o menu responderia de novo.
     if (intencao !== 'portal') {
       const { default: WaAiService } = await import('./waAiService.js');
       const daIa = await WaAiService.atender({ conversation, texto });
@@ -1061,6 +1301,22 @@ class WaBotService {
       // the contract from now on, so the operator opening it sees the ONT and
       // the invoices. `bindSubscriber` writes once and never overwrites.
       await WaConversationService.bindSubscriber(conversation);
+      // A conversa já está ligada a OUTRO contrato (um CPF digitado antes, um
+      // vínculo antigo, ou o atendente): vale o da conversa, como na IA
+      // (`linkDe`), mas só com a confiança que ele tem. Fora o vínculo do
+      // atendente, o telefone tem de constar no cadastro DESSE contrato
+      // (`isUntrustedBinding`); senão é `restrito` — valor e vencimento, sem
+      // código, link, sinal nem liberação. Olhar só `bound_via = 'document'`
+      // deixava o vínculo sem marca (anterior à 0125) entregar o boleto de um
+      // terceiro pelo telefone de outro cadastro.
+      const ligada = (await tdb('wa_conversations').where({ id: conversation.id }).first()) || conversation;
+      if (ligada.contract && String(ligada.contract) !== String(link.contract)) {
+        link = {
+          contract: ligada.contract,
+          device_id: ligada.device_id ?? null,
+          restrito: await WaConversationService.isUntrustedBinding(ligada)
+        };
+      }
     } else {
       // Relida: o webhook pode ter acabado de ligar a conversa, e o passo do
       // bot mora nela.
@@ -1068,12 +1324,12 @@ class WaBotService {
       if (atual.contract) {
         // Ligada antes — pelo documento, neste bot, ou por um atendente.
         // `restrito`: ligada só pelo CPF digitado e escrevendo de um número que não
-        // é do contrato (ver `isUntrustedDocumentBinding`). Decidido aqui, no
+        // é do contrato (ver `isUntrustedBinding`). Decidido aqui, no
         // servidor, e levado no `link` até cada construtor de resposta.
         link = {
           contract: atual.contract,
           device_id: atual.device_id ?? null,
-          restrito: await WaConversationService.isUntrustedDocumentBinding(atual)
+          restrito: await WaConversationService.isUntrustedBinding(atual)
         };
       } else {
         const escolhendo = passoAtivo(atual) === PASSO_ESCOLHA && /^\s*\d/.test(texto);
@@ -1102,21 +1358,22 @@ class WaBotService {
       await this.gravarPasso(conversation, { bot_step: null, bot_step_data: null, bot_step_at: null });
       const resposta = String(texto ?? '').trim();
       if (CONFIRMACAO.test(resposta) && (await WaBotConfigService.getConfig()).options.invoice) {
-        let partes = null;
+        let pedido = null;
         try {
-          partes = await faturaEmPartes(link, { confirmado: true });
+          pedido = await pedidoDeFatura(link, { confirmado: true, fio: conversation });
         } catch (error) {
           console.error(`waBot fatura antecipada: ${JSON.stringify(logSafe(error?.code || error?.message, 200))}`);
         }
-        if (!partes) {
+        if (!pedido?.partes) {
           await this.responderCom(conversation, await textoDePassagem('handoff'));
           return { replied: true, intent: 'handoff', from: 'fatura' };
         }
-        for (const mensagem of partes) {
+        for (const mensagem of pedido.partes) {
           // eslint-disable-next-line no-await-in-loop
           await this.responderCom(conversation, mensagem);
         }
-        return { replied: true, intent: 'fatura' };
+        // A que acabou de sair não conta como outra 2ª via enviada.
+        return { replied: true, intent: pedido.intent === 'invoiceJustSent' ? 'invoiceJustSent' : 'fatura' };
       }
       if (NEGACAO.test(resposta)) {
         await this.responderCom(conversation, t('whatsapp.bot.invoiceDeclined'));
@@ -1124,18 +1381,41 @@ class WaBotService {
       }
     }
 
-    // "Qual contrato?": o cliente responde com o número da lista ou "todos". Os
-    // contratos aceitos são os que o próprio bot listou (gravados no passo), nunca
-    // um número que o cliente digitou. Outra coisa é outro assunto: o passo acaba.
+    // "Qual contrato?": o cliente responde com o número da lista, o número do
+    // próprio contrato ou "todos". Os contratos aceitos são os que o próprio bot
+    // listou (gravados no passo), nunca outro que o cliente digitou. Um número
+    // fora da lista repete a pergunta e MANTÉM o passo: no menu, "2" seria
+    // "sinal" e "4" a liberação em confiança. Mas só `REPETICOES_DA_ESCOLHA`
+    // vezes: na seguinte o passo acaba e sai o menu, em vez de a mesma pergunta
+    // voltar por 30 minutos. Outra coisa é outro assunto: o passo acaba.
     if (passoAtivo(recente) === PASSO_FATURA_CONTRATO) {
-      await this.gravarPasso(conversation, { bot_step: null, bot_step_data: null, bot_step_at: null });
-      let listados = [];
-      try { listados = JSON.parse(recente.bot_step_data || '[]').map(String); } catch { listados = []; }
+      const { listados, repeticoes } = dadosDaEscolha(recente.bot_step_data);
       const resposta = normalizarTexto(String(texto ?? ''));
-      const numero = /^\s*(\d{1,2})\s*$/.exec(resposta);
-      const todos = /^(todos|todas|tudo|as duas|os dois|ambos|ambas)\b/.test(resposta);
-      const escolhido = numero ? listados[Number(numero[1]) - 1] : null;
-      if ((escolhido || todos) && (await WaBotConfigService.getConfig()).options.invoice) {
+      const numero = /^(?:(?:o|a|do|da|opcao|contrato|numero|n) )*(\d{1,20})$/.exec(resposta);
+      // A mensagem INTEIRA: "tudo bem, obrigado" não é "tudo".
+      const todos = TODOS.test(resposta);
+      // O índice da lista primeiro; senão, o número real de um contrato listado.
+      const escolhido = numero
+        ? (listados[Number(numero[1]) - 1] ?? listados.find((c) => c === numero[1]) ?? null)
+        : null;
+      const faturaLigada = (await WaBotConfigService.getConfig()).options.invoice;
+      if (numero && !escolhido && listados.length && faturaLigada) {
+        if (repeticoes < REPETICOES_DA_ESCOLHA) {
+          // `bot_step_at` fica como está: a repetição não renova os 30 minutos.
+          await this.gravarPasso(conversation, {
+            bot_step_data: JSON.stringify({ contratos: listados, repeticoes: repeticoes + 1 })
+          });
+          await this.responderCom(conversation, textoRepetirEscolha(listados));
+          return { replied: true, intent: 'chooseInvoice' };
+        }
+        // Já repetiu o bastante: o passo acaba e sai o MENU — dito aqui, e não
+        // pelo caminho de baixo, onde este mesmo número seria uma opção dele.
+        await this.gravarPasso(conversation, { bot_step: null, bot_step_data: null, bot_step_at: null });
+        await this.responderCom(conversation, await menuPara(link));
+        return { replied: true, intent: 'menu', from: 'chooseInvoice' };
+      }
+      await this.gravarPasso(conversation, { bot_step: null, bot_step_data: null, bot_step_at: null });
+      if ((escolhido || todos) && faturaLigada) {
         let pedido = null;
         try {
           pedido = await pedidoDeFaturaDoCadastro(link, { conversation, contrato: escolhido, todos });
@@ -1150,7 +1430,8 @@ class WaBotService {
           // eslint-disable-next-line no-await-in-loop
           await this.responderCom(conversation, mensagem);
         }
-        return { replied: true, intent: pedido.intent };
+        // O mesmo mapeamento do caminho normal: o aviso de "fora do prazo" não é 2ª via enviada.
+        return { replied: true, intent: intencaoDoRelatorio(pedido.intent) };
       }
     }
 
@@ -1222,17 +1503,15 @@ class WaBotService {
       // eslint-disable-next-line no-await-in-loop
       await this.responderCom(conversation, mensagem);
     }
-    // Para o relatório: "2ª via enviada" é a fatura que saiu, não o pedido
-    // respondido com "você não tem fatura em aberto" nem o aviso de que ainda
-    // não está no prazo.
-    return { replied: true, intent: intencaoRespondida === 'invoiceNotYet' ? 'noOpenInvoice' : intencaoRespondida };
+    return { replied: true, intent: intencaoDoRelatorio(intencaoRespondida) };
   }
 
   /**
    * One inbound message gets ONE outbound answer — with one exception: the
    * invoice, which goes out as up to three messages (see `faturaEmPartes`)
    * so the customer can copy the PIX and the digitable line one at a time.
-   * It is the only answer that splits, and the ceiling above counts every row.
+   * It is the only answer that splits; the ceiling above counts the customer
+   * message answered, not the rows.
    *
    * The outbox worker delivers it. The bot never speaks to Evolution: enqueuing
    * is what keeps a slow provider server out of the webhook's response time.
@@ -1479,7 +1758,7 @@ class WaBotService {
       bot_doc_window_at: null
     });
     const link = { contract: ligada?.contract || contract, device_id: ligada?.device_id ?? null };
-    link.restrito = await WaConversationService.isUntrustedDocumentBinding(ligada || conversation);
+    link.restrito = await WaConversationService.isUntrustedBinding(ligada || conversation);
     const menu = await menuPara(link);
     // O aviso já na identificação: quem não é o número do contrato fica sabendo
     // o que não vai receber, em vez de descobrir no primeiro pedido.
@@ -1524,6 +1803,36 @@ class WaBotService {
     // O assunto do pedido vira etiqueta na conversa (ver `INTENT_GROUP`).
     // `autoTagFor` não lança: é acessório à resposta, que já saiu.
     await WaTagService.autoTagFor(conversation?.id, intent);
+  }
+
+  /** A mensagem de entrada que o bot está respondendo agora (o escopo aberto em `responder`), ou `null`. */
+  static mensagemAtual() {
+    return respondendoA.getStore() ?? null;
+  }
+
+  /**
+   * Roda `fn` gravando as respostas como resposta à mensagem `id`. Para a IA:
+   * numa rajada, a resposta que já leu mensagens mais novas que a desta volta
+   * fica gravada como resposta à mais nova delas.
+   */
+  static respondendo(id, fn) {
+    return respondendoA.run(Number.isInteger(Number(id)) && Number(id) > 0 ? Number(id) : null, fn);
+  }
+
+  /** O bot já avisou esta conversa, nesta janela, de que o teto estourou? */
+  static async tetoJaAvisado(conversation) {
+    const quando = Date.parse(await AppState.get(`${CHAVE_AVISO_TETO}${conversation.id}`) || '');
+    return Number.isFinite(quando) && Date.now() - quando < JANELA_TETO_MS;
+  }
+
+  /** Marca o aviso do teto (um por janela) e apaga as marcas já vencidas, de qualquer conversa. */
+  static async marcarAvisoDoTeto(conversation) {
+    await tdb('app_state')
+      .where('key', 'like', `${CHAVE_AVISO_TETO}%`)
+      .where('updated_at', '<', new Date(Date.now() - JANELA_TETO_MS))
+      .del()
+      .catch(() => {});
+    await AppState.upsert(`${CHAVE_AVISO_TETO}${conversation.id}`, new Date().toISOString());
   }
 
   /** Grava (ou tira, com `null`) a pausa do bot nesta conversa. */

@@ -240,7 +240,35 @@ function resumoDaFatura(trecho) {
   return mascararSensivel(String(trecho ?? '')).replace(/https?:\/\/\S+/gi, '[link]').slice(0, 300);
 }
 
+/** O que o modelo lê quando a fatura pedida saiu nesta conversa há menos de 5 minutos. */
+const FATURA_ACABOU_DE_SAIR = 'Esta fatura acabou de ser enviada nesta conversa (há poucos minutos) e NÃO é reenviada agora: nenhum código será anexado. Diga ao cliente que ela está logo acima, nas mensagens anteriores, e que, se não encontrar, você pode transferir para um atendente.';
+
 const INSTRUCAO_DO_RASCUNHO = 'Escreva agora o próximo texto que a equipe deve enviar ao cliente, com base na conversa acima. Devolva só o texto da mensagem.';
+
+/**
+ * As linhas na ordem em que a conversa foi LIDA, e não só na de gravação.
+ *
+ * A resposta do bot diz a que mensagem responde (`answers_message_id`: a mais
+ * nova que ela leu). A mensagem do cliente que chegou DURANTE a chamada da IA
+ * tem id menor que o da resposta, mas não foi lida por ela: pela ordem de
+ * gravação o fio fechava numa fala do bot, a volta dessa mensagem não tinha o
+ * que responder e caía no menu (que reenviava a fatura). Aqui a resposta fica
+ * logo depois da mensagem que respondeu, e a que chegou no meio vem depois
+ * dela, como a última fala do cliente.
+ *
+ * Exportada para o teste.
+ */
+export function emOrdemDeLeitura(linhas) {
+  const chave = (m) => {
+    const id = Number(m.id);
+    const respondeA = m.direction === 'out' ? Number(m.answers_message_id) || 0 : 0;
+    return respondeA > 0 && respondeA < id ? [respondeA, 1, id] : [id, 0, id];
+  };
+  return linhas
+    .map((m) => ({ m, k: chave(m) }))
+    .sort((a, b) => a.k[0] - b.k[0] || a.k[1] - b.k[1] || a.k[2] - b.k[2])
+    .map(({ m }) => m);
+}
 
 /** O fio como o modelo lê: cliente é `user`, bot e atendente são `assistant`. Notas internas ficam de fora. */
 async function historico(conversationId, limite = HISTORICO, { midia = false, documento = false } = {}) {
@@ -249,8 +277,8 @@ async function historico(conversationId, limite = HISTORICO, { midia = false, do
     .where((consulta) => consulta.whereNotNull('body').orWhereNotNull('attachment_path'))
     .orderBy('id', 'desc')
     .limit(limite)
-    .select('id', 'direction', 'body', 'attachment_type', 'attachment_path', 'attachment_name', 'created_at');
-  const ordem = linhas.reverse();
+    .select('id', 'direction', 'body', 'attachment_type', 'attachment_path', 'attachment_name', 'created_at', 'answers_message_id');
+  const ordem = emOrdemDeLeitura(linhas.reverse());
   // As últimas mídias do cliente (com `ai.vision`): bytes lidos do disco, só do que a API do Claude aceita.
   const vistas = midia ? escolherMidias(ordem) : new Set();
   // A última fala do cliente vai inteira só quando `identificar_cliente` está
@@ -279,6 +307,9 @@ async function historico(conversationId, limite = HISTORICO, { midia = false, do
     }
   }
   if (viu) Object.defineProperty(turnos, 'comMidia', { value: true });
+  // A mensagem do cliente mais nova que este fio leu: é até ela que a resposta desta volta vale.
+  const entradas = ordem.filter((m) => m.direction === 'in').map((m) => Number(m.id));
+  Object.defineProperty(turnos, 'ultimaEntrada', { value: entradas.length ? Math.max(...entradas) : 0 });
   return turnos;
 }
 
@@ -371,7 +402,11 @@ class WaAiService {
    * Responde a mensagem do cliente com a IA, ou `null` para o bot de menu
    * seguir. Nunca lança.
    *
-   * @returns {Promise<{replied: true, intent: string, from?: string}|null>}
+   * `{ replied: false, reason: 'already_answered' }`: a volta de uma mensagem
+   * anterior já leu e respondeu esta (rajada). Quem chama para aí — seguir
+   * para o menu responderia de novo (a fatura saía duas vezes).
+   *
+   * @returns {Promise<{replied: true, intent: string, from?: string}|{replied: false, reason: 'already_answered'}|null>}
    */
   static async atender({ conversation, texto }) {
     const chave = `${conversation?.tenant_id ?? ''}:${conversation?.id}`;
@@ -388,6 +423,36 @@ class WaAiService {
   /** Só para teste: tira a pausa depois de recusa de chave/saldo. */
   static reiniciarPausa() {
     iaPausadaAte.clear();
+  }
+
+  /**
+   * O fio fechou numa fala do bot: esta mensagem já foi respondida pela volta
+   * de uma anterior?
+   *
+   * Numa rajada ("oi", "tudo bem?", "quero meu boleto") a volta da 2ª mensagem
+   * já lê a 3ª e responde as duas; a resposta fica gravada como resposta à
+   * mensagem mais nova que ela LEU (`answers_message_id`, ver `atenderAgora`).
+   * Então "já respondida" é: existe resposta do bot, mais nova que esta
+   * mensagem, que responde a ela ou a uma posterior. A mensagem que chegou
+   * DEPOIS da leitura não casa (a resposta aponta para uma anterior), e segue
+   * pelo menu como antes.
+   */
+  static async jaRespondidaPorVoltaAnterior(conversation) {
+    let atual = Number(WaBotService.mensagemAtual()) || 0;
+    if (!atual) {
+      const ultima = await tdb('wa_messages')
+        .where({ conversation_id: conversation.id, direction: 'in', is_note: false })
+        .orderBy('id', 'desc')
+        .first('id');
+      atual = Number(ultima?.id) || 0;
+    }
+    if (!atual) return false;
+    const depois = await tdb('wa_messages')
+      .where({ conversation_id: conversation.id, direction: 'out', is_note: false, source: 'bot' })
+      .where('id', '>', atual)
+      .where('answers_message_id', '>=', atual)
+      .first('id');
+    return Boolean(depois);
   }
 
   static async atenderAgora({ conversation, texto }) {
@@ -416,50 +481,76 @@ class WaAiService {
         if (error?.code !== 'ai_bad_response' || ai.vision !== true) throw error;
         resultado = await this.conversar({ ai: { ...ai, vision: false }, conversation: conversa, link, modo: 'atendimento' });
       }
+      // Sem fio porque a resposta de uma volta anterior já cobre esta mensagem:
+      // nada a dizer, e não é erro da IA. O menu não pode responder de novo.
+      if (resultado?.semFio && await this.jaRespondidaPorVoltaAnterior(conversa)) {
+        return { replied: false, reason: 'already_answered' };
+      }
+      // Sem fio por outro motivo (a última fala é da equipe ou de uma campanha
+      // que entrou depois da pergunta): o modelo nem foi chamado, então não há
+      // erro da IA a gravar — antes isto virava `ai_bad_response` na tela. A
+      // mensagem segue pelo menu, que responde ao cliente; a fatura que acabou
+      // de sair não é reenviada por ele (`FATURA_REPETIDA_MS` no bot).
+      if (resultado?.semFio) return null;
       await WaBotConfigService.recordAiError(null);
-
-      // Quem ainda não é cliente nunca recebe um valor que o provedor não cadastrou.
-      // O contrato é o do FIM do laço: quem se identificou nesta mesma mensagem
-      // (identificar_cliente) já é cliente, e o valor da fatura vem do SGP.
-      // Nenhum código de pagamento sai da boca do modelo (um dígito trocado num PIX
-      // é dinheiro que não chega): o que ele escrever é mascarado; os códigos
-      // certos vão como anexo.
-      resultado.texto = resultado.texto ? mascararSensivel(resultado.texto) : resultado.texto;
-      const inventado = await this.valoresInventados({
-        ai, link: resultado.link ?? link, texto: resultado.texto, tambem: resultado.permitidos
-      });
-      if (inventado.length) {
-        return await this.barrarPrecoInventado({
-          conversation, texto: resultado.texto, valores: inventado, intent: resultado.intent
-        });
-      }
-
-      if (resultado.transferiu) {
-        await WaBotService.pausar(conversation, new Date(Date.now() + WaBotService.PAUSA_ATENDENTE_MS));
-        const passagem = await WaBotService.textoPassagem('handoffQueued');
-        const corpo = resultado.texto ? `${resultado.texto}\n\n${passagem}` : passagem;
-        await WaBotService.responderCom(conversation, corpo.slice(0, RESPOSTA_MAX));
-        return { replied: true, intent: resultado.intent === 'lead' ? 'lead' : 'atendente', from: 'ia' };
-      }
-
-      // O primeiro anexo (valor, vencimento, link) vai junto da fala da IA; cada
-      // código de pagamento sai sozinho na sua mensagem, para copiar e colar.
-      const [primeiro, ...codigos] = resultado.anexos.filter(Boolean);
-      const corpo = [resultado.texto, primeiro].filter(Boolean).join('\n\n').trim();
-      if (!corpo) throw new WaError('whatsapp.ai.error.badResponse', { code: 'ai_bad_response', status: 502 });
-      await WaBotService.responderCom(conversation, corpo.slice(0, RESPOSTA_MAX + 2000));
-      for (const codigo of codigos) {
-        // eslint-disable-next-line no-await-in-loop
-        await WaBotService.responderCom(conversation, String(codigo).slice(0, RESPOSTA_MAX));
-      }
-      return { replied: true, intent: resultado.intent || 'ia', from: 'ia' };
+      // A resposta desta volta vale para tudo o que ela leu: se o fio já trazia
+      // mensagens do cliente mais novas que a desta volta (rajada), ela é
+      // gravada como resposta à mais nova. A volta dessas mensagens a encontra
+      // (o cinto de `rotear`, ou `jaRespondidaPorVoltaAnterior`) e não repete.
+      const atual = WaBotService.mensagemAtual();
+      const lidoAte = Number(resultado.lidoAte) || 0;
+      return await WaBotService.respondendo(atual && lidoAte > atual ? lidoAte : atual, () => this.entregar({ ai, conversation, link, resultado }));
     } catch (error) {
-      const code = error?.code && String(error.code).startsWith('ai_') ? error.code : 'ai_failed';
-      console.warn(`[wa] IA: conversa ${conversation.id}: ${code}${code === 'ai_failed' ? ` (${JSON.stringify(logSafe(error?.message, 200))})` : ''}`);
-      if (['ai_unauthorized', 'ai_no_balance', 'ai_timeout', 'ai_unreachable'].includes(code)) iaPausadaAte.set(`${conversation?.tenant_id ?? ''}:${ai.apiKey}`, Date.now() + IA_PAUSADA_MS);
-      await WaBotConfigService.recordAiError(code, error?.details, { automatico: true });
-      return null;
+      return this.falhou({ ai, conversation, error });
     }
+  }
+
+  /** O que a IA decidiu, posto na conversa: a trava de preço, a passagem ou a resposta com os anexos. */
+  static async entregar({ ai, conversation, link, resultado }) {
+    // Quem ainda não é cliente nunca recebe um valor que o provedor não cadastrou.
+    // O contrato é o do FIM do laço: quem se identificou nesta mesma mensagem
+    // (identificar_cliente) já é cliente, e o valor da fatura vem do SGP.
+    // Nenhum código de pagamento sai da boca do modelo (um dígito trocado num PIX
+    // é dinheiro que não chega): o que ele escrever é mascarado; os códigos
+    // certos vão como anexo.
+    resultado.texto = resultado.texto ? mascararSensivel(resultado.texto) : resultado.texto;
+    const inventado = await this.valoresInventados({
+      ai, link: resultado.link ?? link, texto: resultado.texto, tambem: resultado.permitidos
+    });
+    if (inventado.length) {
+      return await this.barrarPrecoInventado({
+        conversation, texto: resultado.texto, valores: inventado, intent: resultado.intent
+      });
+    }
+
+    if (resultado.transferiu) {
+      await WaBotService.pausar(conversation, new Date(Date.now() + WaBotService.PAUSA_ATENDENTE_MS));
+      const passagem = await WaBotService.textoPassagem('handoffQueued');
+      const corpo = resultado.texto ? `${resultado.texto}\n\n${passagem}` : passagem;
+      await WaBotService.responderCom(conversation, corpo.slice(0, RESPOSTA_MAX));
+      return { replied: true, intent: resultado.intent === 'lead' ? 'lead' : 'atendente', from: 'ia' };
+    }
+
+    // O primeiro anexo (valor, vencimento, link) vai junto da fala da IA; cada
+    // código de pagamento sai sozinho na sua mensagem, para copiar e colar.
+    const [primeiro, ...codigos] = resultado.anexos.filter(Boolean);
+    const corpo = [resultado.texto, primeiro].filter(Boolean).join('\n\n').trim();
+    if (!corpo) throw new WaError('whatsapp.ai.error.badResponse', { code: 'ai_bad_response', status: 502 });
+    await WaBotService.responderCom(conversation, corpo.slice(0, RESPOSTA_MAX + 2000));
+    for (const codigo of codigos) {
+      // eslint-disable-next-line no-await-in-loop
+      await WaBotService.responderCom(conversation, String(codigo).slice(0, RESPOSTA_MAX));
+    }
+    return { replied: true, intent: resultado.intent || 'ia', from: 'ia' };
+  }
+
+  /** A falha da IA no atendimento: registrada para a tela, e `null` para o menu seguir. Nunca lança. */
+  static async falhou({ ai, conversation, error }) {
+    const code = error?.code && String(error.code).startsWith('ai_') ? error.code : 'ai_failed';
+    console.warn(`[wa] IA: conversa ${Number(conversation?.id) || 0}: ${logSafe(code, 40)}${code === 'ai_failed' ? ` (${JSON.stringify(logSafe(error?.message, 200))})` : ''}`);
+    if (['ai_unauthorized', 'ai_no_balance', 'ai_timeout', 'ai_unreachable'].includes(code)) iaPausadaAte.set(`${conversation?.tenant_id ?? ''}:${ai.apiKey}`, Date.now() + IA_PAUSADA_MS);
+    await WaBotConfigService.recordAiError(code, error?.details, { automatico: true });
+    return null;
   }
 
   /**
@@ -511,15 +602,22 @@ class WaAiService {
     if (!ai.suggest || !ai.apiKey) {
       throw new WaError('whatsapp.ai.error.disabled', { code: 'ai_disabled', status: 409 });
     }
+    // Grupo: a IA não lê nem sugere (`conversar` devolveria `null`). Não é falha da IA, e não fica como erro dela.
+    if (conversa?.is_group) {
+      throw new WaError('whatsapp.ai.error.noSuggestion', { code: 'ai_no_suggestion', status: 409 });
+    }
     const link = await this.linkDe(conversa);
     try {
       const resultado = await this.conversar({ ai, conversation: conversa, link, modo: 'sugestao' });
+      if (!resultado) throw new WaError('whatsapp.ai.error.noSuggestion', { code: 'ai_no_suggestion', status: 409 });
       await WaBotConfigService.recordAiError(null);
       const texto = [resultado.texto, ...resultado.anexos.filter(Boolean)].filter(Boolean).join('\n\n').trim();
       if (!texto) throw new WaError('whatsapp.ai.error.badResponse', { code: 'ai_bad_response', status: 502 });
       return { text: texto };
     } catch (error) {
-      if (error?.code && String(error.code).startsWith('ai_')) await WaBotConfigService.recordAiError(error.code, error.details);
+      if (error?.code && String(error.code).startsWith('ai_') && error.code !== 'ai_no_suggestion') {
+        await WaBotConfigService.recordAiError(error.code, error.details);
+      }
       throw error;
     }
   }
@@ -855,7 +953,7 @@ class WaAiService {
       return {
         contract: conversation.contract,
         device_id: conversation.device_id ?? null,
-        restrito: await WaConversationService.isUntrustedDocumentBinding(conversation)
+        restrito: await WaConversationService.isUntrustedBinding(conversation)
       };
     }
     // Desvinculada à mão pelo atendente: o telefone não a liga de novo.
@@ -878,7 +976,11 @@ class WaAiService {
    * `link` volta como ficou no fim (identificar_cliente pode tê-lo trocado), e
    * `permitidos` traz os textos cujos valores a trava de preço aceita.
    *
-   * @returns {Promise<{texto: string|null, anexos: string[], intent: string|null, transferiu: boolean, link: object|null, permitidos: string[]}>}
+   * `semFio`: não havia fala do cliente para responder (o modelo nem foi
+   * chamado). `lidoAte`: o id da mensagem do cliente mais nova que o fio leu.
+   * Conversa de grupo: `null`.
+   *
+   * @returns {Promise<{texto: string|null, anexos: string[], intent: string|null, transferiu: boolean, link: object|null, permitidos: string[], semFio?: boolean, lidoAte?: number}|null>}
    */
   static async conversar({ ai, conversation, link: linkInicial, modo }) {
     if (conversation?.is_group) return null;
@@ -912,7 +1014,7 @@ class WaAiService {
     const turnos = await historico(conversation.id, HISTORICO, { midia: visao, documento: nomes().includes('identificar_cliente') });
     const fio = prepararFio(turnos, { fecharComUsuario: sugestao ? INSTRUCAO_DO_RASCUNHO : null });
     const tarefa = turnos.comMidia ? 'visao' : (sugestao ? 'sugestao' : 'conversa');
-    if (!fio.length) return { texto: null, anexos: [], intent: null, transferiu: false, link, permitidos: [] };
+    if (!fio.length) return { texto: null, anexos: [], intent: null, transferiu: false, link, permitidos: [], semFio: true };
     const recente = ultimasDoCliente(fio);
     const contexto = {};
     const mensagens = [
@@ -928,7 +1030,7 @@ class WaAiService {
     // Só o que o PROVEDOR escreveu (a base que entrou no prompt). O valor que
     // o cliente digitou fica de fora: "é R$ 10, né?" respondido com "sim, R$ 10"
     // é exatamente o preço inventado que a trava existe para segurar.
-    const fim = (r) => ({ ...r, link, permitidos: [contexto.conhecimento || ''] });
+    const fim = (r) => ({ ...r, link, permitidos: [contexto.conhecimento || ''], lidoAte: turnos.ultimaEntrada ?? 0 });
 
     const prazo = Date.now() + PRAZO_TOTAL_MS;
     for (let rodada = 0; rodada <= RODADAS; rodada += 1) {
@@ -984,7 +1086,7 @@ class WaAiService {
           feitas.add(chamada.name);
         }
         // eslint-disable-next-line no-await-in-loop -- poucas chamadas por volta
-        const saida = await this.executar(chamada, { conversation, link });
+        const saida = await this.executar(chamada, { conversation, link, sugestao });
         if (saida.link) link = saida.link;
         if (saida.anexo) anexos.push(...[saida.anexo].flat());
         if (saida.intent) intent = saida.intent;
@@ -1008,11 +1110,11 @@ class WaAiService {
   }
 
   /** Uma ferramenta: o texto para o modelo ler, e o que o servidor anexa. */
-  static async executar(chamada, { conversation, link: linkRecebido }) {
+  static async executar(chamada, { conversation, link: linkRecebido, sugestao = false }) {
     // A restrição é recalculada AQUI, do banco, a cada ferramenta: o modelo não a
     // escolhe nem a desliga, e um vínculo feito neste mesmo turno já conta.
     const link = linkRecebido?.contract
-      ? { ...linkRecebido, restrito: await WaConversationService.isUntrustedDocumentBinding(conversation) }
+      ? { ...linkRecebido, restrito: await WaConversationService.isUntrustedBinding(conversation) }
       : linkRecebido;
     try {
       switch (chamada.name) {
@@ -1022,8 +1124,14 @@ class WaAiService {
           const pedido = await WaBotService.pedidoDeFaturaDoCadastro(link, {
             conversation,
             contrato: contrato || null,
-            todos: argumentos.todos === true
+            todos: argumentos.todos === true,
+            // O rascunho para o atendente não é envio: lá a fatura não é "repetida".
+            semRepetir: !sugestao
           });
+          // A mesma fatura acabou de sair nesta conversa: nada é anexado de novo.
+          if (pedido.intent === 'invoiceJustSent') {
+            return { paraModelo: FATURA_ACABOU_DE_SAIR, intent: 'invoiceJustSent' };
+          }
           // O contrato não é do cadastro desta conversa (o modelo errou ou foi induzido): nada sai.
           if (pedido.intent === 'contractNotInRegistry') {
             return { paraModelo: 'Esse contrato não é do cadastro deste cliente. Não envie nada; peça o número do contrato da lista ou ofereça um atendente.', intent: 'noOpenInvoice' };
@@ -1032,8 +1140,11 @@ class WaAiService {
             const lista = pedido.opcoes
               .map((o) => `- contrato ${o.contract}${o.city && !link?.restrito ? ` (${o.city})` : ''}: ${o.amount !== null ? `R$ ${Number(o.amount).toFixed(2).replace('.', ',')}` : 'valor n/d'}, vence em ${String(o.dueDate ?? '').slice(0, 10)}`)
               .join('\n');
+            const semLeitura = pedido.indisponiveis?.length
+              ? `\nNão foi possível consultar agora o(s) contrato(s) ${pedido.indisponiveis.join(', ')}: avise o cliente, sem dizer que eles não têm fatura.`
+              : '';
             return {
-              paraModelo: `O cliente tem fatura em aberto em mais de um contrato:\n${lista}\nNenhum código foi enviado. Pergunte qual contrato ele quer (ou se quer todos) e, quando responder, chame consultar_fatura de novo com contrato=<número> ou todos=true.`,
+              paraModelo: `O cliente tem fatura em aberto em mais de um contrato:\n${lista}\nNenhum código foi enviado. Pergunte qual contrato ele quer (ou se quer todos) e, quando responder, chame consultar_fatura de novo com contrato=<número> ou todos=true.${semLeitura}`,
               intent: 'chooseInvoice'
             };
           }
@@ -1042,12 +1153,31 @@ class WaAiService {
           if (pedido.intent === 'invoiceNotYet' && pedido.semOferta) {
             return { paraModelo: `Esse contrato não tem fatura no prazo de envio. Diga ao cliente: ${pedido.partes[0]}`, intent: 'noOpenInvoice' };
           }
-          if (pedido.intent === 'invoiceNotYet') return await this.faturaAntecipada({ conversation, link, pedido });
+          if (pedido.intent === 'invoiceNotYet') {
+            // No rascunho para o atendente nada muda na conversa: o passo do
+            // cliente (a pergunta "quer agora?" que o bot fez, ou a ausência
+            // dela) não é gravado nem apagado por quem só pediu uma sugestão.
+            if (sugestao) {
+              return {
+                paraModelo: `Não há fatura vencida nem dentro do prazo de envio: a próxima vence em ${String(pedido.proxima.dueDate).slice(0, 10)} e só fica disponível a partir de ${pedido.proxima.liberaEm}. Diga isso no rascunho; nenhum código de pagamento é enviado antes do prazo sem o cliente pedir e confirmar.`,
+                intent: 'noOpenInvoice'
+              };
+            }
+            return await this.faturaAntecipada({ conversation, link, pedido });
+          }
           const partes = pedido.partes;
+          const avisos = [];
+          // "Todos" manda no máximo 3 contratos: o modelo precisa saber que o resto ficou de fora.
+          if (pedido.restantes?.length) {
+            avisos.push(`ATENÇÃO: só as faturas de alguns contratos foram enviadas agora. Ficaram de fora ${pedido.restantes.length} contrato(s): ${pedido.restantes.join(', ')}. Avise o cliente que é só pedir de novo, dizendo o número do contrato (o servidor também anexa esse aviso).`);
+          }
+          if (pedido.indisponiveis?.length) {
+            avisos.push(`ATENÇÃO: não foi possível consultar agora o(s) contrato(s) ${pedido.indisponiveis.join(', ')}. Não diga que eles não têm fatura; avise que não foi possível consultar e ofereça tentar de novo ou transferir para um atendente.`);
+          }
           return {
             // O modelo lê só o resumo (valor e vencimento): PIX, linha digitável e
             // link são anexados pelo servidor e não passam pelo provedor de IA.
-            paraModelo: this.textoFaturaParaModelo(link, partes),
+            paraModelo: [this.textoFaturaParaModelo(link, partes), ...avisos].join(' '),
             anexo: partes,
             intent: 'fatura'
           };
@@ -1176,7 +1306,8 @@ class WaAiService {
     if (!CONFIRMACAO.test(String(ultima.body ?? '').trim())) {
       return { paraModelo: 'O cliente não confirmou. Não envie a fatura; diga que é só pedir de novo quando quiser, ou ofereça outra ajuda.' };
     }
-    const liberada = await WaBotService.pedidoDeFatura(link, { confirmado: true });
+    const liberada = await WaBotService.pedidoDeFatura(link, { confirmado: true, fio: conversation });
+    if (liberada.intent === 'invoiceJustSent') return { paraModelo: FATURA_ACABOU_DE_SAIR, intent: 'invoiceJustSent' };
     if (liberada.intent !== 'fatura') return { paraModelo: `Sem fatura em aberto. Diga ao cliente: ${liberada.partes[0]}`, intent: 'noOpenInvoice' };
     return {
       paraModelo: this.textoFaturaParaModelo(link, liberada.partes),
@@ -1280,7 +1411,7 @@ class WaAiService {
       bot_step: null, bot_step_data: null, bot_step_at: null, bot_doc_attempts: 0, bot_doc_window_at: null
     });
     const link = { contract: ligada?.contract || escolhido, device_id: ligada?.device_id ?? null };
-    link.restrito = await WaConversationService.isUntrustedDocumentBinding(ligada || conversation);
+    link.restrito = await WaConversationService.isUntrustedBinding(ligada || conversation);
     return {
       link,
       intent: 'identified',

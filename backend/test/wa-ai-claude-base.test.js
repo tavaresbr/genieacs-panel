@@ -106,7 +106,11 @@ describe('Claude: uso por tarefa', () => {
       assert.equal(conversa.calls, 2);
       assert.equal(conversa.inputTokens, 200);
       assert.equal(r.tasks.find((t) => t.task === 'outro').calls, 1);
-      assert.equal(r.tasks.find((t) => t.task === 'resumo'), undefined);
+      // Sem `usage` a chamada conta do mesmo jeito, com tokens zerados (é a
+      // contagem que o teto diário lê; a tentativa que falhou é gravada assim).
+      const resumo = r.tasks.find((t) => t.task === 'resumo');
+      assert.equal(resumo.calls, 1);
+      assert.equal(resumo.inputTokens + resumo.outputTokens, 0);
       assert.equal(r.cacheHitRate, 75);
     });
   });

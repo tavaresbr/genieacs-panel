@@ -31,7 +31,9 @@ const hoje = () => diaDe();
 class WaAiUsageService {
   static async registrar({ task, model, usage }) {
     try {
-      if (!usage) return;
+      // Sem `usage` (provedor que não devolve o consumo) a chamada conta do
+      // mesmo jeito, com tokens zerados: é a contagem de chamadas que o teto
+      // diário (`dailyCallLimit`) lê, e sem ela o teto nunca barrava.
       const chave = {
         day: hoje(),
         task: TAREFAS_DA_IA.includes(task) ? task : 'outro',
@@ -39,10 +41,10 @@ class WaAiUsageService {
       };
       const somas = {
         calls: 1,
-        input_tokens: Math.max(0, Math.round(usage.input || 0)),
-        output_tokens: Math.max(0, Math.round(usage.output || 0)),
-        cache_read_tokens: Math.max(0, Math.round(usage.cacheRead || 0)),
-        cache_write_tokens: Math.max(0, Math.round(usage.cacheWrite || 0))
+        input_tokens: Math.max(0, Math.round(usage?.input || 0)),
+        output_tokens: Math.max(0, Math.round(usage?.output || 0)),
+        cache_read_tokens: Math.max(0, Math.round(usage?.cacheRead || 0)),
+        cache_write_tokens: Math.max(0, Math.round(usage?.cacheWrite || 0))
       };
       const atualizadas = await tdb('wa_ai_usage').where(chave).increment(somas);
       if (atualizadas) return;
