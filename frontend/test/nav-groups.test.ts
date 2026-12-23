@@ -18,7 +18,7 @@ describe('groupMenuScreens', () => {
 
   it('mantém a ordem relativa do menu dentro de cada grupo', () => {
     const operar = groupMenuScreens(MENU_SCREENS).find((g) => g.group === 'operate')!
-    expect(operar.items.map((i) => i.href)).toEqual(['/dashboard', '/devices', '/network-map'])
+    expect(operar.items.map((i) => i.href)).toEqual(['/dashboard', '/devices', '/routers', '/network-map'])
     const atender = groupMenuScreens(MENU_SCREENS).find((g) => g.group === 'attend')!
     expect(atender.items.map((i) => i.href)).toEqual(['/whatsapp', '/messenger', '/telegram-chat', '/contacts'])
   })

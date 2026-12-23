@@ -2573,6 +2573,36 @@ const PORTAL_TICKET_TABLES = [
 ];
 
 /**
+ * Os roteadores MikroTik que o provedor cadastrou para gerir os clientes PPPoE
+ * pelo painel (0175). `host`/`port` são o endereço da API REST do RouterOS 7;
+ * `username` é a conta própria do painel na RB (só PPP); `password` é cifrada
+ * (secretBox) e não sai do servidor. `verify_tls` desliga a conferência do
+ * certificado, porque a RB costuma ter certificado autoassinado.
+ */
+const routersTable = (db) => (t) => {
+  t.increments('id').primary();
+  t.integer('tenant_id').unsigned().notNullable()
+    .references('id').inTable('tenants').onDelete('CASCADE');
+  t.string('name', 128).notNullable();
+  t.string('host', 255).notNullable();
+  t.integer('port').unsigned().notNullable().defaultTo(443);
+  t.boolean('use_tls').notNullable().defaultTo(true);
+  t.boolean('verify_tls').notNullable().defaultTo(false);
+  t.string('username', 128).notNullable();
+  t.text('password').notNullable();
+  t.string('version', 32).nullable();
+  t.timestamp('last_ok_at').nullable();
+  t.string('last_error', 255).nullable();
+  t.timestamp('created_at').notNullable().defaultTo(db.fn.now());
+  t.timestamp('updated_at').notNullable().defaultTo(db.fn.now());
+  t.unique(['tenant_id', 'name'], 'routers_tenant_name_uq');
+};
+
+const ROUTER_TABLES = [
+  ['routers', routersTable]
+];
+
+/**
  * O login da revenda no portal (0163): a revenda entra pelo CPF/CNPJ do cadastro
  * no SGP e uma senha gerada, sem precisar de ONT. Só o hash é guardado — o
  * operador vê a senha uma vez, ao criar ou redefinir. `session_version` encerra
@@ -4770,7 +4800,8 @@ export const SCHEMA_TABLES = [
   ...RESELLER_TABLES,
   ...RESELLER_REMINDER_TABLES,
   ...RESELLER_NOTICE_TABLES,
-  ...PORTAL_TICKET_TABLES
+  ...PORTAL_TICKET_TABLES,
+  ...ROUTER_TABLES
 ].map(([name]) => name);
 
 /**
@@ -9392,6 +9423,18 @@ export const migrations = [
       await db.schema.alterTable('wa_messages', (t) => {
         t.unique(['tenant_id', 'client_token'], WA_MESSAGE_CLIENT_TOKEN_INDEX);
       });
+    }
+  },
+  {
+    /** Os roteadores MikroTik do provedor — ver `routersTable`. */
+    id: '0175_routers',
+    async isApplied(db) {
+      if (!(await db.schema.hasTable('tenants'))) return true;
+      return db.schema.hasTable('routers');
+    },
+    async up(db) {
+      if (!(await db.schema.hasTable('tenants'))) return;
+      await createTableIfMissing(db, 'routers', routersTable(db));
     }
   }
 ];

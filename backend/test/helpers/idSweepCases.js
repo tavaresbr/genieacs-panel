@@ -488,6 +488,90 @@ export const casos = [
     tabela: 'portal_tickets'
   },
   {
+    chave: 'router',
+    label: 'GET /api/routers/:id',
+    method: 'GET',
+    path: (id) => `/api/routers/${id}`,
+    tabela: 'routers'
+  },
+  {
+    chave: 'router',
+    label: 'PUT /api/routers/:id',
+    method: 'PUT',
+    path: (id) => `/api/routers/${id}`,
+    body: { name: 'RB Comum', host: '127.0.0.1', port: 1, useTls: false, username: 'painel', password: 'y' },
+    tabela: 'routers'
+  },
+  {
+    chave: 'router',
+    label: 'POST /api/routers/:id/test',
+    method: 'POST',
+    path: (id) => `/api/routers/${id}/test`,
+    body: {},
+    tabela: 'routers'
+  },
+  {
+    chave: 'router',
+    label: 'GET /api/routers/:id/clients',
+    method: 'GET',
+    path: (id) => `/api/routers/${id}/clients`,
+    tabela: 'routers'
+  },
+  {
+    chave: 'router',
+    label: 'POST /api/routers/:id/clients',
+    method: 'POST',
+    path: (id) => `/api/routers/${id}/clients`,
+    body: { name: 'm100.900', password: 'abc123' },
+    tabela: 'routers'
+  },
+  {
+    chave: 'router',
+    label: 'POST /api/routers/:id/clients/bulk',
+    method: 'POST',
+    path: (id) => `/api/routers/${id}/clients/bulk`,
+    body: { action: 'disable', ids: ['*1'] },
+    tabela: 'routers'
+  },
+  {
+    chave: 'router',
+    label: 'POST /api/routers/:id/clients/:secretId/disabled',
+    method: 'POST',
+    path: (id) => `/api/routers/${id}/clients/*1/disabled`,
+    body: { disabled: true },
+    tabela: 'routers'
+  },
+  {
+    chave: 'router',
+    label: 'POST /api/routers/:id/clients/:secretId/kick',
+    method: 'POST',
+    path: (id) => `/api/routers/${id}/clients/*1/kick`,
+    body: {},
+    tabela: 'routers'
+  },
+  {
+    chave: 'router',
+    label: 'PUT /api/routers/:id/clients/:secretId/profile',
+    method: 'PUT',
+    path: (id) => `/api/routers/${id}/clients/*1/profile`,
+    body: { profile: 'profile1' },
+    tabela: 'routers'
+  },
+  {
+    chave: 'router',
+    label: 'DELETE /api/routers/:id/clients/:secretId',
+    method: 'DELETE',
+    path: (id) => `/api/routers/${id}/clients/*1`,
+    tabela: 'routers'
+  },
+  {
+    chave: 'router',
+    label: 'DELETE /api/routers/:id',
+    method: 'DELETE',
+    path: (id) => `/api/routers/${id}`,
+    tabela: 'routers'
+  },
+  {
     chave: 'maintenance',
     label: 'GET /api/whatsapp/maintenances/:id',
     method: 'GET',

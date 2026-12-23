@@ -85,6 +85,8 @@ const QUEM_TEM = {
   'map.write': ['owner', 'admin', 'tech'],
   'sgp.read': ['owner', 'admin', 'tech'],
   'sgp.act': ['owner', 'admin', 'tech'],
+  'routers.read': ['owner', 'admin', 'tech'],
+  'routers.act': ['owner', 'admin', 'tech'],
   'teiah.read': ['owner', 'admin', 'tech'],
   'provisioning.read': ['owner', 'admin', 'tech'],
   'provisioning.run': ['owner', 'admin', 'tech'],
@@ -97,6 +99,7 @@ const QUEM_TEM = {
 
   'catalogue.write': ['owner', 'admin'],
   'sgp.config': ['owner', 'admin'],
+  'routers.config': ['owner', 'admin'],
   'asaas.config': ['owner', 'admin'],
   'asaas.act': ['owner', 'admin'],
   'teiah.act': ['owner', 'admin'],
@@ -326,6 +329,23 @@ const CASOS = [
     aceito: [200]
   },
   {
+    cap: 'routers.read',
+    label: 'GET /api/routers',
+    method: 'GET',
+    path: () => '/api/routers',
+    aceito: [200]
+  },
+  {
+    // Um roteador que não existe: a guarda passa e a rota responde 404 sem
+    // falar com rede nenhuma — o que prova o alcance sem uma RB de verdade.
+    cap: 'routers.act',
+    label: 'POST /api/routers/:id/clients/:secretId/disabled',
+    method: 'POST',
+    path: () => '/api/routers/999999/clients/*1/disabled',
+    body: { disabled: true },
+    aceito: [404]
+  },
+  {
     cap: 'provisioning.read',
     label: 'GET /api/provisioning/profiles',
     method: 'GET',
@@ -529,6 +549,15 @@ const CASOS = [
       parameter_prefix: 'InternetGatewayDevice'
     },
     aceito: [200]
+  },
+  {
+    // Corpo vazio: a validação responde 400 antes de qualquer chamada de rede.
+    cap: 'routers.config',
+    label: 'POST /api/routers/test',
+    method: 'POST',
+    path: () => '/api/routers/test',
+    body: {},
+    aceito: [400]
   },
   {
     cap: 'sgp.config',
@@ -947,15 +976,15 @@ describe('a matriz e a expectativa deste arquivo', () => {
 
   it('tem par de recusa para toda capacidade que algum papel não tem', () => {
     /**
-     * A afirmação central do arquivo, conferida sobre a própria amostra: 38 das
-     * 40 capacidades têm alguém do lado de fora, e cada uma delas precisa de
+     * A afirmação central do arquivo, conferida sobre a própria amostra: 41 das 44
+     * capacidades têm alguém do lado de fora, e cada uma delas precisa de
      * pelo menos uma rota onde essa recusa é exercitada. As 3 restantes são as
      * do `viewer`, que TODO papel tem — para elas não existe par de recusa a
      * escrever, e dizer o número aqui é o que impede que uma capacidade caia
      * silenciosamente para dentro do `viewer` sem ninguém notar.
      */
     const comRecusa = PERMISSIONS.filter((cap) => QUEM_TEM[cap].length < ROLES.length);
-    assert.equal(comRecusa.length, 38);
+    assert.equal(comRecusa.length, 41);
     for (const cap of comRecusa) {
       assert.ok(CASOS.some((caso) => caso.cap === cap), `${cap} sem rota para recusar`);
     }
@@ -968,7 +997,7 @@ describe('a matriz e a expectativa deste arquivo', () => {
     // Eram 54; as três da conexão com o GenieACS (modo agente) entraram juntas,
     // e depois as três da TeiaH Valid, e a importação da agenda do WhatsApp, e a
     // conta Asaas do provedor, e a criação do cliente nela.
-    assert.equal(CASOS.length, 73);
+    assert.equal(CASOS.length, 76);
   });
 });
 
@@ -1035,9 +1064,9 @@ describe('o alcance do viewer, sobre a amostra', () => {
 
   it('não alcança nada que mexa em aparelho, em gente ou em configuração', () => {
     // A amostra inteira menos as três acima, numa afirmação só: o que o
-    // `viewer` NÃO alcança é 38 das 41 capacidades.
+    // `viewer` NÃO alcança é 41 das 44 capacidades.
     const fechadas = PERMISSIONS.filter((cap) => !QUEM_TEM[cap].includes('viewer'));
-    assert.equal(fechadas.length, 38, fechadas.join(', '));
+    assert.equal(fechadas.length, 41, fechadas.join(', '));
   });
 });
 
@@ -1061,7 +1090,7 @@ describe('o tech, nas duas direções', () => {
   // Reiniciar a ONT, religar o contrato no ERP, disparar a passada, responder o
   // assinante e devolver a senha do portal: o trabalho das três da manhã.
   for (const cap of [
-    'devices.write', 'sgp.act', 'provisioning.run', 'whatsapp.send', 'customers.secrets'
+    'devices.write', 'sgp.act', 'routers.act', 'provisioning.run', 'whatsapp.send', 'customers.secrets'
   ]) {
     it(`alcança ${cap}`, async () => {
       const caso = rotaDe(cap);
@@ -1076,7 +1105,7 @@ describe('o tech, nas duas direções', () => {
   // ajusta o dia todo, mas o que deixa o assinante sem internet é do admin.
   for (const cap of [
     'settings.read', 'settings.write', 'operators.read', 'operators.manage',
-    'database.manage', 'whatsapp.config', 'sgp.config', 'devices.maintain'
+    'database.manage', 'whatsapp.config', 'sgp.config', 'routers.config', 'devices.maintain'
   ]) {
     it(`não alcança ${cap}`, () => {
       // A recusa por HTTP deste par já é exercitada, uma vez por papel, em

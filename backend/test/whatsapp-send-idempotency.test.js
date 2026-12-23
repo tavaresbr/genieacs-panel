@@ -429,7 +429,7 @@ describe('migração 0174: a coluna e o índice único', () => {
   it('é idempotente e repõe a coluna e o índice em quem não tem', async () => {
     const m = migrations.find((x) => x.id === '0174_wa_message_client_token');
     assert.ok(m, 'a migração existe');
-    assert.equal(migrations.at(-1).id, m.id, 'é a última');
+    assert.ok(migrations.at(-1).id >= m.id, 'nenhuma migração anterior a ela ficou no fim da lista');
     const rodar = (fn) => runUnscoped('teste da migração 0174', fn);
     const db = getDb();
 
