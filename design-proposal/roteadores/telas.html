@@ -1,0 +1,122 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Roteadores - telas propostas</title>
+<style>
+:root{--ink:#0B1D2C;--ink2:#13293C;--cob:#2447E8;--mist:#EDF1F5;--line:#DCE3EA;--mut:#5B6B7A;--ok:#17924A;--okbg:#E3F5EA;--bad:#C53030;--badbg:#FCE8E8;--warn:#B7791F;--warnbg:#FFF4DC}
+*{box-sizing:border-box}body{margin:0;background:#cfd7df;font:14px/1.4 "Instrument Sans","Segoe UI",system-ui,sans-serif;color:var(--ink)}
+h1,h2,h3,.t{font-family:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif;letter-spacing:-.01em}
+.frame{width:1440px;height:900px;margin:0 0 24px;background:var(--mist);display:flex;position:relative;overflow:hidden}
+.side{width:264px;background:var(--ink);color:#EEF3F8;padding:18px 14px;flex:none}
+.brand{display:flex;gap:10px;align-items:center;margin-bottom:22px}.mark{width:34px;height:34px;border-radius:9px;background:var(--cob);color:#FFC800;font-weight:800;display:grid;place-items:center;font-size:15px}
+.nav a{display:flex;gap:10px;align-items:center;padding:9px 10px;border-radius:9px;color:#C4D3E2;margin-bottom:2px}.nav a.on{background:#1D3A52;color:#fff}
+.nav small{display:block;color:#6F8AA3;font-size:11px;letter-spacing:.08em;margin:16px 10px 6px;text-transform:uppercase}
+.nav .new{margin-left:auto;background:#FFC800;color:#2a2000;font-size:10px;font-weight:700;padding:1px 6px;border-radius:99px}
+.ico{width:16px;height:16px;border-radius:4px;background:#3a5670;flex:none}.on .ico{background:#7F96FF}
+.main{flex:1;padding:28px 34px;overflow:hidden}
+.top{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:20px}
+.top h1{margin:0 0 4px;font-size:28px}.top p{margin:0;color:var(--mut)}
+.btn{display:inline-flex;gap:8px;align-items:center;border:1px solid var(--line);background:#fff;border-radius:10px;padding:9px 14px;font-weight:600;font-size:13px}
+.btn.p{background:var(--cob);border-color:var(--cob);color:#fff}.btn.d{color:var(--bad);border-color:#F0C4C4}.btn.s{padding:6px 10px;font-size:12px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.rb{padding:18px}.rb h3{margin:0;font-size:17px}.rb .ip{color:var(--mut);font-size:12px;font-family:ui-monospace,Menlo,monospace}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:99px;padding:2px 10px;font-size:12px;font-weight:600}
+.chip i{width:7px;height:7px;border-radius:50%;background:currentColor}
+.ok{background:var(--okbg);color:var(--ok)}.bad{background:var(--badbg);color:var(--bad)}.warn{background:var(--warnbg);color:var(--warn)}.gray{background:#EAEEF2;color:#5B6B7A}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:16px 0 14px}.stats b{display:block;font-size:22px;font-family:"Bricolage Grotesque",system-ui}.stats span{color:var(--mut);font-size:12px}
+.rb .foot{display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding-top:12px;color:var(--mut);font-size:12px}
+.tabs{display:flex;gap:4px;margin:0 0 16px;border-bottom:1px solid var(--line)}.tabs div{padding:10px 14px;font-weight:600;color:var(--mut)}.tabs .on{color:var(--cob);border-bottom:2px solid var(--cob)}
+.bar{display:flex;gap:10px;align-items:center;margin-bottom:14px}.search{flex:1;max-width:340px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:9px 12px;color:var(--mut)}
+.seg{display:flex;background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden}.seg span{padding:8px 12px;font-size:13px;font-weight:600;color:var(--mut)}.seg .on{background:var(--ink);color:#fff}
+table{width:100%;border-collapse:collapse}th{text-align:left;font-size:12px;color:var(--mut);font-weight:600;padding:10px 14px;border-bottom:1px solid var(--line);background:#F7F9FB}
+td{padding:11px 14px;border-bottom:1px solid #EEF2F5;font-size:13px}tr:last-child td{border:0}tr.off td{color:#8A98A6}
+.name{font-weight:600}.sub{color:var(--mut);font-size:12px}.mono{font-family:ui-monospace,Menlo,monospace;font-size:12px}
+.tg{width:38px;height:22px;border-radius:99px;background:#CBD5DE;position:relative;display:inline-block}.tg:after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;background:#fff;border-radius:50%}
+.tg.on{background:var(--ok)}.tg.on:after{left:19px}
+.sel .btn{color:var(--ink)}.sel .btn.d{color:var(--bad)}.sel{background:var(--ink);color:#fff;border-radius:12px;padding:10px 14px;display:flex;gap:12px;align-items:center;margin-bottom:12px}
+.scrim{position:absolute;inset:0;background:rgba(11,29,44,.55);display:grid;place-items:center}
+.dlg{width:520px;background:#fff;border-radius:16px;padding:26px;box-shadow:0 24px 60px rgba(0,0,0,.35)}
+.dlg h2{margin:0 0 6px;font-size:22px}.dlg p{margin:0 0 16px;color:var(--mut)}
+.f{margin-bottom:12px}.f label{display:block;font-weight:600;font-size:12px;margin-bottom:4px}.f div{border:1px solid var(--line);border-radius:9px;padding:9px 12px;background:#fff}
+.row2{display:grid;grid-template-columns:2fr 1fr;gap:12px}
+.note{background:var(--mist);border-radius:10px;padding:10px 12px;font-size:12.5px;color:#34495c;margin-bottom:12px}
+.act{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+.badge{position:absolute;bottom:10px;right:14px;background:#FFC800;color:#2a2000;font-weight:700;padding:4px 10px;border-radius:8px;font-size:12px;z-index:5}
+.arch{padding:30px}.arch h1{margin:0 0 6px}.box{border:2px solid var(--ink);border-radius:14px;padding:16px 18px;background:#fff;width:300px}
+.box.c{border-color:var(--cob)}.line{height:2px;background:var(--ink);flex:1;position:relative;margin:0 8px}.line em{position:absolute;top:-22px;left:0;right:0;text-align:center;font-style:normal;font-size:12px;color:var(--mut)}
+</style>
+<body>
+
+<!-- TELA 1: lista de roteadores -->
+<section class="frame" id="f1"><div class="badge">Tela 1 de 5 · Roteadores</div>
+<aside class="side"><div class="brand"><div class="mark">69</div><div><b class="t">TR69</b><div style="font-size:11px;color:#8FA6BB">Painel do provedor</div></div></div>
+<div class="nav"><small>Operar</small><a><span class="ico"></span>Painel</a><a><span class="ico"></span>Equipamentos</a><a class="on"><span class="ico"></span>Roteadores<span class="new">NOVO</span></a><a><span class="ico"></span>Mapa da rede</a><small>Atender</small><a><span class="ico"></span>Contatos</a><a><span class="ico"></span>WhatsApp</a><small>Controle</small><a><span class="ico"></span>Auditoria</a><a><span class="ico"></span>Configurações</a></div></aside>
+<div class="main"><div class="top"><div><h1>Roteadores</h1><p>MikroTik conectados ao painel. Ative, suspenda e acompanhe os clientes PPPoE sem abrir o WinBox.</p></div><span class="btn p">＋ Adicionar roteador</span></div>
+<div class="grid3">
+<div class="card rb"><div style="display:flex;justify-content:space-between"><div><h3>RB-Central</h3><div class="ip">10.10.0.1 · RouterOS 7.16</div></div><span class="chip ok"><i></i>Conectado</span></div>
+<div class="stats"><div><b>15</b><span>clientes</span></div><div><b style="color:var(--ok)">11</b><span>online agora</span></div><div><b style="color:var(--bad)">2</b><span>suspensos</span></div></div>
+<div class="foot"><span>Sincronizado há 20 s</span><span class="btn s">Abrir</span></div></div>
+<div class="card rb"><div style="display:flex;justify-content:space-between"><div><h3>RB-Bairro Norte</h3><div class="ip">10.10.0.2 · RouterOS 6.49</div></div><span class="chip ok"><i></i>Conectado</span></div>
+<div class="stats"><div><b>212</b><span>clientes</span></div><div><b style="color:var(--ok)">187</b><span>online agora</span></div><div><b style="color:var(--bad)">9</b><span>suspensos</span></div></div>
+<div class="foot"><span>Sincronizado há 45 s</span><span class="btn s">Abrir</span></div></div>
+<div class="card rb"><div style="display:flex;justify-content:space-between"><div><h3>RB-Sítio</h3><div class="ip">10.10.0.7 · RouterOS 7.14</div></div><span class="chip bad"><i></i>Sem resposta</span></div>
+<div class="stats"><div><b>64</b><span>clientes</span></div><div><b style="color:var(--mut)">—</b><span>online agora</span></div><div><b>3</b><span>suspensos</span></div></div>
+<div class="foot"><span style="color:var(--bad)">Última resposta há 12 min</span><span class="btn s">Ver detalhes</span></div></div>
+</div>
+<div class="card" style="margin-top:18px;padding:16px 18px;display:flex;gap:14px;align-items:center"><span class="chip warn"><i></i>Dica</span><span>Para roteadores sem IP público, instale o agente numa máquina da rede do provedor. Nenhuma porta é aberta.</span><span class="btn s" style="margin-left:auto">Como instalar o agente</span></div>
+</div></section>
+
+<!-- TELA 2: detalhe, clientes -->
+<section class="frame" id="f2"><div class="badge">Tela 2 de 5 · Clientes do roteador</div>
+<aside class="side"><div class="brand"><div class="mark">69</div><div><b class="t">TR69</b><div style="font-size:11px;color:#8FA6BB">Painel do provedor</div></div></div>
+<div class="nav"><small>Operar</small><a><span class="ico"></span>Painel</a><a><span class="ico"></span>Equipamentos</a><a class="on"><span class="ico"></span>Roteadores<span class="new">NOVO</span></a><a><span class="ico"></span>Mapa da rede</a><small>Atender</small><a><span class="ico"></span>Contatos</a><a><span class="ico"></span>WhatsApp</a><small>Controle</small><a><span class="ico"></span>Auditoria</a><a><span class="ico"></span>Configurações</a></div></aside>
+<div class="main"><div class="top"><div><div class="sub">Roteadores › </div><h1>RB-Central <span class="chip ok" style="vertical-align:middle;font-size:12px"><i></i>Conectado</span></h1><p>10.10.0.1 · RouterOS 7.16 · sincronizado há 20 s</p></div><div style="display:flex;gap:8px"><span class="btn">↻ Atualizar</span><span class="btn p">＋ Novo cliente PPPoE</span></div></div>
+<div class="tabs"><div class="on">Clientes (15)</div><div>Conectados agora (11)</div><div>Planos / perfis (3)</div><div>Registro de ações</div></div>
+<div class="bar"><div class="search">Buscar por login, nome ou MAC…</div><div class="seg"><span class="on">Todos</span><span>Online</span><span>Offline</span><span>Suspensos</span></div><span class="btn" style="margin-left:auto">Exportar</span></div>
+<div class="card"><table><thead><tr><th style="width:30px"></th><th>Cliente</th><th>Plano</th><th>Situação</th><th>Última conexão</th><th>MAC (último)</th><th style="width:90px">Ativo</th><th style="width:60px"></th></tr></thead><tbody>
+<tr><td>☐</td><td><div class="name">m100.001</div><div class="sub">João da Silva · vinculado</div></td><td>profile1</td><td><span class="chip gray"><i></i>Suspenso</span></td><td>12/12 18:10</td><td class="mono">74:DA:88:A6:29:E3</td><td><span class="tg"></span></td><td>⋯</td></tr>
+<tr><td>☐</td><td><div class="name">m100.002</div><div class="sub">Maria Souza · vinculado</div></td><td>profile1</td><td><span class="chip ok"><i></i>Online · 3d 4h</span></td><td>agora</td><td class="mono">D8:77:8B:A2:15:1C</td><td><span class="tg on"></span></td><td>⋯</td></tr>
+<tr><td>☑</td><td><div class="name">m100.003</div><div class="sub">Carlos Lima · vinculado</div></td><td>profile1</td><td><span class="chip ok"><i></i>Online · 9h</span></td><td>agora</td><td class="mono">48:51:CF:BB:6A:95</td><td><span class="tg on"></span></td><td>⋯</td></tr>
+<tr><td>☑</td><td><div class="name">m100.004</div><div class="sub">Ana Paula · inadimplente 12 dias</div></td><td>profile1</td><td><span class="chip bad"><i></i>Suspenso</span></td><td>23/12 03:23</td><td class="mono">30:E1:F1:0D:E3:B2</td><td><span class="tg"></span></td><td>⋯</td></tr>
+<tr><td>☐</td><td><div class="name">m100.005</div><div class="sub">Pedro Alves · vinculado</div></td><td>profile1</td><td><span class="chip ok"><i></i>Online · 1d 2h</span></td><td>agora</td><td class="mono">C8:3A:35:30:71:98</td><td><span class="tg on"></span></td><td>⋯</td></tr>
+<tr><td>☐</td><td><div class="name">m100.006</div><div class="sub sub">sem vínculo com contato</div></td><td>profile1</td><td><span class="chip warn"><i></i>Offline há 33 d</span></td><td>20/11 21:08</td><td class="mono">D8:77:8B:A2:15:15</td><td><span class="tg on"></span></td><td>⋯</td></tr>
+<tr><td>☐</td><td><div class="name">m100.007</div><div class="sub">Lúcia Ramos · vinculado</div></td><td>profile1</td><td><span class="chip ok"><i></i>Online · 8d</span></td><td>agora</td><td class="mono">D8:77:8B:A0:34:A7</td><td><span class="tg on"></span></td><td>⋯</td></tr>
+<tr><td>☐</td><td><div class="name">m100.009</div><div class="sub">nunca conectou</div></td><td>profile1</td><td><span class="chip gray"><i></i>Nunca conectou</span></td><td>—</td><td class="mono">—</td><td><span class="tg on"></span></td><td>⋯</td></tr>
+</tbody></table></div>
+<div class="sel" style="margin:12px 0 0;position:absolute;left:298px;right:34px;bottom:44px"><b>2 selecionados</b><span class="btn s" style="background:#fff">Ativar</span><span class="btn s d" style="background:#fff">Suspender</span><span class="btn s" style="background:#fff">Trocar plano</span><span class="btn s" style="background:#fff">Derrubar sessão</span><span style="margin-left:auto;color:#9fb4c8">Cancelar seleção</span></div>
+</div></section>
+
+<!-- TELA 3: confirmar suspensao -->
+<section class="frame" id="f3"><div class="badge">Tela 3 de 5 · Suspender cliente</div>
+<aside class="side"><div class="brand"><div class="mark">69</div><div><b class="t">TR69</b></div></div><div class="nav"><a class="on"><span class="ico"></span>Roteadores</a></div></aside>
+<div class="main" style="opacity:.55"><div class="top"><div><h1>RB-Central</h1></div></div><div class="card" style="height:520px"></div></div>
+<div class="scrim"><div class="dlg"><h2>Suspender m100.002?</h2><p>Maria Souza · plano profile1 · online há 3 dias</p>
+<div class="note">O cliente será <b>desativado no roteador</b> e a sessão PPPoE atual será derrubada, então a internet cai na hora. Para reativar, é só ligar de novo.</div>
+<div class="f"><label>Motivo (fica no registro de ações)</label><div>Inadimplência — fatura vencida há 12 dias</div></div>
+<div class="f" style="display:flex;gap:8px;align-items:center"><span class="tg on"></span>Avisar o cliente por WhatsApp (modelo "Suspensão por atraso")</div>
+<div class="act"><span class="btn">Cancelar</span><span class="btn p" style="background:var(--bad);border-color:var(--bad)">Suspender e derrubar sessão</span></div></div></div></section>
+
+<!-- TELA 4: adicionar roteador -->
+<section class="frame" id="f4"><div class="badge">Tela 4 de 5 · Adicionar roteador</div>
+<aside class="side"><div class="brand"><div class="mark">69</div><div><b class="t">TR69</b></div></div><div class="nav"><a class="on"><span class="ico"></span>Roteadores</a></div></aside>
+<div class="main" style="opacity:.55"><div class="top"><div><h1>Roteadores</h1></div></div><div class="grid3"><div class="card rb" style="height:170px"></div><div class="card rb" style="height:170px"></div></div></div>
+<div class="scrim"><div class="dlg" style="width:600px"><h2>Adicionar roteador MikroTik</h2><p>Crie um usuário só para o painel na RB, com permissão apenas para PPP.</p>
+<div class="f"><label>Nome</label><div>RB-Central</div></div>
+<div class="row2"><div class="f"><label>Endereço (IP ou nome)</label><div>10.10.0.1</div></div><div class="f"><label>Porta da API</label><div>8729 (API-SSL)</div></div></div>
+<div class="row2"><div class="f"><label>Usuário</label><div>painel-tr69</div></div><div class="f"><label>Senha</label><div>••••••••••</div></div></div>
+<div class="f"><label>Como o painel chega até a RB</label><div style="display:flex;gap:10px"><span class="chip ok" style="outline:2px solid var(--cob)">Pelo agente da minha rede (recomendado)</span><span class="chip gray">Direto, IP público</span></div></div>
+<div class="note"><b>Teste de conexão:</b> <span style="color:var(--ok)">✔ conectou · RouterOS 7.16 · 15 clientes PPPoE encontrados · permissão de escrita em /ppp ok</span></div>
+<div class="act"><span class="btn">Cancelar</span><span class="btn">Testar de novo</span><span class="btn p">Salvar roteador</span></div></div></div></section>
+
+<!-- TELA 5: arquitetura -->
+<section class="frame arch" id="f5" style="flex-direction:column;background:#fff"><div class="badge">Tela 5 de 5 · Como funciona por baixo</div>
+<h1>Como o painel fala com a RB</h1><p style="color:var(--mut);margin:0 0 50px">O mesmo agente que o painel já usa para o GenieACS passa a levar também os comandos da RB. Nenhuma porta aberta na sua rede.</p>
+<div style="display:flex;align-items:center"><div class="box c"><b class="t">Painel TR69</b><div class="sub">Tela "Roteadores", permissões, registro de ações, cobrança</div></div>
+<div class="line"><em>conexão de SAÍDA (WebSocket)</em></div>
+<div class="box"><b class="t">Agente na rede do provedor</b><div class="sub">Já existe (install-agent). Ganha o módulo MikroTik</div></div>
+<div class="line"><em>API RouterOS (8729, rede interna)</em></div>
+<div class="box"><b class="t">MikroTik RB</b><div class="sub">/ppp secret · /ppp active</div></div></div>
+<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:60px">
+<div class="card" style="padding:18px"><h3 style="margin:0 0 6px">Ativar / suspender</h3><div class="sub">Liga ou desliga o "secret" do cliente e derruba a sessão ativa, para o corte valer na hora.</div></div>
+<div class="card" style="padding:18px"><h3 style="margin:0 0 6px">Sincronizar</h3><div class="sub">Lê secrets e conexões ativas a cada poucos segundos. O painel mostra quem está online sem você abrir o WinBox.</div></div>
+<div class="card" style="padding:18px"><h3 style="margin:0 0 6px">Segurança</h3><div class="sub">Senha da RB cifrada, usuário da RB só com permissão em PPP, cada ação no registro de auditoria, permissões por papel.</div></div></div>
+</section>
+</body></html>
