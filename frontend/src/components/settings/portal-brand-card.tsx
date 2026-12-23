@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from '@/contexts/language-context'
 import { useToast } from '@/components/ui/toast'
 import { portalBrandAPI, type PortalBrandSettings } from '@/lib/api'
+import { failureText } from '@/lib/failure-message'
 
 const CORES = ['#2447e8', '#16a34a', '#dc2626', '#ea580c', '#9333ea', '#0891b2'] as const
 
@@ -43,7 +44,7 @@ export function PortalBrandCard() {
     setBusy(false)
     if (fileRef.current) fileRef.current.value = ''
     if (res.success && res.data) setSaved(res.data)
-    else toast.error(t('settings.portalBrand.logoFailed'))
+    else toast.error(failureText(t('settings.portalBrand.logoFailed'), res))
   }
 
   const removeLogo = async () => {

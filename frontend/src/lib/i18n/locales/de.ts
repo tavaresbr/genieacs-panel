@@ -2469,7 +2469,14 @@ const de: Dictionary = {
   'api.requestFailed': 'Die Anfrage ist fehlgeschlagen',
   'api.missingPermission': 'Ihre Rolle erlaubt diese Aktion nicht.',
   'api.unknownError': 'Unbekannter Fehler',
-  'api.networkError': 'Es ist ein Netzwerkfehler aufgetreten',
+  'api.networkError': 'Keine Verbindung zum Server. Prüfen Sie Ihr Internet und versuchen Sie es erneut.',
+  'api.statusInvalid': 'Die gesendeten Daten wurden nicht akzeptiert. Prüfen Sie die Felder und versuchen Sie es erneut.',
+  'api.statusUnauthorized': 'Ihre Sitzung ist abgelaufen. Melden Sie sich erneut an.',
+  'api.statusNotFound': 'Nicht gefunden. Möglicherweise wurde es entfernt; aktualisieren Sie die Seite.',
+  'api.statusConflict': 'Das steht im Konflikt mit dem aktuellen Stand. Aktualisieren Sie die Seite und versuchen Sie es erneut.',
+  'api.statusRateLimited': 'Zu viele Versuche in kurzer Zeit. Warten Sie einen Moment und versuchen Sie es erneut.',
+  'api.statusServer': 'Interner Serverfehler. Versuchen Sie es erneut; falls es anhält, wenden Sie sich an den Support.',
+  'api.statusUnavailable': 'Der Server ist derzeit nicht verfügbar. Versuchen Sie es gleich erneut.',
   'api.timeout': 'The server took too long to respond. Try again.',
 
   // Portal-Passwort des Kunden (Gerätedetails)

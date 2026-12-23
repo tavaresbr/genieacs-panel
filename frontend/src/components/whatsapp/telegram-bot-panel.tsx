@@ -5,6 +5,7 @@ import { whatsappAPI, type TelegramBotStatus } from '@/lib/api'
 import { whatsappErrorMessage } from '@/components/whatsapp-connection'
 import { useToast } from '@/components/ui/toast'
 import { useTranslation } from '@/contexts/language-context'
+import { failureText } from '@/lib/failure-message'
 
 /**
  * Os comandos do bot do Telegram: ligar, gerar o código de vínculo e ver quem
@@ -24,7 +25,7 @@ export function TelegramBotPanel({ botSaved }: { botSaved: boolean }) {
   const load = useCallback(async () => {
     const res = await whatsappAPI.getTelegramBot()
     if (res.success && res.data) setStatus(res.data)
-    else toast.error(t('whatsapp.alerts.telegramCmdLoadFailed'))
+    else toast.error(failureText(t('whatsapp.alerts.telegramCmdLoadFailed'), res))
   }, [t, toast])
 
   useEffect(() => {

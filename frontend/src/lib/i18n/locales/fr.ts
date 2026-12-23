@@ -2466,7 +2466,14 @@ const fr: Dictionary = {
   'api.requestFailed': 'La requête a échoué',
   'api.missingPermission': 'Votre rôle ne permet pas cette action.',
   'api.unknownError': 'Erreur inconnue',
-  'api.networkError': 'Une erreur réseau s’est produite',
+  'api.networkError': 'Pas de connexion au serveur. Vérifiez votre internet et réessayez.',
+  'api.statusInvalid': 'Les données envoyées n’ont pas été acceptées. Vérifiez les champs et réessayez.',
+  'api.statusUnauthorized': 'Votre session a expiré. Reconnectez-vous.',
+  'api.statusNotFound': 'Introuvable. Il a peut-être été supprimé ; actualisez la page.',
+  'api.statusConflict': 'Cela entre en conflit avec l’état actuel. Actualisez la page et réessayez.',
+  'api.statusRateLimited': 'Trop de tentatives en peu de temps. Patientez un instant et réessayez.',
+  'api.statusServer': 'Erreur interne du serveur. Réessayez ; si cela continue, contactez le support.',
+  'api.statusUnavailable': 'Le serveur est indisponible pour le moment. Réessayez dans un instant.',
   'api.timeout': 'The server took too long to respond. Try again.',
 
   // Mot de passe du portail client (détail de l’équipement)

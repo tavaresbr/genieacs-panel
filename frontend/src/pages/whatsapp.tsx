@@ -62,6 +62,7 @@ import { metaWindowFor } from '@/lib/wa-meta-window'
 import { confirmDialog } from '@/components/ui/confirm-dialog'
 import { createClientTokens, createDraftStore, findByClientToken, sendOutcomeUnknown } from '@/lib/wa-send'
 import { escapeShouldClose } from '@/lib/use-dialog-focus'
+import { failureText } from '@/lib/failure-message'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Polling
@@ -1600,7 +1601,7 @@ function MediaSweepButton() {
     try {
       const res = await whatsappAPI.sweepMedia()
       if (!res.success || !res.data) {
-        toast.error(t('whatsapp.health.sweepFailed'))
+        toast.error(failureText(t('whatsapp.health.sweepFailed'), res))
         return
       }
       const { skipped, files, mb } = res.data
@@ -1691,7 +1692,7 @@ function RequeueFailedButton() {
     try {
       const res = await whatsappAPI.requeueFailed(REQUEUE_WINDOW_HOURS)
       if (!res.success || !res.data) {
-        toast.error(t('whatsapp.outbox.requeueFailed'))
+        toast.error(failureText(t('whatsapp.outbox.requeueFailed'), res))
         return
       }
       // Zero is a real answer with its own sentence. "Nothing failed in the

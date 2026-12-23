@@ -30,6 +30,7 @@ import {
   type ReminderStepError,
   type ReminderVariable
 } from '@/lib/reminder-policy'
+import { failureText } from '@/lib/failure-message'
 
 const ROTULO_CANAL = { whatsapp: 'platform.alerts.channel.whatsapp', email: 'platform.alerts.channel.email' } as const
 const ROTULO_TIPO = {
@@ -190,7 +191,7 @@ export function PlatformReminderPolicy() {
       const res = await platformAPI.testReminderPolicy(stepId)
       if (res.success) toast.success(t('platform.reminders.testSent'))
       else if (res.code === 'no_destination') toast.error(t('platform.reminders.noDestination'))
-      else toast.error(t('platform.reminders.testFailed'))
+      else toast.error(failureText(t('platform.reminders.testFailed'), res))
     } catch {
       toast.error(t('platform.reminders.testFailed'))
     } finally {

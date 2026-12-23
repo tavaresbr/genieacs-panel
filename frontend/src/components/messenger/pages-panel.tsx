@@ -6,6 +6,7 @@ import { isPageId, messengerErrorKey, parseFacebookLoginMessage } from '@/lib/me
 import { useConfirm } from '@/components/ui/confirm-dialog'
 import { useToast } from '@/components/ui/toast'
 import { useTranslation } from '@/contexts/language-context'
+import { failureText } from '@/lib/failure-message'
 
 /**
  * As Páginas do Facebook conectadas ao Messenger do provedor.
@@ -39,7 +40,7 @@ export function MessengerPagesPanel({
   const load = useCallback(async () => {
     const res = await messengerAPI.listPages()
     if (res.success && res.data) setPages(res.data)
-    else toast.error(t('messenger.pages.loadFailed'))
+    else toast.error(failureText(t('messenger.pages.loadFailed'), res))
   }, [t, toast])
 
   useEffect(() => {

@@ -2470,7 +2470,14 @@ const it: Dictionary = {
   'api.requestFailed': 'La richiesta non è riuscita',
   'api.missingPermission': 'Il tuo ruolo non consente questa azione.',
   'api.unknownError': 'Errore sconosciuto',
-  'api.networkError': 'Si è verificato un errore di rete',
+  'api.networkError': 'Nessuna connessione al server. Controlla internet e riprova.',
+  'api.statusInvalid': 'I dati inviati non sono stati accettati. Controlla i campi e riprova.',
+  'api.statusUnauthorized': 'La sessione è scaduta. Accedi di nuovo.',
+  'api.statusNotFound': 'Non trovato. Potrebbe essere stato rimosso; aggiorna la pagina.',
+  'api.statusConflict': 'Questo è in conflitto con lo stato attuale. Aggiorna la pagina e riprova.',
+  'api.statusRateLimited': 'Troppi tentativi in poco tempo. Attendi un momento e riprova.',
+  'api.statusServer': 'Errore interno del server. Riprova; se continua, contatta il supporto.',
+  'api.statusUnavailable': 'Il server non è disponibile al momento. Riprova tra poco.',
   'api.timeout': 'The server took too long to respond. Try again.',
 
   // Password del portale clienti (dettaglio dell'apparato)
