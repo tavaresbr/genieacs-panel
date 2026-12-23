@@ -100,16 +100,18 @@ describe('registro do envio', () => {
   it('erro transitório do banco depois do envio é repetido e não devolve a linha à fila', async () => {
     const c = await conversa();
     const m = await fila(c, { source: 'bot' });
-    const original = WaMessage.update;
+    // O registro do envio passou a ser `WaMessage.recordSent` (estado e id numa escrita só):
+    // as duas primeiras chamadas falham como o banco travado, a terceira é a de verdade.
+    const original = WaMessage.recordSent;
     let falhas = 0;
-    WaMessage.update = async (id, patch) => {
-      if (patch.external_id && falhas < 2) { falhas += 1; throw Object.assign(new Error('database is locked'), { code: 'SQLITE_BUSY' }); }
+    WaMessage.recordSent = async (id, patch) => {
+      if (patch.externalId && falhas < 2) { falhas += 1; throw Object.assign(new Error('database is locked'), { code: 'SQLITE_BUSY' }); }
       return original.call(WaMessage, id, patch);
     };
     try {
       await asTenant(() => WaOutboxWorker.gravarEnvio({ id: m.id }, 'EXT-X', null, [0, 0, 0]));
     } finally {
-      WaMessage.update = original;
+      WaMessage.recordSent = original;
     }
     assert.equal(falhas, 2);
     const depois = await linha(m.id);

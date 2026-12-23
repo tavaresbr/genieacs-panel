@@ -460,7 +460,9 @@ export function sendMediaRequest(flavor, name, p) {
       media: p.url,
       caption: p.caption,
       fileName: p.fileName,
-      ...(p.mimetype ? { mimetype: p.mimetype } : {})
+      ...(p.mimetype ? { mimetype: p.mimetype } : {}),
+      // A citação, como no `sendText` da v2. No GO a rota de mídia não tem o campo medido.
+      ...(p.quotedId ? { quoted: { key: { id: p.quotedId } } } : {})
     }
   };
 }

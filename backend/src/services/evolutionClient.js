@@ -143,7 +143,7 @@ export class EvolutionClient {
    * diante; e o teto de corpo agora é aplicado pelo transporte, antes de o
    * corpo inteiro estar na memória.
    */
-  async open(path, { method, headers, body, maxBytes, timeoutMs }) {
+  async open(path, { method, headers, body, maxBytes, timeoutMs, agent }) {
     // `timeoutMs` é para quem NÃO pode esperar quinze segundos: a ponte da Meta
     // encaminha uma entrega que a Meta reenvia se demorarmos.
     const signal = AbortSignal.timeout(timeoutMs ?? REQUEST_TIMEOUT_MS);
@@ -169,7 +169,8 @@ export class EvolutionClient {
       headers,
       body,
       signal,
-      maxBytes: maxBytes ?? MAX_RESPONSE_BYTES
+      maxBytes: maxBytes ?? MAX_RESPONSE_BYTES,
+      ...(agent === undefined ? {} : { agent })
     });
   }
 
@@ -219,7 +220,9 @@ export class EvolutionClient {
         body: request.body === undefined ? undefined : JSON.stringify(request.body),
         maxBytes: request.maxBytes,
         // Mídia para grupo demora mais que os 15 s de um texto: quem envia pode pedir mais prazo.
-        timeoutMs: request.timeoutMs
+        timeoutMs: request.timeoutMs,
+        // Só o envio de mensagem pede `agent: false` (conexão nova, sem keep-alive).
+        agent: request.agent
       });
     } catch (error) {
       if (error instanceof WaError) throw error;

@@ -1378,8 +1378,10 @@ export const casos = [
     path: (id) => `/api/whatsapp/messages/${id}/delete`,
     tabela: 'wa_messages'
   },
+  // Linha própria: o caso de cima apaga a `failedMessage` do beta, e a apagada não é
+  // reenviável (409) — o controle deixaria de distinguir "achou" de "não achou".
   {
-    chave: 'failedMessage',
+    chave: 'requeueMessage',
     label: 'POST /api/whatsapp/messages/:id/requeue',
     method: 'POST',
     path: (id) => `/api/whatsapp/messages/${id}/requeue`,

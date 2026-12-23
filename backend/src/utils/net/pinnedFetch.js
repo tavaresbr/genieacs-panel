@@ -243,7 +243,8 @@ export class PinnedTransport {
     body: rawBody,
     signal,
     rejectUnauthorized = true,
-    maxBytes = DEFAULT_MAX_RESPONSE_BYTES
+    maxBytes = DEFAULT_MAX_RESPONSE_BYTES,
+    agent = undefined
   }) {
     const parsed = url instanceof URL ? url : new URL(String(url));
     const host = bareHostname(hostname ?? parsed.hostname);
@@ -298,6 +299,11 @@ export class PinnedTransport {
         // connection somewhere new — it can only stop us noticing that the host
         // we already decided to reach presents a name we did not verify.
         ...(parsed.protocol === 'https:' ? { rejectUnauthorized } : {}),
+        // `agent: false` abre uma conexão só para este pedido, sem a reserva de keep-alive do
+        // Node. Quem pede é o envio de mensagem: um socket reaproveitado que o servidor já
+        // fechou falha DEPOIS de o pedido ser escrito, e isso lê como "chegou e não sabemos"
+        // (`requestSent`) num envio que nunca saiu daqui.
+        ...(agent === undefined ? {} : { agent }),
         // The whole point. `host` above still drives the `Host` header and the
         // TLS server name; only the address the socket goes to is replaced,
         // with one already vetted, so no second resolution can happen.

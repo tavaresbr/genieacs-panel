@@ -433,6 +433,8 @@ class WaHealthService {
     const now = new Date();
 
     const [queuedRow] = await tdb('wa_messages')
+      // A apagada não conta: não é fila, nem falha que alguém vá reenviar.
+      .whereNull('deleted_at')
       .where({ delivery_status: 'queued' })
       .count({ total: '*' });
 
@@ -442,15 +444,18 @@ class WaHealthService {
     // two have to be told apart or an operator reads a healthy retry as a stuck
     // panel. `retrying` is that slice, and `oldestQueuedAt` below excludes it.
     const [retryingRow] = await tdb('wa_messages')
+      .whereNull('deleted_at')
       .where({ delivery_status: 'queued' })
       .where('next_attempt_at', '>', now)
       .count({ total: '*' });
 
     const [sendingRow] = await tdb('wa_messages')
+      .whereNull('deleted_at')
       .where({ delivery_status: 'sending' })
       .count({ total: '*' });
 
     const [failedRow] = await tdb('wa_messages')
+      .whereNull('deleted_at')
       .where({ delivery_status: 'failed' })
       .where('created_at', '>=', new Date(now.getTime() - FAILURE_WINDOW_MS))
       .count({ total: '*' });
@@ -459,6 +464,7 @@ class WaHealthService {
     // every row written before the column existed and every first attempt, so
     // the NULL branch is not an edge case here — it is the common one.
     const oldest = await tdb('wa_messages')
+      .whereNull('deleted_at')
       .where({ delivery_status: 'queued' })
       .where((q) => q.whereNull('next_attempt_at').orWhere('next_attempt_at', '<=', now))
       .orderBy('created_at', 'asc')
