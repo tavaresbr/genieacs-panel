@@ -1,33 +1,39 @@
 {
-  "version": "1.119.0",
-  "build": 2486,
-  "sourceCommit": "33cf2a4b52b0",
+  "version": "1.120.0",
+  "build": 2494,
+  "sourceCommit": "a9cb2aa32dc0",
   "releasedAt": "2026-12-23",
-  "basedOnTag": "v1.118.0",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/288251635d2a...33cf2a4b52b0",
+  "basedOnTag": "v1.119.0",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/b14081729241...a9cb2aa32dc0",
   "changes": [
     {
-      "shortHash": "e4cb32bd",
+      "shortHash": "12cbce5e",
       "date": "2026-12-23",
-      "title": "Telas propostas do menu Roteadores (MikroTik PPPoE)",
-      "category": "Maintenance"
-    },
-    {
-      "shortHash": "f77ccfb9",
-      "date": "2026-12-23",
-      "title": "Menu Roteadores para gerenciar clientes PPPoE de MikroTik (RouterOS 7)",
-      "category": "New"
-    },
-    {
-      "shortHash": "3198d14e",
-      "date": "2026-12-23",
-      "title": "Roteadores satisfaz as guardas de dossiê, LGPD, rotação de chaves e egresso",
+      "title": "Bot e IA — rajada, teto por hora, cadastro do link e pedido de fatura",
       "category": "Fixed"
     },
     {
-      "shortHash": "f4132862",
+      "shortHash": "7d568a70",
       "date": "2026-12-23",
-      "title": "Gerar script de preparo da RB no cadastro de Roteadores",
+      "title": "Bot e IA — vínculo de terceiro, fatura repetida, senha na rajada e tetos",
+      "category": "Fixed"
+    },
+    {
+      "shortHash": "5cda1ff4",
+      "date": "2026-12-23",
+      "title": "Fatura repetida conta o envio sem confirmação (`echo_pending` e `maybe_sent`)",
+      "category": "Maintenance"
+    },
+    {
+      "shortHash": "cbd38373",
+      "date": "2026-12-23",
+      "title": "Alertas do CodeQL no grupo bot e IA",
+      "category": "Fixed"
+    },
+    {
+      "shortHash": "e36f4568",
+      "date": "2026-12-23",
+      "title": "Suspensão automática por inadimplência nos Roteadores",
       "category": "New"
     }
   ]

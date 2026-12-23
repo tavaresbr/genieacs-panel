@@ -7,6 +7,24 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.120.0] - 2026-12-23
+
+### New
+
+- Suspensão automática por inadimplência nos Roteadores (`e36f4568`)
+
+### Fixed
+
+- Bot e IA — rajada, teto por hora, cadastro do link e pedido de fatura (`12cbce5e`)
+- Bot e IA — vínculo de terceiro, fatura repetida, senha na rajada e tetos (`7d568a70`)
+- Alertas do CodeQL no grupo bot e IA (`cbd38373`)
+
+### Maintenance
+
+- Fatura repetida conta o envio sem confirmação (`echo_pending` e `maybe_sent`) (`5cda1ff4`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/b14081729241...a9cb2aa32dc0)
+
 ## [1.119.0] - 2026-12-23
 
 ### New
