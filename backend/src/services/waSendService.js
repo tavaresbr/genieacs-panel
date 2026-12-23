@@ -78,8 +78,8 @@ export function customerName(login) {
   const first = String(login ?? '')
     .replace(INVISIBLE_MARKS, '')
     .split('@')[0]
-    // eslint-disable-next-line no-control-regex -- controle separa como espaço
-    .split(/[\s._\-*~`\d\u0000-\u001f\u007f]+/)
+    // Só letra (e acento combinante) é nome: ponto, barra, `+`, dígito ou controle separam.
+    .split(/[^\p{L}\p{M}]+/u)
     .find(Boolean) || '';
   if ((first.match(/\p{L}/gu)?.length ?? 0) < 2) return '';
   const [head, ...rest] = [...first.toLowerCase()].slice(0, CUSTOMER_NAME_LIMIT);
