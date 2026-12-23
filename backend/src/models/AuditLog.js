@@ -51,6 +51,11 @@ class AuditLog {
     ROUTER_CLIENT_PROFILE_CHANGED: 'router.client_profile_changed',
     ROUTER_CLIENT_CREATED: 'router.client_created',
     ROUTER_CLIENT_REMOVED: 'router.client_removed',
+    // Suspensão automática por inadimplência: a config (operador) e o que o robô faz (autor `system`).
+    ROUTER_AUTOSUSPEND_CHANGED: 'router.autosuspend_changed',
+    ROUTER_AUTO_SUSPENDED: 'router.auto_suspended',
+    ROUTER_AUTO_REACTIVATED: 'router.auto_reactivated',
+    ROUTER_AUTO_RELEASED: 'router.auto_released',
     GENIEACS_AGENT_TOKEN_GENERATED: 'genieacs.agent_token_generated',
     GENIEACS_OWNERSHIP_CHANGED: 'genieacs.ownership_changed',
     OPERATOR_ROLE_CHANGED: 'operator.role_changed',

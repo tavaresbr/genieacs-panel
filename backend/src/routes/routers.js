@@ -12,6 +12,12 @@ router.get('/', ...read, RouterController.list);
 router.post('/', ...config, RouterController.create);
 // Teste de um cadastro ainda não salvo. Antes de `/:id` para não virar um id.
 router.post('/test', ...config, RouterController.test);
+// Suspensão automática por inadimplência. Antes de `/:id` para não virar um id.
+router.get('/autosuspend', ...config, RouterController.autoSuspendStatus);
+router.put('/autosuspend', ...config, RouterController.autoSuspendSave);
+router.post('/autosuspend/preview', ...config, RouterController.autoSuspendPreview);
+router.post('/autosuspend/run', ...config, RouterController.autoSuspendRun);
+router.post('/autosuspend/release', ...config, RouterController.autoSuspendRelease);
 router.get('/:id', ...read, RouterController.get);
 router.put('/:id', ...config, RouterController.update);
 router.delete('/:id', ...config, RouterController.remove);

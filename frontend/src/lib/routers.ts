@@ -14,6 +14,26 @@ export type ClientFilter = 'all' | 'online' | 'offline' | 'suspended'
  */
 export type ClientState = 'suspended' | 'online' | 'offline' | 'never'
 
+/** Suspenso pela suspensão automática: o chip mostra "inadimplência" em vez de só "Suspenso". */
+export const isAutoSuspended = (client: RouterClient): boolean => client.disabled && client.autoSuspended === true
+
+/** Lê o texto do campo de logins isentos: um por linha (ou separado por vírgula/;), sem repetir. */
+export function parseExemptLogins(text: string): string[] {
+  const out: string[] = []
+  for (const raw of text.split(/[\n,;]+/)) {
+    const login = raw.trim()
+    if (login && !out.includes(login)) out.push(login)
+  }
+  return out
+}
+
+/** Mantém o número dentro de [min, max]; vazio ou inválido volta ao mínimo. */
+export function clampInt(value: string | number, min: number, max: number): number {
+  const n = Math.floor(Number(value))
+  if (!Number.isFinite(n)) return min
+  return Math.min(max, Math.max(min, n))
+}
+
 export function clientState(client: RouterClient): ClientState {
   if (client.disabled) return 'suspended'
   if (client.online) return 'online'

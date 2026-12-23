@@ -8,7 +8,7 @@ import { useTranslation } from '@/contexts/language-context'
 import { useToast } from '@/components/ui/toast'
 import { Icon } from '@/components/ui/icon'
 import { confirmDialog } from '@/components/ui/confirm-dialog'
-import { clientState, countClients, filterClients, PPP_NAME, sortClients, type ClientFilter, type ClientState } from '@/lib/routers'
+import { clientState, countClients, isAutoSuspended, filterClients, PPP_NAME, sortClients, type ClientFilter, type ClientState } from '@/lib/routers'
 
 /** Quanto a lista espera para se atualizar sozinha, com a aba aberta. */
 const REFRESH_MS = 30_000
@@ -359,7 +359,7 @@ export default function RouterDetailPage() {
 
 function StateChip({ state, client }: { state: ClientState; client: RouterClient }) {
   const { t } = useTranslation()
-  if (state === 'suspended') return <span className="modern-badge-error"><span className="status-dot" aria-hidden="true" />{t('routers.state.suspended')}</span>
+  if (state === 'suspended') return <span className="modern-badge-error"><span className="status-dot" aria-hidden="true" />{isAutoSuspended(client) ? t('routers.state.suspendedAuto') : t('routers.state.suspended')}</span>
   if (state === 'online') {
     return (
       <span className="modern-badge-success">

@@ -454,6 +454,8 @@ class WaBillingService {
         clientName: link?.client_name || contact?.client_name || null,
         document: link?.document || contact?.document || null,
         deviceId: link?.device_id || null,
+        // O login PPPoE do cadastro (a suspensão automática de roteadores casa por ele).
+        login: String(contact?.login || link?.login || '').trim() || null,
         phone,
         phoneSource
       });

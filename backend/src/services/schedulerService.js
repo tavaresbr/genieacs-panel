@@ -10,6 +10,7 @@ import AsaasProviderService from './asaasProviderService.js';
 import AsaasImportService from './asaasImportService.js';
 import TeiahExportService from './teiahExportService.js';
 import WaDunningService from './waDunningService.js';
+import RouterAutoSuspendService from './routerAutoSuspendService.js';
 import ResellerCommissionService from './resellerCommissionService.js';
 import ResellerNoticeService from './resellerNoticeService.js';
 import ReportScheduleService from './reportScheduleService.js';
@@ -578,6 +579,17 @@ class SchedulerService {
               vars: { reason: String(error?.code || error?.message || 'error').slice(0, 80) }
             })).catch(() => {});
           }
+        });
+      }
+
+      // A suspensão automática por inadimplência dos roteadores: mesma forma da
+      // régua — relógio antes, passada no fundo (uma ida ao SGP por contrato).
+      // `due` responde não, barato, com a função desligada ou o SGP fora.
+      if (await RouterAutoSuspendService.due(state.lastAutoSuspendAt).catch(() => false)) {
+        await this.writeState({ lastAutoSuspendAt: new Date().toISOString() });
+        summary.routerAutoSuspend = 'started';
+        void RouterAutoSuspendService.run({}).catch((error) => {
+          console.warn(`Router auto-suspend pass failed: ${error.code || error.message}`);
         });
       }
 

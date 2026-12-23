@@ -1534,6 +1534,8 @@ export interface RouterClient {
   lastCallerId: string | null
   lastLoggedOut: string | null
   lastDisconnectReason: string | null
+  /** Suspenso pela suspensão automática por inadimplência (não à mão). */
+  autoSuspended?: boolean
 }
 
 export interface RouterInput {
@@ -1549,7 +1551,69 @@ export interface RouterInput {
 
 export interface RouterBulkResult { id: string; name?: string; ok: boolean; code?: string }
 
+/** Suspensão automática por inadimplência (`/api/routers/autosuspend`). */
+export interface AutosuspendConfig {
+  enabled: boolean
+  daysOverdue: number
+  maxPerRun: number
+  autoReactivate: boolean
+  exemptLogins: string[]
+}
+export interface AutosuspendLastRun {
+  at: string
+  suspended: number
+  reactivated: number
+  checked: number
+  failed: number
+  truncated: boolean
+  manual: boolean
+}
+export interface AutosuspendSuspended {
+  routerId: number
+  routerName: string
+  login: string
+  contract: string
+  clientName: string | null
+  daysOverdue: number
+  since: string
+}
+export interface AutosuspendState {
+  config: AutosuspendConfig
+  lastRun: AutosuspendLastRun | null
+  suspended: AutosuspendSuspended[]
+  sgpReady: boolean
+}
+export interface AutosuspendCandidate {
+  routerId: number
+  routerName: string
+  login: string
+  contract: string
+  clientName: string | null
+  daysOverdue: number
+  amount: number | null
+}
+export interface AutosuspendPreview {
+  candidates: AutosuspendCandidate[]
+  checked: number
+  truncated: boolean
+  skipped: { noLogin: number; notOnRouter: number; alreadySuspended: number; exempt: number; sgpRefused: number; pardoned?: number }
+}
+export interface AutosuspendRunResult {
+  suspended: number
+  reactivated: number
+  checked: number
+  failed: number
+  truncated: boolean
+}
+
 export const routersAPI = {
+  autosuspend: {
+    get: () => apiClient.get<AutosuspendState>('/routers/autosuspend'),
+    save: (config: AutosuspendConfig) => apiClient.put<{ config: AutosuspendConfig }>('/routers/autosuspend', config),
+    preview: () => apiClient.post<AutosuspendPreview>('/routers/autosuspend/preview', {}),
+    run: () => apiClient.post<AutosuspendRunResult>('/routers/autosuspend/run', {}),
+    release: (routerId: number, login: string) => apiClient.post('/routers/autosuspend/release', { routerId, login })
+  },
   list: () => apiClient.get<{ routers: RouterWithSummary[] }>('/routers'),
   get: (id: number) => apiClient.get<{ router: RouterInfo }>(`/routers/${id}`),
   create: (input: RouterInput) => apiClient.post<{ router: RouterInfo }>('/routers', input),
