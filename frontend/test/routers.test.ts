@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { RouterClient } from '@/lib/api'
-import { clientState, countClients, filterClients, PPP_NAME, sortClients } from '@/lib/routers'
+import { buildRouterScript, clientState, countClients, filterClients, generateRouterPassword, PPP_NAME, routerOsQuote, sortClients } from '@/lib/routers'
 
 const base: RouterClient = {
   id: '*1', name: 'm100.001', profile: 'profile1', service: 'pppoe', comment: null, disabled: false,
@@ -67,5 +67,52 @@ describe('PPP_NAME', () => {
     expect(PPP_NAME.test('a b')).toBe(false)
     expect(PPP_NAME.test('a"b')).toBe(false)
     expect(PPP_NAME.test('')).toBe(false)
+  })
+})
+
+describe('script de preparo da RB', () => {
+  const base = { username: 'tr69', password: 'Abc123xyz', useTls: true, port: 443 }
+
+  it('cria grupo restrito, usuário e o serviço HTTPS com certificado', () => {
+    const script = buildRouterScript(base)!
+    expect(script).toContain('policy=read,write,ppp,rest-api')
+    expect(script).toContain('/user add name="tr69" group=tr69 password="Abc123xyz"')
+    expect(script).toContain('/certificate sign tr69-api')
+    expect(script).toContain('/ip service set www-ssl certificate=tr69-api disabled=no port=443')
+    // nada que abra a RB além do necessário
+    expect(script).not.toMatch(/policy=[^\n]*(winbox|ssh|telnet|ftp|policy|password|sensitive|reboot)/)
+  })
+
+  it('sem HTTPS usa o serviço www e avisa que a senha trafega sem cifra', () => {
+    const script = buildRouterScript({ ...base, useTls: false, port: 80 })!
+    expect(script).toContain('/ip service set www disabled=no port=80')
+    expect(script).not.toContain('certificate')
+    expect(script).toContain('sem cifra')
+  })
+
+  it('restringe usuário e serviço ao IP do painel, quando informado', () => {
+    const script = buildRouterScript({ ...base, allowFrom: '203.0.113.10' })!
+    expect(script).toContain('address=203.0.113.10')
+    expect(script.match(/address=203\.0\.113\.10/g)).toHaveLength(3)
+  })
+
+  it('escapa o que tem sentido próprio no RouterOS', () => {
+    expect(routerOsQuote('a"b$c?d\\e')).toBe('"a\\"b\\$c\\?d\\\\e"')
+    const script = buildRouterScript({ ...base, password: 'a"; /system reset-configuration; "' })!
+    expect(script).toContain('password="a\\"; /system reset-configuration; \\""')
+  })
+
+  it('não monta script com dado inválido', () => {
+    expect(buildRouterScript({ ...base, username: 'a b' })).toBeNull()
+    expect(buildRouterScript({ ...base, username: 'x"; /quit' })).toBeNull()
+    expect(buildRouterScript({ ...base, password: '' })).toBeNull()
+    expect(buildRouterScript({ ...base, port: 0 })).toBeNull()
+    expect(buildRouterScript({ ...base, allowFrom: '1.1.1.1; /quit' })).toBeNull()
+  })
+
+  it('gera senha forte só com letras e números', () => {
+    const a = generateRouterPassword()
+    expect(a).toMatch(/^[A-Za-z0-9]{20}$/)
+    expect(generateRouterPassword()).not.toBe(a)
   })
 })

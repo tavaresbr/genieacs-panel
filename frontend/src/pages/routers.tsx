@@ -8,6 +8,7 @@ import { useTranslation } from '@/contexts/language-context'
 import { useToast } from '@/components/ui/toast'
 import { Icon } from '@/components/ui/icon'
 import { confirmDialog } from '@/components/ui/confirm-dialog'
+import { buildRouterScript, generateRouterPassword } from '@/lib/routers'
 
 /**
  * Os roteadores MikroTik do provedor: um cartão por RB, com quantos clientes
@@ -169,6 +170,7 @@ function RouterFormDialog({ router, onClose, onSaved }: { router: RouterInfo | n
   const [verifyTls, setVerifyTls] = useState(router?.verifyTls ?? false)
   const [username, setUsername] = useState(router?.username ?? '')
   const [password, setPassword] = useState('')
+  const [allowFrom, setAllowFrom] = useState('')
   const [busy, setBusy] = useState<'test' | 'save' | null>(null)
   const [testResult, setTestResult] = useState<{ ok: boolean; text: string } | null>(null)
 
@@ -184,6 +186,19 @@ function RouterFormDialog({ router, onClose, onSaved }: { router: RouterInfo | n
   })
   // Na criação a senha é obrigatória; na edição, vazia mantém a guardada.
   const complete = Boolean(name.trim() && host.trim() && username.trim() && (router || password))
+
+  const script = buildRouterScript({
+    username: username.trim(), password, useTls, port: port ? Number(port) : (useTls ? 443 : 80), allowFrom
+  })
+  const copyScript = async () => {
+    if (!script) return
+    try {
+      await navigator.clipboard.writeText(script)
+      toast.success(t('common.copied'))
+    } catch {
+      toast.error(t('routers.script.copyFailed'))
+    }
+  }
 
   const onUseTls = (next: boolean) => {
     setUseTls(next)
@@ -265,6 +280,35 @@ function RouterFormDialog({ router, onClose, onSaved }: { router: RouterInfo | n
             </label>
           )}
         </div>
+
+
+        <details className="rounded-md border border-border bg-secondary/40 p-3" data-testid="router-script">
+          <summary className="cursor-pointer text-sm font-semibold">{t('routers.script.title')}</summary>
+          <div className="mt-3 space-y-3">
+            <p className="text-sm text-muted-foreground">{t('routers.script.intro')}</p>
+            <div className="flex flex-wrap items-end gap-2">
+              <div className="min-w-0 flex-1">
+                <label className="field-label" htmlFor="router-allow">{t('routers.script.allowFrom')}</label>
+                <input id="router-allow" className="modern-input font-mono" value={allowFrom} placeholder="203.0.113.10" onChange={(e) => setAllowFrom(e.target.value)} autoCapitalize="none" spellCheck={false} />
+              </div>
+              <button type="button" className="modern-button-secondary" onClick={() => setPassword(generateRouterPassword())}>
+                {t('routers.script.generatePassword')}
+              </button>
+            </div>
+            <p className="field-hint">{t('routers.script.allowFromHint')}</p>
+            {script ? (
+              <>
+                <pre className="max-h-56 overflow-auto rounded-md bg-background p-3 text-xs leading-5" tabIndex={0}>{script}</pre>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs text-muted-foreground">{t('routers.script.how')}</p>
+                  <button type="button" className="modern-button-secondary min-h-9" onClick={() => void copyScript()}>{t('common.copy')}</button>
+                </div>
+              </>
+            ) : (
+              <p className="text-sm text-muted-foreground">{t('routers.script.needData')}</p>
+            )}
+          </div>
+        </details>
 
         {testResult && (
           <p role="status" className={`rounded-md px-3 py-2 text-sm ${testResult.ok ? 'bg-secondary text-foreground' : 'bg-destructive/10 text-destructive'}`}>
