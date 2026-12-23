@@ -868,8 +868,17 @@ no shutdown. `wa_messages` **é** a fila; não existe tabela paralela.
   Uma linha presa em `sending` é retomada depois de 5 min só se for texto
   automático com menos de `MAX_ATTEMPTS` (7) tentativas; as demais viram `failed`
   (`maybe_sent | interrupted`). Claim nulo = outra passada já pegou a linha — silêncio, não erro. É
-  isso que torna duas passadas simultâneas seguras, e por isso nada aqui
-  serializa os ticks.
+  isso que torna duas passadas simultâneas seguras.
+- **Trava por provedor** (`WaOutboxWorker.busy`): um provedor com passada em andamento é pulado
+  (`skipped: 'busy'`) e os outros são servidos. Não é mais uma trava do processo: um servidor
+  lento de um provedor não segura a fila dos demais.
+- **Orçamento por passada** (`PASS_BUDGET_MS`, 25 s): passado esse tempo a passada termina a
+  mensagem em curso e para (`skipped: 'pass_budget'`); a seguinte relê a fila. É conferido só
+  entre mensagens, então nunca deixa linha em `sending`.
+- Antes de qualquer envio (e mesmo com o WhatsApp desligado) a passada arruma a fila: fecha a
+  apagada que ainda esperava (`WaMessage.closeDeletedPending`) e solta a linha presa em
+  `sending` que já tem `external_id` (`WaMessage.releaseStuckSending`). As garantias estão em
+  "Garantias da fila", mais abaixo.
 - Teto de `rateLimitPerMin` envios por minuto corrido, **uma janela por
   provedor** — o que o WhatsApp observa é o tráfego do provedor, e um limite por
   número multiplicaria pelo número de instâncias conectadas. A janela é gravada
@@ -895,8 +904,12 @@ no shutdown. `wa_messages` **é** a fila; não existe tabela paralela.
   para `sendMedia` **só em resposta não-2xx** (ou quando `sendAudioRequest`
   devolve `null`, que é o caso do Evolution GO). Repetir depois de um 2xx manda
   o áudio duas vezes, e ninguém desmanda o segundo.
-- Sucesso: `external_id = readSentId(data)`, `delivery_status: 'sent'`. Quem
-  promove para `delivered`/`read` é o webhook.
+- Mídia enviada em resposta leva a citação (`quoted.key.id`) no Evolution v2, como o texto já
+  levava; no GO a rota de mídia segue sem citação. Todo envio de mensagem abre a própria
+  conexão (`agent: false`), sem reaproveitar socket de keep-alive.
+- Sucesso: `WaMessage.recordSent` grava `external_id = readSentId(data)` e
+  `delivery_status: 'sent'` **numa única escrita**. Quem promove para `delivered`/`read` é o
+  webhook.
 - Falha: `delivery_error` (500 chars) e **três tentativas** — o contador é o
   `attempts`, incrementado pelo `claim`. Abaixo do teto a linha volta para
   `queued`, porque `listSendable` procura `queued`: deixá-la `failed` a poria
@@ -2272,6 +2285,36 @@ linha (mesma conversa, mesmo corpo, mídia com mídia do mesmo tipo e mesmo nome
 de ser posterior à tentativa) e ela vira `sent`. O que não chegou ao servidor
 (conexão recusada, DNS, 502/503) e as recusas (4xx) seguem no recuo de sempre (30 s, 1, 2, 4… min, 7 tentativas).
 
+### Garantias da fila
+
+O que vale além da regra acima, que continua sendo a que manda (`duplicateIsWorse` em `waSendFailure.js`):
+
+- **Mensagem apagada não sai.** `requeue` e `requeue-failed` recusam a linha com `deleted_at` (409
+  `message_not_requeueable` no primeiro; pulada no segundo); `listSendable` não a lista, o `claim` não a toma e o eco não a
+  adota. A apagada que ainda estava `queued` é fechada como `failed` com `delivery_error = "deleted | apagada antes de sair"`
+  (sem `maybe_sent`: não saiu); a apagada presa em `sending` além de 5 min vira `maybe_sent | interrupted`. As contas de
+  `GET /api/whatsapp/health` (`outbox`) não contam linha apagada.
+- **Qual linha o eco confirma** (`ECHO_BAND`), quando mais de uma serve: a que está saindo (`sending`), depois a `sent` ainda
+  sem id, depois a `failed` com `maybe_sent`, e só então a `queued`. Na mesma faixa, a mais antiga. Sem isso, com dois textos
+  iguais, o eco da que acabou de sair confirmava a que estava na fila, e ela nunca era enviada.
+- **`queued` que o eco pode confirmar:** a que já teve tentativa (`attempts >= 1`, qualquer erro: um 502 de proxy também
+  chega depois de o servidor enviar) ou leva a marca `echo_pending`. A que nunca saiu e a que o atendente reenviou
+  (`requeue` zera as tentativas) não entram. Toda candidata, em qualquer estado, tem de ter sido tentada nos últimos 10 min.
+- **Corrida entre o eco e a fila:** a escrita do eco confere o estado que leu e, se ele mudou, relê e decide de novo (até 3
+  vezes). Se a fila pegou a linha nesse meio-tempo, o id entra assim mesmo, e `WaOutboxWorker.deliver` relê a linha logo
+  antes do pedido: com `external_id`, marca `sent` e não envia.
+- **`recordSent`:** promove a `sent` a linha em `sending`, a `queued` e a `failed` com `maybe_sent` (o servidor respondeu
+  que enviou); a `failed` sem a marca continua `failed` e só ganha o id; `delivered`/`read` não regridem. O id da resposta
+  substitui o que um eco tenha gravado na linha; se ele já pertence a outra linha (índice único), a linha fecha como `sent`
+  com o que tinha.
+- **Ordem das partes dentro da passada:** quando uma parte (`bot`, `alert`, `campaign`) falha e entra em espera, as irmãs
+  seguintes da mesma conversa e origem não saem naquela passada (antes só era segurada a irmã que já estava em espera ao
+  listar).
+
+Limite conhecido: o eco só segura a nova tentativa se chegar **antes** de o pedido partir. Passado o primeiro recuo (30 s)
+e despachada a tentativa, um eco atrasado não impede o segundo envio (texto automático; anexo e mensagem de atendente não
+são reenviados sozinhos).
+
 
 ## Idempotência do envio
 
@@ -2345,3 +2388,58 @@ campo; bot, campanha, alerta e as outras rotas de envio não mudam.
 - **Sugerir resposta.** `POST /conversations/:id/suggest-reply` não grava nem apaga `bot_step` (o aviso de "fora do prazo"
   vai só para o modelo). Em conversa de grupo responde `409` com `code: 'ai_no_suggestion'`
   (`whatsapp.ai.error.noSuggestion`), sem registrar erro da IA.
+
+## Conversas e entrada: correções
+
+- **Uma pessoa, uma conversa.** `WaConversation.ensure` procura primeiro pelo fio (`external_thread_id`) e pela grafia do nono
+  dígito; não achando, procura **na mesma conta** e fora dos grupos por `wa_phone_e164` (nas duas grafias) e depois por `wa_lid`
+  (`getByIdentity`). O evento endereçado por LID (`150…@lid`, telefone em `senderPn`) cai na conversa que já existe e grava o LID
+  nela. Conversas de grupo e de outra conta nunca são reaproveitadas; conversas já duplicadas antes disto não são fundidas.
+  `WaConversation.find({ accountId, externalThreadId, waPhone, waLid, isGroup })` faz a mesma busca **sem criar** nada.
+- **Atendente que saiu.** Remover o membro (`DELETE /api/users/:id`, e o console da plataforma) ou trocá-lo para um papel sem
+  `whatsapp.send` solta as conversas **abertas** dele (`assigned_user_id`/`assigned_at` nulos; com a distribuição ligada,
+  `waiting_since` é preenchido e a fila é entregue) e apaga a linha em `wa_agents` (`WaAssignmentService.releaseAgent`). Na
+  entrada, o dono que não está em `staff()` vale como "sem dono" e é limpo — também com a distribuição desligada.
+- **Resposta que falhou não responde.** "Não lidas", `awaitingSince`/`awaitingHumanSince` e o tempo de resposta ignoram a saída
+  com `delivery_status = 'failed'`. As que estão `queued` ou `sending` também não respondem: no tempo de resposta e em "cliente
+  esperando", sempre; em "Não lidas" e `awaitingSince`, depois de 2 minutos na fila (a folga cobre o intervalo normal entre
+  Enviar e a saída). `delivery_status` nulo (eco do celular) continua contando.
+- **Reabrir à mão** (`POST /conversations/:id/status` com `open`) uma conversa "encerrada sem enviar nada" chama
+  `WaNoContactService.allowContact`: sai a marca e é revogado o bloqueio de origem `operator` daquele encerramento. O pedido do
+  próprio cliente (SAIR) não é tocado.
+- **Grupos** ficam fora de "cliente esperando" (`GET /api/whatsapp/waiting`, o relatório de tempo de resposta e o alerta).
+- **Mensagem editada** (`editedMessage.message.protocolMessage.editedMessage` ou `protocolMessage{type: MESSAGE_EDIT | 14}`): o
+  corpo da mensagem original (`protocolMessage.key.id`) é trocado e nenhum balão novo nasce; o webhook responde
+  `{ handled: true, edited: true }`. A edição só vale se a original tem a **mesma direção** do evento, é da **mesma conversa**
+  de onde o evento chegou (resolvida sem criar conversa), não é nota e, em grupo, o telefone do participante é o
+  `sender_phone` da original (participante que chega só por LID não edita). Fora disso: `skipped: edit_mismatch` — inclusive
+  quando o id existe só na outra direção. `wa_messages.edited_at` guarda o carimbo do evento, em segundos
+  (`protocolMessage.timestampMs`, senão `messageTimestamp`/`Info.Timestamp`; ausente ou fora de 2009..agora+5 min vale a hora
+  da chegada), e só entra a edição **estritamente mais nova**: a antiga reentregue responde
+  `{ handled: true, edited: false, stale: true }`. `wa_messages.original_body` guarda o texto de antes da primeira edição
+  (migração `0177_wa_message_edit_trail`). Nenhum dos dois campos sai na API. Sem a original no provedor, o texto novo entra
+  como mensagem comum. Outros `protocolMessage` (menos `REVOKE`) respondem `skipped: protocol_message`; `message: null`
+  responde `skipped: no_message`.
+- **Reação e "apagou a mensagem"** viram balão, mas não reabrem a conversa encerrada, não somam não lida, não mexem em
+  `last_inbound_at`/`engaged_at`, não limpam `no_contact_at` e não chamam bot, distribuição, push nem IA.
+- **Deduplicação por id e direção.** O `external_id` é o mesmo nas duas pontas, e o índice único passou a
+  `(tenant_id, external_id, direction)` (`wa_messages_external_dir_uq`, migração `0176_wa_message_direction_dedupe`; no
+  Postgres o índice é criado `CONCURRENTLY` em tabela grande, e o antigo é localizado pelas colunas, não pelo nome): a mensagem
+  de um número do provedor para outro fica nas duas caixas (saída numa, entrada na outra). A entrada é `duplicate` quando já há
+  linha com o id numa conversa da **mesma conta**. O índice **não** é por número: o mesmo id na **mesma direção** em dois
+  números (os dois no mesmo grupo) grava só no primeiro; o segundo responde `skipped: external_id_in_other_account`, conferido
+  antes de criar conversa e de baixar mídia. Uma reentrega que chega com a primeira ainda em curso (trava em memória por
+  provedor + direção + id) espera e responde `{ handled: true, duplicate: true, inProgress: true }` sem baixar a mídia de novo;
+  se a primeira falhar, a segunda responde 500. Recibos seguem por `external_id` e só mexem em linha de saída.
+- **Busca** (`GET /conversations?search=`): o nome do assinante é casado por subconsulta em `sgp_links`/`sgp_contacts`, a partir
+  de 2 caracteres. **Ordem**: `coalesce(last_message_at, created_at) desc, id desc`.
+- **Assumir** (`POST /conversations/:id/assign` com o próprio `userId`): gravação condicional. O corpo aceita
+  `expectedOwnerId` (o dono que a tela mostrava; `null` = ninguém); ausente, vale o dono lido no começo do pedido. Quem perde a
+  corrida para um colega recebe `409` `conversation_already_assigned`; a conversa que está **sem dono** agora é assumida (200)
+  mesmo que a tela mostrasse outro. Transferir para outra pessoa e soltar (`userId: null`) seguem sem condição. Trilha:
+  `whatsapp.conversation_claimed`, `_transferred`, `_released` (detalhe `{ from, to }`), `_closed` e `_reopened` (só quando o
+  estado mudou de fato).
+- **Mídia grande na entrada.** O último recurso de download (`/chat/getBase64FromMediaMessage`) lê até 36 MiB com prazo de
+  25 s — abaixo do tempo que o servidor espera pelo webhook antes de reentregar. O webhook aceita corpo acima de 1 MB (até
+  36 MB) também da instância que autentica pelo cabeçalho `apikey` (sem `?t=`), conferido contra o token da instância; havendo
+  `?t=`, só ele vale.

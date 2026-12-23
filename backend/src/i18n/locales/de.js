@@ -1072,6 +1072,7 @@ export default {
   'whatsapp.error.tooManyTags': 'Limit von {max} Labels erreicht.',
   'whatsapp.error.tagNotFound': 'Label nicht gefunden.',
   'whatsapp.error.invalidAssignee': 'Wählen Sie jemanden aus dem Team, der WhatsApp beantwortet.',
+  'whatsapp.error.conversationAlreadyAssigned': 'This conversation has already been taken over by another agent.',
   'whatsapp.conversationReopened': 'Unterhaltung wieder geöffnet',
   'whatsapp.contactAllowed': 'Messages allowed for this customer',
   'whatsapp.conversationStatusFailed': 'Die Unterhaltung konnte nicht aktualisiert werden',

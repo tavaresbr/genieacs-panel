@@ -1072,6 +1072,7 @@ export default {
   'whatsapp.error.tooManyTags': 'Достигнут предел в {max} меток.',
   'whatsapp.error.tagNotFound': 'Метка не найдена.',
   'whatsapp.error.invalidAssignee': 'Выберите сотрудника, который отвечает в WhatsApp.',
+  'whatsapp.error.conversationAlreadyAssigned': 'This conversation has already been taken over by another agent.',
   'whatsapp.conversationReopened': 'Диалог открыт снова',
   'whatsapp.contactAllowed': 'Messages allowed for this customer',
   'whatsapp.conversationStatusFailed': 'Не удалось обновить диалог',

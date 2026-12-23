@@ -1,34 +1,16 @@
 {
-  "version": "1.119.0",
-  "build": 2486,
-  "sourceCommit": "33cf2a4b52b0",
+  "version": "1.120.1",
+  "build": 2497,
+  "sourceCommit": "25fb496ebb77",
   "releasedAt": "2026-12-23",
-  "basedOnTag": "v1.118.0",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/288251635d2a...33cf2a4b52b0",
+  "basedOnTag": "v1.120.0",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/4589d23e31bd...25fb496ebb77",
   "changes": [
     {
-      "shortHash": "e4cb32bd",
+      "shortHash": "c4fbf159",
       "date": "2026-12-23",
-      "title": "Telas propostas do menu Roteadores (MikroTik PPPoE)",
-      "category": "Maintenance"
-    },
-    {
-      "shortHash": "f77ccfb9",
-      "date": "2026-12-23",
-      "title": "Menu Roteadores para gerenciar clientes PPPoE de MikroTik (RouterOS 7)",
-      "category": "New"
-    },
-    {
-      "shortHash": "3198d14e",
-      "date": "2026-12-23",
-      "title": "Roteadores satisfaz as guardas de dossiê, LGPD, rotação de chaves e egresso",
+      "title": "Fila de saída — apagada não sai, eco confirma a linha certa, trava por provedor",
       "category": "Fixed"
-    },
-    {
-      "shortHash": "f4132862",
-      "date": "2026-12-23",
-      "title": "Gerar script de preparo da RB no cadastro de Roteadores",
-      "category": "New"
     }
   ]
 }

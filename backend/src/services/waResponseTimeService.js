@@ -1,6 +1,7 @@
 import WaBotConfigService from './waBotConfigService.js';
 import WaAssignmentService from './waAssignmentService.js';
 import { tdb } from '../config/database.js';
+import { NAO_SAIU } from '../models/WaConversation.js';
 import { TenantCache } from '../config/tenantCache.js';
 
 /** Os períodos que a tela oferece. Qualquer outro valor vira 7. */
@@ -69,7 +70,7 @@ async function linhasDoTempo(lote, desde) {
       .where('is_note', false)
       .where((q) => q.where({ direction: 'in' }).orWhereIn('source', ['operator', 'bot']))
       .orderBy([{ column: 'conversation_id' }, { column: 'created_at' }, { column: 'id' }])
-      .select('conversation_id', 'direction', 'source', 'sent_by', 'external_id', 'created_at'),
+      .select('conversation_id', 'direction', 'source', 'sent_by', 'external_id', 'delivery_status', 'created_at'),
     tdb('wa_bot_events')
       .whereIn('conversation_id', lote)
       .where('created_at', '>=', desde)
@@ -86,6 +87,9 @@ async function linhasDoTempo(lote, desde) {
   for (const m of mensagens) {
     let tipo;
     if (m.direction === 'in') tipo = 'cliente';
+    // A saída que não saiu (recusada, na fila, no meio do envio) não respondeu
+    // ninguém: a espera continua aberta. O eco do celular tem estado nulo e conta.
+    else if (NAO_SAIU.includes(m.delivery_status)) continue;
     else if (m.source === 'bot') tipo = 'bot';
     else if (m.sent_by || m.external_id) tipo = 'gente';
     else continue; // a resposta do operador ainda na fila, sem envio: não respondeu ninguém
@@ -134,11 +138,13 @@ class WaResponseTimeService {
     const timezone = hours.timezone || 'America/Sao_Paulo';
 
     // As conversas com mensagem do cliente no período: é delas que se mede.
-    const conversaIds = await tdb('wa_messages')
+    // Grupo não é cliente esperando: ninguém mede tempo de resposta a um grupo.
+    const grupos = new Set((await tdb('wa_conversations').where('is_group', true).pluck('id')).map(Number));
+    const conversaIds = (await tdb('wa_messages')
       .where({ direction: 'in' })
       .where('created_at', '>=', desde)
       .distinct('conversation_id')
-      .pluck('conversation_id');
+      .pluck('conversation_id')).filter((id) => !grupos.has(Number(id)));
 
     const dentro = [];
     const fora = [];
@@ -256,6 +262,8 @@ class WaResponseTimeService {
   static async computeWaitingNow({ now, minMinutes, urgentMinMinutes }) {
     const desde = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
     const candidatas = await tdb('wa_conversations')
+      // Grupo fica fora de "cliente esperando" (a lista, o relatório e o alerta).
+      .where('is_group', false)
       .whereNull('closed_at')
       .where('last_inbound_at', '>=', desde)
       .select('id', 'push_name', 'wa_phone_e164', 'contract', 'assigned_user_id', 'ai_urgency', 'ai_mood');

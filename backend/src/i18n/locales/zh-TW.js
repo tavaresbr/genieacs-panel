@@ -1070,6 +1070,7 @@ export default {
   'whatsapp.error.tooManyTags': '已達 {max} 個標籤的上限。',
   'whatsapp.error.tagNotFound': '找不到標籤。',
   'whatsapp.error.invalidAssignee': '請選擇負責回覆 WhatsApp 的團隊成員。',
+  'whatsapp.error.conversationAlreadyAssigned': 'This conversation has already been taken over by another agent.',
   'whatsapp.conversationReopened': '對話已重新開啟',
   'whatsapp.contactAllowed': 'Messages allowed for this customer',
   'whatsapp.conversationStatusFailed': '無法更新對話',

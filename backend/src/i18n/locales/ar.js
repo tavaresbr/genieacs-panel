@@ -1069,6 +1069,7 @@ export default {
   'whatsapp.error.tooManyTags': 'تم بلوغ الحد الأقصى وهو {max} وسمًا.',
   'whatsapp.error.tagNotFound': 'الوسم غير موجود.',
   'whatsapp.error.invalidAssignee': 'اختر شخصًا من الفريق يرد على واتساب.',
+  'whatsapp.error.conversationAlreadyAssigned': 'This conversation has already been taken over by another agent.',
   'whatsapp.conversationReopened': 'أُعيد فتح المحادثة',
   'whatsapp.contactAllowed': 'Messages allowed for this customer',
   'whatsapp.conversationStatusFailed': 'تعذّر تحديث المحادثة',

@@ -151,6 +151,13 @@ class AuditLog {
     WHATSAPP_CONVERSATION_NO_CONTACT: 'whatsapp.conversation_no_contact',
     WHATSAPP_CONVERSATION_REFERRAL_INVITE: 'whatsapp.conversation_referral_invite',
     WHATSAPP_CONVERSATION_ALLOW_CONTACT: 'whatsapp.conversation_allow_contact',
+    // Quem assumiu, transferiu, soltou, encerrou ou reabriu uma conversa. O
+    // `detail` de assumir/transferir/soltar guarda `{ from, to }` (ids de usuário).
+    WHATSAPP_CONVERSATION_CLAIMED: 'whatsapp.conversation_claimed',
+    WHATSAPP_CONVERSATION_TRANSFERRED: 'whatsapp.conversation_transferred',
+    WHATSAPP_CONVERSATION_RELEASED: 'whatsapp.conversation_released',
+    WHATSAPP_CONVERSATION_CLOSED: 'whatsapp.conversation_closed',
+    WHATSAPP_CONVERSATION_REOPENED: 'whatsapp.conversation_reopened',
     WHATSAPP_META_SETTINGS_SAVED: 'whatsapp.meta_settings_saved',
     WHATSAPP_CONFIG_SAVED: 'whatsapp.config_saved',
     // O provedor ligou ou desligou um módulo (Configurações > Módulos). O `detail` guarda o código e os dependentes que pararam.

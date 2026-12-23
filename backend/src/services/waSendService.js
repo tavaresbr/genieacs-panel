@@ -876,15 +876,26 @@ export function normalizeAttachment(attachment) {
  * the voice bubble that plays in place. Measured on the source system's real
  * account: three recordings made in the panel came out as attachments.
  */
+/**
+ * Todo envio de mensagem abre a própria conexão (`agent: false` no transporte), em vez de
+ * reaproveitar uma da reserva de keep-alive: um socket que o servidor já fechou falha depois
+ * de o pedido ser escrito, e a fila leria isso como envio sem confirmação.
+ */
+const FRESH_CONNECTION = Object.freeze({ agent: false });
+
 async function sendThrough(client, account, message, number, config) {
   const { flavor, name } = account;
   const caption = String(message.body || '');
 
+  // A mensagem respondida, para o cliente ver a resposta ligada à citação (texto e mídia).
+  const citada = message.reply_to_id ? await WaMessage.getById(message.reply_to_id) : null;
+  const quotedId = citada?.external_id || null;
+
   if (!message.attachment_path) {
-    const citada = message.reply_to_id ? await WaMessage.getById(message.reply_to_id) : null;
-    const { data } = await client.sendOrThrow(
-      sendTextRequest(flavor, name, number, caption, citada?.external_id || null)
-    );
+    const { data } = await client.sendOrThrow({
+      ...sendTextRequest(flavor, name, number, caption, quotedId),
+      ...FRESH_CONNECTION
+    });
     return readSentId(data);
   }
 
@@ -910,7 +921,7 @@ async function sendThrough(client, account, message, number, config) {
     // guessed path is exactly the mistake this integration already paid for.
     const request = sendAudioRequest(flavor, name, { number, url: mediaUrl });
     if (request) {
-      const result = await client.send({ ...request, timeoutMs: MEDIA_SEND_TIMEOUT_MS, maxBytes });
+      const result = await client.send({ ...request, timeoutMs: MEDIA_SEND_TIMEOUT_MS, maxBytes, ...FRESH_CONNECTION });
       // ONLY a non-2xx falls through to sendMedia. Retrying after a 2xx sends
       // the audio twice, and nobody can unsend the second copy. A transport
       // failure or a 401 does not reach here at all: `send` throws on those,
@@ -936,8 +947,9 @@ async function sendThrough(client, account, message, number, config) {
     fileName: message.attachment_name || '',
     // O tipo sem parâmetros e só se for um tipo MIME de verdade — a coluna veio
     // de um request. Sem tipo guardado, nada: o servidor deduz como fazia antes.
-    mimetype: message.attachment_type ? safeContentType(message.attachment_type) : undefined
-  }), timeoutMs: MEDIA_SEND_TIMEOUT_MS, maxBytes });
+    mimetype: message.attachment_type ? safeContentType(message.attachment_type) : undefined,
+    quotedId
+  }), timeoutMs: MEDIA_SEND_TIMEOUT_MS, maxBytes, ...FRESH_CONNECTION });
   return readSentId(data);
 }
 

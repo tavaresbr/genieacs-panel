@@ -11,6 +11,7 @@ import PlatformAdmin from '../models/PlatformAdmin.js';
 import OperatorProfile, { summary as profileSummary } from '../models/OperatorProfile.js';
 import { validateProfileInput, parseAvatarDataUrl, isValidCpf, onlyDigits } from '../utils/operatorProfileValidation.js';
 import MfaService from '../services/mfaService.js';
+import WaAssignmentService from '../services/waAssignmentService.js';
 import { createResponse, createErrorResponse, isValidEmail, usernameProblem, usernameLengthProblem } from '../utils/helpers.js';
 import { newPasswordProblem } from '../utils/passwordPolicy.js';
 import { ROLES, normalizeRole, roleHas } from '../config/permissions.js';
@@ -108,8 +109,24 @@ function present(member, profile = null) {
  * console da plataforma), e é a mesma lista nas duas portas: a pessoa fica, o
  * que era do vínculo vai.
  */
+/**
+ * Quem deixa de atender o WhatsApp solta as conversas abertas dele (ver
+ * `WaAssignmentService.releaseAgent`). Nunca lança: a remoção ou a troca de
+ * papel já aconteceu, e uma falha aqui não pode desfazê-la nem virar 500 —
+ * a entrada seguinte do cliente limpa o dono que ficou (`afterInbound`).
+ */
+async function releaseWhatsAppAgent(userId) {
+  try {
+    await WaAssignmentService.releaseAgent(userId);
+  } catch (error) {
+    console.warn(`[wa] conversas do atendente ${Number(userId) || 0} não foram soltas: ${String(error?.message || error).slice(0, 200)}`);
+  }
+}
+
 export async function endMembership(tenantId, userId) {
   await TenantUser.remove(tenantId, userId);
+  // As conversas de WhatsApp que eram dela voltam para "sem atendente".
+  await releaseWhatsAppAgent(userId);
   // O que ela escondeu do menu e as exceções de módulo acabam com o vínculo.
   await ModuleService.forgetUser(userId);
   // Sem vínculo, nenhum convite que ela cunhou aqui vale mais: sem isto um
@@ -126,6 +143,8 @@ export async function endMembership(tenantId, userId) {
 }
 
 export async function applyRoleSideEffects(userId, role, tenantId) {
+  // O papel novo não responde no WhatsApp: as conversas abertas dela são soltas.
+  if (!roleHas(role, 'whatsapp.send')) await releaseWhatsAppAgent(userId);
   const memberships = await TenantUser.listForUser(userId);
   if (memberships.length <= 1) {
     await User.updateRole(userId, role);

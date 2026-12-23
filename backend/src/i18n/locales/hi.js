@@ -1072,6 +1072,7 @@ export default {
   'whatsapp.error.tooManyTags': '{max} टैग की सीमा पूरी हो गई।',
   'whatsapp.error.tagNotFound': 'टैग नहीं मिला।',
   'whatsapp.error.invalidAssignee': 'टीम में से कोई ऐसा व्यक्ति चुनें जो WhatsApp पर जवाब देता है।',
+  'whatsapp.error.conversationAlreadyAssigned': 'This conversation has already been taken over by another agent.',
   'whatsapp.conversationReopened': 'बातचीत फिर से खोली गई',
   'whatsapp.contactAllowed': 'Messages allowed for this customer',
   'whatsapp.conversationStatusFailed': 'बातचीत अपडेट नहीं हो सकी',
