@@ -309,4 +309,28 @@ describe('travas dos avisos à revenda', () => {
     await passada();
     assert.equal((await messagesTo(phoneFalha)).length, 1);
   });
+
+  it('revenda inativa na linha de base: ao ser ativada, a primeira passada é silenciosa', async () => {
+    await asTenant(async () => {
+      await Setting.delete('resellerNoticesSeeded');
+      await Setting.delete('resellerNoticesUnseeded');
+    });
+    const phone = '5593991100029';
+    const r = await revenda(phone);
+    const antigo = await cliente(r.id, { late: 90 });
+    await getDb()('reseller_accounts').where({ id: r.id }).update({ status: 'inactive' });
+    await passada();
+    assert.equal((await vagas(antigo.linkId)).length, 0);
+    await getDb()('reseller_accounts').where({ id: r.id }).update({ status: 'active' });
+    const primeira = await passada();
+    assert.equal(primeira.notified, 0);
+    assert.equal((await messagesTo(phone)).length, 0);
+    assert.equal((await vagas(antigo.linkId)).length, 1);
+    await cliente(r.id, { name: 'PEDRO NOVO ATRASO' });
+    await passada();
+    const [msg, ...resto] = await messagesTo(phone);
+    assert.equal(resto.length, 0);
+    assert.match(msg.body, /Pedro A\./);
+    assert.doesNotMatch(msg.body, /Joana/);
+  });
 });

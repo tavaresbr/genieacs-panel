@@ -265,3 +265,32 @@ describe('firmware em lote', () => {
     assert.equal((await linhas()).length, antes);
   });
 });
+
+describe('o detalhe do lote nunca é cortado no meio', () => {
+  const action = AuditLog.ACTIONS.DEVICE_BATCH_ACTION;
+  const campos = ['search', 'status', 'focus', 'sgp', 'manufacturer', 'model', 'firmware'];
+
+  it('filtro cheio de caracteres de controle é limpo, e tudo cabe no teto em JSON válido', () => {
+    const sujo = `vila\u0001\u001f\ud800${'\u0002'.repeat(200)} nova`;
+    const filter = batchFilterLabel(Object.fromEntries(campos.map((c) => [c, sujo])));
+    assert.equal(filter.search, 'vila nova');
+    // Metade de par substituto criada pelo corte em 64 também sai.
+    assert.equal(batchFilterLabel({ search: `${'a'.repeat(63)}\u{1F600}` }).search, 'a'.repeat(63));
+
+    const ids = Array.from({ length: 200 }, (_, i) => `${i}\u0001\udc00-${'x'.repeat(70)}`);
+    // Campos de filtro que a limpeza não encurta: aspas dobram no JSON.
+    const base = { action: 'reboot', file: 'f'.repeat(128), filter: Object.fromEntries(campos.map((c) => [c, '"'.repeat(64)])) };
+    const detail = { ...base, ...batchDevicesDetail(ids, base) };
+    assert.equal(detail.devices[0], `0-${'x'.repeat(70)}`);
+    assert.equal(detail.devices.length + detail.devicesOmitted, 200);
+    const texto = AuditLog.serializeDetail(detail, action);
+    assert.ok(texto.length <= AuditLog.DETAIL_MAX_BY_ACTION[action]);
+    assert.deepEqual(JSON.parse(texto), detail);
+  });
+
+  it('detalhe acima do teto, de qualquer ação, vira JSON válido com os campos simples', () => {
+    const texto = AuditLog.serializeDetail({ op: 'x', lista: ['y'.repeat(3000)], longo: 'z'.repeat(3000), count: 7 }, 'outra.acao');
+    assert.deepEqual(JSON.parse(texto), { truncated: true, op: 'x', count: 7 });
+    assert.deepEqual(JSON.parse(AuditLog.serializeDetail('w'.repeat(3000), 'outra.acao')), { truncated: true });
+  });
+});

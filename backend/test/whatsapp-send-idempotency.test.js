@@ -1,6 +1,10 @@
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import { existsSync } from 'node:fs';
+import { mkdir, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { randomUUID } from 'node:crypto';
 import { asTenant, authHeaders, call, getDb, runInTenant, startTestServers, stopTestServers } from './helpers/harness.js';
 import { rotearBase } from './helpers/evolutionRoute.js';
 
@@ -10,8 +14,11 @@ const { default: WaConversation } = await import('../src/models/WaConversation.j
 const { default: WaMessage } = await import('../src/models/WaMessage.js');
 const { default: WaOutboxWorker } = await import('../src/services/waOutboxWorker.js');
 const { default: WaSendService } = await import('../src/services/waSendService.js');
+const { outDir } = await import('../src/services/waAttachmentService.js');
+const { DATA_DIR } = await import('../src/config/paths.js');
 const { migrations } = await import('../src/config/migrations.js');
 const { runUnscoped } = await import('../src/config/tenantContext.js');
+const { tinsertReturningId } = await import('../src/config/database.js');
 
 const SUPPORT = 'painel-suporte';
 const SUPPORT_TOKEN = 'token-suporte-111';
@@ -288,6 +295,76 @@ describe('as recusas e o caminho sem token', () => {
     const dois = await post(c.id, { body: 'anotação', isNote: true, clientToken });
     assert.deepEqual([um.status, dois.status], [201, 200]);
     assert.equal((await linhasDe(c.id)).length, 1);
+  });
+});
+
+describe('o pedido repetido com anexo não deixa arquivo órfão', () => {
+  /** Um arquivo como o upload grava; devolve o caminho relativo a DATA_DIR. */
+  async function upload(pasta) {
+    const relative = path.posix.join(pasta ?? await asTenant(() => outDir()), '2026', '12', `${randomUUID()}.pdf`);
+    await mkdir(path.dirname(path.join(DATA_DIR, relative)), { recursive: true });
+    await writeFile(path.join(DATA_DIR, relative), '%PDF-1.4');
+    return relative;
+  }
+  const existe = (relative) => existsSync(path.join(DATA_DIR, relative));
+
+  async function primeiroEnvio() {
+    const c = await newConversation();
+    const clientToken = novoToken();
+    const original = await upload();
+    const res = await post(c.id, { body: 'boleto', clientToken, attachment: { url: original } });
+    assert.equal(res.status, 201);
+    const repetir = async (url) => {
+      const r = await post(c.id, { body: 'boleto', clientToken, attachment: { url } });
+      assert.equal(r.status, 200);
+      assert.equal(r.body.data.id, res.body.data.id);
+    };
+    return { c, clientToken, original, repetir };
+  }
+
+  it('apaga o segundo upload e mantém o da mensagem', async () => {
+    const { original, repetir } = await primeiroEnvio();
+    const novo = await upload();
+    await repetir(novo);
+    assert.equal(existe(novo), false);
+    assert.equal(existe(original), true);
+  });
+
+  it('o mesmo caminho, ou outra grafia dele, não apaga nada', async () => {
+    const { original, repetir } = await primeiroEnvio();
+    await repetir(original);
+    await repetir(original.replace('/2026/', '/2026/./'));
+    await repetir(original.replace('/2026/', '/2025/../2026/'));
+    assert.equal(existe(original), true);
+  });
+
+  it('não apaga o que outra mensagem ou campanha aponta', async () => {
+    const { repetir } = await primeiroEnvio();
+    const deOutra = await primeiroEnvio();
+    await repetir(deOutra.original);
+    assert.equal(existe(deOutra.original), true);
+
+    const daCampanha = await upload();
+    await asTenant(() => tinsertReturningId('wa_broadcasts', { title: 'aviso', body: 'aviso', attachment_path: daCampanha }));
+    await repetir(daCampanha);
+    assert.equal(existe(daCampanha), true);
+  });
+
+  it('caminho fora da pasta de saída do provedor é ignorado', async () => {
+    const { repetir } = await primeiroEnvio();
+    const fora = await upload('wa-media/t999999/out');
+    const solto = await upload('outra-pasta');
+    const saida = await asTenant(() => outDir());
+    await repetir(fora);
+    await repetir(solto);
+    await repetir(`${saida}/../../t999999/out/${fora.split('out/')[1]}`);
+    assert.equal(existe(fora), true);
+    assert.equal(existe(solto), true);
+  });
+
+  it('arquivo que já não existe não derruba o pedido repetido', async () => {
+    const { repetir } = await primeiroEnvio();
+    await repetir(path.posix.join(await asTenant(() => outDir()), '2026', '12', `${randomUUID()}.pdf`));
   });
 });
 

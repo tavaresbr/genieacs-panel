@@ -4,6 +4,7 @@ import { AsaasProviderError } from '../services/asaasProviderService.js';
 import ContactProfileService, { ContactProfileError } from '../services/contactProfileService.js';
 import ContactSheetService, { IMPORT_MAX_BYTES } from '../services/contactSheetService.js';
 import ContactSyncService from '../services/contactSyncService.js';
+import { capCityFilter } from '../services/reports/customerBaseReport.js';
 import ContactServiceStatusService from '../services/contactServiceStatusService.js';
 import { roleHas } from '../config/permissions.js';
 import ContactGoogleImportService from '../services/contactGoogleImportService.js';
@@ -598,7 +599,7 @@ ContactController.exportSheet = async function exportSheet(req, res) {
       device: String(req.query.device ?? ''),
       asaas: req.query.asaas === 'true',
       teiahHigh: req.query.teiahHigh === 'true',
-      city: String(req.query.city ?? '')
+      city: capCityFilter(req.query.city)
     };
     const { csv, count } = await ContactSheetService.exportCsv(filters);
     await AuditLog.fromRequest(req, {

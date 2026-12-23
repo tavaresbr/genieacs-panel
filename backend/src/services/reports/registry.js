@@ -1,6 +1,6 @@
 import DeviceService from '../deviceService.js';
 import { weakSignalReport, WEAK_SIGNAL_COLUMNS, weakSignalCsvRow } from './weakSignalReport.js';
-import { customerBaseReport, CUSTOMER_COLUMNS } from './customerBaseReport.js';
+import { capCityFilter, customerBaseReport, CUSTOMER_COLUMNS } from './customerBaseReport.js';
 import { delinquencyReport, DELINQUENCY_COLUMNS, delinquencyCsvRow } from './delinquencyReport.js';
 import { offlineReport, OFFLINE_COLUMNS, offlineCsvRow } from './offlineReport.js';
 import { modelsReport, MODELS_COLUMNS, modelsCsvRow } from './modelsReport.js';
@@ -35,7 +35,7 @@ const identity = (row) => row;
 export const REPORT_RUNNERS = Object.freeze({
   customers: {
     name: 'base-de-clientes', columns: CUSTOMER_COLUMNS, csvRow: identity,
-    run: (q = {}) => customerBaseReport({ status: q.status, plan: q.plan, city: q.city, q: q.q })
+    run: (q = {}) => customerBaseReport({ status: q.status, plan: q.plan, city: capCityFilter(q.city), q: q.q })
   },
   delinquency: {
     name: 'inadimplencia', columns: DELINQUENCY_COLUMNS, csvRow: delinquencyCsvRow,

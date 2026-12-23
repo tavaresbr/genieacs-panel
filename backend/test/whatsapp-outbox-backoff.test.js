@@ -423,6 +423,65 @@ describe('the parts of one reply keep their order', () => {
   });
 });
 
+describe('a held part does not starve the other conversations', () => {
+  let other;
+  before(async () => {
+    const conversation = await asTenant(() => WaConversation.ensure({
+      accountId,
+      externalThreadId: '5593981110500@s.whatsapp.net',
+      waPhone: '5593981110500',
+      waLid: null,
+      pushName: 'Outro'
+    }));
+    other = conversation.id;
+  });
+
+  for (const [rotulo, source, bulk] of [['bulk', 'campaign', true], ['non-bulk', 'bot', false]]) {
+    it(`applies the limit after holding siblings back (${rotulo})`, async () => {
+      await seedMessage({ source, attempts: 1, next_attempt_at: wholeSecond(Date.now() + 10 * 60_000) });
+      await seedMessage({ source });
+      const free = await seedMessage({ source, conversation_id: other });
+      assert.deepEqual(await asTenant(() => WaMessage.listSendable(1, { bulk })), [free.id]);
+    });
+  }
+
+  it('looks past a whole batch of held rows', async () => {
+    await seedMessage({ source: 'campaign', attempts: 1, next_attempt_at: wholeSecond(Date.now() + 10 * 60_000) });
+    for (let i = 0; i < 60; i += 1) await seedMessage({ source: 'campaign' });
+    const free = await seedMessage({ source: 'campaign', conversation_id: other });
+    const last = await seedMessage({ source: 'campaign', conversation_id: other });
+    assert.deepEqual(await asTenant(() => WaMessage.listSendable(1, { bulk: true })), [free.id]);
+    assert.deepEqual(await asTenant(() => WaMessage.listSendable(20, { bulk: true })), [free.id, last.id]);
+  });
+});
+
+describe('a stale automatic text respects the attempts ceiling', () => {
+  const stale = (attempts) => seedMessage({
+    source: 'campaign',
+    delivery_status: 'sending',
+    claimed_at: wholeSecond(Date.now() - RECLAIM_MS - 60_000),
+    attempts
+  });
+
+  it('is retaken below the ceiling', async () => {
+    const row = await stale(MAX_ATTEMPTS - 1);
+    const claimed = await asTenant(() => WaMessage.claim(row.id));
+    assert.equal(claimed.delivery_status, 'sending');
+    assert.equal(claimed.attempts, MAX_ATTEMPTS);
+  });
+
+  it('stops as unconfirmed at the ceiling', async () => {
+    const row = await stale(MAX_ATTEMPTS);
+    assert.equal(await asTenant(() => WaMessage.claim(row.id)), null);
+    const after_ = await reload(row.id);
+    assert.equal(after_.delivery_status, 'failed');
+    assert.match(after_.delivery_error, /^maybe_sent \| interrupted/);
+    assert.equal(after_.attempts, MAX_ATTEMPTS);
+    assert.equal(after_.next_attempt_at, null);
+    assert.deepEqual(await sendable(), []);
+  });
+});
+
 describe('requeue makes a failed row sendable again', () => {
   it('clears the attempts and the wait, and refuses a row that never failed', async () => {
     const failed = await seedMessage({

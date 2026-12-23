@@ -89,10 +89,56 @@ function addressPart(value, part, lenientPlace = false) {
 }
 
 /**
+ * What makes two address blocks the same one. `line` only counts when there is
+ * no street, as the form sends it: the SGP's free line comes back as `street`.
+ */
+function addressSignature(address) {
+  const block = { ...address, street: address.street || address.line };
+  return JSON.stringify(ADDRESS_PARTS.filter((part) => part !== 'line').map((part) => block[part] ?? null));
+}
+
+/**
+ * One address block. A block the record already holds (`known` signatures) is
+ * let through as it is, so that resending it is not refused for what it had
+ * before; a new or changed one is checked in full.
+ */
+function addressBlock(value, parts, { lenientPlace = false, known = null } = {}) {
+  const clean = (lenient) => {
+    const address = {};
+    for (const part of parts) {
+      const cleaned = value[part] === undefined ? null : addressPart(value[part], part, lenient);
+      if (cleaned) address[part] = cleaned;
+    }
+    return address;
+  };
+  if (known?.size) {
+    const stored = clean(true);
+    if (known.has(addressSignature(stored))) return stored;
+  }
+  return clean(lenientPlace);
+}
+
+/** The signatures of every address the record holds: the SGP's, the main one and the extras. */
+function knownAddresses(client, row) {
+  const known = new Set();
+  const edited = (field) => client?.overrides?.[field]?.value;
+  const stored = [sgpValue('address', client, row), edited('address'), ...(edited('extraAddresses') ?? [])];
+  for (const address of stored) {
+    if (!address || typeof address !== 'object') continue;
+    try {
+      known.add(addressSignature(addressBlock(address, ADDRESS_PARTS, { lenientPlace: true })));
+    } catch {
+      // A stored block that cannot be read matches nothing.
+    }
+  }
+  return known;
+}
+
+/**
  * One edited field, checked and put in the shape the record keeps. `null`
  * means "restore the SGP's value", and is returned as is.
  */
-function cleanField(field, value, { lenientPlace = false } = {}) {
+function cleanField(field, value, { lenientPlace = false, known = null } = {}) {
   if (value === null) return null;
   switch (field) {
     case 'name': return text(value, field, 255);
@@ -106,24 +152,14 @@ function cleanField(field, value, { lenientPlace = false } = {}) {
     case 'birthDate': return text(value, field, 32);
     case 'address': {
       if (typeof value !== 'object' || Array.isArray(value)) throw invalid(field);
-      const address = {};
-      for (const part of ADDRESS_PARTS) {
-        const cleaned = value[part] === undefined ? null : addressPart(value[part], part, lenientPlace);
-        if (cleaned) address[part] = cleaned;
-      }
-      return address;
+      return addressBlock(value, ADDRESS_PARTS, { lenientPlace, known });
     }
     case 'extraAddresses': {
       if (!Array.isArray(value) || value.length > MAX_EXTRA_ADDRESSES) throw invalid(field);
       const list = [];
       for (const item of value) {
         if (!item || typeof item !== 'object' || Array.isArray(item)) throw invalid(field);
-        const address = {};
-        for (const part of ADDRESS_PARTS) {
-          if (part === 'line') continue;
-          const cleaned = item[part] === undefined ? null : addressPart(item[part], part);
-          if (cleaned) address[part] = cleaned;
-        }
+        const address = addressBlock(item, ADDRESS_PARTS.filter((part) => part !== 'line'), { known });
         // A block left empty in the form is no address.
         if (Object.keys(address).length > 0) list.push(address);
       }
@@ -390,9 +426,11 @@ class ContactProfileService {
     const input = body && typeof body === 'object' ? body : {};
     const changed = [];
 
+    const resendsAddress = input.address !== undefined || input.extraAddresses !== undefined;
+    const known = resendsAddress ? knownAddresses(await this.clientFor(row), row) : null;
     const edits = {};
     for (const field of PROFILE_FIELDS) {
-      if (input[field] !== undefined) edits[field] = cleanField(field, input[field]);
+      if (input[field] !== undefined) edits[field] = cleanField(field, input[field], { known });
     }
     const notes = input.notes === undefined ? undefined : text(input.notes, 'notes', 5000);
     const whatsappPhone = input.whatsappPhone === undefined

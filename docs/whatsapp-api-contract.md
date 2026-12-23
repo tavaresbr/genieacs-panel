@@ -863,7 +863,11 @@ desconectado: recusá-la perderia as palavras do operador sem proteger ninguém.
 no shutdown. `wa_messages` **é** a fila; não existe tabela paralela.
 
 - Cada passada: `WaMessage.listSendable(n)` e `WaMessage.claim(id)` por
-  mensagem. Claim nulo = outra passada já pegou a linha — silêncio, não erro. É
+  mensagem. O `n` conta só o que pode sair: a parte segurada atrás de uma irmã em
+  espera (mesma conversa e origem) não ocupa vaga nem esconde as outras conversas.
+  Uma linha presa em `sending` é retomada depois de 5 min só se for texto
+  automático com menos de `MAX_ATTEMPTS` (7) tentativas; as demais viram `failed`
+  (`maybe_sent | interrupted`). Claim nulo = outra passada já pegou a linha — silêncio, não erro. É
   isso que torna duas passadas simultâneas seguras, e por isso nada aqui
   serializa os ticks.
 - Teto de `rateLimitPerMin` envios por minuto corrido, **uma janela por
@@ -2277,6 +2281,9 @@ Com o campo, o envio é idempotente por provedor (coluna `wa_messages.client_tok
   vez, no estado em que estiver; nada novo entra na fila, o corpo do segundo pedido é ignorado e a conversa não é
   reordenada nem reatribuída outra vez. Dois pedidos simultâneos dão uma linha só (um 201 e um 200);
 - o mesmo token **em outra conversa** → 409 `client_token_conflict`.
+
+Se o pedido repetido traz um anexo recém-subido diferente do da mensagem, o painel apaga esse arquivo (só um upload do
+próprio provedor que nenhuma mensagem nem campanha aponta).
 
 Toda mensagem devolvida pela API leva `clientToken` (`null` no que não saiu dessa rota com o campo). Só essa rota lê o
 campo; bot, campanha, alerta e as outras rotas de envio não mudam.

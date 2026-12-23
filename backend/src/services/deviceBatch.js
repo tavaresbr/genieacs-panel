@@ -30,21 +30,27 @@ export function normalizeBatchIds(raw) {
   return [...vistos];
 }
 
-/** Caracteres reservados aos ids no `detail` da trilha (ver `AuditLog.DETAIL_MAX_BY_ACTION`). */
-const DEVICES_DETAIL_MAX = 14_000;
+/** Teto do `detail` serializado do lote na trilha (ver `AuditLog.DETAIL_MAX_BY_ACTION`). */
+export const BATCH_DETAIL_MAX = 16_000;
+
+/** Texto vindo do navegador sem caracteres de controle nem metades soltas de par substituto. */
+const cleanText = (value) => value.replace(/[\p{Cc}\p{Cs}]/gu, '');
 
 /**
- * Os aparelhos do lote para a trilha. Ids reais cabem todos (200 × ~50
- * caracteres); os que passarem do teto viram só a contagem `devicesOmitted`,
- * para o JSON nunca ser cortado no meio.
+ * Os aparelhos do lote para a trilha, medidos junto com o resto do `detail`
+ * (`base`): o JSON inteiro precisa caber no teto. Ids reais cabem todos (200 ×
+ * ~50 caracteres); os do fim que não couberem viram só a contagem
+ * `devicesOmitted`, para o JSON nunca ser cortado no meio.
  */
-export function batchDevicesDetail(ids) {
+export function batchDevicesDetail(ids, base = {}, max = BATCH_DETAIL_MAX) {
   const devices = [];
-  let size = 0;
+  // Reserva o contador de omitidos no pior caso.
+  let size = JSON.stringify({ ...base, devices, devicesOmitted: ids.length }).length;
   for (const id of ids.slice(0, BATCH_LIMIT)) {
-    size += JSON.stringify(id).length + 1;
-    if (size > DEVICES_DETAIL_MAX) break;
-    devices.push(id);
+    const clean = cleanText(id);
+    size += JSON.stringify(clean).length + (devices.length ? 1 : 0);
+    if (size > max) break;
+    devices.push(clean);
   }
   const omitted = ids.length - devices.length;
   return { devices, ...(omitted ? { devicesOmitted: omitted } : {}) };
@@ -60,9 +66,10 @@ export function batchFilterLabel(filter) {
   const out = {};
   for (const campo of ['search', 'status', 'focus', 'sgp', 'manufacturer', 'model', 'firmware']) {
     const valor = filter[campo];
-    if (typeof valor === 'string' && valor.trim() && valor.trim() !== 'all') {
-      out[campo] = valor.trim().slice(0, 64);
-    }
+    if (typeof valor !== 'string') continue;
+    // O corte em 64 pode partir um par substituto: limpa depois dele também.
+    const texto = cleanText(cleanText(valor).trim().slice(0, 64));
+    if (texto && texto !== 'all') out[campo] = texto;
   }
   return Object.keys(out).length ? out : null;
 }

@@ -12,6 +12,25 @@ const ORDERED_SOURCES = ['bot', 'alert', 'campaign'];
 export const SIBLING_WINDOW_MS = 2 * 60 * 1000;
 
 /**
+ * Attempts a message gets before the outbox gives up on it.
+ *
+ * `WaMessage.claim()` increments the counter, so the value read after a claim
+ * is the number of the attempt now under way.
+ *
+ * Seven, not the three this started with. Three only made sense while the
+ * attempts were instantaneous: a failed row went straight back to 'queued', the
+ * loop woke five seconds later, and the whole allowance burned in fifteen
+ * seconds — so an Evolution restart taking twenty failed every message in the
+ * queue for good. What matters is not the count but the window the count buys
+ * with the worker's backoff, and that window has to outlast a restart.
+ */
+export const MAX_ATTEMPTS = 7;
+
+/** Tamanho mínimo de cada leva de `listSendable`, e quantas levas ele olha no máximo. */
+const LIST_PAGE_MIN = 50;
+const LIST_MAX_PAGES = 100;
+
+/**
  * What the outbox may take, as one WHERE both the listing and the claim use.
  *
  * A queued row is only sendable once its backoff has run out. `next_attempt_at`
@@ -435,19 +454,31 @@ class WaMessage {
    */
   static async listSendable(limit, { bulk } = {}) {
     const now = new Date();
-    const query = tdb('wa_messages')
-      .whereNull('external_id')
-      .where((q) => sendable(q, now));
-    if (bulk === true) query.where('source', 'campaign');
-    else if (bulk === false) query.whereNot('source', 'campaign');
-    // `id` desempata: as mensagens de uma mesma resposta (a fatura em partes)
-    // nascem no mesmo instante e têm que sair na ordem em que foram escritas.
-    const rows = await query
-      .orderBy('created_at')
-      .orderBy('id')
-      .limit(limit)
-      .select('id', 'conversation_id', 'source', 'created_at');
-    return this.withoutOvertakers(rows, now);
+    // O `limit` vale DEPOIS de tirar as irmãs seguradas: cortado no SQL, uma só parte em espera
+    // na ponta da fila escondia as mensagens de todas as outras conversas. A janela de "irmã" é
+    // conta de datas, que cada banco escreve de um jeito, então a fila é lida em levas.
+    const size = Math.max(limit * 20, LIST_PAGE_MIN);
+    const ids = [];
+    for (let page = 0; page < LIST_MAX_PAGES && ids.length < limit; page += 1) {
+      const query = tdb('wa_messages')
+        .whereNull('external_id')
+        .where((q) => sendable(q, now));
+      if (bulk === true) query.where('source', 'campaign');
+      else if (bulk === false) query.whereNot('source', 'campaign');
+      // `id` desempata: as mensagens de uma mesma resposta (a fatura em partes)
+      // nascem no mesmo instante e têm que sair na ordem em que foram escritas.
+      // eslint-disable-next-line no-await-in-loop -- a próxima leva só é lida se esta não bastou
+      const rows = await query
+        .orderBy('created_at')
+        .orderBy('id')
+        .limit(size)
+        .offset(page * size)
+        .select('id', 'conversation_id', 'source', 'created_at');
+      // eslint-disable-next-line no-await-in-loop
+      ids.push(...await this.withoutOvertakers(rows, now));
+      if (rows.length < size) break;
+    }
+    return ids.slice(0, limit);
   }
 
   /**
@@ -483,16 +514,19 @@ class WaMessage {
    */
   static async claim(id) {
     const now = new Date();
+    const stale = new Date(now.getTime() - RECLAIM_MS);
     // Uma linha presa em 'sending' além do prazo é de uma passada que morreu NO MEIO do envio
     // (reinício, atualização): o servidor pode ter enviado, e retomá-la mandava a mensagem de
     // novo cinco minutos depois. Ela para em "não confirmado" e o atendente decide.
     // Só quem não pode sair duas vezes (anexo ou digitada por uma pessoa; `duplicateIsWorse`): o
-    // texto automático é retomado, como em qualquer falha sem confirmação.
+    // texto automático é retomado, como em qualquer falha sem confirmação — até `MAX_ATTEMPTS`:
+    // um processo que morre sempre no meio do envio (ou um registro de sucesso que nunca grava)
+    // mandaria o mesmo texto a cada 5 minutos para sempre.
     const interrompida = await tdb('wa_messages')
       .where({ id, delivery_status: 'sending' })
       .whereNull('external_id')
-      .where((q) => q.whereNotNull('attachment_path').orWhere('source', 'operator'))
-      .where('claimed_at', '<', new Date(now.getTime() - RECLAIM_MS))
+      .where((q) => q.whereNotNull('attachment_path').orWhere('source', 'operator').orWhere('attempts', '>=', MAX_ATTEMPTS))
+      .where('claimed_at', '<', stale)
       .update({
         delivery_status: 'failed',
         delivery_error: 'maybe_sent | interrupted | o envio foi interrompido (reinício do painel) antes da confirmação',

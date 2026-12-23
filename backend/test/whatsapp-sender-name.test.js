@@ -413,6 +413,14 @@ describe('o nome na assinatura (funções puras)', () => {
     assert.equal(customerName('carlos1987'), 'Carlos');
     assert.equal(customerName('01.pedro'), 'Pedro');
     assert.equal(customerName('\u202ejo\u200bana'), 'Joana');
+    // Qualquer coisa que não seja letra separa.
+    assert.equal(customerName('DOMINIO\\joao'), 'Dominio');
+    assert.equal(customerName('joao/admin'), 'Joao');
+    assert.equal(customerName('ana|fin'), 'Ana');
+    assert.equal(customerName('ana+bot'), 'Ana');
+    assert.equal(customerName('(bia),suporte'), 'Bia');
+    assert.equal(customerName('a+b'), '');
+    assert.equal(customerName('jose\u0301!x'), 'Jose\u0301');
     assert.equal(customerName('a'.repeat(50)).length, 20);
     for (const curto of ['j.silva', 'x', '42', '@dominio.com', '___', '', null]) assert.equal(customerName(curto), '', String(curto));
   });

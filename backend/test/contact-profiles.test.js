@@ -217,6 +217,46 @@ describe('editar no painel', () => {
     assert.equal((await editar('373', { extraAddresses: null })).status, 200);
   });
 
+  it('reenviar um endereço antigo sem mudá-lo passa; mudar ou criar um torto, não', async () => {
+    const velho = { street: 'Rua Antiga', city: 'Itaituba', state: 'EX' };
+    const longo = { street: 'Rua Comprida', city: 'x'.repeat(90), state: 'PA' };
+    await getDb()('sgp_clients').insert({
+      tenant_id: 1, sgp_client_id: 'cli-legado', name: 'Cadastro Antigo',
+      // Do SGP: só a linha livre no lugar da rua.
+      address: JSON.stringify({ line: 'Travessa Velha, 1', city: 'Itaituba', state: 'ZZ' }),
+      overrides: JSON.stringify({ extraAddresses: { value: [velho, longo], by: null, at: null } })
+    });
+    await getDb()('sgp_contacts').insert({
+      tenant_id: 1, contract: 'LEG-1', client_ref: 'cli-legado', client_name: 'Cadastro Antigo', state: 'active'
+    });
+    const novo = { street: 'Rua Nova', city: 'Santarém', state: 'PA' };
+    const soma = await editar('LEG-1', { extraAddresses: [velho, longo, novo] });
+    assert.equal(soma.status, 200, JSON.stringify(soma.body));
+    assert.deepEqual(soma.body.data.fields.extraAddresses.value, [velho, longo, novo]);
+
+    for (const [body, campo] of [
+      [{ extraAddresses: [{ ...velho, number: '2' }, longo] }, 'state'],
+      [{ extraAddresses: [velho, longo, { city: 'Itaituba', state: 'QQ' }] }, 'state'],
+      [{ extraAddresses: [velho, { ...longo, number: '2' }] }, 'city'],
+      [{ address: { city: 'Itaituba', state: 'EX' } }, 'state']
+    ]) {
+      // eslint-disable-next-line no-await-in-loop -- uma tentativa por vez
+      const res = await editar('LEG-1', body);
+      assert.equal(res.status, 400, `${campo}: ${JSON.stringify(body)}`);
+      assert.equal(res.body.code, 'invalid_field');
+    }
+
+    // "Tornar principal": o principal do SGP desce para a lista, como o formulário manda.
+    const doSgp = { street: 'Travessa Velha, 1', city: 'Itaituba', state: 'ZZ' };
+    const troca = await editar('LEG-1', { address: novo, extraAddresses: [velho, longo, doSgp] });
+    assert.equal(troca.status, 200, JSON.stringify(troca.body));
+    assert.deepEqual(troca.body.data.fields.extraAddresses.value, [velho, longo, doSgp]);
+    // E de volta: um antigo sobe a principal sem ser corrigido.
+    const volta = await editar('LEG-1', { address: velho, extraAddresses: [novo, longo, doSgp] });
+    assert.equal(volta.status, 200, JSON.stringify(volta.body));
+    assert.equal(volta.body.data.fields.address.value.state, 'EX');
+  });
+
   it('restaurar do SGP devolve o valor de lá', async () => {
     const res = await editar('373', { name: null });
     assert.equal(res.body.data.fields.name.value, '7 - Elane Patriqui');

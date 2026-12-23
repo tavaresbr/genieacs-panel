@@ -111,15 +111,19 @@ class ResellerNoticeService {
 
     // Primeira varredura do provedor: o que já está atrasado vira linha de base,
     // sem mensagem, para ligar o recurso não disparar uma rajada de avisos.
-    // Quem falhar nela continua sem linha de base só para si, até conseguir.
+    // Quem falhar nela, ou estiver inativa, continua sem linha de base só para
+    // si: a primeira varredura que a alcançar é silenciosa.
     const seeding = !(await Setting.getByKey(SEEDED_KEY));
     const unseeded = new Set(String(await Setting.getByKey(UNSEEDED_KEY) ?? '').split(',').filter(Boolean));
     const before = [...unseeded].join(',');
     let windowClosed = 0;
 
     for (const reseller of await Reseller.list()) {
-      if (reseller.status !== 'active') continue;
       const id = String(reseller.id);
+      if (reseller.status !== 'active') {
+        if (seeding) unseeded.add(id);
+        continue;
+      }
       const silent = seeding || unseeded.has(id);
       try {
         // eslint-disable-next-line no-await-in-loop
