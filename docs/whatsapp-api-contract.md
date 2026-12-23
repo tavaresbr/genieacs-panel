@@ -2282,5 +2282,8 @@ Com o campo, o envio é idempotente por provedor (coluna `wa_messages.client_tok
   reordenada nem reatribuída outra vez. Dois pedidos simultâneos dão uma linha só (um 201 e um 200);
 - o mesmo token **em outra conversa** → 409 `client_token_conflict`.
 
+Se o pedido repetido traz um anexo recém-subido diferente do da mensagem, o painel apaga esse arquivo (só um upload do
+próprio provedor que nenhuma mensagem nem campanha aponta).
+
 Toda mensagem devolvida pela API leva `clientToken` (`null` no que não saiu dessa rota com o campo). Só essa rota lê o
 campo; bot, campanha, alerta e as outras rotas de envio não mudam.

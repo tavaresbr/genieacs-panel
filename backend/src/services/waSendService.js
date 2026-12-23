@@ -1,8 +1,8 @@
 import path from 'node:path';
-import { stat } from 'node:fs/promises';
+import { lstat, stat, unlink } from 'node:fs/promises';
 import WaConversation from '../models/WaConversation.js';
 import WaMessage from '../models/WaMessage.js';
-import { isUniqueViolation } from '../config/database.js';
+import { isUniqueViolation, tdb } from '../config/database.js';
 import WaMarketingOptOut from '../models/WaMarketingOptOut.js';
 import WhatsAppAccount from '../models/WhatsAppAccount.js';
 import WhatsAppConfigService, { WaError } from './whatsappConfigService.js';
@@ -163,6 +163,33 @@ function normalizeClientToken(value) {
   return value;
 }
 
+/** O que a rota de upload grava dentro da pasta de saída: `<ano>/<mês>/<uuid>.<ext>`. */
+const UPLOADED_FILE = /^\d{4}\/\d{2}\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.[a-z0-9]+$/;
+
+/**
+ * O pedido repetido (mesmo `clientToken`) sobe o anexo outra vez, e a linha que vale é a da
+ * primeira: o arquivo novo ficaria no disco sem dono para sempre. Apaga só o que tem a forma
+ * exata de um upload deste provedor e que nenhuma mensagem nem campanha aponta. Nunca lança:
+ * o pedido repetido tem de receber a resposta dele.
+ */
+async function discardReplayUpload(attachment) {
+  try {
+    const anexo = normalizeAttachment(attachment);
+    const prefix = `${outDir()}/`;
+    if (!anexo?.path.startsWith(prefix) || !UPLOADED_FILE.test(anexo.path.slice(prefix.length))) return;
+    // Pelo nome (um UUID), e não pelo caminho inteiro: outra grafia do mesmo arquivo também conta.
+    const file = `%${path.posix.basename(anexo.path)}%`;
+    if (await tdb('wa_messages').where('attachment_path', 'like', file).first('id')) return;
+    if (await tdb('wa_broadcasts').where('attachment_path', 'like', file).first('id')) return;
+    const absolute = path.resolve(DATA_DIR, anexo.path);
+    if ((await lstat(absolute)).isFile()) await unlink(absolute);
+  } catch (error) {
+    // Caminho recusado ou arquivo que já não está: nada a fazer.
+    if (error instanceof WaError || error?.code === 'ENOENT') return;
+    console.warn(`[wa] anexo repetido não apagado: ${JSON.stringify(String(error?.code || error?.message).slice(0, 200))}`);
+  }
+}
+
 /**
  * Composing and delivering one outbound message.
  *
@@ -257,7 +284,10 @@ class WaSendService {
     // já existe mesmo que a conversa tenha mudado desde então (janela, número).
     if (token) {
       const prior = await this.priorSend(token, conversation);
-      if (prior) return { message: prior, created: false };
+      if (prior) {
+        await discardReplayUpload(attachment);
+        return { message: prior, created: false };
+      }
     }
     const text = String(body ?? '').trim();
     const anexo = normalizeAttachment(attachment);
@@ -354,6 +384,7 @@ class WaSendService {
       if (!token || !isUniqueViolation(error)) throw error;
       const prior = await this.priorSend(token, conversation);
       if (!prior) throw error;
+      await discardReplayUpload(attachment);
       return { message: prior, created: false };
     }
 
