@@ -6,7 +6,7 @@ import type { LoginResponse, OperatorRole, User } from '@/types'
 import { MFA_ENROLLMENT_EVENT, isMfaEnrollmentRefusal } from '@/lib/mfa-enrollment'
 import type { LiveStatus } from '@/lib/map-status'
 import { offlineMessageKey } from '@/lib/genieacs-agent'
-import { firmwareUploadHeaders, type FirmwareMeta } from '@/lib/firmware'
+import { firmwareSafeName, firmwareUploadHeaders, type FirmwareMeta } from '@/lib/firmware'
 import { formatRelativeTime } from '@/lib/utils'
 import { clearSessionScopedStorage } from '@/lib/session-owner'
 import { deviceListQuery, type SgpFilter } from '@/lib/device-filters'
@@ -3872,7 +3872,7 @@ export const devicesAPI = {
   // WhatsApp (`uploadAttachment`). No ACS compartilhado o servidor põe o
   // prefixo do provedor no nome — a resposta traz o nome final.
   uploadFirmware: (file: File, meta: FirmwareMeta) =>
-    apiClient.sendBlob<FirmwareFileInfo>('/devices/firmware/files', file, firmwareUploadHeaders(file.name, meta)),
+    apiClient.sendBlob<FirmwareFileInfo>('/devices/firmware/files', file, firmwareUploadHeaders(firmwareSafeName(file.name), meta)),
 
   deleteFirmware: (name: string) =>
     apiClient.delete(`/devices/firmware/files?name=${encodeURIComponent(name)}`),

@@ -46,6 +46,23 @@ export interface FirmwareMeta {
 }
 
 /**
+ * O nome do arquivo como o servidor o aceita: só letras, dígitos, `.`, `-` e
+ * `_`, sem começar por ponto (a regra protege o caminho na NBI do GenieACS, e
+ * fica no servidor). Os fabricantes nomeiam com espaço ("21.01 FE4956.bin"),
+ * então o painel troca o que não serve por `_` em vez de recusar o envio.
+ */
+export function firmwareSafeName(fileName: string): string {
+  const limpo = fileName
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^A-Za-z0-9._-]+/g, '_')
+    .replace(/^[._]+/, '')
+    .slice(-120)
+    .replace(/^[._]+/, '')
+  return limpo || 'firmware.bin'
+}
+
+/**
  * Os cabeçalhos do envio: o corpo é o arquivo cru, então nome e metadados vão
  * em cabeçalho — codificados, porque cabeçalho HTTP não carrega acento. Campo
  * vazio não vai: o servidor grava sem ele em vez de gravar `''`.
