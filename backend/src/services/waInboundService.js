@@ -1,4 +1,4 @@
-import { getDb, tinsertReturningId } from '../config/database.js';
+import { getDb, isUniqueViolation, tinsertReturningId } from '../config/database.js';
 import WaConversation from '../models/WaConversation.js';
 import WaMessage from '../models/WaMessage.js';
 import WaOptOut from '../models/WaOptOut.js';
@@ -130,6 +130,75 @@ function horaDoEco(carimbo) {
   if (Number.isFinite(numero) && numero > 0) return new Date(numero > 1e12 ? numero : numero * 1000);
   const data = new Date(typeof carimbo === 'string' ? carimbo : NaN);
   return Number.isNaN(data.getTime()) ? new Date() : data;
+}
+
+/**
+ * O que um `protocolMessage` é para o painel.
+ *
+ * - `null`: não é um (mensagem comum), ou é o "apagou para todos" (`REVOKE`),
+ *   que segue como balão.
+ * - `{ tipo: 'edit', originalId, novo, timestampMs }`: a edição de uma mensagem
+ *   já enviada. Chega como `editedMessage.message.protocolMessage.editedMessage`
+ *   ou direto como `protocolMessage { type: MESSAGE_EDIT | 14 }`; `novo` é a
+ *   mensagem com o texto novo (ou null quando o servidor não a mandou).
+ * - `{ tipo: 'outro' }`: os demais avisos de protocolo (temporárias ligadas,
+ *   sincronização de histórico, chaves): não são mensagem de ninguém.
+ */
+function lerProtocolo(mensagem) {
+  const alvo = desembrulhar(mensagem);
+  const p = alvo && typeof alvo === 'object' ? alvo.protocolMessage : null;
+  if (!p || typeof p !== 'object') return null;
+  if (p.type === 0 || p.type === 'REVOKE') return null;
+  const novo = p.editedMessage && typeof p.editedMessage === 'object' ? p.editedMessage : null;
+  if (p.type === 14 || p.type === 'MESSAGE_EDIT' || novo) {
+    return {
+      tipo: 'edit',
+      originalId: typeof p.key?.id === 'string' ? p.key.id.trim() : '',
+      novo,
+      timestampMs: p.timestampMs ?? null
+    };
+  }
+  return { tipo: 'outro' };
+}
+
+/** 2009-01-01: antes disso não existia WhatsApp, e um carimbo assim é lixo. */
+const EDICAO_MIN_MS = Date.UTC(2009, 0, 1);
+/** Quanto o relógio de quem editou pode estar adiantado. */
+const EDICAO_FOLGA_MS = 5 * 60 * 1000;
+
+/**
+ * Quando a edição foi feita, em SEGUNDOS inteiros (o TIMESTAMP do MySQL não
+ * guarda milissegundos, e a comparação "mais nova que a última" tem que dar o
+ * mesmo nos três bancos). O carimbo é o do evento: `protocolMessage.timestampMs`
+ * e, na falta, `messageTimestamp`/`Info.Timestamp`. Ausente, ilegível ou fora
+ * de 2009..agora+5 min vale a hora da chegada.
+ */
+function carimboDaEdicao({ protocolo, dados, info, agora = new Date() }) {
+  const emSegundos = (ms) => new Date(Math.floor(ms / 1000) * 1000);
+  const ler = (cru) => {
+    if (cru && typeof cru === 'object') cru = cru.low ?? cru.toString?.();
+    const numero = Number(cru);
+    if (Number.isFinite(numero) && numero > 0) return numero > 1e11 ? numero : numero * 1000;
+    const data = typeof cru === 'string' ? new Date(cru).getTime() : NaN;
+    return Number.isNaN(data) ? null : data;
+  };
+  for (const cru of [protocolo?.timestampMs, dados?.messageTimestamp, info?.Timestamp]) {
+    const ms = ler(cru);
+    if (ms !== null && ms >= EDICAO_MIN_MS && ms <= agora.getTime() + EDICAO_FOLGA_MS) return emSegundos(ms);
+  }
+  return emSegundos(agora.getTime());
+}
+
+/**
+ * Reação e "apagou a mensagem": viram balão, mas não são o cliente falando.
+ * Não reabrem conversa, não somam não lida e não acordam bot, fila nem push.
+ */
+function ehSoSinal(mensagem) {
+  const alvo = desembrulhar(mensagem);
+  if (!alvo || typeof alvo !== 'object') return false;
+  if (alvo.reactionMessage && typeof alvo.reactionMessage === 'object') return true;
+  const p = alvo.protocolMessage;
+  return Boolean(p && typeof p === 'object' && (p.type === 0 || p.type === 'REVOKE'));
 }
 
 /**
@@ -274,7 +343,44 @@ function nomeExibido(bruto, waPhone, waLid) {
   return nome;
 }
 
+/**
+ * As mensagens que estão sendo gravadas AGORA, por provedor + direção + id.
+ *
+ * A reentrega do mesmo evento pode chegar com a primeira ainda em curso — uma
+ * mídia grande demora mais para baixar do que o Evolution espera pela resposta.
+ * A checagem de duplicata ainda não vê linha nenhuma, e a segunda passagem
+ * baixava o mesmo arquivo de novo, em paralelo, para perder no índice único.
+ * Com a trava a segunda espera a primeira e responde duplicata sem baixar; se
+ * a primeira falhar, a segunda falha junto (500) e o servidor reentrega depois.
+ *
+ * Em memória, por processo: é uma economia, não a deduplicação — essa continua
+ * sendo o índice único.
+ */
+const emCurso = new Map();
+
 async function gravarMensagem(account, item) {
+  const chave = item?.key && typeof item.key === 'object' ? item.key : {};
+  const info = item?.Info && typeof item.Info === 'object' ? item.Info : {};
+  const id = String(chave.id ?? info.ID ?? '').trim();
+  if (!id || id.length > MAX.externalId) return gravarMensagemSemTrava(account, item);
+  const direcao = chave.fromMe === true || info.IsFromMe === true ? 'out' : 'in';
+  const trava = `${Number(account?.tenant_id) || 0}:${direcao}:${id}`;
+  const primeira = emCurso.get(trava);
+  if (primeira) {
+    // Rejeita se a primeira rejeitou: quem reentregou recebe o mesmo 500.
+    const resultado = await primeira;
+    return resultado?.handled ? { handled: true, duplicate: true, inProgress: true } : resultado;
+  }
+  const promessa = gravarMensagemSemTrava(account, item);
+  emCurso.set(trava, promessa);
+  try {
+    return await promessa;
+  } finally {
+    emCurso.delete(trava);
+  }
+}
+
+async function gravarMensagemSemTrava(account, item) {
   const dados = item && typeof item === 'object' ? item : {};
   const chave = dados.key && typeof dados.key === 'object' ? dados.key : {};
   const info = dados.Info && typeof dados.Info === 'object' ? dados.Info : {};
@@ -309,12 +415,27 @@ async function gravarMensagem(account, item) {
   // conversa com a mesma pessoa.
   const threadId = ehGrupo ? grupoJid : cortar(`${endereco.valor}@${endereco.dominio || 's.whatsapp.net'}`, MAX.threadId);
 
+  let mensagem = dados.message ?? dados.Message ?? null;
+  // Sem conteúdo nenhum (o servidor não conseguiu decifrar, ou é só um aviso):
+  // não há o que mostrar, e uma linha vazia viraria um balão "Anexo".
+  if (!mensagem || typeof mensagem !== 'object') return pular('no_message');
+  const direction = fromMe ? 'out' : 'in';
+
   // Redelivery é rotina nos dois servidores. Sair aqui evita baixar o mesmo
   // anexo de novo; a corrida que escapar é pega pelo índice único, abaixo.
-  if (await WaMessage.getByExternalId(externalId)) return { handled: true, duplicate: true };
+  // Duplicata é a linha com este id numa conversa DESTE número: o id é o mesmo
+  // nas duas pontas, e a mensagem que outro número do provedor mandou para este
+  // já tem linha lá (de saída) sem ser reentrega daqui.
+  if (await WaMessage.getByExternalId(externalId, { accountId: account.id })) return { handled: true, duplicate: true };
+  // O mesmo id e a mesma direção em OUTRO número do provedor (os dois no mesmo
+  // grupo, por exemplo): o índice único `(tenant_id, external_id, direction)`
+  // recusaria o insert. Sai antes de criar conversa e de baixar mídia.
+  if (await WaMessage.getByExternalId(externalId, { direction })) {
+    console.warn(`[wa] mensagem ${JSON.stringify(externalId)} já está gravada em outro número deste provedor; ignorada na conta ${Number(account.id) || 0}`);
+    return pular('external_id_in_other_account');
+  }
 
   // 3. e 4. A conversa.
-  const mensagem = dados.message ?? dados.Message ?? null;
   // Numa mensagem NOSSA o pushName é o perfil da empresa, nunca o do contato.
   const pushName = fromMe || ehGrupo ? '' : nomeExibido(dados.pushName ?? info.PushName, waPhone, waLid);
   // Em grupo: quem escreveu. O telefone sai do `participant` (ou do alternativo,
@@ -331,6 +452,46 @@ async function gravarMensagem(account, item) {
       telefone: fromMe ? null : (telefone || null)
     };
   }
+
+  // 4a. Avisos de protocolo. A edição troca o corpo da mensagem original, sem
+  // balão novo e sem criar conversa; os demais (menos o "apagou", que segue
+  // como balão) não são mensagem de ninguém.
+  const protocolo = lerProtocolo(mensagem);
+  if (protocolo?.tipo === 'outro') return pular('protocol_message');
+  if (protocolo?.tipo === 'edit') {
+    const idOriginal = protocolo.originalId && protocolo.originalId.length <= MAX.externalId ? protocolo.originalId : '';
+    // Só edita quem escreveu: a original tem que ter a MESMA direção do evento.
+    const original = idOriginal ? await WaMessage.getByExternalId(idOriginal, { direction }) : null;
+    if (original) {
+      // E tem que ser da MESMA conversa de onde a edição veio. O id da original
+      // vem dentro do evento, e sem isto qualquer contato trocaria o texto de
+      // uma mensagem de outro, bastando saber (ou adivinhar) o id.
+      const daqui = await WaConversation.find({ accountId: account.id, externalThreadId: threadId, waPhone, waLid, isGroup: ehGrupo });
+      if (!daqui || Number(daqui.id) !== Number(original.conversation_id) || original.is_note) return pular('edit_mismatch');
+      // Em grupo a conversa é de todos: só o participante que escreveu edita.
+      // Quem chega só por LID (sem telefone) não tem como provar que é ele.
+      if (ehGrupo && !fromMe && (!autor.telefone || autor.telefone !== original.sender_phone)) return pular('edit_mismatch');
+      const novoTexto = cortar(textoDaMensagem(protocolo.novo), MAX.body);
+      if (!novoTexto) return { handled: true, edited: false, messageId: original.id };
+      const aplicada = await WaMessage.applyEdit(original.id, {
+        body: novoTexto,
+        editedAt: carimboDaEdicao({ protocolo, dados, info, agora: new Date() })
+      });
+      return aplicada
+        ? { handled: true, edited: true, messageId: original.id }
+        // Uma edição mais antiga (ou a mesma) reentregue depois da mais nova.
+        : { handled: true, edited: false, stale: true, messageId: original.id };
+    }
+    // O id existe, mas só na outra direção: alguém "editando" o que não escreveu.
+    if (idOriginal && await WaMessage.getByExternalId(idOriginal)) return pular('edit_mismatch');
+    // A original não está aqui (chegou antes de o número ser conectado): o
+    // texto novo entra como mensagem comum, para o atendente não perdê-lo.
+    if (!protocolo.novo) return pular('protocol_message');
+    mensagem = protocolo.novo;
+  }
+  // Reação e "apagou": balão, sem efeito nenhum sobre o estado da conversa.
+  const soSinal = ehSoSinal(mensagem);
+
   const conversation = await WaConversation.ensure({
     accountId: account.id,
     externalThreadId: threadId,
@@ -376,7 +537,7 @@ async function gravarMensagem(account, item) {
   const agora = new Date();
   const linha = {
     conversation_id: conversation.id,
-    direction: fromMe ? 'out' : 'in',
+    direction,
     external_id: externalId,
     // Sem texto e sem anexo: reação, localização, contato, enquete ou uma
     // mídia que não deu para baixar. O balão diz o que foi, em vez de "Anexo".
@@ -408,14 +569,20 @@ async function gravarMensagem(account, item) {
     // no provedor A, aparece na caixa de entrada dele e some da do B.
     messageId = await tinsertReturningId('wa_messages', linha);
   } catch (error) {
-    // O índice único de `external_id` É a deduplicação. Uma violação aqui
-    // significa que o evento chegou duas vezes — que é sucesso, não falha:
-    // devolver erro faria o servidor reenviar o mesmo evento em laço.
-    if (await WaMessage.getByExternalId(externalId)) {
+    // O índice único de `(external_id, direction)` É a deduplicação. Uma
+    // violação aqui significa que o evento chegou duas vezes — que é sucesso,
+    // não falha: devolver erro faria o servidor reenviar o mesmo evento em laço.
+    if (await WaMessage.getByExternalId(externalId, { accountId: account.id })) {
       // O evento chegou duas vezes. Os bytes desta passagem não têm linha que
       // os aponte — a primeira já gravou os dela —, então saem daqui.
       await descartarAnexoOrfao(anexo);
       return { handled: true, duplicate: true };
+    }
+    // A corrida com OUTRO número do provedor gravando o mesmo id e direção.
+    if (isUniqueViolation(error) && await WaMessage.getByExternalId(externalId, { direction })) {
+      await descartarAnexoOrfao(anexo);
+      console.warn(`[wa] mensagem ${JSON.stringify(externalId)} já está gravada em outro número deste provedor; ignorada na conta ${Number(account.id) || 0}`);
+      return pular('external_id_in_other_account');
     }
     // Qualquer outro erro: a linha não existe e o arquivo também não deve
     // existir. Ele foi escrito ANTES do insert porque o caminho dele é uma
@@ -440,6 +607,15 @@ async function gravarMensagem(account, item) {
   // o passo 7 abaixo roda antes da resposta e antes dela.
   // Se a conversa estava encerrada QUANDO esta mensagem chegou — antes de o
   // passo 8 reabri-la. É o que a pesquisa de satisfação precisa saber.
+  if (soSinal) {
+    // Reação ou "apagou a mensagem": o balão sobe a conversa na lista e mais
+    // nada. Não é o cliente pedindo atendimento: não reabre a conversa
+    // encerrada, não soma não lida, não mexe em `last_inbound_at`/`engaged_at`,
+    // não libera o "sem enviar nada" e não acorda bot, distribuição, push ou IA.
+    await WaConversation.update(conversation.id, { last_message_at: agora });
+    return { handled: true, conversationId: conversation.id, direction: linha.direction };
+  }
+
   const encerradaNaChegada = Boolean(conversation.closed_at);
   let liberar;
   const gravado = new Promise((resolve) => { liberar = resolve; });

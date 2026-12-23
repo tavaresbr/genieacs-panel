@@ -3,7 +3,7 @@ import WaBotConfigService from './waBotConfigService.js';
 import { WaError } from './whatsappConfigService.js';
 import { roleHas } from '../config/permissions.js';
 import { currentTenantId } from '../config/tenantContext.js';
-import { tdb, tinsert } from '../config/database.js';
+import { getDb, tdb, tinsert } from '../config/database.js';
 
 /**
  * Quanto tempo depois do último pulso da tela alguém ainda conta como online.
@@ -110,8 +110,14 @@ class WaAssignmentService {
     return agentes[0].userId;
   }
 
-  /** Grava o dono. `userId` nulo devolve a conversa para "sem atendente". */
-  static async assign(conversationId, userId, { now = new Date(), onlyIfUnassigned = false } = {}) {
+  /**
+   * Grava o dono. `userId` nulo devolve a conversa para "sem atendente".
+   *
+   * `onlyIfOwner` faz a gravação condicional (`UPDATE ... WHERE dono = ?`):
+   * um id exige que o dono ainda seja aquele, `null` exige que não haja dono.
+   * Omitido, grava sempre.
+   */
+  static async assign(conversationId, userId, { now = new Date(), onlyIfUnassigned = false, onlyIfOwner = undefined } = {}) {
     const patch = userId
       ? { assigned_user_id: userId, assigned_at: now, waiting_since: null, updated_at: now }
       : { assigned_user_id: null, assigned_at: null, updated_at: now };
@@ -119,7 +125,8 @@ class WaAssignmentService {
     // A distribuição automática só entrega conversa que continua sem dono: duas
     // passadas da fila (ou uma passada e uma assumida à mão) não sobrescrevem
     // uma à outra, e a que perde não conta como entrega.
-    if (onlyIfUnassigned) consulta.whereNull('assigned_user_id');
+    if (onlyIfUnassigned || onlyIfOwner === null) consulta.whereNull('assigned_user_id');
+    else if (onlyIfOwner !== undefined) consulta.where({ assigned_user_id: onlyIfOwner });
     const mudou = Number(await consulta.update(patch)) > 0;
     if (mudou && userId) {
       await tdb('wa_agents').where({ user_id: userId }).update({ last_assigned_at: now });
@@ -128,21 +135,89 @@ class WaAssignmentService {
   }
 
   /**
-   * Assumir ou transferir, pela tela. O destino tem que ser alguém do provedor
-   * que pode responder no WhatsApp — transferir para quem não vê a caixa de
-   * entrada é esconder a conversa.
+   * Assumir, transferir ou soltar, pela tela. O destino tem que ser alguém do
+   * provedor que pode responder no WhatsApp — transferir para quem não vê a
+   * caixa de entrada é esconder a conversa.
+   *
+   * ASSUMIR (o destino é quem pede) é uma gravação condicional: dois atendentes
+   * clicam "Assumir" na mesma conversa, e sem a condição o segundo tomava a
+   * conversa do primeiro sem ninguém saber. A condição é o dono que a tela de
+   * quem pede mostrava (`expectedOwnerId`; `null` = ninguém); sem o campo, vale
+   * o dono lido no começo do pedido. Quem perde a corrida recebe 409
+   * `conversation_already_assigned`. Conversa que ficou SEM dono no meio do
+   * caminho (o dono soltou, ou saiu da equipe) não é corrida perdida: é
+   * assumida. Transferir para outra pessoa e soltar seguem sem condição — são
+   * decisões de quem está olhando, não uma disputa.
+   *
+   * @param {object} conversation a linha lida no começo do pedido
+   * @param {number|string|null} userId o destino; vazio solta
+   * @param {{ actorId?: number|null, expectedOwnerId?: number|null }} [opcoes]
+   * @returns {Promise<{ kind: 'claimed'|'transferred'|'released'|'unchanged', from: number|null, to: number|null }>}
    */
-  static async transfer(conversation, userId) {
+  static async transfer(conversation, userId, { actorId = null, expectedOwnerId = undefined } = {}) {
+    const de = conversation.assigned_user_id ? Number(conversation.assigned_user_id) : null;
     if (userId === null || userId === undefined || userId === '') {
       await this.assign(conversation.id, null);
-      return;
+      return { kind: de ? 'released' : 'unchanged', from: de, to: null };
     }
     const alvo = Number(userId);
     const equipe = await this.staff();
     if (!Number.isInteger(alvo) || !equipe.some((m) => Number(m.id) === alvo)) {
       throw new WaError('whatsapp.error.invalidAssignee', { code: 'invalid_assignee', status: 400 });
     }
-    await this.assign(conversation.id, alvo);
+    if (!actorId || alvo !== Number(actorId)) {
+      await this.assign(conversation.id, alvo);
+      return { kind: de === alvo ? 'unchanged' : 'transferred', from: de, to: alvo };
+    }
+
+    // Assumir. O dono esperado: o que a tela mostrava ou, sem isso, o lido agora.
+    const esperado = expectedOwnerId === undefined ? de : (expectedOwnerId ? Number(expectedOwnerId) : null);
+    if (await this.assign(conversation.id, alvo, { onlyIfOwner: esperado })) {
+      return { kind: esperado === alvo ? 'unchanged' : 'claimed', from: esperado, to: alvo };
+    }
+    // Não gravou: o dono mudou desde que a tela foi desenhada. Quem é agora?
+    const atual = await tdb('wa_conversations').where({ id: conversation.id }).first();
+    const dono = atual?.assigned_user_id ? Number(atual.assigned_user_id) : null;
+    if (dono === alvo) return { kind: 'unchanged', from: alvo, to: alvo };
+    // Ficou sem dono (soltaram, ou o dono saiu da equipe): ninguém ganhou de
+    // ninguém. Grava, ainda condicionado a continuar sem dono.
+    if (dono === null && await this.assign(conversation.id, alvo, { onlyIfOwner: null })) {
+      return { kind: 'claimed', from: null, to: alvo };
+    }
+    throw new WaError('whatsapp.error.conversationAlreadyAssigned', { code: 'conversation_already_assigned', status: 409 });
+  }
+
+  /**
+   * Quem deixou de atender — foi removido do provedor, ou trocado para um
+   * papel sem `whatsapp.send` — solta o que era dele: as conversas ABERTAS
+   * voltam a "sem atendente" e a linha em `wa_agents` some. Sem isto as
+   * conversas ficavam com um dono que não vê mais a caixa de entrada: fora de
+   * "Sem atendente", fora de "Minhas" de todo mundo, e a distribuição as dava
+   * por entregues. Com a distribuição ligada elas entram na fila e a fila é
+   * entregue na hora. As encerradas ficam como estão: é histórico.
+   *
+   * Roda no escopo do provedor em curso.
+   *
+   * @returns {Promise<number>} quantas conversas foram soltas
+   */
+  static async releaseAgent(userId, { now = new Date() } = {}) {
+    const id = Number(userId);
+    if (!Number.isInteger(id) || id <= 0) return 0;
+    const { distribution } = await WaBotConfigService.getConfig();
+    const naFila = Boolean(distribution?.enabled);
+    const soltas = Number(await tdb('wa_conversations')
+      .where({ assigned_user_id: id })
+      .whereNull('closed_at')
+      .update({
+        assigned_user_id: null,
+        assigned_at: null,
+        // Quem já esperava continua com a hora em que começou a esperar.
+        ...(naFila ? { waiting_since: getDb().raw('coalesce(waiting_since, ?)', [now]) } : {}),
+        updated_at: now
+      }));
+    await tdb('wa_agents').where({ user_id: id }).del();
+    if (naFila && soltas > 0) await this.drainQueue({ now });
+    return soltas;
   }
 
   /**
@@ -152,8 +227,19 @@ class WaAssignmentService {
   static async afterInbound({ conversation, botResult, now = new Date() }) {
     try {
       const { distribution } = await WaBotConfigService.getConfig();
+      let atual = await tdb('wa_conversations').where({ id: conversation.id }).first();
+      // O dono que não atende mais (saiu do provedor, perdeu `whatsapp.send`)
+      // vale como "sem dono". Antes do retorno da distribuição desligada, de
+      // propósito: sem ela ninguém mais limparia, e a conversa ficaria presa a
+      // quem não a vê.
+      if (atual?.assigned_user_id && !atual.closed_at
+        && !(await this.staff()).some((m) => Number(m.id) === Number(atual.assigned_user_id))) {
+        await tdb('wa_conversations')
+          .where({ id: atual.id, assigned_user_id: atual.assigned_user_id })
+          .update({ assigned_user_id: null, assigned_at: null, updated_at: now });
+        atual = { ...atual, assigned_user_id: null };
+      }
       if (!distribution?.enabled) return { assigned: null, reason: 'disabled' };
-      const atual = await tdb('wa_conversations').where({ id: conversation.id }).first();
       if (!atual || atual.closed_at) return { assigned: null, reason: 'closed' };
       if (atual.assigned_user_id) return { assigned: Number(atual.assigned_user_id), reason: 'already' };
 

@@ -1066,6 +1066,7 @@ export default {
   'whatsapp.error.tooManyTags': 'Limit of {max} tags reached.',
   'whatsapp.error.tagNotFound': 'Tag not found.',
   'whatsapp.error.invalidAssignee': 'Choose someone on the team who answers WhatsApp.',
+  'whatsapp.error.conversationAlreadyAssigned': 'This conversation has already been taken over by another agent.',
   'whatsapp.conversationReopened': 'Conversation reopened',
   'whatsapp.contactAllowed': 'Messages allowed for this customer',
   'whatsapp.conversationStatusFailed': 'The conversation could not be updated',

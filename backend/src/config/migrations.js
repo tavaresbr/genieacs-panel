@@ -4849,6 +4849,105 @@ async function hasIndex(db, table, name) {
   return rows.length > 0;
 }
 
+/**
+ * O índice único de deduplicação de `wa_messages` (0176) e as FORMAS que ele
+ * substitui. Formas, e não nomes: o antigo já foi criado como constraint, como
+ * `UNIQUE INDEX` e, em instalação mexida à mão, com outro nome.
+ */
+const WA_MESSAGE_DEDUPE_INDEX = 'wa_messages_external_dir_uq';
+const WA_MESSAGE_DEDUPE_COLUMNS = ['tenant_id', 'external_id', 'direction'];
+const WA_MESSAGE_OLD_DEDUPE_SHAPES = ['tenant_id,external_id', 'external_id'];
+
+/** Como `hasIndex`, mas no Postgres um índice INVÁLIDO (resto de um `CONCURRENTLY` que falhou) não conta. */
+async function hasValidIndex(db, table, name) {
+  if (String(db.client.config.client) !== 'pg') return hasIndex(db, table, name);
+  const found = await db.raw(
+    `select i.indisvalid as valid from pg_index i
+      where i.indexrelid = to_regclass(format('%I.%I', current_schema(), ?::text))`,
+    [name]
+  );
+  return found.rows?.[0]?.valid === true;
+}
+
+/**
+ * Os índices ÚNICOS de `wa_messages` que estão exatamente numa das formas
+ * antigas — `(tenant_id, external_id)` ou `(external_id)` —, achados pelas
+ * colunas e não pelo nome.
+ *
+ * Postgres: `pg_index`/`pg_attribute`, no schema corrente, sem índice parcial
+ * nem de expressão; `constraint` diz se há uma constraint dona do índice (aí é
+ * `DROP CONSTRAINT`; um `DROP INDEX` seria recusado). MySQL:
+ * `information_schema.statistics` (a chave primária fica de fora). SQLite:
+ * `pragma index_list`, só os criados por `CREATE UNIQUE INDEX` (origem `c`) —
+ * é como o knex os cria lá, e os outros não se derrubam sem refazer a tabela.
+ *
+ * @returns {Promise<Array<{ name: string, constraint: string|null }>>}
+ */
+async function oldWaMessageDedupeIndexes(db) {
+  const client = String(db.client.config.client);
+  const antiga = (colunas) => WA_MESSAGE_OLD_DEDUPE_SHAPES.includes(colunas.map((c) => String(c).toLowerCase()).join(','));
+  if (client === 'pg') {
+    const { rows } = await db.raw(
+      `select c.relname as name,
+              (select con.conname from pg_constraint con
+                where con.conindid = i.indexrelid and con.conrelid = i.indrelid and con.contype = 'u' limit 1) as con_name,
+              array(select a.attname::text
+                      from unnest(i.indkey::int2[]) with ordinality as k(attnum, ord)
+                      join pg_attribute a on a.attrelid = i.indrelid and a.attnum = k.attnum
+                     where k.ord <= i.indnkeyatts
+                     order by k.ord) as cols
+         from pg_index i
+         join pg_class c on c.oid = i.indexrelid
+        where i.indrelid = to_regclass(format('%I.%I', current_schema(), ?::text))
+          and i.indisunique and not i.indisprimary
+          and i.indpred is null and i.indexprs is null`,
+      ['wa_messages']
+    );
+    return rows.filter((r) => antiga(r.cols ?? [])).map((r) => ({ name: r.name, constraint: r.con_name ?? null }));
+  }
+  if (client.startsWith('mysql')) {
+    const result = await db.raw(
+      `select index_name as name, column_name as col
+         from information_schema.statistics
+        where table_schema = database() and table_name = ? and non_unique = 0 and index_name <> 'PRIMARY'
+        order by index_name, seq_in_index`,
+      ['wa_messages']
+    );
+    const porNome = new Map();
+    for (const r of (Array.isArray(result) ? result[0] : result)) {
+      // O MySQL 8 devolve as colunas do `information_schema` em maiúsculas quando o apelido não pega.
+      const nome = r.name ?? r.NAME ?? r.INDEX_NAME;
+      const coluna = r.col ?? r.COL ?? r.COLUMN_NAME;
+      if (!porNome.has(nome)) porNome.set(nome, []);
+      porNome.get(nome).push(coluna);
+    }
+    return [...porNome].filter(([, cols]) => antiga(cols)).map(([name]) => ({ name, constraint: null }));
+  }
+  // O nome da tabela vai como parâmetro, como em `hasIndex`: é uma pergunta ao catálogo, não às linhas.
+  const lista = await db.raw("select name from pragma_index_list(?) where \"unique\" = 1 and origin = 'c'", ['wa_messages']);
+  const achados = [];
+  for (const { name } of lista) {
+    const cols = await db.raw('select name from pragma_index_info(?) order by seqno', [name]);
+    if (antiga(cols.map((c) => c.name))) achados.push({ name, constraint: null });
+  }
+  return achados;
+}
+
+/** Derruba um dos índices de `oldWaMessageDedupeIndexes`, do jeito que cada banco pede. */
+async function dropOldWaMessageDedupeIndex(db, { name, constraint }) {
+  const client = String(db.client.config.client);
+  if (client === 'pg') {
+    if (constraint) await db.raw('alter table ?? drop constraint if exists ??', ['wa_messages', constraint]);
+    else await db.raw('drop index if exists ??', [name]);
+    return;
+  }
+  if (client.startsWith('mysql')) {
+    await db.raw('alter table ?? drop index ??', ['wa_messages', name]);
+    return;
+  }
+  await db.raw('drop index if exists ??', [name]);
+}
+
 async function createTableIfMissing(db, name, builder) {
   if (await db.schema.hasTable(name)) return;
   await db.schema.createTable(name, builder);
@@ -4861,6 +4960,12 @@ async function missingColumns(db, table, columns) {
   }
   return missing;
 }
+
+/** As colunas da 0177: o carimbo da última edição aplicada e o corpo de antes da primeira. */
+const WA_MESSAGE_EDIT_COLUMNS = [
+  ['edited_at', (t) => t.timestamp('edited_at').nullable()],
+  ['original_body', (t) => t.text('original_body').nullable()]
+];
 
 /**
  * Os índices da 0141, um por consulta quente que hoje varre o provedor inteiro.
@@ -4923,11 +5028,11 @@ const ONLINE_INDEX_MIN_ROWS = 10_000;
  * No MySQL (InnoDB) o `ADD INDEX` já é online por padrão; no SQLite não há
  * escritor concorrente que importe. Os dois vão pelo builder de sempre.
  */
-async function createIndexOnline(db, table, columns, name) {
+async function createIndexOnline(db, table, columns, name, { unique = false } = {}) {
   const client = String(db.client.config.client);
   if (client !== 'pg') {
     if (await hasIndex(db, table, name)) return;
-    await db.schema.alterTable(table, (t) => t.index(columns, name));
+    await db.schema.alterTable(table, (t) => (unique ? t.unique(columns, name) : t.index(columns, name)));
     return;
   }
 
@@ -4950,16 +5055,20 @@ async function createIndexOnline(db, table, columns, name) {
     `select count(*)::int as n from (select 1 from ?? limit ${ONLINE_INDEX_MIN_ROWS}) s`, [table]
   )).rows ?? [];
   const cols = columns.map(() => '??').join(', ');
+  // Índice único, e não constraint: o `ADD CONSTRAINT ... UNIQUE` segura
+  // ACCESS EXCLUSIVE na tabela durante toda a construção, e para deduplicar
+  // (e para o `ON CONFLICT`) o índice basta.
+  const criar = unique ? 'create unique index' : 'create index';
   if (Number(n) >= ONLINE_INDEX_MIN_ROWS) {
     try {
-      await direto(`create index concurrently if not exists ?? on ?? (${cols})`, [name, table, ...columns]);
+      await direto(`${criar} concurrently if not exists ?? on ?? (${cols})`, [name, table, ...columns]);
       return;
     } catch (error) {
       console.warn(`CREATE INDEX CONCURRENTLY ${name} failed (${error.message}); building it with a plain CREATE INDEX`);
       await db.raw('drop index if exists ??', [name]).catch(() => {});
     }
   }
-  await db.raw(`create index if not exists ?? on ?? (${cols})`, [name, table, ...columns]);
+  await db.raw(`${criar} if not exists ?? on ?? (${cols})`, [name, table, ...columns]);
 }
 
 /**
@@ -9435,6 +9544,70 @@ export const migrations = [
     async up(db) {
       if (!(await db.schema.hasTable('tenants'))) return;
       await createTableIfMissing(db, 'routers', routersTable(db));
+    }
+  },
+  {
+    /**
+     * A deduplicação de `wa_messages` deixa de ser só `(tenant_id, external_id)`
+     * e passa a levar a direção: `(tenant_id, external_id, direction)`.
+     *
+     * O id é cunhado pelo WhatsApp e é o MESMO nas duas pontas. Com dois números
+     * no mesmo provedor, a mensagem que um manda para o outro chega duas vezes
+     * com o mesmo id — saída num (o eco), entrada no outro — e o índice antigo
+     * descartava a segunda como duplicata: a mensagem sumia da caixa de quem a
+     * recebeu. A direção separa as duas sem coluna nova e sem afrouxar a
+     * reentrega, que repete id E direção.
+     *
+     * O que isto NÃO faz: deduplicar por número. A tabela não guarda a conta, e
+     * o índice continua valendo para o provedor inteiro — a mesma ENTRADA vista
+     * por dois números do provedor (os dois no mesmo grupo) continua gravada uma
+     * vez só, na conversa do número que a recebeu primeiro.
+     *
+     * O índice novo é criado ANTES de o antigo sair: nenhuma janela sem
+     * deduplicação, e no MySQL a chave estrangeira de `tenant_id` continua
+     * coberta. Não pode falhar por duplicata — é mais largo que o antigo. No
+     * Postgres ele é construído por `createIndexOnline` (`CONCURRENTLY` em tabela
+     * grande, derrubando antes o inválido de uma tentativa que morreu no meio):
+     * um `ADD CONSTRAINT UNIQUE` seguraria ACCESS EXCLUSIVE em `wa_messages`
+     * durante toda a construção, que é o WhatsApp parado no boot.
+     *
+     * O antigo é achado pelas COLUNAS (`oldWaMessageDedupeIndexes`), porque já
+     * existiu como constraint, como `UNIQUE INDEX` e com nome fora do padrão;
+     * derrubar por nome deixava o estreito no lugar, e com ele o defeito.
+     * Idempotente: cada passo confere o que já existe.
+     */
+    id: '0176_wa_message_direction_dedupe',
+    async isApplied(db) {
+      if (!(await db.schema.hasTable('wa_messages'))) return true;
+      if (!(await db.schema.hasColumn('wa_messages', 'tenant_id'))) return true;
+      if (!(await hasValidIndex(db, 'wa_messages', WA_MESSAGE_DEDUPE_INDEX))) return false;
+      return (await oldWaMessageDedupeIndexes(db)).length === 0;
+    },
+    async up(db) {
+      if (!(await db.schema.hasTable('wa_messages'))) return;
+      if (!(await db.schema.hasColumn('wa_messages', 'tenant_id'))) return;
+      await createIndexOnline(db, 'wa_messages', WA_MESSAGE_DEDUPE_COLUMNS, WA_MESSAGE_DEDUPE_INDEX, { unique: true });
+      for (const antigo of await oldWaMessageDedupeIndexes(db)) {
+        await dropOldWaMessageDedupeIndex(db, antigo);
+      }
+    }
+  },
+  {
+    /**
+     * A edição de uma mensagem recebida, com memória: `edited_at` é o carimbo
+     * (do evento, em segundos) da última edição APLICADA — uma edição mais
+     * antiga reentregue depois não desfaz a mais nova — e `original_body`
+     * guarda o texto de antes da PRIMEIRA edição, que até aqui era perdido.
+     */
+    id: '0177_wa_message_edit_trail',
+    async isApplied(db) {
+      if (!(await db.schema.hasTable('wa_messages'))) return true;
+      return (await missingColumns(db, 'wa_messages', WA_MESSAGE_EDIT_COLUMNS)).length === 0;
+    },
+    async up(db) {
+      if (!(await db.schema.hasTable('wa_messages'))) return;
+      const falta = await missingColumns(db, 'wa_messages', WA_MESSAGE_EDIT_COLUMNS);
+      if (falta.length) await db.schema.alterTable('wa_messages', (t) => { for (const add of falta) add(t); });
     }
   }
 ];

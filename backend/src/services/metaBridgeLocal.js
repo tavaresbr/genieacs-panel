@@ -50,7 +50,8 @@ async function tratarEcos(account, value) {
     if (traduzido.media) {
       // Reentrega: a mensagem já está aqui, e baixar de novo seria só gastar a Graph.
       // eslint-disable-next-line no-await-in-loop
-      if (await WaMessage.getByExternalId(traduzido.item.key.id)) {
+      // O eco é sempre saída: a entrada de mesmo id (outro número do provedor) não é reentrega dele.
+      if (await WaMessage.getByExternalId(traduzido.item.key.id, { direction: 'out' })) {
         summary.duplicate += 1;
         continue;
       }

@@ -167,8 +167,52 @@ class WaMessage {
     return (await tdb('wa_messages').where({ client_token: clientToken }).first()) || null;
   }
 
-  static async getByExternalId(externalId) {
-    return (await tdb('wa_messages').where({ external_id: externalId }).first()) || null;
+  /**
+   * A linha com este id externo. O id é cunhado pelo WhatsApp e é o mesmo nas
+   * duas pontas, então com dois números no mesmo provedor a mensagem de um para
+   * o outro aparece duas vezes (saída num, entrada no outro) e uma não é
+   * duplicata da outra. Quem chama diz qual quer:
+   *
+   * - `direction`: a linha daquela direção. É a chave do índice único
+   *   `(tenant_id, external_id, direction)` — no máximo uma no provedor.
+   * - `accountId`: só a que é de uma conversa DAQUELE número.
+   *
+   * Sem nenhum dos dois a resposta é ambígua (a mais antiga do provedor): só
+   * serve para perguntar "existe alguma?".
+   */
+  static async getByExternalId(externalId, { accountId = null, direction = null } = {}) {
+    const consulta = tdb('wa_messages').where({ external_id: externalId });
+    if (direction) consulta.where({ direction });
+    if (accountId) {
+      consulta.whereIn('conversation_id', tdb('wa_conversations').where({ account_id: accountId }).select('id'));
+    }
+    return (await consulta.orderBy('id', 'asc').first()) || null;
+  }
+
+  /**
+   * Aplica uma edição do WhatsApp à linha, SE ela for mais nova que a última
+   * aplicada: `UPDATE ... WHERE edited_at IS NULL OR edited_at < ?`, num passo
+   * só, para duas edições concorrentes não se atropelarem. O corpo de antes da
+   * primeira edição fica em `original_body` e nunca mais é trocado.
+   *
+   * @param {number} id
+   * @param {{ body: string, editedAt: Date }} edicao `editedAt` em segundos inteiros
+   * @returns {Promise<boolean>} se esta edição foi a aplicada
+   */
+  static async applyEdit(id, { body, editedAt }) {
+    const db = getDb();
+    const mudou = await tdb('wa_messages')
+      .where({ id })
+      .where((q) => q.whereNull('edited_at').orWhere('edited_at', '<', editedAt))
+      .update({
+        // Antes de `body` de propósito: no MySQL uma atribuição enxerga as
+        // anteriores do mesmo UPDATE, e aqui `body` ainda é o texto antigo.
+        original_body: db.raw('CASE WHEN edited_at IS NULL THEN body ELSE original_body END'),
+        body,
+        edited_at: editedAt,
+        updated_at: new Date()
+      });
+    return Number(mudou) > 0;
   }
 
   /** Quais destes ids externos já têm linha (do provedor corrente). Em blocos: a lista pode ter milhares. */
@@ -210,9 +254,15 @@ class WaMessage {
     return inserted;
   }
 
-  /** Aplica o anexo baixado depois (mídia do histórico) à linha que só tinha o marcador. */
-  static async setAttachmentByExternalId(externalId, patch) {
-    return tdb('wa_messages').where({ external_id: externalId }).update({ ...patch, updated_at: new Date() });
+  /**
+   * Aplica o anexo baixado depois (mídia do histórico) à linha que só tinha o
+   * marcador. Com `direction`, só a linha daquela direção: o mesmo id pode
+   * existir duas vezes no provedor (saída num número, entrada no outro).
+   */
+  static async setAttachmentByExternalId(externalId, patch, { direction = null } = {}) {
+    const consulta = tdb('wa_messages').where({ external_id: externalId });
+    if (direction) consulta.where({ direction });
+    return consulta.update({ ...patch, updated_at: new Date() });
   }
 
   /**
@@ -245,8 +295,10 @@ class WaMessage {
   static async adoptEcho({
     conversationId, body, externalId, hasMedia = undefined, fileName = '', kind = '', echoedAt = new Date()
   }) {
-    // Eco repetido: o id já tem linha. Adotar outra violaria o índice único.
-    if (await this.getByExternalId(externalId)) return null;
+    // Eco repetido: o id já tem linha DE SAÍDA. Adotar outra violaria o índice único
+    // `(tenant_id, external_id, direction)`. A linha de ENTRADA com o mesmo id (a mesma
+    // mensagem vista pelo outro número do provedor) não é eco repetido e não impede a adoção.
+    if (await this.getByExternalId(externalId, { direction: 'out' })) return null;
     // A linha escolhida pode mudar de estado entre a leitura e a escrita (a fila a pega, o
     // envio falha, o atendente a reenvia). A escrita confere o estado LIDO; se ele mudou,
     // lê de novo e decide de novo, em vez de gravar por cima do que não viu.

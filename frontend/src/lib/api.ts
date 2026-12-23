@@ -8133,9 +8133,17 @@ export const whatsappAPI = {
   allowConversationContact: (conversationId: number) =>
     apiClient.post<WhatsAppConversation>(`/whatsapp/conversations/${conversationId}/allow-contact`, {}),
 
-  /** Assumir (o próprio id), transferir para um colega, ou `null` para soltar. */
-  assignConversation: (conversationId: number, userId: number | null) =>
-    apiClient.post<WhatsAppConversation>(`/whatsapp/conversations/${conversationId}/assign`, { userId }),
+  /**
+   * Assumir (o próprio id), transferir para um colega, ou `null` para soltar.
+   * `expectedOwnerId` é o dono que a tela mostrava (`null` = ninguém): ao
+   * ASSUMIR, o servidor só grava se ainda for ele, e responde 409
+   * `conversation_already_assigned` a quem perdeu a corrida para um colega.
+   */
+  assignConversation: (conversationId: number, userId: number | null, expectedOwnerId?: number | null) =>
+    apiClient.post<WhatsAppConversation>(
+      `/whatsapp/conversations/${conversationId}/assign`,
+      expectedOwnerId === undefined ? { userId } : { userId, expectedOwnerId }
+    ),
 
   listTags: () =>
     apiClient.get<WhatsAppTag[]>('/whatsapp/tags'),
