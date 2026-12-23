@@ -1,5 +1,6 @@
 import RouterService, { parseRouterInput } from '../services/routerService.js';
 import { RouterError } from '../services/routerosClient.js';
+import AutoSuspend from '../services/routerAutoSuspendService.js';
 import AuditLog from '../models/AuditLog.js';
 import { createResponse, createErrorResponse } from '../utils/helpers.js';
 import { translateError } from '../i18n/index.js';
@@ -77,8 +78,60 @@ class RouterController {
 
   static async clients(req, res) {
     try {
-      return res.json(createResponse(req.t('routers.loaded'), await RouterService.clients(req.params.id)));
+      const data = await RouterService.clients(req.params.id);
+      const auto = await AutoSuspend.suspendedLogins(data.router.id);
+      const clients = data.clients.map((client) => ({ ...client, autoSuspended: auto.has(String(client.name ?? '').toLowerCase()) }));
+      return res.json(createResponse(req.t('routers.loaded'), { ...data, clients }));
     } catch (error) { return handleError(req, res, error, 'routers.loadFailed'); }
+  }
+
+  static async autoSuspendStatus(req, res) {
+    try {
+      return res.json(createResponse(req.t('routers.autosuspend.loaded'), await AutoSuspend.status()));
+    } catch (error) { return handleError(req, res, error, 'routers.loadFailed'); }
+  }
+
+  static async autoSuspendSave(req, res) {
+    try {
+      const config = await AutoSuspend.saveConfig(req.body);
+      await AuditLog.fromRequest(req, {
+        action: AuditLog.ACTIONS.ROUTER_AUTOSUSPEND_CHANGED,
+        subjectType: 'router_autosuspend',
+        detail: { enabled: config.enabled, daysOverdue: config.daysOverdue, maxPerRun: config.maxPerRun, autoReactivate: config.autoReactivate, exemptCount: config.exemptLogins.length }
+      });
+      return res.json(createResponse(req.t('routers.autosuspend.configSaved'), { config }));
+    } catch (error) { return handleError(req, res, error, 'routers.saveFailed'); }
+  }
+
+  static async autoSuspendPreview(req, res) {
+    try {
+      return res.json(createResponse(req.t('routers.autosuspend.previewDone'), await AutoSuspend.preview()));
+    } catch (error) { return handleError(req, res, error, 'routers.actionFailed'); }
+  }
+
+  static async autoSuspendRun(req, res) {
+    try {
+      const result = await AutoSuspend.run({ manual: true });
+      return res.json(createResponse(req.t('routers.autosuspend.runDone', { suspended: result.suspended, reactivated: result.reactivated }), result));
+    } catch (error) { return handleError(req, res, error, 'routers.actionFailed'); }
+  }
+
+  static async autoSuspendRelease(req, res) {
+    try {
+      const routerId = req.body?.routerId;
+      const login = req.body?.login;
+      if (!Number.isInteger(routerId) || typeof login !== 'string' || !login.trim()) {
+        throw new RouterError('routers.invalidInput', null, { status: 400, code: 'router_invalid_input' });
+      }
+      const { router, entry } = await AutoSuspend.release(routerId, login);
+      await AuditLog.fromRequest(req, {
+        action: AuditLog.ACTIONS.ROUTER_AUTO_RELEASED,
+        subjectType: 'router',
+        subjectId: routerId,
+        detail: { routerId, login: entry.login, contract: entry.contract ?? null, daysOverdue: entry.daysOverdue ?? null, router: router?.name ?? null }
+      });
+      return res.json(createResponse(req.t('routers.autosuspend.released', { name: entry.login }), {}));
+    } catch (error) { return handleError(req, res, error, 'routers.actionFailed'); }
   }
 
   static async setDisabled(req, res) {

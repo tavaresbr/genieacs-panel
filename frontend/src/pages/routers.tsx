@@ -8,6 +8,7 @@ import { useTranslation } from '@/contexts/language-context'
 import { useToast } from '@/components/ui/toast'
 import { Icon } from '@/components/ui/icon'
 import { confirmDialog } from '@/components/ui/confirm-dialog'
+import { AutosuspendCard } from '@/components/routers/autosuspend-card'
 import { buildRouterScript, generateRouterPassword } from '@/lib/routers'
 
 /**
@@ -131,6 +132,8 @@ export default function RoutersPage() {
             })}
           </div>
         )}
+
+        {canConfig && <AutosuspendCard />}
 
         <p className="mt-6 max-w-3xl text-xs text-muted-foreground">{t('routers.accessNote')}</p>
       </div>

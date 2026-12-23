@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { RouterClient } from '@/lib/api'
-import { buildRouterScript, clientState, countClients, filterClients, generateRouterPassword, PPP_NAME, routerOsQuote, sortClients } from '@/lib/routers'
+import { buildRouterScript, clampInt, clientState, isAutoSuspended, parseExemptLogins, countClients, filterClients, generateRouterPassword, PPP_NAME, routerOsQuote, sortClients } from '@/lib/routers'
 
 const base: RouterClient = {
   id: '*1', name: 'm100.001', profile: 'profile1', service: 'pppoe', comment: null, disabled: false,
@@ -114,5 +114,24 @@ describe('script de preparo da RB', () => {
     const a = generateRouterPassword()
     expect(a).toMatch(/^[A-Za-z0-9]{20}$/)
     expect(generateRouterPassword()).not.toBe(a)
+  })
+})
+
+describe('suspensão automática', () => {
+  it('isAutoSuspended só vale para cliente desativado e marcado', () => {
+    expect(isAutoSuspended(make({ disabled: true, autoSuspended: true }))).toBe(true)
+    expect(isAutoSuspended(make({ disabled: true }))).toBe(false)
+    expect(isAutoSuspended(make({ disabled: false, autoSuspended: true }))).toBe(false)
+    expect(clientState(make({ disabled: true, autoSuspended: true }))).toBe('suspended')
+  })
+  it('parseExemptLogins separa por linha, tira vazios e repetidos', () => {
+    expect(parseExemptLogins(' a.1\n\nb.2 \na.1, c.3;d.4')).toEqual(['a.1', 'b.2', 'c.3', 'd.4'])
+    expect(parseExemptLogins('')).toEqual([])
+  })
+  it('clampInt limita ao intervalo', () => {
+    expect(clampInt('500', 1, 200)).toBe(200)
+    expect(clampInt('0', 1, 90)).toBe(1)
+    expect(clampInt('', 1, 90)).toBe(1)
+    expect(clampInt('7.9', 1, 90)).toBe(7)
   })
 })

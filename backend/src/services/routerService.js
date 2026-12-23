@@ -76,7 +76,7 @@ export function publicRouter(row) {
   };
 }
 
-function clientFor(row) {
+export function clientFor(row) {
   return new RouterOsClient({
     host: row.host,
     port: row.port,
@@ -87,7 +87,7 @@ function clientFor(row) {
   });
 }
 
-async function loadRouter(id) {
+export async function loadRouter(id) {
   const numeric = Number(id);
   const row = Number.isInteger(numeric) && numeric > 0 ? await Router.find(numeric) : null;
   if (!row) throw new RouterError('routers.notFound', null, { status: 404, code: 'router_not_found' });
