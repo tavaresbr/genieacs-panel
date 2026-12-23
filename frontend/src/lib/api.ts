@@ -1491,6 +1491,87 @@ export const auditAPI = {
   }
 }
 
+/** Os roteadores MikroTik (`/api/routers`): a RB é a fonte dos clientes PPPoE, o painel só a comanda. */
+export interface RouterSummaryCounts {
+  status: 'online' | 'offline'
+  total: number | null
+  online: number | null
+  suspended: number | null
+  /** Chave de tradução do motivo, quando `status` é `offline`. */
+  error?: string
+}
+
+export interface RouterInfo {
+  id: number
+  name: string
+  host: string
+  port: number
+  useTls: boolean
+  verifyTls: boolean
+  username: string
+  hasPassword: boolean
+  version: string | null
+  lastOkAt: string | null
+  lastError: string | null
+}
+
+export interface RouterWithSummary extends RouterInfo {
+  summary: RouterSummaryCounts
+}
+
+/** Um cliente PPPoE da RB. Nunca traz a senha dele. */
+export interface RouterClient {
+  id: string
+  name: string
+  profile: string | null
+  service: string | null
+  comment: string | null
+  disabled: boolean
+  online: boolean
+  uptime: string | null
+  address: string | null
+  activeId: string | null
+  lastCallerId: string | null
+  lastLoggedOut: string | null
+  lastDisconnectReason: string | null
+}
+
+export interface RouterInput {
+  name: string
+  host: string
+  port?: number | null
+  useTls: boolean
+  verifyTls: boolean
+  username: string
+  /** Vazio na edição: mantém a senha guardada. */
+  password?: string
+}
+
+export interface RouterBulkResult { id: string; name?: string; ok: boolean; code?: string }
+
+export const routersAPI = {
+  list: () => apiClient.get<{ routers: RouterWithSummary[] }>('/routers'),
+  get: (id: number) => apiClient.get<{ router: RouterInfo }>(`/routers/${id}`),
+  create: (input: RouterInput) => apiClient.post<{ router: RouterInfo }>('/routers', input),
+  update: (id: number, input: RouterInput) => apiClient.put<{ router: RouterInfo }>(`/routers/${id}`, input),
+  remove: (id: number) => apiClient.delete(`/routers/${id}`),
+  /** Sem `id`: testa o formulário ainda não salvo. */
+  test: (input: RouterInput, id?: number) => (id
+    ? apiClient.post<{ version: string }>(`/routers/${id}/test`, input)
+    : apiClient.post<{ version: string }>('/routers/test', input)),
+  clients: (id: number) => apiClient.get<{ router: RouterInfo; clients: RouterClient[]; profiles: string[] }>(`/routers/${id}/clients`),
+  setDisabled: (id: number, secretId: string, disabled: boolean, reason?: string) =>
+    apiClient.post(`/routers/${id}/clients/${encodeURIComponent(secretId)}/disabled`, { disabled, ...(reason ? { reason } : {}) }),
+  kick: (id: number, secretId: string) => apiClient.post(`/routers/${id}/clients/${encodeURIComponent(secretId)}/kick`, {}),
+  setProfile: (id: number, secretId: string, profile: string) =>
+    apiClient.put(`/routers/${id}/clients/${encodeURIComponent(secretId)}/profile`, { profile }),
+  bulk: (id: number, action: 'enable' | 'disable' | 'kick', ids: string[], reason?: string) =>
+    apiClient.post<{ results: RouterBulkResult[] }>(`/routers/${id}/clients/bulk`, { action, ids, ...(reason ? { reason } : {}) }),
+  createClient: (id: number, input: { name: string; password: string; profile?: string }) =>
+    apiClient.post(`/routers/${id}/clients`, input),
+  removeClient: (id: number, secretId: string) => apiClient.delete(`/routers/${id}/clients/${encodeURIComponent(secretId)}`)
+}
+
 /** Os relatórios (`/api/reports`). Cada um devolve `{ summary, rows }`; `exportCsv` baixa a planilha. */
 export interface WeakSignalReport {
   summary: { total: number; danger: number; poor: number }

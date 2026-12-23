@@ -75,6 +75,13 @@ export const PERMISSIONS = Object.freeze([
   'map.write',
   'catalogue.read',
   'catalogue.write',
+  // Os roteadores MikroTik. `read` é ver a lista e os clientes PPPoE; `act` é
+  // ativar, suspender e derrubar a sessão de um cliente (corta a internet dele);
+  // `config` é o endereço e a credencial da RB. Separadas pelo mesmo motivo de
+  // `sgp.*`: quem atende o plantão liga e desliga cliente, mas não escolhe a RB.
+  'routers.read',
+  'routers.act',
+  'routers.config',
   // O ERP. `read` é consultar contrato e vínculo; `act` é o que mexe no ERP ou
   // no assinante (desbloqueio, chamado, religa, reconciliação); `config` é a
   // credencial e o segredo do webhook.
@@ -166,6 +173,8 @@ const TECH = [
   'map.write',
   'sgp.read',
   'sgp.act',
+  'routers.read',
+  'routers.act',
   'teiah.read',
   'provisioning.read',
   'provisioning.run',
@@ -183,6 +192,7 @@ const ADMIN = [
   'devices.maintain',
   'devices.export',
   'catalogue.write',
+  'routers.config',
   'sgp.config',
   'asaas.config',
   'asaas.act',

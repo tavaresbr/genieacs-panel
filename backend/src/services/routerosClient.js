@@ -1,0 +1,194 @@
+import GenieAcsEgress from './genieacsEgress.js';
+import { TranslatableError } from '../i18n/index.js';
+
+/**
+ * O cliente da API REST do RouterOS 7 (`/rest`), um por roteador.
+ *
+ * Só conversa com a RB — quem decide QUAL RB e se a pessoa pode é o serviço
+ * (`routerService.js`). O que vale aqui:
+ *
+ * - **Sai pelo egresso do painel** (`GenieAcsEgress`): o endereço é dado do
+ *   provedor, então a mesma guarda que protege a chamada ao GenieACS (faixas
+ *   privadas bloqueadas no SaaS, DNS preso ao endereço conferido, resposta com
+ *   teto) vale para a RB. Redirecionamento nunca é seguido.
+ * - **Nunca pede a senha dos clientes.** Cada leitura de `/ppp/secret` leva
+ *   `.proplist` com os campos que a tela usa; `password` não está entre eles.
+ *   Uma RB que devolvesse a senha por engano não a faria chegar ao navegador.
+ * - **O id da RB (`*1A`) é validado antes de entrar na URL.** Ele vem do
+ *   navegador, e um id com `/` ou `?` mudaria o caminho chamado na RB.
+ */
+
+export const ROUTER_TIMEOUT_MS = 10_000;
+
+/** O id interno do RouterOS: `*` e hexadecimal. */
+export const ROUTEROS_ID = /^\*[0-9A-Fa-f]{1,16}$/;
+
+/** Login PPPoE: o que a RB aceita sem aspas nem espaço, em tamanho razoável. */
+export const PPP_NAME = /^[A-Za-z0-9._@:+-]{1,64}$/;
+
+const SECRET_FIELDS = ['.id', 'name', 'profile', 'service', 'disabled', 'comment',
+  'last-logged-out', 'last-caller-id', 'last-disconnect-reason'];
+const ACTIVE_FIELDS = ['.id', 'name', 'service', 'caller-id', 'address', 'uptime'];
+
+/** Erro de quem fala com a RB, com a chave de tradução que a rota devolve. */
+export class RouterError extends TranslatableError {
+  constructor(key, vars = null, { status = 502, code = 'router_error' } = {}) {
+    super(key, vars, { status, code });
+    this.name = 'RouterError';
+  }
+}
+
+function assertRouterOsId(id) {
+  if (!ROUTEROS_ID.test(String(id ?? ''))) {
+    throw new RouterError('routers.invalidClient', null, { status: 400, code: 'router_invalid_client' });
+  }
+  return String(id);
+}
+
+/** `"true"`/`"false"` do RouterOS para booleano. */
+const asBool = (value) => value === true || value === 'true' || value === 'yes';
+
+/** O que a tela recebe de um cliente PPPoE: sem senha, com os nomes em camelCase. */
+export function shapeSecret(row, activeByName) {
+  const active = activeByName.get(row.name) ?? null;
+  return {
+    id: row['.id'],
+    name: row.name,
+    profile: row.profile ?? null,
+    service: row.service ?? null,
+    comment: row.comment ?? null,
+    disabled: asBool(row.disabled),
+    online: Boolean(active),
+    uptime: active?.uptime ?? null,
+    address: active?.address ?? null,
+    activeId: active?.['.id'] ?? null,
+    lastCallerId: active?.['caller-id'] ?? row['last-caller-id'] ?? null,
+    lastLoggedOut: row['last-logged-out'] ?? null,
+    lastDisconnectReason: row['last-disconnect-reason'] ?? null
+  };
+}
+
+export class RouterOsClient {
+  constructor({ host, port, useTls = true, verifyTls = false, username, password }) {
+    this.host = host;
+    this.port = port;
+    this.useTls = useTls;
+    this.verifyTls = verifyTls;
+    this.username = username;
+    this.password = password;
+  }
+
+  baseUrl() {
+    const host = this.host.includes(':') && !this.host.startsWith('[') ? `[${this.host}]` : this.host;
+    return `${this.useTls ? 'https' : 'http'}://${host}:${this.port}/rest`;
+  }
+
+  async request(method, path, { query = null, body = undefined } = {}) {
+    const url = new URL(`${this.baseUrl()}${path}`);
+    if (query) for (const [key, value] of Object.entries(query)) url.searchParams.set(key, value);
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), ROUTER_TIMEOUT_MS);
+    let response;
+    try {
+      response = await GenieAcsEgress.fetch(url, {
+        method,
+        headers: {
+          Authorization: `Basic ${Buffer.from(`${this.username}:${this.password}`).toString('base64')}`,
+          Accept: 'application/json',
+          ...(body === undefined ? {} : { 'Content-Type': 'application/json' })
+        },
+        body: body === undefined ? undefined : JSON.stringify(body),
+        signal: controller.signal,
+        rejectUnauthorized: this.verifyTls,
+        redirect: 'manual'
+      });
+    } catch (error) {
+      const reason = controller.signal.aborted ? 'timeout' : (error?.code || error?.message || 'unreachable');
+      throw new RouterError('routers.unreachable', { reason: String(reason).slice(0, 120) }, { status: 502, code: 'router_unreachable' });
+    } finally {
+      clearTimeout(timer);
+    }
+
+    if (response.status === 401 || response.status === 403) {
+      throw new RouterError('routers.authFailed', null, { status: 502, code: 'router_auth' });
+    }
+    const text = await response.text();
+    let data = null;
+    if (text) {
+      try { data = JSON.parse(text); } catch { data = null; }
+    }
+    if (!response.ok) {
+      // O RouterOS responde `{error, message, detail}`. `detail` é a frase útil.
+      const detail = data?.detail || data?.message;
+      if (!data) throw new RouterError('routers.notRouterOs', null, { status: 502, code: 'router_not_routeros' });
+      throw new RouterError('routers.refused', { detail: String(detail ?? response.status).slice(0, 160) }, { status: 502, code: 'router_refused' });
+    }
+    return data;
+  }
+
+  /** A versão do RouterOS e o nome da RB. Serve de teste de conexão. */
+  async identity() {
+    const resource = await this.request('GET', '/system/resource', { query: { '.proplist': 'version,board-name,uptime' } });
+    if (!resource || typeof resource.version !== 'string') {
+      throw new RouterError('routers.notRouterOs', null, { status: 502, code: 'router_not_routeros' });
+    }
+    return { version: resource.version, board: resource['board-name'] ?? null, uptime: resource.uptime ?? null };
+  }
+
+  async listSecrets() {
+    const rows = await this.request('GET', '/ppp/secret', { query: { '.proplist': SECRET_FIELDS.join(',') } });
+    return Array.isArray(rows) ? rows : [];
+  }
+
+  async listActive() {
+    const rows = await this.request('GET', '/ppp/active', { query: { '.proplist': ACTIVE_FIELDS.join(',') } });
+    return Array.isArray(rows) ? rows : [];
+  }
+
+  async listProfiles() {
+    const rows = await this.request('GET', '/ppp/profile', { query: { '.proplist': '.id,name' } });
+    return (Array.isArray(rows) ? rows : []).map((row) => row.name).filter(Boolean);
+  }
+
+  /** Os clientes PPPoE já cruzados com as sessões ativas. */
+  async listClients() {
+    const [secrets, active] = await Promise.all([this.listSecrets(), this.listActive()]);
+    const activeByName = new Map(active.map((row) => [row.name, row]));
+    return secrets.map((row) => shapeSecret(row, activeByName));
+  }
+
+  async setSecretDisabled(id, disabled) {
+    await this.request('PATCH', `/ppp/secret/${assertRouterOsId(id)}`, { body: { disabled: disabled ? 'true' : 'false' } });
+  }
+
+  async setSecretProfile(id, profile) {
+    if (!PPP_NAME.test(String(profile ?? ''))) {
+      throw new RouterError('routers.invalidInput', null, { status: 400, code: 'router_invalid_input' });
+    }
+    await this.request('PATCH', `/ppp/secret/${assertRouterOsId(id)}`, { body: { profile } });
+  }
+
+  /** Derruba a sessão em curso do cliente, se houver. Devolve quantas derrubou. */
+  async kickActive(name, activeRows = null) {
+    const active = (activeRows ?? await this.listActive()).filter((row) => row.name === name);
+    for (const row of active) {
+      await this.request('DELETE', `/ppp/active/${assertRouterOsId(row['.id'])}`);
+    }
+    return active.length;
+  }
+
+  async createSecret({ name, password, profile, service = 'pppoe', comment = '' }) {
+    const body = { name, password, service };
+    if (profile) body.profile = profile;
+    if (comment) body.comment = comment;
+    const created = await this.request('PUT', '/ppp/secret', { body });
+    return created?.['.id'] ?? null;
+  }
+
+  async removeSecret(id) {
+    await this.request('DELETE', `/ppp/secret/${assertRouterOsId(id)}`);
+  }
+}
+
+export default RouterOsClient;

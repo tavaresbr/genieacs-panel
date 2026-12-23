@@ -260,6 +260,13 @@ async function semear(tenantId, slug) {
       contract: '1001', subject: 'no_internet', ont_status: 'offline', status: 'open', created_at: new Date()
     });
 
+    // O roteador MikroTik, apontado para uma porta fechada: onde o id do próprio
+    // provedor resolve, a rota tenta falar com a RB e falha no transporte (502),
+    // que não é 404 — e onde é do vizinho, nem chega a abrir conexão.
+    alvo.router = await semearLinha('routers', {
+      name: 'RB Comum', host: '127.0.0.1', port: 1, use_tls: false, username: 'painel', password: 'x'
+    });
+
     alvo.maintenance = await semearLinha('maintenance_windows', {
       node_id: `ODP-${slug}-manutencao`,
       node_name: 'ODP da manutenção',

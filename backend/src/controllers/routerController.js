@@ -1,0 +1,141 @@
+import RouterService, { parseRouterInput } from '../services/routerService.js';
+import { RouterError } from '../services/routerosClient.js';
+import AuditLog from '../models/AuditLog.js';
+import { createResponse, createErrorResponse } from '../utils/helpers.js';
+import { translateError } from '../i18n/index.js';
+
+function handleError(req, res, error, fallbackKey) {
+  if (error instanceof RouterError) {
+    return res.status(error.status).json({
+      ...createErrorResponse(translateError(req.t, error), error.code),
+      code: error.code
+    });
+  }
+  console.error(`${fallbackKey}:`, error);
+  return res.status(500).json(createErrorResponse(req.t(fallbackKey), error.message));
+}
+
+const audit = (req, action, router, detail) => AuditLog.fromRequest(req, {
+  action,
+  subjectType: 'router',
+  subjectId: router.id,
+  detail: { router: router.name, ...detail }
+});
+
+/** Quem leu o corpo e a razão do corte: o motivo livre que o operador digitou. */
+const reasonOf = (req) => {
+  const reason = String(req.body?.reason ?? '').trim();
+  return reason ? reason.slice(0, 200) : undefined;
+};
+
+class RouterController {
+  static async list(req, res) {
+    try {
+      return res.json(createResponse(req.t('routers.loaded'), { routers: await RouterService.list() }));
+    } catch (error) { return handleError(req, res, error, 'routers.loadFailed'); }
+  }
+
+  static async get(req, res) {
+    try {
+      return res.json(createResponse(req.t('routers.loaded'), { router: await RouterService.get(req.params.id) }));
+    } catch (error) { return handleError(req, res, error, 'routers.loadFailed'); }
+  }
+
+  static async create(req, res) {
+    try {
+      const router = await RouterService.create(req.body);
+      await audit(req, AuditLog.ACTIONS.ROUTER_ADDED, router, { host: router.host, port: router.port });
+      return res.status(201).json(createResponse(req.t('routers.saved'), { router }));
+    } catch (error) { return handleError(req, res, error, 'routers.saveFailed'); }
+  }
+
+  static async update(req, res) {
+    try {
+      const router = await RouterService.update(req.params.id, req.body);
+      await audit(req, AuditLog.ACTIONS.ROUTER_UPDATED, router, { host: router.host, port: router.port });
+      return res.json(createResponse(req.t('routers.saved'), { router }));
+    } catch (error) { return handleError(req, res, error, 'routers.saveFailed'); }
+  }
+
+  static async remove(req, res) {
+    try {
+      const router = await RouterService.remove(req.params.id);
+      await audit(req, AuditLog.ACTIONS.ROUTER_REMOVED, router, {});
+      return res.json(createResponse(req.t('routers.removed')));
+    } catch (error) { return handleError(req, res, error, 'routers.saveFailed'); }
+  }
+
+  /** Testa um cadastro ainda não salvo (o formulário) ou, com `:id`, o salvo. */
+  static async test(req, res) {
+    try {
+      const info = req.params.id
+        ? await RouterService.testStored(req.params.id, req.body)
+        : await RouterService.probe(parseRouterInput(req.body));
+      return res.json(createResponse(req.t('routers.connectionOk', { version: info.version }), info));
+    } catch (error) { return handleError(req, res, error, 'routers.actionFailed'); }
+  }
+
+  static async clients(req, res) {
+    try {
+      return res.json(createResponse(req.t('routers.loaded'), await RouterService.clients(req.params.id)));
+    } catch (error) { return handleError(req, res, error, 'routers.loadFailed'); }
+  }
+
+  static async setDisabled(req, res) {
+    try {
+      const disabled = req.body?.disabled === true;
+      if (typeof req.body?.disabled !== 'boolean') {
+        throw new RouterError('routers.invalidInput', null, { status: 400, code: 'router_invalid_input' });
+      }
+      const result = await RouterService.setDisabled(req.params.id, req.params.secretId, disabled, { kick: req.body?.kick !== false });
+      await audit(req, disabled ? AuditLog.ACTIONS.ROUTER_CLIENT_DISABLED : AuditLog.ACTIONS.ROUTER_CLIENT_ENABLED, result.router,
+        { client: result.name, kicked: result.kicked, reason: reasonOf(req) });
+      return res.json(createResponse(req.t(disabled ? 'routers.clientDisabled' : 'routers.clientEnabled', { name: result.name }), { kicked: result.kicked }));
+    } catch (error) { return handleError(req, res, error, 'routers.actionFailed'); }
+  }
+
+  static async kick(req, res) {
+    try {
+      const result = await RouterService.kick(req.params.id, req.params.secretId);
+      await audit(req, AuditLog.ACTIONS.ROUTER_CLIENT_KICKED, result.router, { client: result.name, kicked: result.kicked });
+      return res.json(createResponse(req.t('routers.clientKicked', { name: result.name }), { kicked: result.kicked }));
+    } catch (error) { return handleError(req, res, error, 'routers.actionFailed'); }
+  }
+
+  static async setProfile(req, res) {
+    try {
+      const result = await RouterService.setProfile(req.params.id, req.params.secretId, String(req.body?.profile ?? ''));
+      await audit(req, AuditLog.ACTIONS.ROUTER_CLIENT_PROFILE_CHANGED, result.router, { client: result.name, profile: result.profile });
+      return res.json(createResponse(req.t('routers.profileChanged', { name: result.name, profile: result.profile })));
+    } catch (error) { return handleError(req, res, error, 'routers.actionFailed'); }
+  }
+
+  static async bulk(req, res) {
+    try {
+      const { router, action, results } = await RouterService.bulk(req.params.id, req.body?.ids, String(req.body?.action ?? ''));
+      const names = results.filter((item) => item.ok).map((item) => item.name);
+      const auditAction = action === 'enable' ? AuditLog.ACTIONS.ROUTER_CLIENT_ENABLED
+        : action === 'disable' ? AuditLog.ACTIONS.ROUTER_CLIENT_DISABLED : AuditLog.ACTIONS.ROUTER_CLIENT_KICKED;
+      await audit(req, auditAction, router, { clients: names, failed: results.length - names.length, reason: reasonOf(req) });
+      return res.json(createResponse(req.t('routers.bulkDone', { ok: names.length, total: results.length }), { results }));
+    } catch (error) { return handleError(req, res, error, 'routers.actionFailed'); }
+  }
+
+  static async createClient(req, res) {
+    try {
+      const result = await RouterService.createClient(req.params.id, req.body);
+      await audit(req, AuditLog.ACTIONS.ROUTER_CLIENT_CREATED, result.router, { client: result.name, profile: result.profile });
+      return res.status(201).json(createResponse(req.t('routers.clientCreated', { name: result.name }), { id: result.secretId }));
+    } catch (error) { return handleError(req, res, error, 'routers.actionFailed'); }
+  }
+
+  static async removeClient(req, res) {
+    try {
+      const result = await RouterService.removeClient(req.params.id, req.params.secretId);
+      await audit(req, AuditLog.ACTIONS.ROUTER_CLIENT_REMOVED, result.router, { client: result.name });
+      return res.json(createResponse(req.t('routers.clientRemoved', { name: result.name })));
+    } catch (error) { return handleError(req, res, error, 'routers.actionFailed'); }
+  }
+}
+
+export default RouterController;

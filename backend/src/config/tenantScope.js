@@ -90,6 +90,8 @@ export const SCOPED_TABLES = new Set([
   'reseller_notices',
   // Os chamados que o assinante abre no portal: contrato, telefone de retorno e texto livre. De um provedor só.
   'portal_tickets',
+  // Os roteadores MikroTik do provedor: endereço da API e a conta do painel na RB (senha cifrada). De um provedor só.
+  'routers',
   'sgp_billing_status',
   // The ERP event log, and the heaviest concentration of personal data here:
   // contract, document, PPPoE login, device id and a redacted payload, per

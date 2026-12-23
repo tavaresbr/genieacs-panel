@@ -32,6 +32,8 @@ const NetworkMapPage = lazy(() => import('@/pages/network-map'))
 const SettingsPage = lazy(() => import('@/pages/settings'))
 const AuditPage = lazy(() => import('@/pages/audit'))
 const ReportsPage = lazy(() => import('@/pages/reports'))
+const RoutersPage = lazy(() => import('@/pages/routers'))
+const RouterDetailPage = lazy(() => import('@/pages/router-detail'))
 const WhatsAppPage = lazy(() => import('@/pages/whatsapp'))
 const MessengerPage = lazy(() => import('@/pages/messenger'))
 const TelegramChatPage = lazy(() => import('@/pages/telegram-chat'))
@@ -467,6 +469,11 @@ function ProviderRoutes() {
                       nenhum. */}
                   <Route element={<PermissionRoute permission="audit.read" />}>
                     <Route path="/audit" element={<AuditPage />} />
+                  </Route>
+                  {/* Os roteadores MikroTik: a capacidade é a da leitura que a tela faz ao abrir. */}
+                  <Route element={<PermissionRoute permission="routers.read" />}>
+                    <Route path="/routers" element={<RoutersPage />} />
+                    <Route path="/routers/:id" element={<RouterDetailPage />} />
                   </Route>
                   {/* Os relatórios: a capacidade é a da leitura que a tela faz ao abrir. */}
                   <Route element={<PermissionRoute permission="reports.read" />}>
