@@ -1247,12 +1247,12 @@ export function startAgent({
         });
         res.on('end', () => end(() => {
           if (job.done) return;
-          // Sem protótipo e sem `__proto__`: o nome do cabeçalho vem da RB, não é de confiança.
-          const out = Object.create(null);
-          for (const [name, value] of Object.entries(res.headers)) {
-            if (name === '__proto__' || DROPPED_RESPONSE_HEADERS.has(name)) continue;
-            out[name] = Array.isArray(value) ? value.join(', ') : value;
-          }
+          // O nome do cabeçalho vem da RB: só nomes comuns de cabeçalho HTTP, sem `__proto__`.
+          const out = Object.fromEntries(
+            Object.entries(res.headers)
+              .filter(([name]) => /^[a-z0-9-]{1,64}$/.test(name) && !DROPPED_RESPONSE_HEADERS.has(name))
+              .map(([name, value]) => [name, Array.isArray(value) ? value.join(', ') : value])
+          );
           const body = total > 0 ? Buffer.concat(chunks, total).toString('base64') : null;
           finishJob(job, { type: 'response', id: job.id, status: res.statusCode, headers: out, body }, 'served');
         }));
