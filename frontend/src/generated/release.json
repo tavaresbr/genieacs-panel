@@ -1,40 +1,16 @@
 {
-  "version": "1.120.0",
-  "build": 2494,
-  "sourceCommit": "a9cb2aa32dc0",
+  "version": "1.120.1",
+  "build": 2497,
+  "sourceCommit": "25fb496ebb77",
   "releasedAt": "2026-12-23",
-  "basedOnTag": "v1.119.0",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/b14081729241...a9cb2aa32dc0",
+  "basedOnTag": "v1.120.0",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/4589d23e31bd...25fb496ebb77",
   "changes": [
     {
-      "shortHash": "12cbce5e",
+      "shortHash": "c4fbf159",
       "date": "2026-12-23",
-      "title": "Bot e IA — rajada, teto por hora, cadastro do link e pedido de fatura",
+      "title": "Fila de saída — apagada não sai, eco confirma a linha certa, trava por provedor",
       "category": "Fixed"
-    },
-    {
-      "shortHash": "7d568a70",
-      "date": "2026-12-23",
-      "title": "Bot e IA — vínculo de terceiro, fatura repetida, senha na rajada e tetos",
-      "category": "Fixed"
-    },
-    {
-      "shortHash": "5cda1ff4",
-      "date": "2026-12-23",
-      "title": "Fatura repetida conta o envio sem confirmação (`echo_pending` e `maybe_sent`)",
-      "category": "Maintenance"
-    },
-    {
-      "shortHash": "cbd38373",
-      "date": "2026-12-23",
-      "title": "Alertas do CodeQL no grupo bot e IA",
-      "category": "Fixed"
-    },
-    {
-      "shortHash": "e36f4568",
-      "date": "2026-12-23",
-      "title": "Suspensão automática por inadimplência nos Roteadores",
-      "category": "New"
     }
   ]
 }

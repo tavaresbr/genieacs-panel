@@ -7,6 +7,14 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.120.1] - 2026-12-23
+
+### Fixed
+
+- Fila de saída — apagada não sai, eco confirma a linha certa, trava por provedor (`c4fbf159`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/4589d23e31bd...25fb496ebb77)
+
 ## [1.120.0] - 2026-12-23
 
 ### New
