@@ -7,6 +7,24 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.121.0] - 2026-12-24
+
+### New
+
+- Agente para MikroTik em rede privada (`44f7cb14`)
+
+### Fixed
+
+- Cabeçalho __proto__ da RB e escape no teste (alertas do CodeQL) (`cccf3363`)
+- Monta os cabeçalhos da resposta da RB sem escrita por chave calculada (`bb03b720`)
+- Conversas e entrada do chat (grupo D refeito) (`3550e582`)
+
+### Maintenance
+
+- A migração 0177 não precisa ser a última (`80b8cb88`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/d3ebd5b9868f...5504e13dd8b6)
+
 ## [1.120.1] - 2026-12-23
 
 ### Fixed
