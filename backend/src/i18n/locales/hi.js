@@ -17,6 +17,8 @@ export default {
   'routers.invalidClient': "अमान्य ग्राहक",
   'routers.nameTaken': "इस नाम का राउटर पहले से मौजूद है",
   'routers.unreachable': "राउटर तक पहुँच नहीं हो सकी ({reason})",
+  'routers.blockedAddress': "यह निजी नेटवर्क का पता है और पैनल इस तक सीधे नहीं पहुँच सकता। \"प्रदाता के नेटवर्क में एजेंट के ज़रिए\" विकल्प चुनें।",
+  'routers.blockedPort': "सीधे कनेक्शन में पोर्ट {port} स्वीकार नहीं है। 80, 443 या 8080 का उपयोग करें, या एजेंट वाला विकल्प चुनें।",
   'routers.authFailed': "राउटर ने उपयोगकर्ता नाम या पासवर्ड अस्वीकार कर दिया",
   'routers.notRouterOs': "पते ने जवाब दिया, लेकिन यह RouterOS 7 का REST API नहीं है",
   'routers.refused': "राउटर ने अनुरोध अस्वीकार कर दिया: {detail}",

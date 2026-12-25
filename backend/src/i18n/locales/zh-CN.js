@@ -17,6 +17,8 @@ export default {
   'routers.invalidClient': "无效的客户",
   'routers.nameTaken': "已存在同名路由器",
   'routers.unreachable': "无法连接路由器（{reason}）",
+  'routers.blockedAddress': "这是私有网络地址，面板无法直接访问。请使用“通过提供商网络中的代理”选项。",
+  'routers.blockedPort': "直连不接受端口 {port}。请使用 80、443 或 8080，或使用代理选项。",
   'routers.authFailed': "路由器拒绝了用户名或密码",
   'routers.notRouterOs': "该地址有响应，但不是 RouterOS 7 的 REST API",
   'routers.refused': "路由器拒绝了请求：{detail}",

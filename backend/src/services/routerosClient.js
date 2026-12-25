@@ -194,6 +194,13 @@ export class RouterOsClient {
       });
     } catch (error) {
       if (error instanceof RouterError) throw error;
+      // A guarda de endereço do painel recusou o destino: é erro de cadastro, não
+      // de rede, e o código cru (`GENIEACS_EGRESS_REFUSED`) não diz ao operador o que fazer.
+      if (error?.code === 'GENIEACS_EGRESS_REFUSED') {
+        const porta = /port (\d+) is not allowed/.exec(String(error.message ?? ''));
+        if (porta) throw new RouterError('routers.blockedPort', { port: porta[1] }, { status: 422, code: 'router_port_blocked' });
+        throw new RouterError('routers.blockedAddress', {}, { status: 422, code: 'router_address_blocked' });
+      }
       const reason = controller.signal.aborted ? 'timeout' : (error?.code || error?.message || 'unreachable');
       throw unreachable(reason);
     } finally {

@@ -10,7 +10,7 @@ import { Icon } from '@/components/ui/icon'
 import { confirmDialog } from '@/components/ui/confirm-dialog'
 import { AutosuspendCard } from '@/components/routers/autosuspend-card'
 import { AgentSection } from '@/components/routers/agent-card'
-import { buildRouterScript, generateRouterPassword } from '@/lib/routers'
+import { buildRouterScript, generateRouterPassword, routerScriptProblem } from '@/lib/routers'
 
 /**
  * Os roteadores MikroTik do provedor: um cartão por RB, com quantos clientes
@@ -181,6 +181,7 @@ function RouterFormDialog({ router, onClose, onSaved }: { router: RouterInfo | n
   const [username, setUsername] = useState(router?.username ?? '')
   const [password, setPassword] = useState('')
   const [allowFrom, setAllowFrom] = useState('')
+  const [updateExisting, setUpdateExisting] = useState(false)
   const [busy, setBusy] = useState<'test' | 'save' | null>(null)
   const [testResult, setTestResult] = useState<{ ok: boolean; text: string } | null>(null)
 
@@ -199,8 +200,10 @@ function RouterFormDialog({ router, onClose, onSaved }: { router: RouterInfo | n
   const transportChanged = router !== null && transport !== (router.transport ?? 'direct')
   const complete = Boolean(name.trim() && host.trim() && username.trim() && ((router && !transportChanged) || password))
 
+  const scriptPort = port ? Number(port) : (useTls ? 443 : 80)
+  const scriptProblem = routerScriptProblem({ username, useTls, port: scriptPort })
   const script = buildRouterScript({
-    username: username.trim(), password, useTls, port: port ? Number(port) : (useTls ? 443 : 80), allowFrom
+    username: username.trim(), password, useTls, port: scriptPort, allowFrom, updateExisting
   })
   const copyScript = async () => {
     if (!script) return
@@ -331,7 +334,18 @@ function RouterFormDialog({ router, onClose, onSaved }: { router: RouterInfo | n
               </button>
             </div>
             <p className="field-hint">{t('routers.script.allowFromHint')}</p>
-            {script ? (
+            <label className="flex min-h-9 items-start gap-2 text-sm">
+              <input type="checkbox" className="mt-1" checked={updateExisting} onChange={(e) => setUpdateExisting(e.target.checked)} />
+              <span>
+                {t('routers.script.updateExisting')}
+                <span className="field-hint block">{t('routers.script.updateExistingHint')}</span>
+              </span>
+            </label>
+            {scriptProblem ? (
+              <p className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm" role="alert" data-testid="router-script-problem">
+                {t(`routers.script.${scriptProblem}`)}
+              </p>
+            ) : script ? (
               <>
                 <pre className="max-h-56 overflow-auto rounded-md bg-background p-3 text-xs leading-5" tabIndex={0}>{script}</pre>
                 <div className="flex flex-wrap items-center justify-between gap-2">

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { RouterAgentInfo, RouterClient } from '@/lib/api'
-import { agentCommand, agentState, compareVersions, buildRouterScript, clampInt, clientState, isAutoSuspended, parseExemptLogins, countClients, filterClients, generateRouterPassword, PPP_NAME, routerOsQuote, sortClients } from '@/lib/routers'
+import { agentCommand, agentState, compareVersions, buildRouterScript, routerScriptProblem, clampInt, clientState, isAutoSuspended, parseExemptLogins, countClients, filterClients, generateRouterPassword, PPP_NAME, routerOsQuote, sortClients } from '@/lib/routers'
 
 const base: RouterClient = {
   id: '*1', name: 'm100.001', profile: 'profile1', service: 'pppoe', comment: null, disabled: false,
@@ -93,7 +93,41 @@ describe('script de preparo da RB', () => {
   it('restringe usuário e serviço ao IP do painel, quando informado', () => {
     const script = buildRouterScript({ ...base, allowFrom: '203.0.113.10' })!
     expect(script).toContain('address=203.0.113.10')
-    expect(script.match(/address=203\.0\.113\.10/g)).toHaveLength(3)
+    // uma vez no usuário, uma vez no serviço
+    expect(script.match(/address=203\.0\.113\.10/g)).toHaveLength(2)
+  })
+
+  it('é colável no Terminal do WinBox: um comando por linha, sem blocos e só ASCII', () => {
+    for (const input of [base, { ...base, useTls: false, port: 80 }, { ...base, updateExisting: true, allowFrom: '203.0.113.10' }]) {
+      const script = buildRouterScript(input)!
+      expect(script).toMatch(/^[\x20-\x7e\n]+$/)
+      expect(script).not.toMatch(/:if|do=\{|else=\{|:delay|:foreach/)
+      for (const line of script.split('\n')) expect(line).toMatch(/^(#|\/)/)
+    }
+  })
+
+  it('não altera um usuário que já existe, a menos que o operador peça', () => {
+    const cria = buildRouterScript(base)!
+    expect(cria).toContain('/user add name="tr69"')
+    expect(cria).not.toContain('/user set')
+    const troca = buildRouterScript({ ...base, updateExisting: true })!
+    expect(troca).toContain('/user set [find name="tr69"] group=tr69 password="Abc123xyz"')
+    expect(troca).not.toContain('/user add')
+  })
+
+  it('recusa o admin e as portas trocadas entre HTTP e HTTPS', () => {
+    for (const username of ['admin', 'Admin', ' ADMIN ']) {
+      expect(routerScriptProblem({ ...base, username })).toBe('adminUser')
+    }
+    expect(buildRouterScript({ ...base, username: 'admin' })).toBeNull()
+    expect(buildRouterScript({ ...base, username: 'admin', updateExisting: true })).toBeNull()
+    expect(routerScriptProblem({ ...base, port: 80 })).toBe('tlsOnHttpPort')
+    expect(buildRouterScript({ ...base, port: 80 })).toBeNull()
+    expect(routerScriptProblem({ ...base, useTls: false, port: 443 })).toBe('httpOnTlsPort')
+    expect(buildRouterScript({ ...base, useTls: false, port: 443 })).toBeNull()
+    expect(routerScriptProblem(base)).toBeNull()
+    expect(routerScriptProblem({ ...base, useTls: false, port: 80 })).toBeNull()
+    expect(routerScriptProblem({ ...base, port: 8443 })).toBeNull()
   })
 
   it('escapa o que tem sentido próprio no RouterOS', () => {

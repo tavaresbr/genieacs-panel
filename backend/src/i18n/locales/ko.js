@@ -17,6 +17,8 @@ export default {
   'routers.invalidClient': "잘못된 고객입니다",
   'routers.nameTaken': "같은 이름의 라우터가 이미 있습니다",
   'routers.unreachable': "라우터에 연결할 수 없습니다 ({reason})",
+  'routers.blockedAddress': "이 주소는 사설 네트워크 주소라서 패널이 직접 연결할 수 없습니다. \"제공업체 네트워크의 에이전트를 통해\" 옵션을 사용하세요.",
+  'routers.blockedPort': "직접 연결에서는 포트 {port}를 사용할 수 없습니다. 80, 443 또는 8080을 사용하거나 에이전트 옵션을 사용하세요.",
   'routers.authFailed': "라우터가 사용자 이름 또는 비밀번호를 거부했습니다",
   'routers.notRouterOs': "주소가 응답했지만 RouterOS 7 REST API가 아닙니다",
   'routers.refused': "라우터가 요청을 거부했습니다: {detail}",

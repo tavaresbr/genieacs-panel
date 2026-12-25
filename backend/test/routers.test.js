@@ -157,6 +157,31 @@ describe('cliente da RB (sem rede)', () => {
     const cliente = new RouterOsClient({ host: '127.0.0.1', port: 1, useTls: false, username: 'u', password: 'p' });
     await assert.rejects(() => cliente.setSecretDisabled('*1/../../system/reboot', true), /routers\.invalidClient/);
   });
+
+  it('a recusa da guarda de endereço vira uma frase que diz o que fazer, não o código cru', async () => {
+    const recusa = (message) => ({ name: 'falso', send: async () => { throw Object.assign(new Error(message), { code: 'GENIEACS_EGRESS_REFUSED' }); } });
+    const base = { host: '10.99.0.2', port: 80, useTls: false, username: 'u', password: 'p' };
+
+    const privado = new RouterOsClient({ ...base, transport: recusa('GenieACS host 10.99.0.2 resolves to 10.99.0.2, which is private and cannot be reached from here') });
+    await assert.rejects(() => privado.identity(), (e) => {
+      assert.equal(e.translationKey, 'routers.blockedAddress');
+      assert.equal(e.code, 'router_address_blocked');
+      assert.equal(e.status, 422);
+      return true;
+    });
+
+    const porta = new RouterOsClient({ ...base, port: 8728, transport: recusa('GenieACS port 8728 is not allowed; use one of 80, 443, 7557, 8080') });
+    await assert.rejects(() => porta.identity(), (e) => {
+      assert.equal(e.translationKey, 'routers.blockedPort');
+      assert.equal(e.code, 'router_port_blocked');
+      assert.deepEqual(e.translationVars, { port: '8728' });
+      return true;
+    });
+
+    // Qualquer outra falha de rede continua como "não foi possível alcançar".
+    const fora = new RouterOsClient({ ...base, transport: { name: 'falso', send: async () => { throw Object.assign(new Error('x'), { code: 'ECONNREFUSED' }); } } });
+    await assert.rejects(() => fora.identity(), (e) => e.code === 'router_unreachable');
+  });
 });
 
 describe('roteadores pela API', () => {
