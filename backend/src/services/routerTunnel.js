@@ -78,12 +78,18 @@ function isPeerAddress(server, address) {
 }
 
 function readSmallFile(file, maxBytes) {
+  // Abre uma vez e confere o arquivo ABERTO: conferir o caminho e ler depois
+  // deixaria trocar o arquivo entre uma coisa e outra.
+  let fd = null;
   try {
-    const stat = fs.statSync(file);
+    fd = fs.openSync(file, 'r');
+    const stat = fs.fstatSync(fd);
     if (!stat.isFile() || stat.size > maxBytes) return null;
-    return fs.readFileSync(file, 'utf8');
+    return fs.readFileSync(fd, 'utf8');
   } catch {
     return null;
+  } finally {
+    if (fd !== null) fs.closeSync(fd);
   }
 }
 

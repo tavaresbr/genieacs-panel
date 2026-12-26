@@ -226,7 +226,7 @@ function executar(script, args, env) {
   const programa = [
     'set -euo pipefail',
     'source "$1"; shift',
-    `ROOT_UID=${process.getuid()}`,
+    'ROOT_UID="$TESTE_ROOT_UID"',
     'require_root() { :; }',
     'require_systemd() { :; }',
     'if [ -n "${TESTE_SEM_FERRAMENTAS:-}" ]; then tools_present() { return 1; }; fi',
@@ -234,7 +234,8 @@ function executar(script, args, env) {
   ].join('\n');
   const r = spawnSync('/bin/bash', ['-c', programa, 'bash', script, ...args], {
     encoding: 'utf8',
-    env: ambiente(env)
+    // O uid vai pelo ambiente: o texto do programa é constante.
+    env: { ...ambiente(env), TESTE_ROOT_UID: String(process.getuid()) }
   });
   return { status: r.status, saida: `${r.stdout}${r.stderr}` };
 }
@@ -446,7 +447,7 @@ describe('o instalador, rodando', () => {
     assert.match(conf, /^\[Interface\]$/m);
     assert.match(conf, /^Address = 10\.213\.0\.1\/16$/m);
     assert.match(conf, /^ListenPort = 51820$/m);
-    assert.match(conf, new RegExp(`^PrivateKey = ${privada.replace(/[+/]/g, '\\$&')}$`, 'm'));
+    assert.ok(conf.split('\n').includes(`PrivateKey = ${privada}`), 'a conf traz a chave privada gerada');
     assert.match(conf, /^SaveConfig = false$/m);
     assert.doesNotMatch(conf, /^\[Peer\]/m, 'as RBs não ficam na conf: quem aplica é o sync');
   });
@@ -974,13 +975,16 @@ describe('o sync: root lendo o arquivo do painel', () => {
     // Dono diferente do esperado: aqui, `ROOT_UID` de mentira que não é o do teste.
     const programa = [
       'source "$1"',
-      `ROOT_UID=${process.getuid() + 12345}`,
+      'ROOT_UID="$TESTE_ROOT_UID"',
       'require_root() { :; }',
       'main'
     ].join('\n');
     const r = spawnSync('/bin/bash', ['-c', programa, 'bash', SYNC], {
       encoding: 'utf8',
-      env: ambiente({ SKYGP_WG_SYNC_SOURCE_ONLY: '1', SKYGP_WG_DATA_DIR: dataDir, SKYGP_WG_RUN_DIR: runDir })
+      env: {
+        ...ambiente({ SKYGP_WG_SYNC_SOURCE_ONLY: '1', SKYGP_WG_DATA_DIR: dataDir, SKYGP_WG_RUN_DIR: runDir }),
+        TESTE_ROOT_UID: String(process.getuid() + 12345)
+      }
     });
     assert.notEqual(r.status, 0);
     assert.match(`${r.stdout}${r.stderr}`, /não pertence a root/);
@@ -1005,8 +1009,14 @@ describe('os dois scripts, lidos', () => {
     });
 
     it(`${nome} é executável e começa com set -euo pipefail`, () => {
-      assert.ok(fs.statSync(script).mode & 0o100);
-      assert.match(fs.readFileSync(script, 'utf8'), /^set -euo pipefail$/m);
+      // Um descritor só para o modo e para o conteúdo: é o mesmo arquivo nos dois.
+      const fd = fs.openSync(script, 'r');
+      try {
+        assert.ok(fs.fstatSync(fd).mode & 0o100);
+        assert.match(fs.readFileSync(fd, 'utf8'), /^set -euo pipefail$/m);
+      } finally {
+        fs.closeSync(fd);
+      }
     });
 
     it(`${nome} passa no shellcheck, onde ele existe`, (t) => {
