@@ -1,39 +1,21 @@
 {
-  "version": "1.121.0",
-  "build": 2506,
-  "sourceCommit": "5504e13dd8b6",
-  "releasedAt": "2026-12-24",
-  "basedOnTag": "v1.120.1",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/d3ebd5b9868f...5504e13dd8b6",
+  "version": "1.121.1",
+  "build": 2510,
+  "sourceCommit": "3808ddf8c0ba",
+  "releasedAt": "2026-12-26",
+  "basedOnTag": "v1.121.0",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/914181c4c9c0...3808ddf8c0ba",
   "changes": [
     {
-      "shortHash": "44f7cb14",
-      "date": "2026-12-23",
-      "title": "Agente para MikroTik em rede privada",
-      "category": "New"
-    },
-    {
-      "shortHash": "cccf3363",
-      "date": "2026-12-23",
-      "title": "Cabeçalho __proto__ da RB e escape no teste (alertas do CodeQL)",
+      "shortHash": "7d150510",
+      "date": "2026-12-25",
+      "title": "Script de preparo colável, sem rebaixar o admin, e erro claro para IP privado",
       "category": "Fixed"
     },
     {
-      "shortHash": "bb03b720",
-      "date": "2026-12-23",
-      "title": "Monta os cabeçalhos da resposta da RB sem escrita por chave calculada",
-      "category": "Fixed"
-    },
-    {
-      "shortHash": "3550e582",
-      "date": "2026-12-23",
-      "title": "Conversas e entrada do chat (grupo D refeito)",
-      "category": "Fixed"
-    },
-    {
-      "shortHash": "80b8cb88",
-      "date": "2026-12-23",
-      "title": "A migração 0177 não precisa ser a última",
+      "shortHash": "e4f0183a",
+      "date": "2026-12-26",
+      "title": "O e2e do agente espera a versão chegar ao banco",
       "category": "Maintenance"
     }
   ]

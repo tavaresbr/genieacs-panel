@@ -7,6 +7,18 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.121.1] - 2026-12-26
+
+### Fixed
+
+- Script de preparo colável, sem rebaixar o admin, e erro claro para IP privado (`7d150510`)
+
+### Maintenance
+
+- O e2e do agente espera a versão chegar ao banco (`e4f0183a`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/914181c4c9c0...3808ddf8c0ba)
+
 ## [1.121.0] - 2026-12-24
 
 ### New
