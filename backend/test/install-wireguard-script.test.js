@@ -222,6 +222,17 @@ function ambiente(env) {
  * verdade, e `main` com os argumentos do teste. `ROOT_UID` vira o usuário do
  * teste porque o `chown` é falso — os arquivos "de root" são de quem roda.
  */
+/**
+ * O programa de shell vai num ARQUIVO, e não em `bash -c`: com `-c`, os
+ * argumentos (caminhos temporários do teste) entram na mesma linha de comando
+ * que o shell interpreta. Com o arquivo, são só `$1`, `$2`…
+ */
+function programaEmArquivo(nome, programa) {
+  const arquivo = path.join(base, nome);
+  fs.writeFileSync(arquivo, `${programa}\n`, { mode: 0o700 });
+  return arquivo;
+}
+
 function executar(script, args, env) {
   const programa = [
     'set -euo pipefail',
@@ -232,7 +243,7 @@ function executar(script, args, env) {
     'if [ -n "${TESTE_SEM_FERRAMENTAS:-}" ]; then tools_present() { return 1; }; fi',
     'main "$@"'
   ].join('\n');
-  const r = spawnSync('/bin/bash', ['-c', programa, 'bash', script, ...args], {
+  const r = spawnSync('/bin/bash', [programaEmArquivo('executar.sh', programa), script, ...args], {
     encoding: 'utf8',
     // O uid vai pelo ambiente: o texto do programa é constante.
     env: { ...ambiente(env), TESTE_ROOT_UID: String(process.getuid()) }
@@ -979,7 +990,7 @@ describe('o sync: root lendo o arquivo do painel', () => {
       'require_root() { :; }',
       'main'
     ].join('\n');
-    const r = spawnSync('/bin/bash', ['-c', programa, 'bash', SYNC], {
+    const r = spawnSync('/bin/bash', [programaEmArquivo('sync-outro-dono.sh', programa), SYNC], {
       encoding: 'utf8',
       env: {
         ...ambiente({ SKYGP_WG_SYNC_SOURCE_ONLY: '1', SKYGP_WG_DATA_DIR: dataDir, SKYGP_WG_RUN_DIR: runDir }),
