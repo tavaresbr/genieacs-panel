@@ -1,21 +1,33 @@
 {
-  "version": "1.121.1",
-  "build": 2510,
-  "sourceCommit": "3808ddf8c0ba",
+  "version": "1.122.0",
+  "build": 2516,
+  "sourceCommit": "32c8bd33c9f7",
   "releasedAt": "2026-12-26",
-  "basedOnTag": "v1.121.0",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/914181c4c9c0...3808ddf8c0ba",
+  "basedOnTag": "v1.121.1",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/8b667e27d194...32c8bd33c9f7",
   "changes": [
     {
-      "shortHash": "7d150510",
-      "date": "2026-12-25",
-      "title": "Script de preparo colável, sem rebaixar o admin, e erro claro para IP privado",
+      "shortHash": "b1314613",
+      "date": "2026-12-26",
+      "title": "Túnel WireGuard do painel para RB sem IP público",
+      "category": "New"
+    },
+    {
+      "shortHash": "8bc9f304",
+      "date": "2026-12-26",
+      "title": "Chave de teste do túnel montada em tempo de execução",
+      "category": "Maintenance"
+    },
+    {
+      "shortHash": "6e8fae8f",
+      "date": "2026-12-26",
+      "title": "Achados do CodeQL no túnel",
       "category": "Fixed"
     },
     {
-      "shortHash": "e4f0183a",
+      "shortHash": "17158fde",
       "date": "2026-12-26",
-      "title": "O e2e do agente espera a versão chegar ao banco",
+      "title": "O programa de shell do teste do instalador vai em arquivo",
       "category": "Maintenance"
     }
   ]

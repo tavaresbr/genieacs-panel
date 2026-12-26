@@ -7,6 +7,23 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.122.0] - 2026-12-26
+
+### New
+
+- Túnel WireGuard do painel para RB sem IP público (`b1314613`)
+
+### Fixed
+
+- Achados do CodeQL no túnel (`6e8fae8f`)
+
+### Maintenance
+
+- Chave de teste do túnel montada em tempo de execução (`8bc9f304`)
+- O programa de shell do teste do instalador vai em arquivo (`17158fde`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/8b667e27d194...32c8bd33c9f7)
+
 ## [1.121.1] - 2026-12-26
 
 ### Fixed
