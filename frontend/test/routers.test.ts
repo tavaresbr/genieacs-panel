@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest'
 import type { RouterAgentInfo, RouterClient, RouterTunnelSecret } from '@/lib/api'
 import { agentCommand, agentState, compareVersions, buildRouterScript, buildTunnelScript, isIPv4, routerFormInput, tunnelFormProblem, routerScriptProblem, clampInt, clientState, isAutoSuspended, parseExemptLogins, countClients, filterClients, generateRouterPassword, PPP_NAME, routerOsQuote, sortClients } from '@/lib/routers'
 
+// Chave de teste montada em tempo de execução (32 bytes fixos em base64): não é
+// segredo, e um literal aqui faz o gitleaks acusar uma "chave de API".
+const CHAVE_DA_RB = btoa(String.fromCharCode(...Array.from({ length: 32 }, (_, i) => (i * 7 + 3) % 256)))
+
 const base: RouterClient = {
   id: '*1', name: 'm100.001', profile: 'profile1', service: 'pppoe', comment: null, disabled: false,
   online: false, uptime: null, address: null, activeId: null, lastCallerId: null, lastLoggedOut: null, lastDisconnectReason: null
@@ -212,7 +216,7 @@ describe('buildTunnelScript', () => {
     serverPublicKey: 'hSDwCYkwp1R0i33ctD73Wg2/Og0mOBr066SpjqqbTmo=',
     endpoint: 'painel.exemplo.com.br',
     port: 51820,
-    privateKey: 'yAnz5TF+lXXJte14tji3zlMNq+hd2rYUIgJBgB3fBmk='
+    privateKey: CHAVE_DA_RB
   }
   const base = { tunnel, username: 'painel', password: 'Abc123xyz' }
   const com = (patch: Partial<RouterTunnelSecret>) => ({ ...base, tunnel: { ...tunnel, ...patch } })
@@ -221,7 +225,7 @@ describe('buildTunnelScript', () => {
     expect(buildTunnelScript(base)!.split('\n')).toEqual([
       '# TR69 Controle: liga esta RB (RouterOS 7) ao painel pelo tunel',
       '# Cole no Terminal do WinBox. "already exists" ao rodar de novo e normal.',
-      '/interface wireguard add name=wg-tr69 private-key="yAnz5TF+lXXJte14tji3zlMNq+hd2rYUIgJBgB3fBmk="',
+      `/interface wireguard add name=wg-tr69 private-key="${CHAVE_DA_RB}"`,
       '/interface wireguard peers add interface=wg-tr69 public-key="hSDwCYkwp1R0i33ctD73Wg2/Og0mOBr066SpjqqbTmo=" endpoint-address=painel.exemplo.com.br endpoint-port=51820 allowed-address=10.99.0.1/32 persistent-keepalive=25s',
       '/ip address add address=10.99.0.2/32 network=10.99.0.1 interface=wg-tr69',
       '# Se a RB nao tem regras de firewall, a linha abaixo da erro e pode ser ignorada.',
@@ -256,7 +260,7 @@ describe('buildTunnelScript', () => {
     expect(comandos.slice(0, 3)).toEqual([
       '/interface wireguard remove [find name=wg-tr69]',
       '/ip firewall filter remove [find comment="tr69-painel"]',
-      '/interface wireguard add name=wg-tr69 private-key="yAnz5TF+lXXJte14tji3zlMNq+hd2rYUIgJBgB3fBmk="'
+      `/interface wireguard add name=wg-tr69 private-key="${CHAVE_DA_RB}"`
     ])
     // sem pedir, nada é removido da RB
     expect(buildTunnelScript(base)).not.toContain(' remove ')

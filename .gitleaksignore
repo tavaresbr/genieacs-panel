@@ -21,3 +21,9 @@ b67e95a9a74cf1a7b2f98b06f9ad51d8e79447e3:backend/test/edition-saas.test.js:gener
 # Senha de teste do usuario somente-leitura (portal-tickets.test.js), trocada por
 # valor de baixa entropia no commit seguinte; o commit do PR continua no historico.
 272e5578cca9cd597b18c881be9ae06b7d46a5ba:backend/test/portal-tickets.test.js:generic-api-key:101
+# Chave WireGuard de TESTE (fixture do script do túnel), trocada por uma montada
+# em tempo de execução no commit seguinte; o commit do PR continua no histórico.
+b13146131498dede5046fc900d588424f6ce026b:frontend/test/routers-form.test.ts:generic-api-key:44
+b13146131498dede5046fc900d588424f6ce026b:frontend/test/routers.test.ts:generic-api-key:215
+b13146131498dede5046fc900d588424f6ce026b:frontend/test/routers.test.ts:generic-api-key:224
+b13146131498dede5046fc900d588424f6ce026b:frontend/test/routers.test.ts:generic-api-key:259
