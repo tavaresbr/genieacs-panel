@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import type { RouterAgentInfo, RouterClient } from '@/lib/api'
-import { agentCommand, agentState, compareVersions, buildRouterScript, routerScriptProblem, clampInt, clientState, isAutoSuspended, parseExemptLogins, countClients, filterClients, generateRouterPassword, PPP_NAME, routerOsQuote, sortClients } from '@/lib/routers'
+import type { RouterAgentInfo, RouterClient, RouterTunnelSecret } from '@/lib/api'
+import { agentCommand, agentState, compareVersions, buildRouterScript, buildTunnelScript, isIPv4, routerFormInput, tunnelFormProblem, routerScriptProblem, clampInt, clientState, isAutoSuspended, parseExemptLogins, countClients, filterClients, generateRouterPassword, PPP_NAME, routerOsQuote, sortClients } from '@/lib/routers'
+
+// Chave de teste montada em tempo de execução (32 bytes fixos em base64): não é
+// segredo, e um literal aqui faz o gitleaks acusar uma "chave de API".
+const CHAVE_DA_RB = btoa(String.fromCharCode(...Array.from({ length: 32 }, (_, i) => (i * 7 + 3) % 256)))
 
 const base: RouterClient = {
   id: '*1', name: 'm100.001', profile: 'profile1', service: 'pppoe', comment: null, disabled: false,
@@ -202,5 +206,149 @@ describe('agentState', () => {
   it('compara versões numericamente', () => {
     expect(compareVersions('1.10.0', '1.2.0')).toBeGreaterThan(0)
     expect(compareVersions('v1.2', '1.2.0')).toBe(0)
+  })
+})
+
+describe('buildTunnelScript', () => {
+  const tunnel: RouterTunnelSecret = {
+    address: '10.99.0.2',
+    serverAddress: '10.99.0.1',
+    serverPublicKey: 'hSDwCYkwp1R0i33ctD73Wg2/Og0mOBr066SpjqqbTmo=',
+    endpoint: 'painel.exemplo.com.br',
+    port: 51820,
+    privateKey: CHAVE_DA_RB
+  }
+  const base = { tunnel, username: 'painel', password: 'Abc123xyz' }
+  const com = (patch: Partial<RouterTunnelSecret>) => ({ ...base, tunnel: { ...tunnel, ...patch } })
+
+  it('o script inteiro, linha a linha', () => {
+    expect(buildTunnelScript(base)!.split('\n')).toEqual([
+      '# TR69 Controle: liga esta RB (RouterOS 7) ao painel pelo tunel',
+      '# Cole no Terminal do WinBox. "already exists" ao rodar de novo e normal.',
+      `/interface wireguard add name=wg-tr69 private-key="${CHAVE_DA_RB}"`,
+      '/interface wireguard peers add interface=wg-tr69 public-key="hSDwCYkwp1R0i33ctD73Wg2/Og0mOBr066SpjqqbTmo=" endpoint-address=painel.exemplo.com.br endpoint-port=51820 allowed-address=10.99.0.1/32 persistent-keepalive=25s',
+      '/ip address add address=10.99.0.2/32 network=10.99.0.1 interface=wg-tr69',
+      '# Se a RB nao tem regras de firewall, a linha abaixo da erro e pode ser ignorada.',
+      '/ip firewall filter add chain=input action=accept in-interface=wg-tr69 src-address=10.99.0.1 protocol=tcp dst-port=80 comment="tr69-painel" place-before=0',
+      '/user group add name=tr69 policy=read,write,ppp,rest-api',
+      '/user add name="painel" group=tr69 password="Abc123xyz" address=10.99.0.1/32',
+      '/ip service set www disabled=no port=80 address=10.99.0.1/32'
+    ])
+  })
+
+  it('é colável no Terminal do WinBox: um comando por linha, sem blocos e só ASCII', () => {
+    for (const input of [base, { ...base, password: undefined }, { ...base, replaceExisting: true }, com({ endpoint: '203.0.113.10' })]) {
+      const script = buildTunnelScript(input)!
+      expect(script).toMatch(/^[\x20-\x7e\n]+$/)
+      expect(script).not.toMatch(/:if|do=\{|else=\{|:delay|:foreach/)
+      for (const line of script.split('\n')) expect(line).toMatch(/^[#/]/)
+    }
+  })
+
+  it('sem senha saem só as linhas do túnel e do firewall', () => {
+    for (const password of [undefined, '']) {
+      const script = buildTunnelScript({ ...base, password })!
+      expect(script).toContain('/interface wireguard add name=wg-tr69')
+      expect(script).toContain('/ip firewall filter add')
+      expect(script).not.toContain('/user')
+      expect(script).not.toContain('/ip service')
+    }
+  })
+
+  it('`replaceExisting` remove a interface e a regra antigas antes de qualquer outro comando', () => {
+    const comandos = buildTunnelScript({ ...base, replaceExisting: true })!.split('\n').filter((line) => line.startsWith('/'))
+    expect(comandos.slice(0, 3)).toEqual([
+      '/interface wireguard remove [find name=wg-tr69]',
+      '/ip firewall filter remove [find comment="tr69-painel"]',
+      `/interface wireguard add name=wg-tr69 private-key="${CHAVE_DA_RB}"`
+    ])
+    // sem pedir, nada é removido da RB
+    expect(buildTunnelScript(base)).not.toContain(' remove ')
+    // refeito COM senha: o usuário que já existe na RB passa a ter a senha que o painel gravou
+    const refeito = buildTunnelScript({ ...base, replaceExisting: true })!
+    expect(refeito).toMatch(/\/user add name="[^"]+" group=tr69 password=/)
+    expect(refeito).toMatch(/\/user set \[find name="[^"]+"\] group=tr69 password=/)
+    expect(buildTunnelScript(base)).not.toContain('/user set')
+    expect(buildTunnelScript({ ...base, password: undefined, replaceExisting: true })).not.toContain('/user')
+  })
+
+  it('recusa chave torta', () => {
+    expect(buildTunnelScript(com({ privateKey: 'curta=' }))).toBeNull()
+    expect(buildTunnelScript(com({ privateKey: tunnel.privateKey.slice(0, -1) }))).toBeNull()
+    expect(buildTunnelScript(com({ privateKey: `${tunnel.privateKey.slice(0, 42)}"=` }))).toBeNull()
+    expect(buildTunnelScript(com({ serverPublicKey: `${tunnel.serverPublicKey}\n/system reset-configuration` }))).toBeNull()
+    expect(buildTunnelScript(com({ serverPublicKey: '' }))).toBeNull()
+  })
+
+  it('recusa endpoint com espaço, `;` ou quebra de linha', () => {
+    expect(buildTunnelScript(com({ endpoint: 'painel.exemplo.com disabled=yes' }))).toBeNull()
+    expect(buildTunnelScript(com({ endpoint: 'painel.exemplo.com;/system reboot' }))).toBeNull()
+    expect(buildTunnelScript(com({ endpoint: 'painel.exemplo.com\n/system reboot' }))).toBeNull()
+    expect(buildTunnelScript(com({ endpoint: '[find]' }))).toBeNull()
+    expect(buildTunnelScript(com({ endpoint: '' }))).toBeNull()
+    expect(buildTunnelScript(com({ endpoint: '203.0.113.10' }))).toContain('endpoint-address=203.0.113.10 ')
+  })
+
+  it('recusa endereço que não é IPv4', () => {
+    expect(buildTunnelScript(com({ address: '10.99.0' }))).toBeNull()
+    expect(buildTunnelScript(com({ address: '10.99.0.256' }))).toBeNull()
+    expect(buildTunnelScript(com({ address: '10.99.0.2/24' }))).toBeNull()
+    expect(buildTunnelScript(com({ address: 'fd00::2' }))).toBeNull()
+    expect(buildTunnelScript(com({ serverAddress: '10.99.0.1 comment=x' }))).toBeNull()
+    expect(buildTunnelScript(com({ serverAddress: 'servidor' }))).toBeNull()
+    expect(isIPv4('10.99.0.2')).toBe(true)
+    expect(isIPv4('010.99.0.2')).toBe(false)
+  })
+
+  it('recusa porta fora de 1..65535', () => {
+    for (const port of [0, -1, 65536, 51820.5, Number.NaN]) expect(buildTunnelScript(com({ port }))).toBeNull()
+    expect(buildTunnelScript(com({ port: '51820' as unknown as number }))).toBeNull()
+  })
+
+  it('recusa o usuário admin e usuário com aspas ou espaço', () => {
+    for (const username of ['admin', 'Admin', 'pai"nel', 'pai nel', '']) expect(buildTunnelScript({ ...base, username })).toBeNull()
+  })
+
+  it('recusa resposta sem os campos (API torta não vira script)', () => {
+    expect(buildTunnelScript({ ...base, tunnel: {} as RouterTunnelSecret })).toBeNull()
+    expect(buildTunnelScript({ ...base, tunnel: null as unknown as RouterTunnelSecret })).toBeNull()
+  })
+
+  it('senha com `"` e `$` sai escapada; com acento ou quebra de linha não sai script', () => {
+    expect(buildTunnelScript({ ...base, password: 'a"b$c\\d?e' })).toContain('password="a\\"b\\$c\\\\d\\?e" address=')
+    expect(buildTunnelScript({ ...base, password: 'senha\n/system reboot' })).toBeNull()
+    expect(buildTunnelScript({ ...base, password: 'coração' })).toBeNull()
+  })
+})
+
+describe('tunnelFormProblem', () => {
+  it('barra antes de salvar o que o script recusaria depois', () => {
+    expect(tunnelFormProblem({ username: 'painel', password: 'Abc123xyz' })).toBeNull()
+    expect(tunnelFormProblem({ username: ' Admin ', password: 'x' })).toBe('adminUser')
+    expect(tunnelFormProblem({ username: 'pai nel', password: 'x' })).toBe('userInvalid')
+    expect(tunnelFormProblem({ username: 'painel', password: 'coração' })).toBe('passwordInvalid')
+  })
+
+  it('campo ainda vazio não é problema (a senha vazia mantém a guardada)', () => {
+    expect(tunnelFormProblem({ username: '', password: '' })).toBeNull()
+    expect(tunnelFormProblem({ username: 'painel', password: '' })).toBeNull()
+  })
+
+  it('o que passa aqui gera script, e a senha gerada passa', () => {
+    const password = generateRouterPassword()
+    expect(tunnelFormProblem({ username: 'painel', password })).toBeNull()
+  })
+})
+
+describe('routerFormInput', () => {
+  const form = { name: ' RB Centro ', transport: 'direct' as const, host: ' 203.0.113.10 ', port: '443', useTls: true, verifyTls: false, username: ' painel ', password: 'Abc123xyz' }
+
+  it('pelo túnel não vão endereço, porta nem HTTPS', () => {
+    expect(routerFormInput({ ...form, transport: 'wireguard' })).toEqual({ name: 'RB Centro', transport: 'wireguard', username: 'painel', password: 'Abc123xyz' })
+  })
+
+  it('direto e pelo agente vão como antes; senha vazia não vai', () => {
+    expect(routerFormInput(form)).toEqual({ name: 'RB Centro', transport: 'direct', host: '203.0.113.10', port: 443, useTls: true, verifyTls: false, username: 'painel', password: 'Abc123xyz' })
+    expect(routerFormInput({ ...form, transport: 'agent', port: '', password: '' })).toEqual({ name: 'RB Centro', transport: 'agent', host: '203.0.113.10', useTls: true, verifyTls: false, username: 'painel' })
   })
 })

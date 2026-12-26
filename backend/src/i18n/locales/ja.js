@@ -17,6 +17,8 @@ export default {
   'routers.invalidClient': "無効な顧客です",
   'routers.nameTaken': "この名前のルーターは既にあります",
   'routers.unreachable': "ルーターに接続できません ({reason})",
+  'routers.tunnelUnavailable': "パネルのトンネルはまだこのサーバーにインストールされていません。サーバーの管理者にトンネルのインストーラーを実行するよう依頼してください。",
+  'routers.tunnelFull': "パネルのトンネルに空きアドレスがありません。",
   'routers.blockedAddress': "このアドレスはプライベートネットワークのもので、パネルから直接は到達できません。「プロバイダーのネットワーク内のエージェント経由」を選択してください。",
   'routers.blockedPort': "直接接続ではポート {port} は使用できません。80、443、8080 のいずれか、またはエージェント経由を使用してください。",
   'routers.authFailed': "ルーターがユーザー名またはパスワードを拒否しました",

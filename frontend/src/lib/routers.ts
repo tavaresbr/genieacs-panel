@@ -1,4 +1,4 @@
-import type { RouterAgentInfo, RouterClient, RouterInfo } from '@/lib/api'
+import type { RouterAgentInfo, RouterClient, RouterInfo, RouterInput, RouterTransport, RouterTunnelSecret } from '@/lib/api'
 
 /**
  * As regras puras da tela de Roteadores: em que situação está um cliente PPPoE
@@ -179,6 +179,138 @@ export function buildRouterScript(input: RouterScriptInput): string | null {
     )
   }
   return lines.join('\n')
+}
+
+export interface TunnelScriptInput {
+  tunnel: RouterTunnelSecret
+  username: string
+  /** Sem senha (RB já preparada, só as chaves mudaram), saem só as linhas do túnel e do firewall. */
+  password?: string
+  /** A RB já tem o túnel antigo: o script começa removendo a interface e a regra dele. */
+  replaceExisting?: boolean
+}
+
+/** Chave WireGuard: 32 bytes em base64 (43 caracteres e um `=`). */
+const WG_KEY = /^[A-Za-z0-9+/]{43}=$/
+/** Nome de máquina ou IPv4, sem nada que o RouterOS leia como outro comando. */
+const TUNNEL_ENDPOINT = /^[A-Za-z0-9.-]{1,253}$/
+/** Senha que cabe numa linha do script: ASCII visível, sem quebra de linha. */
+const SCRIPT_PASSWORD = /^[\x20-\x7e]{1,256}$/
+
+/** IPv4 literal (`10.99.0.2`), cada parte de 0 a 255 e sem zero à esquerda. */
+export function isIPv4(value: string): boolean {
+  const parts = value.split('.')
+  return parts.length === 4 && parts.every((part) => /^(0|[1-9][0-9]{0,2})$/.test(part) && Number(part) <= 255)
+}
+
+export type TunnelFormProblem = 'adminUser' | 'userInvalid' | 'passwordInvalid'
+
+/**
+ * O que impede salvar uma RB pelo túnel. O script do túnel só é montado DEPOIS
+ * de salvar (é quando a chave chega), então o que ele recusaria tem de barrar
+ * antes: senão a RB fica gravada e o operador sem script para colar.
+ *
+ * - `admin` é o acesso do próprio operador à RB (ver `routerScriptProblem`);
+ * - o usuário vai para dentro do script, então só o que `ROUTER_USER` aceita;
+ * - a senha vai numa linha do script: acento ou quebra de linha não passam no
+ *   Terminal do WinBox.
+ */
+export function tunnelFormProblem(input: { username: string; password: string }): TunnelFormProblem | null {
+  const username = input.username.trim()
+  if (username.toLowerCase() === 'admin') return 'adminUser'
+  if (username && !ROUTER_USER.test(username)) return 'userInvalid'
+  if (input.password && !SCRIPT_PASSWORD.test(input.password)) return 'passwordInvalid'
+  return null
+}
+
+/**
+ * O script que liga uma RB ao túnel WireGuard do painel: a interface com a
+ * chave dela, o servidor como único par, o endereço do túnel, a regra que
+ * deixa o painel chegar na API e — quando há senha — o usuário restrito e o
+ * serviço HTTP, os dois presos ao endereço do servidor dentro do túnel.
+ *
+ * Mesmo formato de `buildRouterScript`: um comando por linha, sem blocos e só
+ * ASCII, para colar no Terminal do WinBox.
+ *
+ * Tudo o que vem da API é conferido antes de entrar: o script roda com
+ * privilégio na RB, e uma resposta torta não pode virar outro comando. Devolve
+ * `null` se qualquer dado não bater.
+ */
+export function buildTunnelScript(input: TunnelScriptInput): string | null {
+  const { tunnel, username } = input
+  const password = input.password ?? ''
+  if (!tunnel || typeof tunnel !== 'object') return null
+  const { address, serverAddress, serverPublicKey, endpoint, port, privateKey } = tunnel
+  for (const text of [address, serverAddress, serverPublicKey, endpoint, privateKey, username]) {
+    if (typeof text !== 'string') return null
+  }
+  if (!WG_KEY.test(privateKey) || !WG_KEY.test(serverPublicKey)) return null
+  if (!isIPv4(address) || !isIPv4(serverAddress)) return null
+  if (!TUNNEL_ENDPOINT.test(endpoint)) return null
+  if (!Number.isInteger(port) || port < 1 || port > 65535) return null
+  if (!ROUTER_USER.test(username) || routerScriptProblem({ username, useTls: false, port: 80 })) return null
+  if (password && !SCRIPT_PASSWORD.test(password)) return null
+
+  const lines = [
+    '# TR69 Controle: liga esta RB (RouterOS 7) ao painel pelo tunel',
+    '# Cole no Terminal do WinBox. "already exists" ao rodar de novo e normal.'
+  ]
+  if (input.replaceExisting) {
+    lines.push(
+      '/interface wireguard remove [find name=wg-tr69]',
+      '/ip firewall filter remove [find comment="tr69-painel"]'
+    )
+  }
+  lines.push(
+    `/interface wireguard add name=wg-tr69 private-key=${routerOsQuote(privateKey)}`,
+    `/interface wireguard peers add interface=wg-tr69 public-key=${routerOsQuote(serverPublicKey)} endpoint-address=${endpoint} endpoint-port=${port} allowed-address=${serverAddress}/32 persistent-keepalive=25s`,
+    `/ip address add address=${address}/32 network=${serverAddress} interface=wg-tr69`,
+    '# Se a RB nao tem regras de firewall, a linha abaixo da erro e pode ser ignorada.',
+    `/ip firewall filter add chain=input action=accept in-interface=wg-tr69 src-address=${serverAddress} protocol=tcp dst-port=80 comment="tr69-painel" place-before=0`
+  )
+  if (password) {
+    lines.push(
+      '/user group add name=tr69 policy=read,write,ppp,rest-api',
+      `/user add name=${routerOsQuote(username)} group=tr69 password=${routerOsQuote(password)} address=${serverAddress}/32`
+    )
+    // Script refeito numa RB que já tinha o usuário do painel: o `add` acima dá
+    // "already exists" e a senha antiga ficaria; o `set` a troca pela que o painel gravou.
+    if (input.replaceExisting) {
+      lines.push(`/user set [find name=${routerOsQuote(username)}] group=tr69 password=${routerOsQuote(password)} address=${serverAddress}/32`)
+    }
+    lines.push(`/ip service set www disabled=no port=80 address=${serverAddress}/32`)
+  }
+  return lines.join('\n')
+}
+
+export interface RouterFormValues {
+  name: string
+  transport: RouterTransport
+  host: string
+  /** Como está no campo: só dígitos, ou vazio (o servidor escolhe a porta padrão). */
+  port: string
+  useTls: boolean
+  verifyTls: boolean
+  username: string
+  password: string
+}
+
+/**
+ * O corpo que o formulário manda. Pelo túnel NÃO vão endereço, porta nem
+ * HTTPS: quem define é o servidor, e mandar os do formulário (que ficaram
+ * escondidos) gravaria um endereço que a pessoa nem viu.
+ */
+export function routerFormInput(form: RouterFormValues): RouterInput {
+  const base = { name: form.name.trim(), username: form.username.trim(), ...(form.password ? { password: form.password } : {}) }
+  if (form.transport === 'wireguard') return { ...base, transport: 'wireguard' }
+  return {
+    ...base,
+    transport: form.transport,
+    host: form.host.trim(),
+    ...(form.port ? { port: Number(form.port) } : {}),
+    useTls: form.useTls,
+    verifyTls: form.verifyTls
+  }
 }
 
 /** Versão mínima do agente que sabe falar com as RBs. */

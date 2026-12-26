@@ -23,10 +23,14 @@ router.get('/agent', ...config, RouterController.agentStatus);
 // A chave é a mesma do agente do GenieACS (`settings.write` em /settings/genieacs-connection/agent-token):
 // quem a gera/rotaciona derruba o agente e passa a receber a credencial das RBs, então exige as duas.
 router.post('/agent/token', ...config, requirePermission('settings.write'), RouterController.agentToken);
+// O túnel WireGuard do painel (RB que disca para o servidor). Antes de `/:id`.
+router.get('/tunnel', ...config, RouterController.tunnelInfo);
 router.get('/:id', ...read, RouterController.get);
 router.put('/:id', ...config, RouterController.update);
 router.delete('/:id', ...config, RouterController.remove);
 router.post('/:id/test', ...config, RouterController.test);
+// Par de chaves novo para a RB no túnel; a chave privada sai só nesta resposta.
+router.post('/:id/tunnel/rekey', ...config, RouterController.tunnelRekey);
 
 router.get('/:id/clients', ...read, RouterController.clients);
 // Criar credencial e trocar plano (velocidade) é de quem configura, não do plantão.

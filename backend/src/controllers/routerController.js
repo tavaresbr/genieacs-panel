@@ -43,19 +43,37 @@ class RouterController {
     } catch (error) { return handleError(req, res, error, 'routers.loadFailed'); }
   }
 
+  /** `tunnel` (as peças, com a chave privada da RB) só quando o túnel nasceu nesta chamada. */
   static async create(req, res) {
     try {
-      const router = await RouterService.create(req.body);
+      const { router, tunnel } = await RouterService.create(req.body);
+      // A auditoria leva só o que identifica a RB: nunca as peças do túnel.
       await audit(req, AuditLog.ACTIONS.ROUTER_ADDED, router, { host: router.host, port: router.port });
-      return res.status(201).json(createResponse(req.t('routers.saved'), { router }));
+      return res.status(201).json(createResponse(req.t('routers.saved'), tunnel ? { router, tunnel } : { router }));
     } catch (error) { return handleError(req, res, error, 'routers.saveFailed'); }
   }
 
   static async update(req, res) {
     try {
-      const router = await RouterService.update(req.params.id, req.body);
+      const { router, tunnel } = await RouterService.update(req.params.id, req.body);
       await audit(req, AuditLog.ACTIONS.ROUTER_UPDATED, router, { host: router.host, port: router.port });
-      return res.json(createResponse(req.t('routers.saved'), { router }));
+      return res.json(createResponse(req.t('routers.saved'), tunnel ? { router, tunnel } : { router }));
+    } catch (error) { return handleError(req, res, error, 'routers.saveFailed'); }
+  }
+
+  /** O túnel do painel está instalado? A tela decide por aqui se oferece a opção. */
+  static async tunnelInfo(req, res) {
+    try {
+      return res.json(createResponse(req.t('routers.loaded'), RouterService.tunnelInfo()));
+    } catch (error) { return handleError(req, res, error, 'routers.loadFailed'); }
+  }
+
+  /** Gera um par de chaves novo para a RB no túnel. A privada aparece só nesta resposta. */
+  static async tunnelRekey(req, res) {
+    try {
+      const { router, tunnel } = await RouterService.rekeyTunnel(req.params.id);
+      await audit(req, AuditLog.ACTIONS.ROUTER_UPDATED, router, { host: router.host, port: router.port, tunnelRekeyed: true });
+      return res.json(createResponse(req.t('routers.saved'), { router, tunnel }));
     } catch (error) { return handleError(req, res, error, 'routers.saveFailed'); }
   }
 

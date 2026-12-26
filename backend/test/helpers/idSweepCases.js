@@ -566,6 +566,14 @@ export const casos = [
   },
   {
     chave: 'router',
+    label: 'POST /api/routers/:id/tunnel/rekey',
+    method: 'POST',
+    path: (id) => `/api/routers/${id}/tunnel/rekey`,
+    body: {},
+    tabela: 'routers'
+  },
+  {
+    chave: 'router',
     label: 'DELETE /api/routers/:id',
     method: 'DELETE',
     path: (id) => `/api/routers/${id}`,

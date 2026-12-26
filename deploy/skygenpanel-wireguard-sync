@@ -1,0 +1,327 @@
+#!/usr/bin/env bash
+#
+# skygenpanel-wireguard-sync — aplica na interface `wg-tr69` a lista de RBs que
+# o painel escreveu, e devolve ao painel o último handshake de cada uma.
+#
+# Quem chama é o systemd (`skygenpanel-wireguard-sync.service`), disparado pelo
+# `.path` quando o painel regrava a lista e pelo `.timer` a cada 30 s. Instalado
+# por `deploy/install-wireguard.sh`.
+#
+# A DIVISÃO
+#
+#   O painel roda sem root e nunca vê a chave privada do servidor. Ele só grava
+#   um arquivo de texto:
+#
+#     <data-dir>/wireguard/panel/peers      linhas `<chave pública> <ipv4>`
+#
+#   Este script, que roda como root, lê esse arquivo e monta a configuração da
+#   interface. Em troca escreve:
+#
+#     <data-dir>/wireguard/status           linhas `<chave pública>\t<epoch>`
+#
+# O CUIDADO
+#
+#   É root lendo um arquivo que um processo SEM privilégio escreve. Tudo que
+#   vem de `panel/` é tratado como hostil — a hipótese é o painel comprometido
+#   tentando virar root nesta máquina:
+#
+#   - `peers` que seja link simbólico, que não seja arquivo comum ou que passe
+#     de 1 MiB é recusado. O arquivo é aberto UMA vez, e o que foi aberto é
+#     conferido contra o que está no diretório (mesmo dispositivo e inode):
+#     trocar o arquivo por um link entre a conferência e a leitura não adianta.
+#   - Uma linha só vale se casar, inteira, com `<43 caracteres base64>= <ipv4>`,
+#     com o IP dentro da sub-rede do túnel e diferente do endereço do servidor.
+#     Qualquer outra é ignorada. O journal recebe o NÚMERO da linha, nunca o
+#     conteúdo: se alguém conseguisse apontar `peers` para um arquivo de root,
+#     o conteúdo dele não pode ir parar no log.
+#   - O que vai para o `wg` é montado aqui, campo a campo, só com o que passou
+#     na conferência. Nenhuma linha do painel é copiada para a configuração.
+#   - Nada é escrito dentro de `panel/`. O `status` e os temporários ficam em
+#     diretórios de root.
+#   - O `<data-dir>` em si pertence ao usuário do painel, então ele consegue
+#     renomear `wireguard/` e pôr outra coisa no lugar. Por isso o script ENTRA
+#     no diretório e só continua se onde entrou for de root, não gravável por
+#     mais ninguém, e for mesmo `<data-dir>/wireguard` (e não o destino de um
+#     link). Daí em diante todo caminho é relativo a esse diretório.
+#
+set -euo pipefail
+# Intervalos como `[A-Za-z]` dependem do idioma do sistema; em `C` eles são
+# exatamente as letras ASCII.
+export LC_ALL=C
+umask 077
+
+IFACE="wg-tr69"
+DATA_DIR="${SKYGP_WG_DATA_DIR:-/var/lib/skygenpanel}"
+# Onde ficam os temporários com a configuração completa (que inclui a chave
+# privada do servidor): um diretório em que só root escreve.
+RUN_DIR="${SKYGP_WG_RUN_DIR:-/run}"
+# O dono esperado dos diretórios de confiança. Só os testes mudam.
+ROOT_UID=0
+MAX_PEERS_BYTES=1048576
+
+LINE_RE='^[A-Za-z0-9+/]{43}= ([0-9]{1,3}\.){3}[0-9]{1,3}$'
+OCTET_RE='^(0|[1-9][0-9]{0,2})$'
+CIDR_RE='^([0-9]{1,3}\.){3}[0-9]{1,3}/[0-9]{1,2}$'
+HANDSHAKE_RE='^[A-Za-z0-9+/]{43}=[[:space:]]+[0-9]{1,12}$'
+
+TMP_DIR=""
+
+log()  { printf '[wg-sync] %s\n' "$*" >&2; }
+die()  { printf '[wg-sync] ERRO: %s\n' "$*" >&2; exit 1; }
+
+cleanup() {
+  # `--` e o teste de vazio: um `rm -rf` de root não pode nunca receber um
+  # caminho que não seja o temporário criado aqui.
+  if [ -n "$TMP_DIR" ] && [ -d "$TMP_DIR" ]; then
+    rm -rf -- "$TMP_DIR"
+  fi
+}
+
+require_root() {
+  [ "$EUID" -eq 0 ] || die "É preciso ser root."
+}
+
+# --- endereços --------------------------------------------------------------
+
+# `a.b.c.d` -> inteiro em IP_INT. Falha se algum octeto passar de 255 ou tiver
+# zero à esquerda (`010` é 8 para uns programas e 10 para outros).
+IP_INT=0
+ip_to_int() {
+  local a b c d extra o
+  IFS=. read -r a b c d extra <<<"$1"
+  [ -z "${extra:-}" ] || return 1
+  for o in "$a" "$b" "$c" "$d"; do
+    [[ "$o" =~ $OCTET_RE ]] || return 1
+    [ "$o" -le 255 ] || return 1
+  done
+  IP_INT=$(( (a << 24) | (b << 16) | (c << 8) | d ))
+}
+
+# Lê um campo de texto ou número do server.json. O arquivo é de root e sai do
+# instalador numa linha só; aqui não há `jq` garantido, e o que for lido ainda
+# é conferido por quem chama.
+json_field() {
+  local file="$1" key="$2" value
+  value="$(grep -o "\"${key}\":[[:space:]]*\"\\{0,1\\}[A-Za-z0-9+/=._-]*" "$file" | head -n 1)" || return 1
+  value="${value#*:}"
+  value="${value#"${value%%[![:space:]]*}"}"
+  value="${value#\"}"
+  printf '%s' "$value"
+}
+
+# --- o diretório de confiança -------------------------------------------------
+
+enter_wireguard_dir() {
+  local data_real expected here owner mode
+  data_real="$(realpath -e -- "$DATA_DIR" 2>/dev/null)" || return 1
+  expected="${data_real}/wireguard"
+  [ -d "$expected" ] && [ ! -L "$expected" ] || return 1
+  cd -P -- "$expected" || return 1
+
+  # A partir daqui o que vale é ONDE o processo está, não o nome por onde
+  # chegou: o nome pode ser trocado por baixo, o diretório aberto não.
+  here="$(pwd -P)"
+  [ "$here" = "$expected" ] \
+    || die "'$expected' leva a outro lugar ($here). Recusado."
+  owner="$(stat -c '%u' .)"
+  mode="$(stat -c '%a' .)"
+  [ "$owner" = "$ROOT_UID" ] \
+    || die "'$expected' não pertence a root. Recusado: rode o instalador de novo."
+  # Dígitos de grupo e de outros sem o bit de escrita (2).
+  case "$mode" in
+    *[2367]?|*[2367]) die "'$expected' é gravável por grupo ou outros (modo $mode). Recusado." ;;
+  esac
+}
+
+# --- server.json --------------------------------------------------------------
+
+SUBNET_NET=0
+SUBNET_MASK=0
+SUBNET_BROADCAST=0
+SERVER_INT=0
+
+load_server_json() {
+  local owner subnet server prefix network
+  [ -f server.json ] && [ ! -L server.json ] || die "server.json não é um arquivo comum."
+  owner="$(stat -c '%u' server.json)"
+  [ "$owner" = "$ROOT_UID" ] || die "server.json não pertence a root."
+
+  subnet="$(json_field server.json subnet)" || die "server.json sem 'subnet'."
+  server="$(json_field server.json serverAddress)" || die "server.json sem 'serverAddress'."
+  [[ "$subnet" =~ $CIDR_RE ]] || die "A sub-rede de server.json é inválida."
+  prefix="${subnet#*/}"
+  network="${subnet%/*}"
+  [ "$prefix" -ge 16 ] && [ "$prefix" -le 28 ] || die "O prefixo de server.json está fora de 16..28."
+  ip_to_int "$network" || die "A sub-rede de server.json é inválida."
+  SUBNET_MASK=$(( (0xFFFFFFFF << (32 - prefix)) & 0xFFFFFFFF ))
+  [ $(( IP_INT & SUBNET_MASK )) -eq "$IP_INT" ] || die "A sub-rede de server.json tem bits fora do prefixo."
+  SUBNET_NET="$IP_INT"
+  SUBNET_BROADCAST=$(( SUBNET_NET | (~SUBNET_MASK & 0xFFFFFFFF) ))
+  ip_to_int "$server" || die "O endereço do servidor em server.json é inválido."
+  SERVER_INT="$IP_INT"
+}
+
+# --- peers --------------------------------------------------------------------
+
+# Copia `panel/peers` para um temporário de root, sem seguir link. Devolve 0 com
+# a cópia em "$1" (vazia quando o arquivo não existe) ou 1 quando o arquivo foi
+# recusado — e aí a interface fica como está.
+copy_peers() {
+  local copy="$1" on_disk opened size
+  : >"$copy"
+
+  if [ -L panel ] || [ ! -d panel ]; then
+    log "panel/ não é um diretório comum. Lista de RBs não aplicada."
+    return 1
+  fi
+  if [ ! -e panel/peers ] && [ ! -L panel/peers ]; then
+    return 0
+  fi
+  if [ -L panel/peers ]; then
+    log "panel/peers é um link simbólico. Recusado."
+    return 1
+  fi
+  if [ ! -f panel/peers ]; then
+    log "panel/peers não é um arquivo comum. Recusado."
+    return 1
+  fi
+
+  # Abre uma vez só; daqui em diante tudo é feito no arquivo ABERTO (fd 3).
+  exec 3<panel/peers || { log "Não foi possível abrir panel/peers."; return 1; }
+  on_disk="$(stat -c '%F|%d:%i' panel/peers 2>/dev/null || true)"
+  opened="$(stat -L -c '%F|%d:%i' /proc/self/fd/3 2>/dev/null || true)"
+  if [ -z "$opened" ] || [ "$on_disk" != "$opened" ] || [ "${opened%%|*}" != "regular file" ]; then
+    exec 3<&-
+    log "panel/peers mudou durante a leitura, ou não é um arquivo comum. Recusado."
+    return 1
+  fi
+  size="$(stat -L -c '%s' /proc/self/fd/3)"
+  if [ "$size" -gt "$MAX_PEERS_BYTES" ]; then
+    exec 3<&-
+    log "panel/peers tem $size bytes; o limite é $MAX_PEERS_BYTES. Recusado."
+    return 1
+  fi
+  # O limite vale de novo na cópia: o arquivo pode crescer depois do `stat`.
+  head -c "$(( MAX_PEERS_BYTES + 1 ))" <&3 >"$copy"
+  exec 3<&-
+  size="$(stat -c '%s' "$copy")"
+  if [ "$size" -gt "$MAX_PEERS_BYTES" ]; then
+    log "panel/peers cresceu além do limite durante a leitura. Recusado."
+    return 1
+  fi
+}
+
+# Lê a cópia e escreve em "$2" um `[Peer]` por linha válida.
+PEER_COUNT=0
+build_peers() {
+  local copy="$1" out="$2" line key ip number=0 ignored=0 ignored_lines=""
+  local -A seen_key=() seen_ip=()
+  PEER_COUNT=0
+  : >"$out"
+
+  while IFS= read -r line || [ -n "$line" ]; do
+    number=$(( number + 1 ))
+    [ -n "$line" ] || continue
+    [ "${line:0:1}" != "#" ] || continue
+
+    if [[ "$line" =~ $LINE_RE ]]; then
+      key="${line%% *}"
+      ip="${line#* }"
+      if ip_to_int "$ip" \
+        && [ $(( IP_INT & SUBNET_MASK )) -eq "$SUBNET_NET" ] \
+        && [ "$IP_INT" -ne "$SUBNET_NET" ] \
+        && [ "$IP_INT" -ne "$SUBNET_BROADCAST" ] \
+        && [ "$IP_INT" -ne "$SERVER_INT" ] \
+        && [ -z "${seen_key[$key]:-}" ] \
+        && [ -z "${seen_ip[$ip]:-}" ]; then
+        seen_key[$key]=1
+        seen_ip[$ip]=1
+        printf '\n[Peer]\nPublicKey = %s\nAllowedIPs = %s/32\n' "$key" "$ip" >>"$out"
+        PEER_COUNT=$(( PEER_COUNT + 1 ))
+        continue
+      fi
+    fi
+
+    ignored=$(( ignored + 1 ))
+    # Só o número, e só dos primeiros: um arquivo cheio de lixo não pode
+    # encher o journal a cada 30 s.
+    [ "$ignored" -gt 10 ] || ignored_lines="${ignored_lines} ${number}"
+  done <"$copy"
+
+  if [ "$ignored" -gt 0 ]; then
+    log "$ignored linha(s) de panel/peers ignorada(s) (malformada, IP fora da sub-rede, IP do servidor ou repetida). Primeiras:${ignored_lines}"
+  fi
+}
+
+# --- status -------------------------------------------------------------------
+
+write_status() {
+  local raw tmp line key stamp
+  raw="$(wg show "$IFACE" latest-handshakes 2>/dev/null)" || {
+    log "Não foi possível ler os handshakes de $IFACE."
+    return 0
+  }
+  # Temporário no MESMO diretório (de root): o `mv` vira uma troca atômica, e o
+  # painel nunca lê um arquivo pela metade.
+  tmp="$(mktemp ./.status.XXXXXXXX)"
+  while IFS= read -r line; do
+    [[ "$line" =~ $HANDSHAKE_RE ]] || continue
+    key="${line%%[[:space:]]*}"
+    stamp="${line##*[[:space:]]}"
+    printf '%s\t%s\n' "$key" "$stamp" >>"$tmp"
+  done <<<"$raw"
+  chmod 0644 "$tmp"
+  mv -f -- "$tmp" status
+}
+
+# --- principal ----------------------------------------------------------------
+
+main() {
+  require_root
+  [[ "$DATA_DIR" == /* ]] || die "SKYGP_WG_DATA_DIR precisa ser um caminho absoluto."
+
+  # Sem server.json o túnel não foi instalado (ou foi desinstalado): não há o
+  # que aplicar, e isso não é erro.
+  if ! enter_wireguard_dir || [ ! -e server.json ]; then
+    log "Sem ${DATA_DIR}/wireguard/server.json: nada a fazer."
+    return 0
+  fi
+  load_server_json
+
+  if ! wg show "$IFACE" public-key >/dev/null 2>&1; then
+    log "A interface $IFACE não está no ar: nada aplicado. Veja: systemctl status wg-quick@${IFACE}"
+    return 0
+  fi
+
+  trap cleanup EXIT
+  TMP_DIR="$(mktemp -d "${RUN_DIR}/skygenpanel-wireguard.XXXXXXXX")"
+  chmod 0700 "$TMP_DIR"
+  local copy="${TMP_DIR}/peers" peers_conf="${TMP_DIR}/peers.conf" conf="${TMP_DIR}/${IFACE}.conf"
+
+  if copy_peers "$copy"; then
+    build_peers "$copy" "$peers_conf"
+
+    # A base é a configuração do próprio servidor, sem as linhas que só o
+    # `wg-quick` entende. Ela PRECISA trazer a chave privada e a porta: o
+    # `wg syncconf` trata o que falta como "apagar", e uma base sem
+    # `PrivateKey` deixaria a interface sem chave e todas as RBs fora do ar.
+    : >"$conf"
+    chmod 0600 "$conf"
+    wg-quick strip "$IFACE" >"$conf" 2>/dev/null \
+      || die "'wg-quick strip $IFACE' falhou. /etc/wireguard/${IFACE}.conf existe?"
+    grep -q '^PrivateKey[[:space:]]*=' "$conf" \
+      || die "A configuração de $IFACE não traz PrivateKey. Nada aplicado; rode o instalador de novo."
+    grep -q '^ListenPort[[:space:]]*=' "$conf" \
+      || die "A configuração de $IFACE não traz ListenPort. Nada aplicado; rode o instalador de novo."
+    cat "$peers_conf" >>"$conf"
+
+    wg syncconf "$IFACE" "$conf" || die "'wg syncconf $IFACE' falhou."
+  fi
+
+  write_status
+}
+
+# Para os testes carregarem as funções sem rodar nada.
+if [ "${SKYGP_WG_SYNC_SOURCE_ONLY:-}" != 1 ]; then
+  main "$@"
+fi

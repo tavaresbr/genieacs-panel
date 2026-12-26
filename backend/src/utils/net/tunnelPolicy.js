@@ -114,6 +114,33 @@ export function ownHostAddressReason(address, interfaces = os.networkInterfaces(
   return null;
 }
 
+const reservedNetworks = new Set();
+
+/**
+ * Registra uma rede que o modo túnel NUNCA alcança, com ou sem lista: `source`
+ * devolve o CIDR (ou null quando a rede não existe agora).
+ *
+ * Existe para o túnel WireGuard das RBs (`services/routerTunnel.js`): a sub-rede
+ * dele é privada de cliente pelo critério daqui, mas é do PAINEL — nela estão
+ * as RBs de todos os provedores, e um provedor em modo túnel que apontasse o
+ * GenieACS dele para lá falaria com a RB de outro. Registro em vez de import
+ * para este arquivo continuar sem depender de `DATA_DIR`.
+ */
+export function reserveTunnelNetwork(source) {
+  reservedNetworks.add(source);
+}
+
+function reservedNetworkReason(address) {
+  for (const source of reservedNetworks) {
+    let cidr = null;
+    try { cidr = source(); } catch { cidr = null; }
+    const rede = cidr ? parseCidr(cidr) : null;
+    const bytes = rede ? addressBytes(address) : null;
+    if (bytes && prefixMatches(bytes, rede.network, rede.prefix)) return "on the panel's own router tunnel network";
+  }
+  return null;
+}
+
 /**
  * O que o modo túnel recusa além do que `blockedAddressReason` já recusa, ou
  * null. `allowedCidrs` é o retorno de `tunnelAllowedCidrs()`.
@@ -121,6 +148,8 @@ export function ownHostAddressReason(address, interfaces = os.networkInterfaces(
 export function tunnelAddressRefusal(address, allowedCidrs) {
   const own = ownHostAddressReason(address);
   if (own) return own;
+  const reserved = reservedNetworkReason(address);
+  if (reserved) return reserved;
   if (allowedCidrs && isCustomerPrivateAddress(address) && !addressInCidrs(address, allowedCidrs)) {
     return 'outside the networks allowed for tunnel mode';
   }
