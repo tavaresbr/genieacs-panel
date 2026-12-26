@@ -2,6 +2,7 @@ import { app, portalApp, APP_ENV } from './app.js';
 import { closePool, getDb, testConnection } from './config/database.js';
 import { ensureSchema } from './config/schema.js';
 import { refreshDeploymentSharing } from './services/genieacsEgress.js';
+import { writeTunnelPeers } from './services/routerTunnel.js';
 import { IS_SAAS } from './config/edition.js';
 import { warnTunnelPolicy } from './utils/net/tunnelPolicy.js';
 import { seedDefaults } from './config/seed.js';
@@ -69,6 +70,11 @@ export const startServer = async () => {
     await refreshDeploymentSharing();
     // Modo túnel sem lista de redes da plataforma: um aviso só, no boot da SaaS.
     if (IS_SAAS) warnTunnelPolicy();
+
+    // O arquivo de peers do túnel das RBs é um recado para o instalador (root):
+    // reescrito na subida para valer o que está no banco, mesmo que a última
+    // escrita tenha falhado. Não lança — sem ele o painel sobe do mesmo jeito.
+    void writeTunnelPeers();
 
     // O RLS é aplicado no boot, e não por migration, porque ligá-lo é decisão
     // de DEPLOY e não de schema: dois deploys do mesmo código podem querer

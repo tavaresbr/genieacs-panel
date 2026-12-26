@@ -17,6 +17,8 @@ export default {
   'routers.invalidClient': "Invalid client",
   'routers.nameTaken': "A router with this name already exists",
   'routers.unreachable': "Could not reach the router ({reason})",
+  'routers.tunnelUnavailable': "The panel tunnel has not been installed on this server yet. Ask whoever manages the server to run the tunnel installer.",
+  'routers.tunnelFull': "There are no free addresses left in the panel tunnel.",
   'routers.blockedAddress': "This is a private network address and the panel cannot reach it directly. Use the \"Through the agent on the provider's network\" option.",
   'routers.blockedPort': "Port {port} is not accepted for a direct connection. Use 80, 443 or 8080, or the agent option.",
   'routers.authFailed': "The router rejected the username or password",

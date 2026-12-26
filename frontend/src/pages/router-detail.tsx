@@ -197,6 +197,9 @@ export default function RouterDetailPage() {
                 {router.transport === 'agent' && (
                   <span className="modern-badge ml-2 align-middle font-sans" title={t('routers.agent.viaAgentHint')} data-testid="via-agent">{t('routers.agent.viaAgent')}</span>
                 )}
+                {router.transport === 'wireguard' && (
+                  <span className="modern-badge ml-2 align-middle font-sans" title={t('routers.tunnel.badgeHint')} data-testid="via-tunnel">{t('routers.tunnel.badge')}</span>
+                )}
               </p>
             )}
           </div>

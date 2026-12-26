@@ -166,7 +166,11 @@ describe('toda chamada à NBI passa pelo mesmo lugar', () => {
       // O cliente da API REST do MikroTik: não fala com o ACS. Usa o egresso só
       // pelo que ele dá de graça (bloqueio de rede interna, DNS pinado, prazo),
       // com a credencial da própria RB e nunca a do GenieACS.
-      path.join(SRC, 'services', 'routerosClient.js')
+      path.join(SRC, 'services', 'routerosClient.js'),
+      // O transporte `wireguard` do mesmo cliente: a RB no túnel do painel.
+      // Também não fala com o ACS, e é o único que pede `allowPrivateAddresses`
+      // — depois de conferir que o host é o endereço reservado para a RB.
+      path.join(SRC, 'services', 'routerTunnel.js')
     ]);
 
     const infratores = [];

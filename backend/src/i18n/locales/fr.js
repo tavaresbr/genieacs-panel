@@ -17,6 +17,8 @@ export default {
   'routers.invalidClient': "Client invalide",
   'routers.nameTaken': "Un routeur portant ce nom existe déjà",
   'routers.unreachable': "Impossible de joindre le routeur ({reason})",
+  'routers.tunnelUnavailable': "Le tunnel du panneau n'est pas encore installé sur ce serveur. Demandez à la personne qui administre le serveur d'exécuter l'installateur du tunnel.",
+  'routers.tunnelFull': "Il n'y a plus d'adresse libre dans le tunnel du panneau.",
   'routers.blockedAddress': "Cette adresse appartient à un réseau privé et le panneau ne peut pas l'atteindre directement. Utilisez l'option \"Par l'agent sur le réseau du fournisseur\".",
   'routers.blockedPort': "Le port {port} n'est pas accepté en connexion directe. Utilisez 80, 443 ou 8080, ou l'option par l'agent.",
   'routers.authFailed': "Le routeur a refusé l'utilisateur ou le mot de passe",

@@ -1501,8 +1501,39 @@ export interface RouterSummaryCounts {
   error?: string
 }
 
-/** Como o painel alcança a RB: direto (IP público) ou pelo agente na rede do provedor. */
-export type RouterTransport = 'direct' | 'agent'
+/**
+ * Como o painel alcança a RB: direto (IP público), pelo agente na rede do
+ * provedor, ou pelo túnel WireGuard do painel (a RB disca para o servidor).
+ */
+export type RouterTransport = 'direct' | 'agent' | 'wireguard'
+
+/** O túnel do painel (`/api/routers/tunnel`): se foi instalado no servidor e para onde a RB disca. */
+export interface RouterTunnelInfo {
+  available: boolean
+  endpoint: string | null
+  port: number | null
+}
+
+/**
+ * O que a RB precisa para entrar no túnel. Só vem na resposta que ALOCA o
+ * túnel (criar, trocar para `wireguard`, ou gerar de novo): `privateKey` é a
+ * chave privada da RB e o servidor não a guarda. Fica só no estado da tela
+ * até fechar — nada de `localStorage` nem de log.
+ */
+export interface RouterTunnelSecret {
+  address: string
+  serverAddress: string
+  serverPublicKey: string
+  endpoint: string
+  port: number
+  privateKey: string
+}
+
+/** O túnel de uma RB já cadastrada: o endereço dela e a última vez que falou com o servidor. */
+export interface RouterTunnelState {
+  address: string
+  lastHandshakeAt: string | null
+}
 
 /** O agente do provedor (`/api/routers/agent`): o mesmo que atende o GenieACS. */
 export interface RouterAgentInfo {
@@ -1529,6 +1560,8 @@ export interface RouterInfo {
   version: string | null
   lastOkAt: string | null
   lastError: string | null
+  /** Só para RB `wireguard` (aí `host` é o endereço do túnel, porta 80, sem HTTPS). Opcional no tipo pelo mesmo motivo de `transport`. */
+  tunnel?: RouterTunnelState | null
 }
 
 export interface RouterWithSummary extends RouterInfo {
@@ -1554,9 +1587,9 @@ export interface RouterClient {
   autoSuspended?: boolean
 }
 
-export interface RouterInput {
+export interface RouterAddressInput {
   name: string
-  transport?: RouterTransport
+  transport?: Exclude<RouterTransport, 'wireguard'>
   host: string
   port?: number | null
   useTls: boolean
@@ -1564,6 +1597,22 @@ export interface RouterInput {
   username: string
   /** Vazio na edição: mantém a senha guardada. */
   password?: string
+}
+
+/** RB pelo túnel do painel: sem endereço, porta nem HTTPS — o servidor define. */
+export interface RouterTunnelInput {
+  name: string
+  transport: 'wireguard'
+  username: string
+  password?: string
+}
+
+export type RouterInput = RouterAddressInput | RouterTunnelInput
+
+/** Resposta de criar/editar: `tunnel` só vem quando o túnel foi alocado nessa chamada. */
+export interface RouterSaved {
+  router: RouterInfo
+  tunnel?: RouterTunnelSecret
 }
 
 export interface RouterBulkResult { id: string; name?: string; ok: boolean; code?: string }
@@ -1636,10 +1685,15 @@ export const routersAPI = {
     run: () => apiClient.post<AutosuspendRunResult>('/routers/autosuspend/run', {}),
     release: (routerId: number, login: string) => apiClient.post('/routers/autosuspend/release', { routerId, login })
   },
+  tunnel: {
+    get: () => apiClient.get<RouterTunnelInfo>('/routers/tunnel'),
+    /** Troca as chaves do túnel da RB: o script anterior deixa de valer. */
+    rekey: (id: number) => apiClient.post<{ router: RouterInfo; tunnel: RouterTunnelSecret }>(`/routers/${id}/tunnel/rekey`, {})
+  },
   list: () => apiClient.get<{ routers: RouterWithSummary[] }>('/routers'),
   get: (id: number) => apiClient.get<{ router: RouterInfo }>(`/routers/${id}`),
-  create: (input: RouterInput) => apiClient.post<{ router: RouterInfo }>('/routers', input),
-  update: (id: number, input: RouterInput) => apiClient.put<{ router: RouterInfo }>(`/routers/${id}`, input),
+  create: (input: RouterInput) => apiClient.post<RouterSaved>('/routers', input),
+  update: (id: number, input: RouterInput) => apiClient.put<RouterSaved>(`/routers/${id}`, input),
   remove: (id: number) => apiClient.delete(`/routers/${id}`),
   /** Sem `id`: testa o formulário ainda não salvo. */
   test: (input: RouterInput, id?: number) => (id

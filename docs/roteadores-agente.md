@@ -6,6 +6,8 @@ Para o dono do provedor. **Aviso honesto:** esta função (agente 1.2.0 e instal
 
 Use o agente quando o painel **não consegue alcançar a RB pela internet**: a RB só tem IP privado, está atrás de CGNAT ou o provedor não quer abrir porta nenhuma. Se a RB já tem IP público (ou VPN) alcançável pelo painel, continue com a conexão direta.
 
+Há outro caminho para RB sem IP público, que **não precisa de máquina na rede do provedor**: a própria RB liga para o servidor do painel por WireGuard. Veja [roteadores-tunel.md](roteadores-tunel.md).
+
 ## Como funciona
 
 Você instala um programa pequeno (o agente) numa máquina Linux **dentro da rede do provedor**, que enxerga as RBs. O agente abre uma conexão **de saída** para o painel e fica esperando. Quando o painel precisa falar com uma RB, manda o pedido por essa conexão, e o agente chama a API REST (RouterOS 7) da RB e devolve a resposta. **Nenhuma porta é aberta** na rede do provedor. O mesmo agente pode atender também o GenieACS.

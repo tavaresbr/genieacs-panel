@@ -17,6 +17,8 @@ export default {
   'routers.invalidClient': "无效的客户",
   'routers.nameTaken': "已存在同名路由器",
   'routers.unreachable': "无法连接路由器（{reason}）",
+  'routers.tunnelUnavailable': "此服务器尚未安装面板隧道。请让服务器管理员运行隧道安装程序。",
+  'routers.tunnelFull': "面板隧道中已没有可用地址。",
   'routers.blockedAddress': "这是私有网络地址，面板无法直接访问。请使用“通过提供商网络中的代理”选项。",
   'routers.blockedPort': "直连不接受端口 {port}。请使用 80、443 或 8080，或使用代理选项。",
   'routers.authFailed': "路由器拒绝了用户名或密码",

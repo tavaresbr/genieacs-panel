@@ -320,6 +320,13 @@ describe('roteadores pela API', () => {
     assert.equal(outroUsuario.status, 400);
     const tipoErrado = await api(donoToken, `/${routerId}`, { method: 'PUT', body: { ...corpoRb(), useTls: 'false' } });
     assert.equal(tipoErrado.status, 400);
+    // o TESTE de conexão segue a mesma regra: a senha guardada não vai a outro destino
+    const testeOutroHost = await api(donoToken, `/${routerId}/test`, { method: 'POST', body: { ...corpoRb(), password: undefined, host: 'localhost' } });
+    assert.equal(testeOutroHost.status, 400, JSON.stringify(testeOutroHost.body));
+    const testeOutroUsuario = await api(donoToken, `/${routerId}/test`, { method: 'POST', body: { ...corpoRb(), password: undefined, username: 'outro' } });
+    assert.equal(testeOutroUsuario.status, 400);
+    const testeMesmoDestino = await api(donoToken, `/${routerId}/test`, { method: 'POST', body: { ...corpoRb(), password: undefined } });
+    assert.equal(testeMesmoDestino.status, 200, JSON.stringify(testeMesmoDestino.body));
     // sem tocar no destino: só renomear, sem senha, vale e mantém porta e TLS
     const renomear = await api(donoToken, `/${routerId}`, { method: 'PUT', body: { name: 'RB-Central', host: '127.0.0.1', username: RB_USER } });
     assert.equal(renomear.status, 200, JSON.stringify(renomear.body));

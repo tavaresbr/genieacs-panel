@@ -14,6 +14,8 @@ export default {
   'routers.invalidClient': "Cliente no válido",
   'routers.nameTaken': "Ya existe un router con ese nombre",
   'routers.unreachable': "No se pudo alcanzar el router ({reason})",
+  'routers.tunnelUnavailable': "El túnel del panel aún no se ha instalado en este servidor. Pida a quien administra el servidor que ejecute el instalador del túnel.",
+  'routers.tunnelFull': "No quedan direcciones libres en el túnel del panel.",
   'routers.blockedAddress': "Esta dirección es de red privada y el panel no la alcanza directamente. Use la opción \"Por el agente en la red del proveedor\".",
   'routers.blockedPort': "El puerto {port} no se acepta en la conexión directa. Use 80, 443 u 8080, o la opción por el agente.",
   'routers.authFailed': "El router rechazó el usuario o la contraseña",

@@ -2602,6 +2602,13 @@ const ROUTER_TABLES = [
   ['routers', routersTable]
 ];
 
+/** As colunas da 0179: o endereço da RB no túnel do painel e a chave pública dela. */
+const ROUTER_TUNNEL_COLUMNS = [
+  ['tunnel_address', (t) => t.string('tunnel_address', 45).nullable()],
+  ['tunnel_public_key', (t) => t.string('tunnel_public_key', 64).nullable()]
+];
+const ROUTER_TUNNEL_ADDRESS_INDEX = 'routers_tunnel_address_uq';
+
 /**
  * O login da revenda no portal (0163): a revenda entra pelo CPF/CNPJ do cadastro
  * no SGP e uma senha gerada, sem precisar de ONT. Só o hash é guardado — o
@@ -9627,6 +9634,36 @@ export const migrations = [
       if (await db.schema.hasColumn('routers', 'transport')) return;
       await db.schema.alterTable('routers', (t) => {
         t.string('transport', 16).notNullable().defaultTo('direct');
+      });
+    }
+  },
+  {
+    /**
+     * A RB pelo túnel WireGuard do painel (0179): `tunnel_address` é o IP que
+     * o painel reservou para ela no túnel e `tunnel_public_key` a chave pública
+     * dela (a privada não é guardada). As duas ficam nulas nos outros
+     * transportes.
+     *
+     * O índice único é GLOBAL, sem `tenant_id`, de propósito: o túnel é um só
+     * para a instalação, e dois provedores com o mesmo IP seriam um alcançando
+     * a RB do outro. NULL repetido passa nos três bancos (SQLite, Postgres e
+     * MySQL não tratam dois NULL como iguais num índice único).
+     */
+    id: '0179_routers_tunnel',
+    async isApplied(db) {
+      if (!(await db.schema.hasTable('tenants'))) return true;
+      if (!(await db.schema.hasTable('routers'))) return true;
+      if ((await missingColumns(db, 'routers', ROUTER_TUNNEL_COLUMNS)).length) return false;
+      return hasIndex(db, 'routers', ROUTER_TUNNEL_ADDRESS_INDEX);
+    },
+    async up(db) {
+      if (!(await db.schema.hasTable('tenants'))) return;
+      if (!(await db.schema.hasTable('routers'))) return;
+      const falta = await missingColumns(db, 'routers', ROUTER_TUNNEL_COLUMNS);
+      if (falta.length) await db.schema.alterTable('routers', (t) => { for (const add of falta) add(t); });
+      if (await hasIndex(db, 'routers', ROUTER_TUNNEL_ADDRESS_INDEX)) return;
+      await db.schema.alterTable('routers', (t) => {
+        t.unique(['tunnel_address'], ROUTER_TUNNEL_ADDRESS_INDEX);
       });
     }
   }
