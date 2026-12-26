@@ -111,15 +111,42 @@ export interface RouterScriptInput {
   port: number
   /** IP do painel: restringe o login e o serviço a ele. Vazio, não restringe. */
   allowFrom?: string
+  /** O usuário já existe na RB e o operador QUER trocar grupo e senha dele. Sem isto, o script só cria. */
+  updateExisting?: boolean
+}
+
+export type RouterScriptProblem = 'adminUser' | 'tlsOnHttpPort' | 'httpOnTlsPort'
+
+/**
+ * O que impede o script de ser gerado mesmo com os dados preenchidos — casos
+ * em que a RB aceitaria o script e ficaria pior do que estava:
+ *
+ * - `admin` é o acesso do próprio operador; pô-lo no grupo restrito e trocar a
+ *   senha tranca o dono para fora do WinBox;
+ * - HTTPS na porta 80 (ou HTTP na 443) disputa a porta com o outro serviço web.
+ */
+export function routerScriptProblem(input: Pick<RouterScriptInput, 'username' | 'useTls' | 'port'>): RouterScriptProblem | null {
+  if (input.username.trim().toLowerCase() === 'admin') return 'adminUser'
+  if (input.useTls && input.port === 80) return 'tlsOnHttpPort'
+  if (!input.useTls && input.port === 443) return 'httpOnTlsPort'
+  return null
 }
 
 /**
  * O script (.rsc) que prepara uma RB para o painel: um grupo só com leitura,
  * escrita, PPP e REST (sem WinBox, SSH nem alterar usuários), o usuário do
- * painel nele, e o serviço da API REST ligado. Roda de novo sem duplicar nada.
+ * painel nele, e o serviço da API REST ligado.
  *
- * Devolve `null` enquanto faltar dado válido, em vez de montar um script que a
- * RB recusaria ou, pior, aceitaria com outro sentido.
+ * O formato é o que o Terminal do WinBox aguenta ao COLAR: um comando por
+ * linha, sem blocos `:if ... do={ }` e só ASCII. Blocos e acentos travaram o
+ * console de uma RB real ("Console does not respond") e os acentos chegaram
+ * comidos. Por isso não há `:if` de "já existe": rodar de novo faz a RB
+ * responder "already exists" na linha repetida e seguir, sem mudar nada.
+ *
+ * Um usuário que já existe NÃO é alterado, a menos que `updateExisting` peça.
+ *
+ * Devolve `null` enquanto faltar dado válido ou houver um `routerScriptProblem`,
+ * em vez de montar um script que a RB recusaria ou, pior, aceitaria com outro sentido.
  */
 export function buildRouterScript(input: RouterScriptInput): string | null {
   const { username, password, useTls, port } = input
@@ -127,29 +154,27 @@ export function buildRouterScript(input: RouterScriptInput): string | null {
   if (!ROUTER_USER.test(username) || !password || password.length > 256) return null
   if (!Number.isInteger(port) || port < 1 || port > 65535) return null
   if (allowFrom && !/^[0-9a-fA-F.:/]{3,64}$/.test(allowFrom)) return null
+  if (routerScriptProblem({ username, useTls, port })) return null
 
   const user = routerOsQuote(username)
   const address = allowFrom ? ` address=${allowFrom}` : ''
   const lines = [
     '# TR69 Controle: prepara esta RB (RouterOS 7) para o painel',
-    '# Cole no Terminal do WinBox. Pode rodar mais de uma vez.',
-    '',
-    '# 1) grupo só com o que o painel precisa (sem WinBox, SSH, nem alterar usuários)',
-    ':if ([:len [/user group find name=tr69]] = 0) do={ /user group add name=tr69 policy=read,write,ppp,rest-api }',
-    '',
-    '# 2) usuário do painel',
-    `:if ([:len [/user find name=${user}]] = 0) do={ /user add name=${user} group=tr69 password=${routerOsQuote(password)}${address} } else={ /user set [find name=${user}] group=tr69 password=${routerOsQuote(password)}${address} }`,
-    ''
+    '# Cole no Terminal do WinBox. "already exists" ao rodar de novo e normal.',
+    '/user group add name=tr69 policy=read,write,ppp,rest-api',
+    input.updateExisting
+      ? `/user set [find name=${user}] group=tr69 password=${routerOsQuote(password)}${address}`
+      : `/user add name=${user} group=tr69 password=${routerOsQuote(password)}${address}`
   ]
   if (useTls) {
     lines.push(
-      '# 3) certificado e API REST por HTTPS',
-      ':if ([:len [/certificate find name=tr69-api]] = 0) do={ /certificate add name=tr69-api common-name=tr69-api days-valid=3650 key-usage=tls-server; /certificate sign tr69-api; :delay 5s }',
+      '/certificate add name=tr69-api common-name=tr69-api days-valid=3650 key-usage=tls-server',
+      '/certificate sign tr69-api',
       `/ip service set www-ssl certificate=tr69-api disabled=no port=${port}${address}`
     )
   } else {
     lines.push(
-      '# 3) API REST por HTTP (a senha trafega sem cifra: use só em rede interna)',
+      '# HTTP: a senha trafega sem cifra, use so em rede interna ou tunel',
       `/ip service set www disabled=no port=${port}${address}`
     )
   }

@@ -17,6 +17,8 @@ export default {
   'routers.invalidClient': "Client invalide",
   'routers.nameTaken': "Un routeur portant ce nom existe déjà",
   'routers.unreachable': "Impossible de joindre le routeur ({reason})",
+  'routers.blockedAddress': "Cette adresse appartient à un réseau privé et le panneau ne peut pas l'atteindre directement. Utilisez l'option \"Par l'agent sur le réseau du fournisseur\".",
+  'routers.blockedPort': "Le port {port} n'est pas accepté en connexion directe. Utilisez 80, 443 ou 8080, ou l'option par l'agent.",
   'routers.authFailed': "Le routeur a refusé l'utilisateur ou le mot de passe",
   'routers.notRouterOs': "L'adresse répond, mais ce n'est pas l'API REST de RouterOS 7",
   'routers.refused': "Le routeur a refusé la demande : {detail}",

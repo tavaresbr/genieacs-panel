@@ -14,6 +14,8 @@ export default {
   'routers.invalidClient': "Cliente inválido",
   'routers.nameTaken': "Já existe um roteador com esse nome",
   'routers.unreachable': "Não foi possível alcançar o roteador ({reason})",
+  'routers.blockedAddress': "Este endereço é de rede privada e o painel não o alcança direto. Use a opção \"Pelo agente na rede do provedor\".",
+  'routers.blockedPort': "A porta {port} não é aceita na conexão direta. Use 80, 443 ou 8080, ou a opção pelo agente.",
   'routers.authFailed': "O roteador recusou o usuário ou a senha",
   'routers.notRouterOs': "O endereço respondeu, mas não é a API REST do RouterOS 7",
   'routers.refused': "O roteador recusou o pedido: {detail}",

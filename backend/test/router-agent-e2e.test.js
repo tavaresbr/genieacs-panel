@@ -161,6 +161,9 @@ describe('o painel e o programa do agente, juntos, com a RB', () => {
   it('o agente conecta mesmo com o GenieACS do provedor em modo direto', async () => {
     ligar();
     await ate(() => agentHub.isConnected(tenantId), 'o agente conectar');
+    // O socket abre antes de o agente dizer a versão, e o hub grava a versão no
+    // banco sem esperar: ler o estado logo após conectar pode vir sem ela.
+    await ate(async () => (await api('/agent')).body?.data?.supportsRouters === true, 'a versão do agente chegar ao banco');
     const estado = await api('/agent');
     assert.equal(estado.status, 200);
     assert.equal(estado.body.data.connected, true);

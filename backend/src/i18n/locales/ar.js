@@ -17,6 +17,8 @@ export default {
   'routers.invalidClient': "عميل غير صالح",
   'routers.nameTaken': "يوجد جهاز توجيه بهذا الاسم بالفعل",
   'routers.unreachable': "تعذر الوصول إلى جهاز التوجيه ({reason})",
+  'routers.blockedAddress': "هذا عنوان شبكة خاصة ولا تستطيع اللوحة الوصول إليه مباشرة. استخدم خيار \"عبر الوكيل في شبكة المزوّد\".",
+  'routers.blockedPort': "المنفذ {port} غير مقبول في الاتصال المباشر. استخدم 80 أو 443 أو 8080، أو خيار الوكيل.",
   'routers.authFailed': "رفض جهاز التوجيه اسم المستخدم أو كلمة المرور",
   'routers.notRouterOs': "استجاب العنوان لكنه ليس واجهة REST لـ RouterOS 7",
   'routers.refused': "رفض جهاز التوجيه الطلب: {detail}",
