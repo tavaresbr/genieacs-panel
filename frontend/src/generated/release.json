@@ -1,28 +1,16 @@
 {
-  "version": "1.124.1",
-  "build": 2529,
-  "sourceCommit": "05c7d041a90f",
+  "version": "1.125.0",
+  "build": 2532,
+  "sourceCommit": "5e68125df125",
   "releasedAt": "2026-12-28",
-  "basedOnTag": "v1.124.0",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/2b3c68e03b35...05c7d041a90f",
+  "basedOnTag": "v1.124.1",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/cf2e6b104352...5e68125df125",
   "changes": [
     {
-      "shortHash": "b7bc179d",
+      "shortHash": "e475d413",
       "date": "2026-12-28",
-      "title": "Cadastrar cliente com documento e comprovante obrigatórios, preenchimento por CEP",
-      "category": "Maintenance"
-    },
-    {
-      "shortHash": "937f45fc",
-      "date": "2026-12-28",
-      "title": "Anexos do cadastro: normaliza o que chega da requisição (CodeQL)",
-      "category": "Maintenance"
-    },
-    {
-      "shortHash": "99a4e74e",
-      "date": "2026-12-28",
-      "title": "Anexos do cadastro: tira a miniatura da foto (CodeQL)",
-      "category": "Maintenance"
+      "title": "Barra de ações da ficha em grupos, com um seletor de contrato",
+      "category": "New"
     }
   ]
 }
