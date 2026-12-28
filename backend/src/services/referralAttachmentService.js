@@ -212,8 +212,10 @@ class ReferralAttachmentService {
 
   /** Valida o `kind` do upload. */
   static assertKind(kind) {
-    if (typeof kind !== 'string' || !ATTACHMENT_KINDS.includes(kind)) throw fail('whatsapp.referral.invalidKind', 'invalid_kind');
-    return kind;
+    // devolve o valor da própria lista, nunca o que veio da requisição
+    const known = typeof kind === 'string' ? ATTACHMENT_KINDS.find((k) => k === kind) : undefined;
+    if (!known) throw fail('whatsapp.referral.invalidKind', 'invalid_kind');
+    return known;
   }
 
   /**
@@ -221,7 +223,7 @@ class ReferralAttachmentService {
    * entregou (qualquer outra forma é tratada como vazia).
    */
   static async store({ linkKey, kind, rawBody, fileName }) {
-    this.assertKind(kind);
+    const safeKind = this.assertKind(kind);
     const body = Buffer.isBuffer(rawBody) ? rawBody : Buffer.alloc(0);
     if (body.length === 0) throw fail('whatsapp.referral.attachmentEmpty', 'attachment_empty');
     if (body.length > ATTACHMENT_MAX_BYTES) throw fail('whatsapp.referral.attachmentTooLarge', 'attachment_too_large', 413, { max: '8 MB' });
@@ -249,7 +251,7 @@ class ReferralAttachmentService {
       const row = await serialized(`${currentTenantId()}|${linkKey}`, async () => {
         const id = await tinsertReturningId('referral_attachments', {
           link_key: linkKey,
-          kind,
+          kind: safeKind,
           file_name: sanitizeFileName(fileName),
           mime,
           size_bytes: body.length,

@@ -268,7 +268,7 @@ export function ReferralAttachmentField({ kind, token, value, onChange, onBusyCh
       )}
       {value && !busy && (
         <div className="flex items-center gap-3 text-sm">
-          {previewUrl ? (
+          {previewUrl && previewUrl.startsWith('blob:') ? (
             <img src={previewUrl} alt={labelText} className="h-14 w-14 rounded border border-border object-cover" />
           ) : (
             <span className="flex h-14 w-14 items-center justify-center rounded border border-border text-muted-foreground" aria-hidden="true">

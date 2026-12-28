@@ -121,7 +121,11 @@ class ReferralController {
             fileName = header;
           }
         }
-        return ReferralAttachmentService.store({ linkKey, kind: req.query?.kind, rawBody: req.body, fileName });
+        // `kind` e o corpo chegam de fora: só string e Buffer passam adiante
+        // (a query pode vir como lista; o corpo, como objeto ou texto).
+        const kind = typeof req.query?.kind === 'string' ? req.query.kind : '';
+        const rawBody = Buffer.isBuffer(req.body) ? Buffer.from(req.body.buffer, req.body.byteOffset, req.body.byteLength) : Buffer.alloc(0);
+        return ReferralAttachmentService.store({ linkKey, kind, rawBody, fileName });
       };
       const data = isGeneral(token)
         ? await send(CustomerReferralService.generalAttachmentLinkKey())
