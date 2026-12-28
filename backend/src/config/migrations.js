@@ -2570,6 +2570,34 @@ const contactNoticeReadsTable = (db) => (t) => {
   t.unique(['tenant_id', 'notice_id', 'username'], { indexName: 'contact_notice_reads_uq' });
 };
 
+/**
+ * O comprovante de pagamento anexado ao recebimento (0181): o arquivo (foto/PDF
+ * de PIX) que o operador guarda na ficha do cliente. `client_key` é a mesma
+ * chave do aviso fixo (`noticeKeyOf`). `storage_path` é relativo a `DATA_DIR`,
+ * com nome aleatório; `file_name` é só para exibição.
+ */
+const paymentProofsTable = (db) => (t) => {
+  t.increments('id').primary();
+  t.integer('tenant_id').unsigned().notNullable()
+    .references('id').inTable('tenants').onDelete('CASCADE');
+  t.string('client_key', 96).notNullable();
+  t.string('contract', 64).nullable();
+  t.string('invoice_id', 64).nullable();
+  t.integer('amount_cents').nullable();
+  t.string('paid_at', 10).nullable();
+  t.string('file_name', 255).notNullable();
+  t.string('mime', 64).notNullable();
+  t.integer('size_bytes').notNullable();
+  t.string('storage_path', 255).notNullable();
+  t.string('uploaded_by', 255).nullable();
+  t.timestamp('uploaded_at').notNullable().defaultTo(db.fn.now());
+  t.index(['tenant_id', 'client_key'], 'payment_proofs_client_idx');
+};
+
+const PAYMENT_PROOF_TABLES = [
+  ['payment_proofs', paymentProofsTable]
+];
+
 const CONTACT_NOTICE_TABLES = [
   ['contact_notices', contactNoticesTable],
   ['contact_notice_reads', contactNoticeReadsTable]
@@ -4847,6 +4875,7 @@ export const SCHEMA_TABLES = [
   ...RESELLER_REMINDER_TABLES,
   ...RESELLER_NOTICE_TABLES,
   ...CONTACT_NOTICE_TABLES,
+  ...PAYMENT_PROOF_TABLES,
   ...PORTAL_TICKET_TABLES,
   ...ROUTER_TABLES
 ].map(([name]) => name);
@@ -9718,6 +9747,18 @@ export const migrations = [
       if (!(await db.schema.hasTable('tenants'))) return;
       await createTableIfMissing(db, 'contact_notices', contactNoticesTable(db));
       await createTableIfMissing(db, 'contact_notice_reads', contactNoticeReadsTable(db));
+    }
+  },
+  {
+    /** O comprovante de pagamento por cliente — ver `paymentProofsTable`. */
+    id: '0181_payment_proofs',
+    async isApplied(db) {
+      if (!(await db.schema.hasTable('tenants'))) return true;
+      return db.schema.hasTable('payment_proofs');
+    },
+    async up(db) {
+      if (!(await db.schema.hasTable('tenants'))) return;
+      await createTableIfMissing(db, 'payment_proofs', paymentProofsTable(db));
     }
   }
 ];

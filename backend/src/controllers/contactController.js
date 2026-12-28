@@ -4,6 +4,7 @@ import { AsaasProviderError } from '../services/asaasProviderService.js';
 import ContactProfileService, { ContactProfileError } from '../services/contactProfileService.js';
 import ContactSheetService, { IMPORT_MAX_BYTES } from '../services/contactSheetService.js';
 import ContactNoticeService from '../services/contactNoticeService.js';
+import PaymentProofService from '../services/paymentProofService.js';
 import ContactSyncService from '../services/contactSyncService.js';
 import { capCityFilter } from '../services/reports/customerBaseReport.js';
 import ContactServiceStatusService from '../services/contactServiceStatusService.js';
@@ -129,6 +130,68 @@ class ContactController {
         detail: { readsCleared: removed.reads }
       });
       return res.json(createResponse(req.t('contactNotice.deleted'), { notice: null }));
+    } catch (error) {
+      return handleError(req, res, error, 'contacts.saveFailed');
+    }
+  }
+
+  /** `GET /api/contacts/:key/payment-proofs` — os comprovantes do cliente, do mais novo ao mais antigo. */
+  static async listProofs(req, res) {
+    try {
+      const proofs = await PaymentProofService.list(req.params.key, { invoiceId: req.query.invoiceId, contract: req.query.contract });
+      return res.json(createResponse(req.t('paymentProof.loaded'), { proofs }));
+    } catch (error) {
+      return handleError(req, res, error, 'contacts.loadFailed');
+    }
+  }
+
+  /** `POST /api/contacts/:key/payment-proofs` — o corpo cru é o arquivo; metadados na query. */
+  static async attachProof(req, res) {
+    try {
+      const proof = await PaymentProofService.attach(req.params.key, req.body, req.query, actorOf(req));
+      await AuditLog.fromRequest(req, {
+        action: AuditLog.ACTIONS.CONTACT_PROOF_ATTACHED,
+        subjectType: 'contact_proof',
+        subjectId: String(proof.id),
+        // Só ids e contagens: nunca o nome do arquivo nem o conteúdo.
+        detail: { proofId: proof.id, contract: proof.contract, invoiceId: proof.invoiceId, size: proof.size, mime: proof.mime }
+      });
+      return res.status(201).json(createResponse(req.t('paymentProof.attached'), { proof }));
+    } catch (error) {
+      return handleError(req, res, error, 'contacts.saveFailed');
+    }
+  }
+
+  /** `GET /api/contacts/:key/payment-proofs/:id/file` — os bytes, sem deixar o navegador interpretá-los. */
+  static async proofFile(req, res) {
+    try {
+      const { buffer, mime, fileName } = await PaymentProofService.file(req.params.key, req.params.id);
+      const encoded = encodeURIComponent(fileName).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+      res.set({
+        'Content-Type': mime,
+        'Content-Length': String(buffer.length),
+        'Content-Disposition': `inline; filename*=UTF-8''${encoded}`,
+        'X-Content-Type-Options': 'nosniff',
+        'Content-Security-Policy': "sandbox; default-src 'none'",
+        'Cache-Control': 'private, no-store'
+      });
+      return res.status(200).end(buffer);
+    } catch (error) {
+      return handleError(req, res, error, 'contacts.loadFailed');
+    }
+  }
+
+  /** `DELETE /api/contacts/:key/payment-proofs/:id` — apaga a linha e o arquivo. */
+  static async deleteProof(req, res) {
+    try {
+      const removed = await PaymentProofService.remove(req.params.key, req.params.id);
+      await AuditLog.fromRequest(req, {
+        action: AuditLog.ACTIONS.CONTACT_PROOF_DELETED,
+        subjectType: 'contact_proof',
+        subjectId: String(removed.id),
+        detail: { proofId: removed.id, contract: removed.contract, invoiceId: removed.invoiceId, size: removed.size, mime: removed.mime }
+      });
+      return res.json(createResponse(req.t('paymentProof.deleted'), { id: removed.id }));
     } catch (error) {
       return handleError(req, res, error, 'contacts.saveFailed');
     }

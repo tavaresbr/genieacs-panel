@@ -1352,6 +1352,48 @@ export const casos = [
     tabela: 'sgp_links',
     coluna: 'contract'
   },
+  // O comprovante de pagamento do cliente: o contrato do vizinho não acha linha
+  // (404 `not_found`); o próprio lista e anexa. O download e a exclusão levam um
+  // id que não é de ninguém, e respondem 404 do mesmo jeito.
+  {
+    chave: 'sgpContract',
+    label: 'GET /api/contacts/:key/payment-proofs',
+    method: 'GET',
+    path: (contract) => `/api/contacts/${encodeURIComponent(contract)}/payment-proofs`,
+    tabela: 'sgp_links',
+    coluna: 'contract'
+  },
+  // O anexo: a varredura manda JSON, que o parser cru lê como bytes — e o
+  // arquivo não é imagem nem PDF. A chave do cliente é resolvida ANTES do tipo,
+  // então o vizinho dá 404 `not_found` e o próprio dá 415 `unsupported_type`
+  // (achou o cliente, e nada é gravado). O envio de verdade é provado em payment-proofs.test.js.
+  {
+    chave: 'sgpContract',
+    label: 'POST /api/contacts/:key/payment-proofs',
+    method: 'POST',
+    path: (contract) => `/api/contacts/${encodeURIComponent(contract)}/payment-proofs`,
+    body: { arquivo: 'nao e imagem' },
+    tabela: 'sgp_links',
+    coluna: 'contract',
+    controleSoNaoAchou: true,
+    codigoDeNaoAchou: 'not_found'
+  },
+  {
+    chave: 'sgpContract',
+    label: 'GET /api/contacts/:key/payment-proofs/:id/file',
+    method: 'GET',
+    path: (contract) => `/api/contacts/${encodeURIComponent(contract)}/payment-proofs/999999/file`,
+    tabela: 'sgp_links',
+    coluna: 'contract'
+  },
+  {
+    chave: 'sgpContract',
+    label: 'DELETE /api/contacts/:key/payment-proofs/:id',
+    method: 'DELETE',
+    path: (contract) => `/api/contacts/${encodeURIComponent(contract)}/payment-proofs/999999`,
+    tabela: 'sgp_links',
+    coluna: 'contract'
+  },
   {
     chave: 'sgpContract',
     label: 'POST /api/contacts/:key/sync',

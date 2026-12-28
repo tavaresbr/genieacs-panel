@@ -12,6 +12,7 @@ import { clearSessionScopedStorage } from '@/lib/session-owner'
 import { deviceListQuery, type SgpFilter } from '@/lib/device-filters'
 import { crossTabAction, openSessionChannel } from '@/lib/cross-tab-session'
 import type { AffiliateCommissionStatus, AffiliatePayoutStatus, AffiliateStatus, PixKeyType } from '@/lib/affiliates'
+import { proofUploadQuery, type ProofMeta } from '@/lib/payment-proof'
 
 // Acima de `apiClient`, que o dispara: um `const` de módulo lido antes da
 // declaração é uma ReferenceError no primeiro 402.
@@ -5085,7 +5086,46 @@ export const contactsAPI = {
     apiClient.post<ContactInvoiceSettled>(
       `/contacts/${encodeURIComponent(key)}/invoices/${encodeURIComponent(invoiceId)}/settle`,
       body
-    )
+    ),
+
+  /** Os comprovantes de pagamento guardados do cliente (só no painel; nada é enviado a ele). */
+  paymentProofs: (key: string) =>
+    apiClient.get<{ proofs: ContactPaymentProof[] }>(`/contacts/${encodeURIComponent(key)}/payment-proofs`),
+
+  /**
+   * Anexa um comprovante. O corpo é o arquivo cru (`application/octet-stream`);
+   * os dados do título vão na query string, todos opcionais.
+   */
+  uploadPaymentProof: (key: string, file: File, meta: ProofMeta = {}) =>
+    apiClient.sendBlob<{ proof: ContactPaymentProof }>(
+      `/contacts/${encodeURIComponent(key)}/payment-proofs${proofUploadQuery(file.name, meta)}`,
+      file,
+      { 'Content-Type': 'application/octet-stream' },
+      'POST'
+    ),
+
+  /** Os bytes do comprovante, como blob: o cabeçalho de sessão não vai num `<a href>`. */
+  paymentProofFile: (key: string, id: number) =>
+    apiClient.getBlob(`/contacts/${encodeURIComponent(key)}/payment-proofs/${id}/file`),
+
+  deletePaymentProof: (key: string, id: number) =>
+    apiClient.delete<{ id: number }>(`/contacts/${encodeURIComponent(key)}/payment-proofs/${id}`)
+}
+
+export interface ContactPaymentProof {
+  id: number
+  contract: string | null
+  invoiceId: string | null
+  /** Em reais. */
+  amount: number | null
+  /** YYYY-MM-DD. */
+  paidAt: string | null
+  fileName: string
+  mime: string
+  size: number
+  uploadedBy: string
+  /** ISO. */
+  uploadedAt: string
 }
 
 export interface ContactInvoiceSettled {
