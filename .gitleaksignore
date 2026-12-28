@@ -31,3 +31,8 @@ b13146131498dede5046fc900d588424f6ce026b:frontend/test/routers.test.ts:generic-a
 # baixa entropia no commit seguinte; o commit do PR continua no histórico.
 58798d480e178dc002b6688daffb7d1450b576e9:backend/test/payment-proofs.test.js:generic-api-key:45
 58798d480e178dc002b6688daffb7d1450b576e9:backend/test/payment-proofs.test.js:generic-api-key:48
+
+# Senha de teste do usuário leitor (referral-plan-catalog.test.js), trocada por
+# valor de baixa entropia no commit seguinte; o commit do PR continua no histórico.
+0ac99a171e18c50a0f323d0ad8b896d69d21c9b8:backend/test/referral-plan-catalog.test.js:generic-api-key:40
+0ac99a171e18c50a0f323d0ad8b896d69d21c9b8:backend/test/referral-plan-catalog.test.js:generic-api-key:43

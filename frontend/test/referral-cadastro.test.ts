@@ -119,7 +119,7 @@ describe('página pública de indicação', () => {
     expect(pagina).toMatch(/attachments: ids/)
   })
   it('Enviar fica desabilitado sem anexo, com envio em andamento ou sem aceite', () => {
-    expect(pagina).toMatch(/!sending && !anyUploading && \(!fullMode \|\| \(!attachmentsMissing && consent\)\)/)
+    expect(pagina).toMatch(/!sending && !anyUploading && \(!fullMode \|\| \(!attachmentsMissing && consent && catalogReady\)\)/)
     expect(pagina).toMatch(/disabled=\{!canSubmit\}/)
   })
   it('invalid_attachment limpa os anexos; erros em role="alert"', () => {
@@ -136,7 +136,7 @@ describe('página pública de indicação', () => {
     expect(campo).toMatch(/resizeWidth: width/)
     expect(pagina).toMatch(/sendingRef\.current/)
     expect(pagina).toMatch(/active\.id === 'referral-zip'/)
-    expect(pagina).toMatch(/aria-describedby=\{fullMode && !consent/)
+    expect(pagina).toMatch(/fullMode && !consent && !attachmentsMissing \? 'referral-submit-help'/)
     expect(pagina).toMatch(/onChange=\{\(\) => error && setError\(''\)\}/)
   })
   it('o campo envia o arquivo cru, com o token só quando existe, e tem label de verdade', () => {

@@ -105,6 +105,7 @@ class AuditLog {
     WHATSAPP_REFERRAL_DOCUMENT_VIEWED: 'whatsapp.referral_document_viewed',
     WHATSAPP_REFERRAL_ATTACHMENT_VIEWED: 'whatsapp.referral_attachment_viewed',
     WHATSAPP_REFERRAL_LINK_CONFIG: 'whatsapp.referral_link_config',
+    WHATSAPP_REFERRAL_PLAN_CATALOG_UPDATED: 'whatsapp.referral_plan_catalog_updated',
     PORTAL_BRAND_UPDATED: 'portal_brand.updated',
     // Revendas: tornar revenda, ajustar, padrões, acerto, encerramento e senha do portal; `detail` nunca guarda telefone.
     WHATSAPP_RESELLER_CREATED: 'whatsapp.reseller_created',

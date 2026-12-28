@@ -5,6 +5,8 @@ import ReferralAttachmentService, {
   UPLOAD_RETRY_AFTER_SECONDS,
   acquireUploadSlot
 } from '../services/referralAttachmentService.js';
+import ReferralPlanCatalogService from '../services/referralPlanCatalogService.js';
+import SgpService from '../services/sgpService.js';
 import AuditLog from '../models/AuditLog.js';
 import { runInTenant } from '../config/tenantContext.js';
 import { hostMatchesTenant } from '../middleware/tenantResolver.js';
@@ -319,6 +321,47 @@ class ReferralController {
       return res.json(createResponse(req.t('whatsapp.referral.baseUrlSaved'), { baseUrl }));
     } catch (error) {
       return handleError(req, res, error, 'whatsapp.referral.baseUrlFailed');
+    }
+  }
+
+  /** Os planos do SGP que o catálogo pode oferecer (vazio se o SGP não estiver configurado). */
+  static async sgpPlansForCatalog() {
+    try {
+      const config = await SgpService.getConfig();
+      return { plans: (config.preRegPlans || []).map((plan) => ({ id: String(plan.id), name: String(plan.name) })), failed: false };
+    } catch {
+      return { plans: [], failed: true };
+    }
+  }
+
+  static async getPlanCatalog(req, res) {
+    try {
+      const catalog = await ReferralPlanCatalogService.get();
+      const { plans: sgpPlans } = await ReferralController.sgpPlansForCatalog();
+      return res.json(createResponse(req.t('whatsapp.referral.planCatalogReady'), { cities: catalog.cities, sgpPlans }));
+    } catch (error) {
+      return handleError(req, res, error, 'whatsapp.referral.planCatalogFailed');
+    }
+  }
+
+  static async savePlanCatalog(req, res) {
+    try {
+      const { plans: sgpPlans, failed } = await ReferralController.sgpPlansForCatalog();
+      // Sem saber os planos do SGP não dá para conferir o `planId`: recusa em vez de salvar sem conferir.
+      if (failed) throw new WaError('whatsapp.referral.planCatalogSgpUnavailable', { code: 'sgp_unavailable', status: 503 });
+      const { catalog, dropped } = await ReferralPlanCatalogService.save(req.body?.cities, sgpPlans);
+      await AuditLog.fromRequest(req, {
+        action: AuditLog.ACTIONS.WHATSAPP_REFERRAL_PLAN_CATALOG_UPDATED,
+        subjectType: 'referral_plan_catalog',
+        subjectId: 'plan_catalog',
+        detail: {
+          cities: catalog.cities.length,
+          plans: catalog.cities.reduce((sum, city) => sum + city.plans.length, 0)
+        }
+      });
+      return res.json(createResponse(req.t('whatsapp.referral.planCatalogSaved'), { cities: catalog.cities, sgpPlans, dropped }));
+    } catch (error) {
+      return handleError(req, res, error, 'whatsapp.referral.planCatalogSaveFailed');
     }
   }
 

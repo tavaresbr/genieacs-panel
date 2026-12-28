@@ -18,6 +18,13 @@ import {
   type CepAddress,
   type UploadedAttachment,
 } from '@/lib/referral-attachments'
+import {
+  findOfferCity,
+  formatBRL,
+  planSubmitErrorKey,
+  type OfferCity,
+  type OfferPlan,
+} from '@/lib/referral-plan-catalog'
 
 /**
  * A página que o link de indicação abre: um amigo de um cliente deixa nome e
@@ -29,7 +36,12 @@ type Info = {
   provider: string | null
   referrerFirstName: string | null
   general?: boolean
-  signup?: { plans: { id: string; name: string }[]; dueDays: { id: string; label: string }[] }
+  signup?: {
+    plans: { id: string; name: string }[]
+    dueDays: { id: string; label: string }[]
+    /** Planos por cidade; com cidades aqui, `plans` vem vazio e o formulário mostra só estes. */
+    catalog?: { cities: OfferCity[] }
+  }
 }
 type Reply<T> = { success: boolean; message?: string; code?: string; data?: T }
 
@@ -78,6 +90,8 @@ export default function ReferralPage() {
   const [error, setError] = useState('')
   const [attachments, setAttachments] = useState<AttachmentSlots>(EMPTY_ATTACHMENT_SLOTS)
   const [uploading, setUploading] = useState<Record<AttachmentKind, boolean>>({ doc_front: false, doc_back: false, address_proof: false })
+  // A cidade só é dada como fora do catálogo (e anunciada) depois do blur ou quando veio do CEP.
+  const [cityConfirmed, setCityConfirmed] = useState(false)
   const [zipStatus, setZipStatus] = useState<'idle' | 'loading' | 'notfound'>('idle')
   // Campos que a pessoa mexeu à mão: o CEP não os sobrescreve.
   const touched = useRef(new Set<string>())
@@ -106,7 +120,19 @@ export default function ReferralPage() {
   const fullMode = cadastro || document.trim() !== ''
   const anyUploading = ATTACHMENT_KINDS.some((kind) => uploading[kind])
   const attachmentsMissing = missingAttachment(attachments) !== null
-  const canSubmit = !sending && !anyUploading && (!fullMode || (!attachmentsMissing && consent))
+  // Catálogo por cidade configurado: o plano vem dos cartões da cidade digitada (ou do CEP).
+  const catalogCities = info?.signup?.catalog?.cities ?? []
+  const hasCatalog = catalogCities.length > 0
+  const offerCity = hasCatalog ? findOfferCity(catalogCities, city) : null
+  const cityFilled = city.trim() !== ''
+  const cityNotServed = hasCatalog && cityFilled && !offerCity
+  // Trocar a cidade descarta o plano que a nova não oferece.
+  const chosenPlan: OfferPlan | null = offerCity?.plans.find((plan) => plan.id === planId) ?? null
+  const effectivePlanId = hasCatalog ? chosenPlan?.id ?? '' : planId
+  const catalogReady = !hasCatalog || chosenPlan !== null
+  const planHelp = fullMode && Boolean(offerCity) && !chosenPlan
+  const canSubmit = !sending && !anyUploading && (!fullMode || (!attachmentsMissing && consent && catalogReady))
+  const locale = getActiveLocale()
 
   const setAttachment = (kind: AttachmentKind, value: UploadedAttachment | null) => {
     setError('')
@@ -143,6 +169,7 @@ export default function ReferralPage() {
         fill('street', setStreet, address.addressLine)
         fill('neighborhood', setNeighborhood, address.district)
         fill('city', setCity, address.city)
+        if (address.city) setCityConfirmed(true)
         fill('state', setStateUf, String(address.state ?? '').toUpperCase().slice(0, 2))
         setZipStatus('idle')
         // Não rouba o foco de quem já foi para outro campo.
@@ -164,11 +191,17 @@ export default function ReferralPage() {
       const base = general ? { name, phone, neighborhood, referrerName, referrerPhone } : { t: token, name, phone, neighborhood }
       const ids = attachmentIds(attachments)
       const full = fullMode
-        ? { document, zip, street, number, city, state: stateUf, planId, dueDayId, consent, marketingConsent: marketing, attachments: ids }
+        ? { document, zip, street, number, city, state: stateUf, planId: effectivePlanId, dueDayId, consent, marketingConsent: marketing, attachments: ids }
         : {}
       const res = await request('', { method: 'POST', body: JSON.stringify({ ...base, ...full }) })
       if (res.success) {
         setDone(true)
+        return
+      }
+      const planKey = planSubmitErrorKey(res.code)
+      if (planKey) {
+        setError(t(planKey))
+        window.setTimeout(() => errorRef.current?.focus(), 0)
         return
       }
       const attachmentKey = submitAttachmentErrorKey(res.code)
@@ -353,14 +386,83 @@ export default function ReferralPage() {
                       <div className="grid grid-cols-3 gap-3">
                         <div className="col-span-2">
                           <label className="field-label" htmlFor="referral-city">{t('portal.referral.city')}</label>
-                          <input id="referral-city" className="modern-input" value={city} maxLength={120} onChange={(event) => edit('city', setCity)(event.target.value)} required />
+                          <input id="referral-city" className="modern-input" value={city} maxLength={120} onChange={(event) => { setCityConfirmed(false); edit('city', setCity)(event.target.value) }} onBlur={() => setCityConfirmed(true)} required />
                         </div>
                         <div>
                           <label className="field-label" htmlFor="referral-state">{t('portal.referral.state')}</label>
                           <input id="referral-state" className="modern-input" value={stateUf} maxLength={2} onChange={(event) => edit('state', setStateUf)(event.target.value.toUpperCase())} required />
                         </div>
                       </div>
-                      {(info?.signup?.plans.length ?? 0) > 0 && (
+                      {hasCatalog && (
+                        <fieldset className="space-y-3" aria-describedby={!cityFilled || (cityNotServed && cityConfirmed) ? 'referral-plan-hint' : undefined}>
+                          <legend className="field-label" id="referral-plan-legend">{t('portal.referral.plan')}</legend>
+                          {!cityFilled && <p id="referral-plan-hint" className="text-xs leading-5 text-muted-foreground">{t('portal.referral.planNeedCity')}</p>}
+                          {cityNotServed && cityConfirmed && (
+                            <div id="referral-plan-hint" className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm" role="alert">
+                              {t('portal.referral.cityNotServed')}
+                            </div>
+                          )}
+                          {offerCity && (
+                            <div role="radiogroup" aria-labelledby="referral-plan-legend" className="space-y-2">
+                              {offerCity.plans.map((plan, planIndex) => {
+                                const checked = plan.id === chosenPlan?.id
+                                return (
+                                  <label
+                                    key={plan.id}
+                                    className={`flex cursor-pointer items-start gap-3 rounded-md border p-3 text-sm focus-within:ring-2 focus-within:ring-primary ${checked ? 'border-primary bg-primary/10' : 'hover:bg-muted'}`}
+                                  >
+                                    <input
+                                      type="radio"
+                                      name="referral-plan"
+                                      className="mt-1"
+                                      value={plan.id}
+                                      checked={checked}
+                                      required
+                                      aria-describedby={plan.description ? `referral-plan-desc-${planIndex}` : undefined}
+                                      onChange={() => setPlanId(plan.id)}
+                                    />
+                                    <span className="min-w-0 flex-1">
+                                      <span className="flex flex-wrap items-center gap-2">
+                                        <span className="font-semibold">{plan.label}</span>
+                                        {plan.featured && <span className="modern-badge-success">{t('portal.referral.planFeatured')}</span>}
+                                      </span>
+                                      {plan.description && (
+                                        <span id={`referral-plan-desc-${planIndex}`} className="mt-0.5 block text-xs leading-5 text-muted-foreground">{plan.description}</span>
+                                      )}
+                                      <span className="mt-1 flex flex-wrap items-baseline gap-2">
+                                        {plan.discountCents > 0 && (
+                                          <s className="text-xs text-muted-foreground">
+                                            <span className="sr-only">{t('portal.referral.planNormal')} </span>
+                                            {formatBRL(plan.priceCents, locale)}
+                                          </s>
+                                        )}
+                                        <span className="font-bold">{formatBRL(plan.finalCents, locale)}</span>
+                                        <span className="text-xs text-muted-foreground">{t('portal.referral.perMonth')}</span>
+                                      </span>
+                                    </span>
+                                  </label>
+                                )
+                              })}
+                            </div>
+                          )}
+                          {chosenPlan && (
+                            <div className="rounded-md border border-primary/40 bg-primary/5 p-3 text-sm" role="status" aria-live="polite">
+                              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t('portal.referral.planChosen')}</p>
+                              <p className="mt-1 font-semibold">{chosenPlan.label}</p>
+                              <p className="text-lg font-bold">
+                                {formatBRL(chosenPlan.finalCents, locale)} <span className="text-xs font-normal text-muted-foreground">{t('portal.referral.perMonth')}</span>
+                              </p>
+                              {chosenPlan.discountCents > 0 && (
+                                <p className="text-xs leading-5 text-muted-foreground">
+                                  {t('portal.referral.planChosenDiscount', { normal: formatBRL(chosenPlan.priceCents, locale), discount: formatBRL(chosenPlan.discountCents, locale) })}
+                                </p>
+                              )}
+                              {chosenPlan.description && <p className="mt-1 text-xs leading-5 text-muted-foreground">{chosenPlan.description}</p>}
+                            </div>
+                          )}
+                        </fieldset>
+                      )}
+                      {!hasCatalog && (info?.signup?.plans.length ?? 0) > 0 && (
                         <div>
                           <label className="field-label" htmlFor="referral-plan">{t('portal.referral.plan')}</label>
                           <select id="referral-plan" className="modern-input" value={planId} onChange={(event) => setPlanId(event.target.value)} required>
@@ -411,10 +513,13 @@ export default function ReferralPage() {
                     {error}
                   </div>
                 )}
-                <button className="modern-button w-full" type="submit" disabled={!canSubmit} aria-describedby={fullMode && !consent && !attachmentsMissing ? 'referral-submit-help' : undefined}>
+                <button className="modern-button w-full" type="submit" disabled={!canSubmit} aria-describedby={[planHelp ? 'referral-submit-plan-help' : '', fullMode && !consent && !attachmentsMissing ? 'referral-submit-help' : ''].filter(Boolean).join(' ') || undefined}>
                   {sending ? <Icon name="refresh" size={17} className="animate-spin" /> : <Icon name="check" size={17} />}
                   {sending ? t('portal.referral.sending') : cadastro ? t('portal.referral.cadastroSubmit') : t('portal.referral.submit')}
                 </button>
+                {planHelp && (
+                  <p id="referral-submit-plan-help" className="text-xs leading-5 text-muted-foreground">{t('portal.referral.planPickHelp')}</p>
+                )}
                 {fullMode && !consent && !attachmentsMissing && (
                   <p id="referral-submit-help" className="text-xs leading-5 text-muted-foreground">{t('portal.referral.consentHelp')}</p>
                 )}
