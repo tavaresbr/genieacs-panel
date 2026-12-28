@@ -133,6 +133,12 @@ router.post(
   ContactController.importFocusChat
 );
 router.get('/:key', authenticateToken, requirePermission('contacts.read'), ContactController.get);
+// O aviso fixo do cliente (pop-up na ficha e na conversa). O aviso é do cliente,
+// não do contrato; ler e marcar como lido é de quem lê a ficha, escrever é de quem edita.
+router.get('/:key/notice', authenticateToken, requirePermission('contacts.read'), ContactController.getNotice);
+router.put('/:key/notice', authenticateToken, requirePermission('contacts.edit'), ContactController.saveNotice);
+router.delete('/:key/notice', authenticateToken, requirePermission('contacts.edit'), ContactController.deleteNotice);
+router.post('/:key/notice/read', authenticateToken, requirePermission('contacts.read'), ContactController.readNotice);
 router.post(
   '/:key/teiah',
   authenticateToken,

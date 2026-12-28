@@ -1,4 +1,5 @@
 import WaSubscriberPanelService from '../services/waSubscriberPanelService.js';
+import ContactNoticeService from '../services/contactNoticeService.js';
 import WaConversationService from '../services/waConversationService.js';
 import AuditLog from '../models/AuditLog.js';
 import { SgpError } from '../services/sgpService.js';
@@ -46,6 +47,24 @@ async function withTeiah(req, panel) {
 }
 
 /**
+ * O aviso fixo do cliente da conversa (só se ele pediu para aparecer no chat),
+ * do contrato escolhido no painel ou, na falta, do a que a conversa está
+ * ligada. Vale também sem SGP configurado (`ready: false`). Uma falha aqui não
+ * derruba o painel: a conversa abre sem o aviso.
+ */
+async function noticeOf(panel) {
+  try {
+    return await ContactNoticeService.forChat({
+      contract: panel?.contract?.contract ?? panel?.attendance?.contract ?? null,
+      registration: panel?.attendance?.registration ?? null
+    });
+  } catch (error) {
+    console.error('contact notice (chat):', error);
+    return null;
+  }
+}
+
+/**
  * The SGP side panel of a WhatsApp thread. Reading needs both the inbox and
  * the ERP; every act on the ERP needs `sgp.act`, exactly as on the device page.
  */
@@ -56,7 +75,8 @@ class WhatsAppSubscriberController {
         contract: req.query?.contract || null,
         document: req.query?.document || null
       });
-      return res.json(createResponse(req.t('sgp.dataLoaded'), present(req, await withTeiah(req, panel))));
+      const notice = await noticeOf(panel);
+      return res.json(createResponse(req.t('sgp.dataLoaded'), { ...present(req, await withTeiah(req, panel)), notice }));
     } catch (error) {
       return handleError(req, res, error, 'sgp.dataLoadFailed');
     }

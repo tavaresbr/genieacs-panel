@@ -9,6 +9,7 @@ import {
   whatsappAPI,
   type ContactAddress,
   type ContactField,
+  type ContactNotice,
   type ContactProfile,
   type ContactProfileContract,
   type ContactProfileField,
@@ -36,6 +37,8 @@ import { TeiahCard } from '@/components/contacts/teiah-card'
 import { ReferralSection } from '@/components/contacts/referral-card'
 import { PromoteSgpDialog } from '@/components/contacts/promote-sgp-dialog'
 import { LinkDeviceModal } from '@/components/contacts/link-device-modal'
+import { ContactNoticeBanner, ContactNoticeButton, ContactNoticeForm, ContactNoticeModal } from '@/components/contacts/contact-notice'
+import { noticeIsActive, shouldOpenNoticeModal, todayIso } from '@/lib/contact-notice'
 import { parseAmountToCents } from '@/lib/utils'
 import { resellerForContracts } from '@/lib/referrals'
 import {
@@ -129,6 +132,22 @@ export default function ContactDetailPage() {
   // Sem contrato (cliente criado só no painel), a revenda usa a chave da ficha.
   const resellerKeys = contractNumbers.length ? contractNumbers : (profile?.key ? [profile.key] : [])
   const resellerContract = pickedContract && contractNumbers.includes(pickedContract) ? pickedContract : resellerKeys[0] ?? null
+  // Aviso fixo: o pop-up abre uma vez por cliente nesta montagem (refetch e troca
+  // de aba do navegador não reabrem); o aviso vem do cadastro e as ações o ajustam.
+  const [notice, setNotice] = useState<ContactNotice | null>(null)
+  const [noticeModal, setNoticeModal] = useState(false)
+  const [noticeForm, setNoticeForm] = useState(false)
+  const noticeShownRef = useRef<string | null>(null)
+  const profileKey = profile?.key ?? null
+  const profileNotice = profile?.notice ?? null
+  useEffect(() => {
+    const active = noticeIsActive(profileNotice, todayIso()) ? profileNotice : null
+    setNotice(active)
+    if (profileKey && shouldOpenNoticeModal(active, profileKey, noticeShownRef.current)) {
+      noticeShownRef.current = profileKey
+      setNoticeModal(true)
+    }
+  }, [profileKey, profileNotice])
   const canLink = can('sgp.act')
   const canPromote = canEdit && canLink
 
@@ -366,6 +385,24 @@ export default function ContactDetailPage() {
           onDone={() => { setPromoting(false); void load() }}
         />
       )}
+      {noticeModal && notice && (
+        <ContactNoticeModal
+          notice={notice}
+          contactKey={key}
+          subtitle={fields.name.value || undefined}
+          onRead={(updated) => { if (updated) setNotice(updated); setNoticeModal(false) }}
+          onResolved={() => { setNotice(null); setNoticeModal(false) }}
+        />
+      )}
+      {noticeForm && (
+        <ContactNoticeForm
+          contactKey={key}
+          notice={notice}
+          onSaved={(saved) => { setNotice(saved.showOnContact ? saved : null); setNoticeForm(false) }}
+          onDeleted={() => { setNotice(null); setNoticeForm(false) }}
+          onClose={() => setNoticeForm(false)}
+        />
+      )}
       <div className="page-frame" data-testid="contact-detail">
         <header className="page-header">
           <div className="min-w-0">
@@ -453,6 +490,12 @@ export default function ContactDetailPage() {
                 <span className="text-xs text-muted-foreground">{t('contacts.profile.makeResellerHint')}</span>
               </span>
             ))}
+            {(notice || canEdit) && (
+              <ContactNoticeButton
+                hasNotice={Boolean(notice)}
+                onClick={() => (canEdit ? setNoticeForm(true) : setNoticeModal(true))}
+              />
+            )}
             {canEdit && (
               <button type="button" className="modern-button" onClick={() => setEditing(true)}>
                 <Icon name="edit" size={16} /> {t('contacts.profile.edit')}
@@ -460,6 +503,10 @@ export default function ContactDetailPage() {
             )}
           </div>
         </header>
+
+        {notice && (
+          <ContactNoticeBanner notice={notice} className="mb-5" onEdit={canEdit ? () => setNoticeForm(true) : undefined} />
+        )}
 
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
           <Card title={t('contacts.profile.personal')}>

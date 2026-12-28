@@ -88,6 +88,9 @@ export const SCOPED_TABLES = new Set([
   'reseller_ledger',
   'reseller_reminders',
   'reseller_notices',
+  // O aviso fixo de cada cliente (recado do operador) e quem já o leu. De um provedor só.
+  'contact_notices',
+  'contact_notice_reads',
   // Os chamados que o assinante abre no portal: contrato, telefone de retorno e texto livre. De um provedor só.
   'portal_tickets',
   // Os roteadores MikroTik do provedor: endereço da API e a conta do painel na RB (senha cifrada). De um provedor só.

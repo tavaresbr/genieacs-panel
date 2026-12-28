@@ -2536,6 +2536,45 @@ const RESELLER_REMINDER_TABLES = [
   ['reseller_reminders', resellerRemindersTable]
 ];
 
+/**
+ * O aviso fixo de um cliente (0180): um recado do operador que a ficha e a
+ * conversa mostram num pop-up. `notice_key` é `client:<id no SGP>` ou
+ * `contact:<id da linha>`: o aviso é do cliente, não do contrato. `expires_at`
+ * é um dia (AAAA-MM-DD), inclusivo. As leituras ficam à parte, uma por
+ * usuário, e são apagadas quando o texto muda.
+ */
+const contactNoticesTable = (db) => (t) => {
+  t.increments('id').primary();
+  t.integer('tenant_id').unsigned().notNullable()
+    .references('id').inTable('tenants').onDelete('CASCADE');
+  t.string('notice_key', 96).notNullable();
+  t.text('message').notNullable();
+  t.boolean('show_on_contact').notNullable().defaultTo(true);
+  t.boolean('show_on_chat').notNullable().defaultTo(true);
+  t.string('expires_at', 10).nullable();
+  t.string('created_by', 255).nullable();
+  t.timestamp('created_at').notNullable().defaultTo(db.fn.now());
+  t.string('updated_by', 255).nullable();
+  t.timestamp('updated_at').notNullable().defaultTo(db.fn.now());
+  t.unique(['tenant_id', 'notice_key'], { indexName: 'contact_notices_key_uq' });
+};
+
+const contactNoticeReadsTable = (db) => (t) => {
+  t.increments('id').primary();
+  t.integer('tenant_id').unsigned().notNullable()
+    .references('id').inTable('tenants').onDelete('CASCADE');
+  t.integer('notice_id').unsigned().notNullable()
+    .references('id').inTable('contact_notices').onDelete('CASCADE');
+  t.string('username', 255).notNullable();
+  t.timestamp('read_at').notNullable().defaultTo(db.fn.now());
+  t.unique(['tenant_id', 'notice_id', 'username'], { indexName: 'contact_notice_reads_uq' });
+};
+
+const CONTACT_NOTICE_TABLES = [
+  ['contact_notices', contactNoticesTable],
+  ['contact_notice_reads', contactNoticeReadsTable]
+];
+
 const RESELLER_NOTICE_TABLES = [
   ['reseller_notices', resellerNoticesTable]
 ];
@@ -4807,6 +4846,7 @@ export const SCHEMA_TABLES = [
   ...RESELLER_TABLES,
   ...RESELLER_REMINDER_TABLES,
   ...RESELLER_NOTICE_TABLES,
+  ...CONTACT_NOTICE_TABLES,
   ...PORTAL_TICKET_TABLES,
   ...ROUTER_TABLES
 ].map(([name]) => name);
@@ -9665,6 +9705,19 @@ export const migrations = [
       await db.schema.alterTable('routers', (t) => {
         t.unique(['tunnel_address'], ROUTER_TUNNEL_ADDRESS_INDEX);
       });
+    }
+  },
+  {
+    /** O aviso fixo por cliente — ver `contactNoticesTable`. */
+    id: '0180_contact_notices',
+    async isApplied(db) {
+      if (!(await db.schema.hasTable('tenants'))) return true;
+      return (await db.schema.hasTable('contact_notices')) && (await db.schema.hasTable('contact_notice_reads'));
+    },
+    async up(db) {
+      if (!(await db.schema.hasTable('tenants'))) return;
+      await createTableIfMissing(db, 'contact_notices', contactNoticesTable(db));
+      await createTableIfMissing(db, 'contact_notice_reads', contactNoticeReadsTable(db));
     }
   }
 ];

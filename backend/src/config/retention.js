@@ -301,6 +301,8 @@ export const SEM_PRAZO = Object.freeze({
   wa_dunning_pauses: 'as pausas de cobrança pedidas para um contrato; saem quando a pausa é desfeita ou pela exclusão do art. 18',
   // Indicações e situação financeira
   customer_referrals: 'nome e telefone de quem foi indicado (que ainda não é cliente) e o nome de quem indicou; sai só pela exclusão do art. 18',
+  contact_notices: 'o aviso fixo que o operador deixou sobre um cliente (texto livre); vencido, deixa de aparecer mas a linha fica; sai quando o operador o apaga ou o resolve, ou pela exclusão do art. 18',
+  contact_notice_reads: 'quem leu o aviso fixo do cliente e quando; saem junto com o aviso (ao apagá-lo, ao mudar o texto ou pela exclusão do art. 18)',
   portal_tickets: 'o chamado que o assinante abriu no portal (contrato, telefone de retorno e texto livre); fica como histórico do atendimento e sai só pela exclusão do art. 18',
   reseller_accounts: 'o contrato de quem revende e as condições dele; mantido como registro de comissão (obrigação legal, LGPD art. 16, I): a exclusão do cliente não o apaga',
   reseller_links: 'o vínculo de cada cliente a uma revenda; mantido como registro de comissão (obrigação legal, LGPD art. 16, I): a exclusão do cliente não o apaga',
