@@ -85,6 +85,8 @@ const PUBLICAS = new Map([
   ['GET /api/customer/brand', 'o nome, a cor e o endereço da logo do provedor DO HOST, para a tela de login do portal antes de haver sessão; atrás do resolvedor, não lê dado de assinante; prova em portal-brand.test.js'],
   ['GET /api/customer/brand/logo', 'os bytes da logo do provedor do host (PNG, JPEG ou WebP até 256 KB, tipo conferido nos bytes); prova em portal-brand.test.js'],
   ['POST /api/customer/reseller/login', 'a porta de entrada da revenda sem ONT (CPF/CNPJ + senha gerada), com a mesma trava por conta e limite do login do assinante; prova em reseller-login.test.js'],
+  ['POST /api/customer/referral/attachments', 'um anexo (documento ou comprovante de endereço) do cadastro completo, corpo cru de até 8 MB; o token assinado na query É a credencial (sem ele, o formulário geral), conferido por HMAC e pelo host antes de abrir o escopo; limitador de envios por endereço ANTES de ler o corpo, tipo pelos bytes, cifrado em disco; prova em referral-attachments.test.js'],
+  ['GET /api/customer/referral/cep/:cep', 'CEP → endereço para o formulário de indicação: só repassa a consulta pública de CEP (BrasilAPI/ViaCEP), não lê nem grava dado de provedor; limitador por endereço; prova em referral-cep.test.js'],
   ['GET /api/customer/referral', 'a página de indicação: o token assinado na query É a credencial e nomeia provedor e contrato; prova em customer-referrals.test.js'],
   ['POST /api/customer/referral', 'o cadastro do indicado: idem, token no corpo; só escreve em `customer_referrals` do provedor do token, e só se o host pode agir por ele'],
   ['POST /api/auth/password-reset', 'quem perdeu a senha não tem sessão; responde a MESMA coisa exista a conta ou não, e a prova está em password-reset.test.js'],
@@ -251,6 +253,7 @@ const POR_ID = new Map([
   ['DELETE /api/platform/tenants/:id/subscription/cancellation', 'plano de controle; prova em cancellation-retention.test.js — desfaz só o do provedor da URL, e a caixa da plataforma responde 404'],
   ['POST /api/platform/alerts/:id/resend', 'plano de controle; prova em platform-alerts-history.test.js — id de tabela da plataforma (platform_alerts), 404 para quem não existe'],
   ['GET /api/platform/tenants/:id/subscription/plan-preview', 'plano de controle; prova em platform-plan-change.test.js — só lê, no provedor da URL, e a caixa da plataforma responde 404'],
+  ['GET /api/customer/referral/cep/:cep', 'o parâmetro é um CEP (8 dígitos), não uma linha: a rota só repassa a consulta pública de CEP e não lê dado de provedor; prova em referral-cep.test.js'],
   ['GET /api/public/receipt/:token', 'o parâmetro é um token assinado que já nomeia provedor e cobrança, aberto em runInTenant do provedor do token; prova em platform-owner-bot.test.js'],
   ['POST /api/platform/tenants/:id/nps', 'plano de controle; prova em platform-nps.test.js — manda só ao provedor da URL, e a caixa da plataforma e quem não existe respondem 404'],
   // O reajuste de preço (0122): id de plano e de reajuste, tabelas do catálogo
@@ -383,6 +386,9 @@ describe('toda rota sem sessão', () => {
       // `customer_referrals` do provedor que o token assinado nomeia — o
       // token é conferido por HMAC e pelo host antes de abrir o escopo.
       'POST /api/customer/referral',
+      // O anexo do cadastro completo: grava em `referral_attachments` (e o arquivo cifrado em
+      // disco) do provedor que o token assinado nomeia, ou do host no formulário geral.
+      'POST /api/customer/referral/attachments',
       // O login da revenda sem ONT: só LÊ `reseller_accounts` do provedor do host e
       // emite o cookie; a única escrita é a trava por conta (`AccountLockout`).
       'POST /api/customer/reseller/login',
@@ -623,7 +629,10 @@ describe('toda rota endereçada por um parâmetro', () => {
   // o mesmo motivo do bot da equipe, e é outra rota porque um token tem um webhook
   // só. Sobe 97 → 98 aqui e 33 → 34 no teto de fora do console. Prova em
   // telegram-customer-chat.test.js.
-  const TETO_DE_EXCECOES = 98;
+  //
+  // E a consulta de CEP do formulário de indicação (`/api/customer/referral/cep/:cep`): sobe 98 → 99
+  // aqui e 34 → 35 no teto de fora do console. Prova em referral-cep.test.js.
+  const TETO_DE_EXCECOES = 99;
 
 
   /**
@@ -714,7 +723,12 @@ describe('toda rota endereçada por um parâmetro', () => {
   // `TETO_DE_EXCECOES`). Não é id de linha de provedor — é a chave de uma
   // tabela da plataforma —, e a varredura, que prova o id do vizinho dando
   // 404, não tem o que provar ali; a prova de isolamento está em addons.test.js.
-  const TETO_FORA_DO_CONSOLE = 34;
+  //
+  // Subiu de 34 para 35 com `GET /api/customer/referral/cep/:cep` (consulta de CEP do
+  // formulário de indicação): o parâmetro é um CEP, não uma linha de provedor — a rota só
+  // repassa a consulta pública e não lê nem grava nada do provedor —, então a varredura não
+  // tem o que provar ali. A prova está em referral-cep.test.js.
+  const TETO_FORA_DO_CONSOLE = 35;
 
   it('deixa de fora só as que têm motivo, e não mais do que hoje', () => {
     const naoVarridas = comParametro

@@ -1,6 +1,7 @@
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { authHeaders, call, getDb, startTestServers, stopTestServers } from './helpers/harness.js';
+import { uploadSet } from './helpers/referralAttachments.js';
 
 /**
  * O cadastro completo do indicado: CPF/CNPJ, endereço e aceite entram numa
@@ -10,7 +11,14 @@ let panelUrl;
 let portalUrl;
 let token;
 const api = (rota) => call(`${panelUrl}/api/whatsapp${rota}`, { headers: authHeaders(token) });
-const enviar = (payload) => call(`${portalUrl}/api/customer/referral`, { method: 'POST', body: payload });
+// Ids que nunca chegam a ser conferidos: o pedido falha antes, na validação do cadastro.
+const ANEXOS_DE_FACHADA = { docFront: `1.${'a'.repeat(32)}`, docBack: `2.${'a'.repeat(32)}`, addressProof: `3.${'a'.repeat(32)}` };
+// O cadastro completo (com documento) exige os três anexos, enviados antes.
+const enviar = async (payload) => {
+  const completo = typeof payload.document === 'string' && payload.document.trim() !== '';
+  const attachments = payload.attachments ?? (completo ? await uploadSet(portalUrl) : undefined);
+  return call(`${portalUrl}/api/customer/referral`, { method: 'POST', body: attachments ? { ...payload, attachments } : payload });
+};
 
 before(async () => {
   ({ panelUrl, portalUrl } = await startTestServers());
@@ -74,15 +82,15 @@ describe('o cadastro completo', () => {
   });
 
   it('exige o aceite e um documento válido', async () => {
-    const semAceite = await enviar(cadastro({ consent: false }));
+    const semAceite = await enviar(cadastro({ consent: false, attachments: ANEXOS_DE_FACHADA }));
     assert.equal(semAceite.status, 400);
     assert.equal(semAceite.body.code, 'consent_required');
-    const textoAceite = await enviar(cadastro({ consent: 'true' }));
+    const textoAceite = await enviar(cadastro({ consent: 'true', attachments: ANEXOS_DE_FACHADA }));
     assert.equal(textoAceite.status, 400, 'só o booleano vale');
-    const cpfRuim = await enviar(cadastro({ document: '111.111.111-11' }));
+    const cpfRuim = await enviar(cadastro({ document: '111.111.111-11', attachments: ANEXOS_DE_FACHADA }));
     assert.equal(cpfRuim.status, 400);
     assert.equal(cpfRuim.body.code, 'invalid_document');
-    const semCep = await enviar(cadastro({ zip: '123' }));
+    const semCep = await enviar(cadastro({ zip: '123', attachments: ANEXOS_DE_FACHADA }));
     assert.equal(semCep.body.code, 'invalid_zip');
     const objeto = await enviar(cadastro({ document: { $ne: '' } }));
     assert.equal(objeto.status, 201, 'documento fora de texto vira cadastro simples, nunca consulta');

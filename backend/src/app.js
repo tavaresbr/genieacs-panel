@@ -23,6 +23,8 @@ import {
   firmwareUploadLimiter,
   portalIpLimiter,
   portalLoginLimiter,
+  referralAttachmentDayLimiter,
+  referralAttachmentLimiter,
   resellerLoginIpLimiter
 } from './middleware/rateLimit.js';
 import { authenticateToken, requirePermission, requirePlatformAdmin } from './middleware/auth.js';
@@ -95,6 +97,8 @@ import whatsappMediaRoutes from './routes/whatsappMedia.js';
 import { ATTACHMENT_PATH, attachmentRawBody } from './services/waAttachmentService.js';
 import { BRANDING_UPLOAD_PATHS, brandingRawBody } from './services/platformBrandingService.js';
 import { PROOF_UPLOAD_PATH, paymentProofRawBody } from './services/paymentProofService.js';
+import ReferralController from './controllers/referralController.js';
+import { ATTACHMENT_UPLOAD_PATH, referralAttachmentRawBody } from './services/referralAttachmentService.js';
 import { PORTAL_BRAND_LOGO_PATH, portalBrandRawBody } from './services/portalBrandService.js';
 import { FIRMWARE_REASSIGN_PATH, FIRMWARE_UPLOAD_PATH, firmwareRawBody } from './services/firmwareStore.js';
 import provisioningRoutes from './routes/provisioning.js';
@@ -825,6 +829,16 @@ function portalOriginGuard(req, res, next) {
 
 portalApp.use(attachLocale);
 portalApp.use(portalOriginGuard);
+// Os anexos do cadastro de indicação: o corpo é o arquivo (até 8 MB), SÓ nesta
+// rota. A rota é pública: os limitadores e o portão (`kind`, token, Content-Length, vaga
+// de upload simultâneo) vêm ANTES de ler o corpo.
+portalApp.post(
+  ATTACHMENT_UPLOAD_PATH,
+  referralAttachmentLimiter,
+  referralAttachmentDayLimiter,
+  ReferralController.attachmentGate,
+  referralAttachmentRawBody
+);
 portalApp.use(express.json({ limit: '16kb' }));
 // The login limiter keys on the submitted customer ID, so it must see a parsed body.
 portalApp.use('/api/customer/login', portalLoginLimiter);

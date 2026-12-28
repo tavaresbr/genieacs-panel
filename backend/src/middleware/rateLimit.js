@@ -177,6 +177,34 @@ export const referralSubmitLimiter = limiter({
   message: limitMessage('rateLimit.attempts', 'rate_limited')
 });
 
+/**
+ * Os anexos do cadastro completo (documento e comprovante), por endereço: o
+ * corpo é de até 8 MB e a rota não tem sessão, então o limite vem ANTES de o
+ * servidor ler o corpo.
+ */
+export const referralAttachmentLimiter = limiter({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  keyGenerator: tenantIpKey,
+  message: limitMessage('rateLimit.attempts', 'rate_limited')
+});
+
+/** O teto por endereço em 24 h dos mesmos anexos: 60 (cada cadastro usa 3, e cada troca de arquivo mais um). */
+export const referralAttachmentDayLimiter = limiter({
+  windowMs: 24 * 60 * 60 * 1000,
+  max: 60,
+  keyGenerator: tenantIpKey,
+  message: limitMessage('rateLimit.attempts', 'rate_limited')
+});
+
+/** A consulta de CEP do formulário de indicação (vai a serviços de fora), por endereço. */
+export const referralCepLimiter = limiter({
+  windowMs: 10 * 60 * 1000,
+  max: 30,
+  keyGenerator: tenantIpKey,
+  message: limitMessage('rateLimit.attempts', 'rate_limited')
+});
+
 export const portalLoginLimiter = limiter({
   windowMs: 15 * 60 * 1000,
   max: 10,

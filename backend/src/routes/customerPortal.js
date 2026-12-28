@@ -10,6 +10,7 @@ import {
   portalOtpLimiter,
   portalRevealLimiter,
   portalUnlockLimiter,
+  referralCepLimiter,
   referralSubmitLimiter
 } from '../middleware/rateLimit.js';
 import ReferralController from '../controllers/referralController.js';
@@ -31,6 +32,11 @@ router.get('/brand/logo', PortalBrandController.publicLogo);
 // log do servidor grava inteiro; é ele que nomeia o provedor e o contrato.
 router.get('/referral', ReferralController.publicInfo);
 router.post('/referral', referralSubmitLimiter, ReferralController.publicSubmit);
+// Os anexos do cadastro completo sobem um a um, ANTES do envio (o corpo cru é lido
+// em `app.js`, com o limite de 8 MB e o limitador de envios, ainda antes do JSON).
+router.post('/referral/attachments', ReferralController.publicAttachment);
+// CEP → endereço, para o formulário vir preenchido.
+router.get('/referral/cep/:cep', referralCepLimiter, ReferralController.publicCep);
 router.get(
   '/session',
   authenticatePortalCustomerOrReseller,

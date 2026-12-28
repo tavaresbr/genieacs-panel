@@ -1908,5 +1908,22 @@ export default {
   'auth.sessionRevoked': 'Session fermée',
   'auth.sessionsRevokedAll': 'Toutes les sessions ont été fermées',
   'platformAlert.backup_failed.subject': 'Échec de la sauvegarde externe',
-  'platformAlert.backup_failed.body': 'La sauvegarde externe a échoué (étape : {stage}, exécutée par : {source}) : {error}. Vérifiez Intégrations → Sauvegarde externe dans la console.'
+  'platformAlert.backup_failed.body': 'La sauvegarde externe a échoué (étape : {stage}, exécutée par : {source}) : {error}. Vérifiez Intégrations → Sauvegarde externe dans la console.',
+  'whatsapp.referral.attachmentTooLarge': 'Le fichier est trop volumineux (maximum {max}).',
+  'whatsapp.referral.attachmentBadType': 'Envoyez une photo (JPG, PNG ou WebP) ou un PDF.',
+  'whatsapp.referral.attachmentEmpty': 'Le fichier est vide.',
+  'whatsapp.referral.attachmentsLimit': 'Trop de fichiers envoyés pour le moment. Réessayez plus tard.',
+  'whatsapp.referral.invalidKind': 'Type de pièce jointe invalide.',
+  'whatsapp.referral.attachmentsRequired': 'Joignez le recto et le verso du document d’identité et le justificatif de domicile.',
+  'whatsapp.referral.invalidAttachment': 'Une des pièces jointes n’est plus valide. Joignez de nouveau les fichiers.',
+  'whatsapp.referral.attachmentNotFound': 'Pièce jointe introuvable',
+  'whatsapp.referral.attachmentReceived': 'Pièce jointe reçue',
+  'whatsapp.referral.attachmentFailed': 'Impossible de traiter la pièce jointe',
+  'whatsapp.referral.invalidCep': 'Saisissez un CEP valide à 8 chiffres.',
+  'whatsapp.referral.cepNotFound': 'CEP introuvable',
+  'whatsapp.referral.cepUnavailable': 'La recherche de CEP est indisponible pour le moment',
+  'whatsapp.referral.cepFound': 'CEP trouvé',
+  'whatsapp.referral.cepFailed': 'Impossible de rechercher le CEP',
+  'whatsapp.referral.lengthRequired': 'Envoyez le fichier avec sa taille déclarée (Content-Length).',
+  'whatsapp.referral.uploadBusy': 'Trop d’envois simultanés. Réessayez dans un instant.'
 };

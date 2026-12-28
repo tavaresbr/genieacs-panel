@@ -1913,5 +1913,22 @@ export default {
   'auth.sessionRevoked': 'Sitzung beendet',
   'auth.sessionsRevokedAll': 'Alle Sitzungen wurden beendet',
   'platformAlert.backup_failed.subject': 'Externes Backup fehlgeschlagen',
-  'platformAlert.backup_failed.body': 'Das externe Backup ist fehlgeschlagen (Schritt: {stage}, ausgeführt von: {source}): {error}. Prüfen Sie Integrationen → Externes Backup in der Konsole.'
+  'platformAlert.backup_failed.body': 'Das externe Backup ist fehlgeschlagen (Schritt: {stage}, ausgeführt von: {source}): {error}. Prüfen Sie Integrationen → Externes Backup in der Konsole.',
+  'whatsapp.referral.attachmentTooLarge': 'Die Datei ist zu groß (maximal {max}).',
+  'whatsapp.referral.attachmentBadType': 'Senden Sie ein Foto (JPG, PNG oder WebP) oder eine PDF-Datei.',
+  'whatsapp.referral.attachmentEmpty': 'Die Datei ist leer.',
+  'whatsapp.referral.attachmentsLimit': 'Zurzeit wurden zu viele Dateien gesendet. Versuchen Sie es später erneut.',
+  'whatsapp.referral.invalidKind': 'Ungültiger Anhangstyp.',
+  'whatsapp.referral.attachmentsRequired': 'Hängen Sie Vorder- und Rückseite des Ausweises und den Adressnachweis an.',
+  'whatsapp.referral.invalidAttachment': 'Einer der Anhänge ist nicht mehr gültig. Hängen Sie die Dateien erneut an.',
+  'whatsapp.referral.attachmentNotFound': 'Anhang nicht gefunden',
+  'whatsapp.referral.attachmentReceived': 'Anhang empfangen',
+  'whatsapp.referral.attachmentFailed': 'Der Anhang konnte nicht verarbeitet werden',
+  'whatsapp.referral.invalidCep': 'Geben Sie eine gültige 8-stellige Postleitzahl (CEP) ein.',
+  'whatsapp.referral.cepNotFound': 'Postleitzahl nicht gefunden',
+  'whatsapp.referral.cepUnavailable': 'Die Postleitzahlen-Abfrage ist derzeit nicht verfügbar',
+  'whatsapp.referral.cepFound': 'Postleitzahl gefunden',
+  'whatsapp.referral.cepFailed': 'Die Postleitzahl konnte nicht abgefragt werden',
+  'whatsapp.referral.lengthRequired': 'Senden Sie die Datei mit angegebener Größe (Content-Length).',
+  'whatsapp.referral.uploadBusy': 'Zu viele gleichzeitige Uploads. Versuchen Sie es gleich noch einmal.'
 };

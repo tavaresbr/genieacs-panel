@@ -1904,5 +1904,22 @@ export default {
   'auth.sessionRevoked': 'تم إنهاء الجلسة',
   'auth.sessionsRevokedAll': 'تم إنهاء جميع الجلسات',
   'platformAlert.backup_failed.subject': 'فشل النسخ الاحتياطي الخارجي',
-  'platformAlert.backup_failed.body': 'فشل النسخ الاحتياطي الخارجي (المرحلة: {stage}، المنفِّذ: {source}): {error}. راجع التكاملات ← النسخ الاحتياطي الخارجي في وحدة التحكم.'
+  'platformAlert.backup_failed.body': 'فشل النسخ الاحتياطي الخارجي (المرحلة: {stage}، المنفِّذ: {source}): {error}. راجع التكاملات ← النسخ الاحتياطي الخارجي في وحدة التحكم.',
+  'whatsapp.referral.attachmentTooLarge': 'The file is too large (maximum {max}).',
+  'whatsapp.referral.attachmentBadType': 'Send a photo (JPG, PNG or WebP) or a PDF.',
+  'whatsapp.referral.attachmentEmpty': 'The file is empty.',
+  'whatsapp.referral.attachmentsLimit': 'Too many files sent for now. Try again later.',
+  'whatsapp.referral.invalidKind': 'Invalid attachment type.',
+  'whatsapp.referral.attachmentsRequired': 'Attach the front and back of the ID document and the proof of address.',
+  'whatsapp.referral.invalidAttachment': 'One of the attachments is no longer valid. Attach the files again.',
+  'whatsapp.referral.attachmentNotFound': 'Attachment not found',
+  'whatsapp.referral.attachmentReceived': 'Attachment received',
+  'whatsapp.referral.attachmentFailed': 'Could not process the attachment',
+  'whatsapp.referral.invalidCep': 'Enter a valid 8-digit postal code (CEP).',
+  'whatsapp.referral.cepNotFound': 'Postal code not found',
+  'whatsapp.referral.cepUnavailable': 'The postal code lookup is unavailable right now',
+  'whatsapp.referral.cepFound': 'Postal code found',
+  'whatsapp.referral.cepFailed': 'Could not look up the postal code',
+  'whatsapp.referral.lengthRequired': 'Send the file with its size declared (Content-Length).',
+  'whatsapp.referral.uploadBusy': 'Too many uploads at once. Try again in a moment.'
 };

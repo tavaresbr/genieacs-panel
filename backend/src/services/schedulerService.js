@@ -14,6 +14,7 @@ import RouterAutoSuspendService from './routerAutoSuspendService.js';
 import ResellerCommissionService from './resellerCommissionService.js';
 import ResellerNoticeService from './resellerNoticeService.js';
 import ReportScheduleService from './reportScheduleService.js';
+import ReferralAttachmentService from './referralAttachmentService.js';
 import { TENANT_JOB_CONCURRENCY, forEachTenant, forEveryTenant } from '../config/tenantJobs.js';
 import { currentTenantId } from '../config/tenantContext.js';
 import { AUDIT_RETENTION, BOT_EVENTS_RETENTION_DAYS, MESSENGER_LINK_TOKEN_RETENTION_DAYS, TELEGRAM_LINK_TOKEN_RETENTION_DAYS } from '../config/retention.js';
@@ -261,6 +262,12 @@ class SchedulerService {
       // Nunca lança.
       .then(() => ExternalBackupService.schedulerPass().catch((error) => {
         console.warn(`Could not run the external backup: ${error.message}`);
+      }))
+      // A purga dos anexos do cadastro de indicação (documento e comprovante de
+      // endereço): de hora em hora, em TODO provedor (suspenso também), porque
+      // o anexo solto vence em 2 h. O serviço segura o relógio. Nunca lança.
+      .then(() => ReferralAttachmentService.schedulerPass().catch((error) => {
+        console.warn(`Could not purge the referral attachments: ${error.code || error.message}`);
       }))
       .then(() => (prune ? this.retentionPass() : undefined))
       .then(() => (prune ? this.pruneTickets() : undefined))

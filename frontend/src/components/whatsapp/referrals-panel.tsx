@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
-import { whatsappAPI, type WhatsAppReferral, type WhatsAppReferralList, type WhatsAppReferralStatus } from '@/lib/api'
+import { whatsappAPI, type WhatsAppReferral, type WhatsAppReferralAttachment, type WhatsAppReferralList, type WhatsAppReferralStatus } from '@/lib/api'
 import { useToast } from '@/components/ui/toast'
 import { useTranslation } from '@/contexts/language-context'
 import { useAuth } from '@/contexts/auth-context'
@@ -12,6 +12,8 @@ import type { TranslationKey } from '@/lib/i18n'
 import { StatTile } from '@/components/ui/stat-tile'
 import { displayDate } from '@/lib/date-format'
 import { referralActions } from '@/lib/referrals'
+import { ATTACHMENT_KINDS, type AttachmentKind } from '@/lib/referral-attachments'
+import { safeProofMime } from '@/lib/payment-proof'
 import { escapeShouldClose, useDialogFocus } from '@/lib/use-dialog-focus'
 import { ResellersPanel, ResellerSettings } from './resellers-panel'
 
@@ -158,6 +160,72 @@ export function ReferralsPanel({ initialStatus = '' }: { initialStatus?: WhatsAp
       </div>
       {tab === 'customers' ? <CustomersReferrals initialStatus={initialStatus} /> : tab === 'resellers' ? <ResellersPanel /> : <ResellerSettings />}
     </div>
+  )
+}
+
+const ATTACHMENT_CHIP_KEYS: Record<AttachmentKind, TranslationKey> = {
+  doc_front: 'whatsapp.referral.attachments.docFront',
+  doc_back: 'whatsapp.referral.attachments.docBack',
+  address_proof: 'whatsapp.referral.attachments.addressProof'
+}
+
+/**
+ * Abre um anexo do cadastro numa aba nova. A rota exige a sessão (cabeçalho),
+ * então os bytes vêm como blob e a aba recebe um endereço de objeto, revogado
+ * depois. A aba é aberta antes do download, para o bloqueador de pop-up ver o
+ * clique, e só um tipo que o navegador abre sem executar nada é entregue.
+ */
+async function openReferralAttachment(referralId: number, attachment: WhatsAppReferralAttachment) {
+  const tab = window.open('', '_blank')
+  if (!tab) return { ok: false as const, code: 'popup_blocked', message: undefined }
+  tab.opener = null
+  const res = await whatsappAPI.referralAttachmentFile(referralId, attachment.id)
+  const mime = res.success && res.blob ? safeProofMime(res.blob.type) : null
+  if (!res.success || !res.blob || !mime) {
+    tab.close()
+    return { ok: false as const, code: res.code, message: res.message }
+  }
+  const url = URL.createObjectURL(new Blob([res.blob], { type: mime }))
+  tab.location.href = url
+  window.setTimeout(() => URL.revokeObjectURL(url), 30 * 60 * 1000)
+  return { ok: true as const }
+}
+
+/** Os três anexos do cadastro completo, cada um com "Ver"; vazio nas indicações antigas, sem alarme. */
+function ReferralAttachmentChips({ referral, canView }: { referral: WhatsAppReferral; canView: boolean }) {
+  const { t } = useTranslation()
+  const toast = useToast()
+  const [busyId, setBusyId] = useState<number | null>(null)
+  const attachments = referral.attachments ?? []
+  if (attachments.length === 0) {
+    return <span className="block" data-testid="referral-no-attachments">{t('whatsapp.referral.attachments.none')}</span>
+  }
+  const open = async (attachment: WhatsAppReferralAttachment) => {
+    setBusyId(attachment.id)
+    try {
+      const result = await openReferralAttachment(referral.id, attachment)
+      if (!result.ok) toast.error(result.code === 'popup_blocked' ? t('whatsapp.referral.attachments.popupBlocked') : result.message || whatsappErrorMessage(t, result.code))
+    } finally {
+      setBusyId(null)
+    }
+  }
+  return (
+    <span className="flex flex-wrap gap-1.5" data-testid="referral-attachments">
+      {ATTACHMENT_KINDS.map((kind) => {
+        const attachment = attachments.find((item) => item.kind === kind)
+        if (!attachment) return null
+        return (
+          <span key={kind} className="modern-badge inline-flex items-center gap-1.5">
+            {t(ATTACHMENT_CHIP_KEYS[kind])}
+            {canView && (
+              <button type="button" className="underline" disabled={busyId === attachment.id} onClick={() => void open(attachment)}>
+                {t('whatsapp.referral.attachments.view')}
+              </button>
+            )}
+          </span>
+        )
+      })}
+    </span>
   )
 }
 
@@ -419,6 +487,7 @@ function CustomersReferrals({ initialStatus = '' }: { initialStatus?: WhatsAppRe
                         {(referral.planName || referral.dueDayLabel) && (
                           <span className="block">{[referral.planName, referral.dueDayLabel].filter(Boolean).join(' · ')}</span>
                         )}
+                        <ReferralAttachmentChips referral={referral} canView={canManage} />
                         {referral.marketingConsent && <span className="modern-badge-info">{t('whatsapp.referral.marketingOk')}</span>}
                         {referral.existingContract && (
                           <span className="modern-badge-warning">{t('whatsapp.referral.alreadyClient', { contract: referral.existingContract })}</span>

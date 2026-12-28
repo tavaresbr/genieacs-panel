@@ -67,6 +67,14 @@ export const MESSENGER_LINK_TOKEN_RETENTION_DAYS = 30;
 /** O mesmo prazo para os links de vínculo do Telegram dos clientes (`telegramLinkTokenService.js`). */
 export const TELEGRAM_LINK_TOKEN_RETENTION_DAYS = 30;
 
+/**
+ * Os anexos do cadastro completo de um indicado (documento e comprovante de
+ * endereço): soltos (ainda sem cadastro) saem em 2 horas; vinculados, 30 dias
+ * depois que a indicação sai de "novo" (confirmada ou perdida) e, em qualquer
+ * estado da indicação, no máximo 90 dias depois de vinculados (teto absoluto).
+ */
+export const REFERRAL_ATTACHMENT_RETENTION = Object.freeze({ looseHours: 2, boundDays: 30, boundMaxDays: 90 });
+
 export const WINDOWS = Object.freeze([
   {
     id: 'audit',
@@ -103,6 +111,19 @@ export const WINDOWS = Object.freeze([
     spares: 'links que ainda não venceram, usados ou não',
     personalData: 'a quem o link vincula (contrato ou conta do portal); só o hash do token é guardado',
     source: 'services/schedulerService.js'
+  },
+  {
+    id: 'referral-attachments',
+    label: 'Anexos do cadastro do indicado',
+    tables: ['referral_attachments'],
+    defaultDays: REFERRAL_ATTACHMENT_RETENTION.boundDays,
+    minDays: null,
+    maxDays: null,
+    configuredBy: 'fixed',
+    clock: 'o dia em que a indicação saiu de "novo" (confirmação ou perda), e no máximo 90 dias depois de vinculado, em qualquer estado; o anexo ainda sem cadastro conta 2 horas desde o envio',
+    spares: 'anexos de indicação nova ou em contato, até o teto de 90 dias desde o vínculo; só a confirmada e a perdida contam os 30 dias',
+    personalData: 'frente e verso do documento e comprovante de endereço de quem foi indicado (arquivos cifrados em disco; a tabela guarda só nome, tamanho e a chave do arquivo)',
+    source: 'services/referralAttachmentService.js'
   },
   {
     id: 'bot-events',

@@ -100,6 +100,51 @@ export function createSecretBox(context) {
       };
     },
 
+    /**
+     * O mesmo esquema para BYTES (um arquivo inteiro): o texto cifrado volta como
+     * Buffer, para ir ao disco, e o iv/tag/versão vão para a linha do banco.
+     */
+    encryptBytes(plain) {
+      const iv = crypto.randomBytes(12);
+      const cipher = crypto.createCipheriv('aes-256-gcm', keys.get(writeVersion)[0], iv);
+      // Sem Buffer.concat: o `final` do GCM é vazio, e copiar o arquivo inteiro dobraria a memória.
+      const head = cipher.update(plain);
+      const tail = cipher.final();
+      return {
+        ciphertext: tail.length ? Buffer.concat([head, tail]) : head,
+        iv: iv.toString('base64'),
+        tag: cipher.getAuthTag().toString('base64'),
+        keyVersion: writeVersion
+      };
+    },
+
+    /** O inverso de `encryptBytes`: o Buffer original, ou `null` se nenhuma chave abre. */
+    decryptBytes({ ciphertext, iv, tag, keyVersion }) {
+      if (!Buffer.isBuffer(ciphertext) || !iv || !tag) return null;
+      const version = Number(keyVersion) || LEGACY_KEY_VERSION;
+      const candidates = keys.get(version);
+      if (!candidates) {
+        if (!warned.has(version)) {
+          warned.add(version);
+          console.warn(
+            `Cannot decrypt ${context}: stored data uses key version ${version}, `
+            + 'which this process has no key for. Check SECRET_BOX_KEY and JWT_SECRET.'
+          );
+        }
+        return null;
+      }
+      for (const key of candidates) {
+        try {
+          const decipher = crypto.createDecipheriv('aes-256-gcm', key, Buffer.from(iv, 'base64'));
+          decipher.setAuthTag(Buffer.from(tag, 'base64'));
+          return Buffer.concat([decipher.update(ciphertext), decipher.final()]);
+        } catch {
+          /* not this key; try the one a rotation kept for reading */
+        }
+      }
+      return null;
+    },
+
     decrypt(row) {
       if (!row?.password_ciphertext || !row?.password_iv || !row?.password_tag) return null;
 

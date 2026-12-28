@@ -6618,6 +6618,16 @@ export interface WhatsAppReferral {
   marketingConsent?: boolean
   /** Contrato de um cliente que já tem esse CPF ou telefone, para a conferência. */
   existingContract?: string | null
+  /** Frente/verso do documento e comprovante de endereço do cadastro completo (vazio nas indicações antigas). */
+  attachments?: WhatsAppReferralAttachment[]
+}
+
+export interface WhatsAppReferralAttachment {
+  id: number
+  kind: 'doc_front' | 'doc_back' | 'address_proof'
+  fileName: string | null
+  size: number
+  createdAt: string | null
 }
 
 /** Quem indicou um cliente (a ficha do contato), com a recompensa dela. */
@@ -8131,6 +8141,10 @@ export const whatsappAPI = {
 
   referralDocument: (id: number) =>
     apiClient.get<{ document: string; referral: WhatsAppReferral }>(`/whatsapp/referrals/${id}/document`),
+
+  /** Os bytes do anexo, como blob: o cabeçalho de sessão não vai num `<a href>`. */
+  referralAttachmentFile: (referralId: number, attachmentId: number) =>
+    apiClient.getBlob(`/whatsapp/referrals/${referralId}/attachments/${attachmentId}`),
 
   updateReferral: (id: number, patch: { status?: WhatsAppReferralStatus; note?: string }) =>
     apiClient.patch<WhatsAppReferral>(`/whatsapp/referrals/${id}`, patch),

@@ -13,6 +13,8 @@
  * - `tabela`  onde conferir, depois, que a linha do vizinho ficou intacta;
  * - `coluna`  por qual coluna a rota endereça a linha (`id`, salvo quando a
  *             chave natural é que vai na URL, como o `node_id` do mapa);
+ * - `path`     `(id, semeados)`: o segundo argumento traz os ids semeados do MESMO provedor, para a
+ *             rota que leva dois ids na URL;
  * - `esperado` o status que a rota tem que dar ao id do vizinho — 404 quase
  *             sempre, e o que não for 404 tem o motivo escrito ao lado;
  * - `controleSoNaoAchou` para as rotas que alcançam a rede quando o id resolve:
@@ -319,6 +321,16 @@ export const casos = [
     method: 'GET',
     path: (id) => `/api/whatsapp/referrals/${id}/document`,
     tabela: 'customer_referrals'
+  },
+  {
+    // O anexo (documento ou comprovante de endereço) do cadastro completo: a rota leva o id da
+    // indicação e o do anexo, ambos do vizinho (o segundo argumento do `path` traz os ids do
+    // MESMO provedor). O controle dá 200 com os bytes decifrados.
+    chave: 'referralAttachment',
+    label: 'GET /api/whatsapp/referrals/:id/attachments/:attId',
+    method: 'GET',
+    path: (id, semeados) => `/api/whatsapp/referrals/${semeados.referral}/attachments/${id}`,
+    tabela: 'referral_attachments'
   },
   {
     chave: 'referral',

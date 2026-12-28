@@ -1910,5 +1910,22 @@ export default {
   'auth.sessionRevoked': 'Sessione terminata',
   'auth.sessionsRevokedAll': 'Tutte le sessioni sono state terminate',
   'platformAlert.backup_failed.subject': 'Backup esterno non riuscito',
-  'platformAlert.backup_failed.body': 'Il backup esterno non è riuscito (fase: {stage}, eseguito da: {source}): {error}. Controlla Integrazioni → Backup esterno nella console.'
+  'platformAlert.backup_failed.body': 'Il backup esterno non è riuscito (fase: {stage}, eseguito da: {source}): {error}. Controlla Integrazioni → Backup esterno nella console.',
+  'whatsapp.referral.attachmentTooLarge': 'Il file è troppo grande (massimo {max}).',
+  'whatsapp.referral.attachmentBadType': 'Invia una foto (JPG, PNG o WebP) o un PDF.',
+  'whatsapp.referral.attachmentEmpty': 'Il file è vuoto.',
+  'whatsapp.referral.attachmentsLimit': 'Troppi file inviati per ora. Riprova più tardi.',
+  'whatsapp.referral.invalidKind': 'Tipo di allegato non valido.',
+  'whatsapp.referral.attachmentsRequired': 'Allega fronte e retro del documento e il giustificativo di residenza.',
+  'whatsapp.referral.invalidAttachment': 'Uno degli allegati non è più valido. Allega di nuovo i file.',
+  'whatsapp.referral.attachmentNotFound': 'Allegato non trovato',
+  'whatsapp.referral.attachmentReceived': 'Allegato ricevuto',
+  'whatsapp.referral.attachmentFailed': 'Impossibile elaborare l’allegato',
+  'whatsapp.referral.invalidCep': 'Inserisci un CEP valido di 8 cifre.',
+  'whatsapp.referral.cepNotFound': 'CEP non trovato',
+  'whatsapp.referral.cepUnavailable': 'La ricerca del CEP non è disponibile al momento',
+  'whatsapp.referral.cepFound': 'CEP trovato',
+  'whatsapp.referral.cepFailed': 'Impossibile cercare il CEP',
+  'whatsapp.referral.lengthRequired': 'Invia il file dichiarandone la dimensione (Content-Length).',
+  'whatsapp.referral.uploadBusy': 'Troppi invii contemporanei. Riprova tra un momento.'
 };

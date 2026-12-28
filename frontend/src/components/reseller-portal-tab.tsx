@@ -4,6 +4,7 @@ import type { TranslationKey } from '@/lib/i18n'
 import { QrCode } from '@/components/qr-code'
 import { Icon } from '@/components/ui/icon'
 import { useToast } from '@/components/ui/toast'
+import { registerClientLink } from '@/lib/referral-attachments'
 import { EMPTY_RESELLER_FILTERS, filterResellerReport, hasResellerFilters, type ResellerFilters, monthsLeftLabel, resellerCsv, nextRemindLabel, remindErrorKey, resellerStateLabelKey, type PortalReseller, type PortalResellerLink } from '@/lib/referrals'
 
 const BADGE: Record<string, string> = {
@@ -78,6 +79,7 @@ export function ResellerPortalTab({ data, onRemind, className = '' }: {
   const statusLabel = (status: string) => t(`portal.reseller.status.${status}` as TranslationKey)
   const statement = view.statement ?? []
 
+  const registerHref = registerClientLink(data.link)
   const copyLink = async () => {
     if (!data.link) return
     try {
@@ -281,6 +283,14 @@ export function ResellerPortalTab({ data, onRemind, className = '' }: {
                 <button type="button" className="modern-button text-xs" onClick={() => void shareLink()}>{t('portal.reseller.link.share')}</button>
                 <button type="button" className="modern-button-secondary text-xs" onClick={() => void copyLink()}>{t('portal.reseller.link.copy')}</button>
               </div>
+              {registerHref && (
+                <div className="mt-3">
+                  <a className="modern-button text-xs" href={registerHref} target="_blank" rel="noopener" data-testid="reseller-register-client">
+                    {t('portal.reseller.link.register')}
+                  </a>
+                  <p className="mt-1 text-xs text-muted-foreground">{t('portal.reseller.link.registerHint')}</p>
+                </div>
+              )}
             </div>
           </div>
         </div>

@@ -2594,6 +2594,44 @@ const paymentProofsTable = (db) => (t) => {
   t.index(['tenant_id', 'client_key'], 'payment_proofs_client_idx');
 };
 
+/**
+ * Os anexos do cadastro completo de um indicado (0182): frente e verso do
+ * documento e comprovante de endereço. Sobem ANTES do envio do cadastro
+ * (`referral_id` nulo, "solto") e são vinculados quando a indicação nasce.
+ * Os bytes ficam CIFRADOS em `DATA_DIR/referral-attachments/t<id>/<aleatório>`;
+ * `storage_name` é só o nome aleatório e `iv`/`tag`/`key_version` abrem o
+ * arquivo. `link_key` é o contrato do token do link (ou 'general').
+ */
+const referralAttachmentsTable = (db) => (t) => {
+  t.increments('id').primary();
+  t.integer('tenant_id').unsigned().notNullable()
+    .references('id').inTable('tenants').onDelete('CASCADE');
+  t.string('link_key', 96).notNullable();
+  t.string('kind', 16).notNullable();
+  t.integer('referral_id').unsigned().nullable();
+  t.string('file_name', 255).notNullable();
+  t.string('mime', 64).notNullable();
+  t.integer('size_bytes').notNullable();
+  t.string('storage_name', 64).notNullable();
+  // SHA-256 (hex) do segredo da `ref` que o upload devolve: quem cita o anexo no
+  // cadastro prova que é quem o enviou; o segredo em si nunca é guardado.
+  t.string('secret_hash', 64).notNullable();
+  t.string('iv', 64).notNullable();
+  t.string('tag', 64).notNullable();
+  t.integer('key_version').notNullable().defaultTo(1);
+  t.timestamp('created_at').notNullable().defaultTo(db.fn.now());
+  t.timestamp('bound_at').nullable();
+  // Quando a indicação saiu de "novo" para o fim (confirmada ou perdida): começa
+  // aqui o prazo de 30 dias. Nulo enquanto a indicação está nova ou em contato.
+  t.timestamp('release_at').nullable();
+  t.index(['tenant_id', 'referral_id'], 'referral_attachments_referral_idx');
+  t.index(['tenant_id', 'link_key', 'created_at'], 'referral_attachments_link_idx');
+};
+
+const REFERRAL_ATTACHMENT_TABLES = [
+  ['referral_attachments', referralAttachmentsTable]
+];
+
 const PAYMENT_PROOF_TABLES = [
   ['payment_proofs', paymentProofsTable]
 ];
@@ -4876,6 +4914,7 @@ export const SCHEMA_TABLES = [
   ...RESELLER_NOTICE_TABLES,
   ...CONTACT_NOTICE_TABLES,
   ...PAYMENT_PROOF_TABLES,
+  ...REFERRAL_ATTACHMENT_TABLES,
   ...PORTAL_TICKET_TABLES,
   ...ROUTER_TABLES
 ].map(([name]) => name);
@@ -9759,6 +9798,18 @@ export const migrations = [
     async up(db) {
       if (!(await db.schema.hasTable('tenants'))) return;
       await createTableIfMissing(db, 'payment_proofs', paymentProofsTable(db));
+    }
+  },
+  {
+    /** Os anexos do cadastro completo do indicado — ver `referralAttachmentsTable`. */
+    id: '0182_referral_attachments',
+    async isApplied(db) {
+      if (!(await db.schema.hasTable('tenants'))) return true;
+      return db.schema.hasTable('referral_attachments');
+    },
+    async up(db) {
+      if (!(await db.schema.hasTable('tenants'))) return;
+      await createTableIfMissing(db, 'referral_attachments', referralAttachmentsTable(db));
     }
   }
 ];

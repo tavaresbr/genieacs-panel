@@ -27,6 +27,7 @@ import { slugProblem } from '../utils/slug.js';
 import OnboardingService from '../services/onboardingService.js';
 import { tenantMediaRoot } from '../services/waMediaService.js';
 import { proofRoot } from '../services/paymentProofService.js';
+import { attachmentRoot } from '../services/referralAttachmentService.js';
 import { effectiveConfig as externalBackupConfig } from '../services/backup/externalBackupSettings.js';
 import { getAcsHealth } from '../services/genieacs/acsHealth.js';
 
@@ -1110,8 +1111,9 @@ class PlatformController {
       // E falha de disco não vira 500, porque o provedor JÁ foi excluído e a
       // trilha já registrou — dizer "falhou" aqui seria mentir sobre o que
       // aconteceu. O que sobra é um aviso e um caminho para alguém limpar.
-      // Os comprovantes de pagamento (`payment-proofs/t<id>/`) saem pelo mesmo caminho.
-      for (const midia of [tenantMediaRoot(id), proofRoot(id)]) {
+      // Os comprovantes de pagamento (`payment-proofs/t<id>/`) e os anexos do cadastro de
+      // indicação (`referral-attachments/t<id>/`) saem pelo mesmo caminho.
+      for (const midia of [tenantMediaRoot(id), proofRoot(id), attachmentRoot(id)]) {
         try {
           await fs.rm(midia, { recursive: true, force: true });
         } catch (error) {
