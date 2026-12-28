@@ -4,6 +4,7 @@ import { getDb, tdb } from '../config/database.js';
 import { invalidateContactDirectory } from '../config/contactDirectoryCache.js';
 import { alcanceDoAssinante } from './customerDataExportService.js';
 import { resolveStoredAttachment } from './waMediaFile.js';
+import { removeProofFiles } from './paymentProofService.js';
 
 /**
  * A outra metade do direito do titular: **apagar**.
@@ -197,6 +198,7 @@ class CustomerErasureService {
         : 0,
       contact_notices: alcance.avisos.length,
       contact_notice_reads: alcance.leiturasDeAviso.length,
+      payment_proofs: alcance.comprovantes.length,
       mapping_nodes: nos.length
     };
 
@@ -218,7 +220,9 @@ class CustomerErasureService {
    * É a mesma ordem que a varredura de mídia já usa, pelo mesmo motivo escrito
    * lá: contabilidade por último, e só para arquivo que realmente saiu.
    */
-  static async apagarAnexos(conversaIds, messengerConversaIds = []) {
+  static async apagarAnexos(conversaIds, messengerConversaIds = [], comprovantes = []) {
+    // Os comprovantes de pagamento: bytes em disco, apagados antes das linhas.
+    const dosComprovantes = await removeProofFiles(comprovantes);
     // Os anexos do Messenger saem pelo mesmo caminho: bytes dele, apagados antes das linhas.
     let doMessenger = 0;
     if (messengerConversaIds.length) {
@@ -229,7 +233,7 @@ class CustomerErasureService {
       await MessengerMediaService.removeFiles(arquivos);
       doMessenger = arquivos.length;
     }
-    if (!conversaIds.length) return { files: doMessenger };
+    if (!conversaIds.length) return { files: doMessenger + dosComprovantes };
     const linhas = await tdb('wa_messages')
       .whereIn('conversation_id', conversaIds)
       .whereNotNull('attachment_path')
@@ -244,7 +248,7 @@ class CustomerErasureService {
       await fs.unlink(arquivo.absolutePath);
       apagados += 1;
     }
-    return { files: apagados + doMessenger };
+    return { files: apagados + doMessenger + dosComprovantes };
   }
 
   /**
@@ -413,6 +417,10 @@ class CustomerErasureService {
         const avisoIds = alcance.avisos.map((a) => a.id);
         await tdb('contact_notice_reads', trx).whereIn('notice_id', avisoIds).del();
         await tdb('contact_notices', trx).whereIn('id', avisoIds).del();
+      }
+      // Os comprovantes de pagamento (os arquivos já saíram em `apagarAnexos`).
+      if (alcance.comprovantes.length) {
+        await tdb('payment_proofs', trx).whereIn('id', alcance.comprovantes.map((c) => c.id)).del();
       }
 
       if (contratos.length) {

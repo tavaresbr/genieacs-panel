@@ -55,6 +55,7 @@ import {
 import { MessengerLinkButton } from '@/components/contacts/messenger-link'
 import { TelegramLinkButton } from '@/components/contacts/telegram-link'
 import { confirmDialog } from '@/components/ui/confirm-dialog'
+import { PaymentProofsCard, ProofFileField, proofFailure } from '@/components/contacts/payment-proofs'
 import { ResellerCredentialsDialog } from '@/components/whatsapp/reseller-credentials-dialog'
 import { ResellerPreviewDialog } from '@/components/whatsapp/reseller-preview-dialog'
 
@@ -122,6 +123,7 @@ export default function ContactDetailPage() {
   const canReseller = can('campaigns.manage')
   const canSeeReferral = can('campaigns.read')
   const [referralVersion, setReferralVersion] = useState(0)
+  const [proofsVersion, setProofsVersion] = useState(0)
   const [reseller, setReseller] = useState<WhatsAppReseller | null>(null)
   const [makingReseller, setMakingReseller] = useState(false)
   const [previewing, setPreviewing] = useState(false)
@@ -702,7 +704,8 @@ export default function ContactDetailPage() {
         </Card>
 
         <AsaasCard contactKey={profile.key} whatsappPhone={profile.whatsappPhone} />
-        {profile.contracts.length > 0 && <InvoicesCard contactKey={profile.key} contracts={profile.contracts} whatsappPhone={profile.whatsappPhone} settleMethods={profile.settle?.methods ?? null} />}
+        {profile.contracts.length > 0 && <InvoicesCard contactKey={profile.key} contracts={profile.contracts} whatsappPhone={profile.whatsappPhone} settleMethods={profile.settle?.methods ?? null} onProofAttached={() => setProofsVersion((value) => value + 1)} />}
+        <PaymentProofsCard contactKey={profile.key} contracts={profile.contracts} canSettle={can('contacts.settle')} reloadKey={proofsVersion} />
 
         {linking && (
           <LinkDeviceModal
@@ -789,13 +792,15 @@ function FieldRow<T>({ label, field, canEdit, onRestore, children }: {
   )
 }
 
-function InvoicesCard({ contactKey, contracts, whatsappPhone, settleMethods }: {
+function InvoicesCard({ contactKey, contracts, whatsappPhone, settleMethods, onProofAttached }: {
   contactKey: string
   /** The client's contracts: the heading of each group, and the ones with nothing open. */
   contracts: ContactProfileContract[]
   whatsappPhone: string | null
   /** The payment methods "Receber" offers; `null` when settling is not set up. */
   settleMethods: string[] | null
+  /** A settlement carried a proof: the proofs card reloads. */
+  onProofAttached: () => void
 }) {
   const { t, intlLocale } = useTranslation()
   const { can } = useAuth()
@@ -966,6 +971,7 @@ function InvoicesCard({ contactKey, contracts, whatsappPhone, settleMethods }: {
           methods={settleMethods}
           canReceipt={canSend && Boolean(whatsappPhone)}
           onClose={() => setSettling(null)}
+          onProofAttached={onProofAttached}
           onSettled={() => {
             setSettling(null)
             void load()
@@ -1030,13 +1036,14 @@ function todayInBrazil() {
  * discount); the server finds the invoice again before settling, so a second
  * click on one already paid is refused.
  */
-function SettleInvoiceModal({ contactKey, invoice, methods, canReceipt, onClose, onSettled }: {
+function SettleInvoiceModal({ contactKey, invoice, methods, canReceipt, onClose, onSettled, onProofAttached }: {
   contactKey: string
   invoice: SgpInvoice & { contract: string }
   methods: string[]
   canReceipt: boolean
   onClose: () => void
   onSettled: (result: ContactInvoiceSettled) => void
+  onProofAttached: () => void
 }) {
   const { t, intlLocale } = useTranslation()
   const toast = useToast()
@@ -1044,6 +1051,7 @@ function SettleInvoiceModal({ contactKey, invoice, methods, canReceipt, onClose,
   const [paidAt, setPaidAt] = useState(todayInBrazil)
   const [method, setMethod] = useState(methods[0] ?? '')
   const [receipt, setReceipt] = useState(canReceipt)
+  const [proof, setProof] = useState<File | null>(null)
   const [busy, setBusy] = useState(false)
   const cents = parseAmountToCents(amount)
   const value = cents === null ? NaN : cents / 100
@@ -1063,6 +1071,21 @@ function SettleInvoiceModal({ contactKey, invoice, methods, canReceipt, onClose,
         toast.error(t('contacts.profile.settleDoneReceiptFailed', { error: result.receipt.error || '' }))
       } else {
         toast.success(result.receipt?.sent ? t('contacts.profile.settleDoneReceipt') : t('contacts.profile.settleDone'))
+      }
+      // The settlement stands whatever happens to the proof: a failed upload
+      // is a warning to retry from the proofs card, never an undo.
+      if (proof) {
+        const sent = await contactsAPI.uploadPaymentProof(contactKey, proof, {
+          contract: result.contract,
+          invoiceId: result.invoiceId,
+          amount: result.amount,
+          paidAt: result.paidAt
+        })
+        if (sent.success) onProofAttached()
+        else {
+          const reason = proofFailure(t, t('contacts.proof.settleProofFailed'), sent)
+          toast.error(`${reason}${/[.!?]$/.test(reason) ? '' : '.'} ${t('contacts.proof.attachLater')}`)
+        }
       }
       onSettled(result)
     } catch {
@@ -1122,6 +1145,7 @@ function SettleInvoiceModal({ contactKey, invoice, methods, canReceipt, onClose,
               {t('contacts.profile.settleReceipt')}
             </label>
           )}
+          <ProofFileField file={proof} onChange={setProof} disabled={busy} label={t('contacts.proof.fieldLabel')} />
         </div>
         <div className="mt-6 flex flex-wrap justify-end gap-2">
           <button type="button" className="modern-button-secondary" onClick={onClose} disabled={busy}>

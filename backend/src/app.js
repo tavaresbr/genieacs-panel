@@ -94,6 +94,7 @@ import telegramWebhookRoutes from './routes/telegramWebhook.js';
 import whatsappMediaRoutes from './routes/whatsappMedia.js';
 import { ATTACHMENT_PATH, attachmentRawBody } from './services/waAttachmentService.js';
 import { BRANDING_UPLOAD_PATHS, brandingRawBody } from './services/platformBrandingService.js';
+import { PROOF_UPLOAD_PATH, paymentProofRawBody } from './services/paymentProofService.js';
 import { PORTAL_BRAND_LOGO_PATH, portalBrandRawBody } from './services/portalBrandService.js';
 import { FIRMWARE_REASSIGN_PATH, FIRMWARE_UPLOAD_PATH, firmwareRawBody } from './services/firmwareStore.js';
 import provisioningRoutes from './routes/provisioning.js';
@@ -330,6 +331,16 @@ app.put(
   authenticateToken,
   requirePermission('settings.write'),
   portalBrandRawBody
+);
+// O comprovante de pagamento do cliente: o corpo é o arquivo (até 10 MiB), SÓ
+// nesta rota; o resto segue com os limites de sempre. A permissão vem ANTES do
+// parser (a MESMA da rota em `routes/contacts.js`).
+app.post(
+  PROOF_UPLOAD_PATH,
+  firmwareUploadLimiter,
+  authenticateToken,
+  requirePermission('contacts.settle'),
+  paymentProofRawBody
 );
 // O webhook do Evolution pode trazer mídia em base64 maior que 1 MB: o limite
 // grande só vale com um `?t=` que confere com o token de alguma conta, e vem

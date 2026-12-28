@@ -27,3 +27,7 @@ b13146131498dede5046fc900d588424f6ce026b:frontend/test/routers-form.test.ts:gene
 b13146131498dede5046fc900d588424f6ce026b:frontend/test/routers.test.ts:generic-api-key:215
 b13146131498dede5046fc900d588424f6ce026b:frontend/test/routers.test.ts:generic-api-key:224
 b13146131498dede5046fc900d588424f6ce026b:frontend/test/routers.test.ts:generic-api-key:259
+# Senha de teste do usuário leitor (payment-proofs.test.js), trocada por valor de
+# baixa entropia no commit seguinte; o commit do PR continua no histórico.
+58798d480e178dc002b6688daffb7d1450b576e9:backend/test/payment-proofs.test.js:generic-api-key:45
+58798d480e178dc002b6688daffb7d1450b576e9:backend/test/payment-proofs.test.js:generic-api-key:48

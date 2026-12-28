@@ -217,6 +217,8 @@ class AuditLog {
     CONTACT_NOTICE_SAVED: 'contact_notice.saved',
     CONTACT_NOTICE_RESOLVED: 'contact_notice.resolved',
     CONTACT_NOTICE_DELETED: 'contact_notice.deleted',
+    CONTACT_PROOF_ATTACHED: 'contact_proof.attached',
+    CONTACT_PROOF_DELETED: 'contact_proof.deleted',
     CONTACT_SGP_CREATED: 'contact.sgp_created',
     // O CPF/CNPJ de quem ia ser cadastrado foi consultado na TeiaH Valid — um
     // birô de dados pessoais. O `detail` diz se achou, nunca o documento nem

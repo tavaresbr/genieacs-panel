@@ -139,6 +139,12 @@ router.get('/:key/notice', authenticateToken, requirePermission('contacts.read')
 router.put('/:key/notice', authenticateToken, requirePermission('contacts.edit'), ContactController.saveNotice);
 router.delete('/:key/notice', authenticateToken, requirePermission('contacts.edit'), ContactController.deleteNotice);
 router.post('/:key/notice/read', authenticateToken, requirePermission('contacts.read'), ContactController.readNotice);
+// O comprovante de pagamento anexado ao recebimento do cliente. O corpo cru do POST
+// (o arquivo, até 10 MiB) é lido em `app.js`, antes do parser global; aqui só as guardas.
+router.get('/:key/payment-proofs', authenticateToken, requirePermission('contacts.read'), ContactController.listProofs);
+router.post('/:key/payment-proofs', authenticateToken, requirePermission('contacts.settle'), ContactController.attachProof);
+router.get('/:key/payment-proofs/:id/file', authenticateToken, requirePermission('contacts.read'), ContactController.proofFile);
+router.delete('/:key/payment-proofs/:id', authenticateToken, requirePermission('contacts.settle'), ContactController.deleteProof);
 router.post(
   '/:key/teiah',
   authenticateToken,

@@ -310,9 +310,15 @@ export async function alcanceDoAssinante(account) {
     ? await tdb('contact_notice_reads').whereIn('notice_id', avisos.map((a) => a.id)).orderBy('id')
     : [];
 
+  // Os comprovantes de pagamento anexados aos recebimentos (mesma chave do aviso).
+  const comprovantes = chavesDeAviso.length
+    ? await tdb('payment_proofs').whereIn('client_key', chavesDeAviso).orderBy('id')
+    : [];
+
   return {
     avisos,
     leiturasDeAviso,
+    comprovantes,
     deviceIds,
     posses,
     naPosse,
@@ -474,7 +480,7 @@ class CustomerDataExportService {
 
     const {
       deviceIds, naPosse, emPosseAgora, contratos, telefones: todosTelefones, vinculos, contatos,
-      clientes, documentos, asaasClientes, asaasCobrancas, conversas, conversaIds, conversasMessenger, messengerConversaIds, linksMessenger, conversasTelegram, telegramConversaIds, linksTelegram, eventos, amostras, horas, quedas, manutencoes, trocas, nos, noIds, avisos, leiturasDeAviso
+      clientes, documentos, asaasClientes, asaasCobrancas, conversas, conversaIds, conversasMessenger, messengerConversaIds, linksMessenger, conversasTelegram, telegramConversaIds, linksTelegram, eventos, amostras, horas, quedas, manutencoes, trocas, nos, noIds, avisos, leiturasDeAviso, comprovantes
     } = await alcanceDoAssinante(account);
 
     const dados = {};
@@ -615,6 +621,8 @@ class CustomerDataExportService {
     // O aviso fixo do cliente e as leituras dele.
     guardar('contact_notices', avisos);
     guardar('contact_notice_reads', leiturasDeAviso);
+    // Os comprovantes: os metadados (os bytes ficam em disco, não vão no arquivo).
+    guardar('payment_proofs', comprovantes);
 
     // Os chamados abertos no portal, pelo contrato.
     guardar('portal_tickets', contratos.length
@@ -705,8 +713,8 @@ class CustomerDataExportService {
           },
           {
             what: 'attachment-bytes',
-            why: 'Os arquivos das conversas ficam em disco; o arquivo traz o nome e o '
-              + 'caminho de cada um, não os bytes.'
+            why: 'Os arquivos das conversas e os comprovantes de pagamento ficam em disco; o '
+              + 'arquivo traz o nome e o caminho de cada um, não os bytes.'
           },
           ...(aposentada ? [{
             what: 'retired-account-history',

@@ -26,6 +26,7 @@ import { createResponse, createErrorResponse } from '../utils/helpers.js';
 import { slugProblem } from '../utils/slug.js';
 import OnboardingService from '../services/onboardingService.js';
 import { tenantMediaRoot } from '../services/waMediaService.js';
+import { proofRoot } from '../services/paymentProofService.js';
 import { effectiveConfig as externalBackupConfig } from '../services/backup/externalBackupSettings.js';
 import { getAcsHealth } from '../services/genieacs/acsHealth.js';
 
@@ -1109,13 +1110,15 @@ class PlatformController {
       // E falha de disco não vira 500, porque o provedor JÁ foi excluído e a
       // trilha já registrou — dizer "falhou" aqui seria mentir sobre o que
       // aconteceu. O que sobra é um aviso e um caminho para alguém limpar.
-      const midia = tenantMediaRoot(id);
-      try {
-        await fs.rm(midia, { recursive: true, force: true });
-      } catch (error) {
-        console.warn(
-          `[platform] provedor ${id} excluído, mas ${midia} não pôde ser removido: ${error.message}`
-        );
+      // Os comprovantes de pagamento (`payment-proofs/t<id>/`) saem pelo mesmo caminho.
+      for (const midia of [tenantMediaRoot(id), proofRoot(id)]) {
+        try {
+          await fs.rm(midia, { recursive: true, force: true });
+        } catch (error) {
+          console.warn(
+            `[platform] provedor ${id} excluído, mas ${midia} não pôde ser removido: ${error.message}`
+          );
+        }
       }
 
       // O resolvedor guarda o id por slug e o primeiro provedor da tabela. Sem
