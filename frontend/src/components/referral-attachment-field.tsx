@@ -131,24 +131,14 @@ export function ReferralAttachmentField({ kind, token, value, onChange, onBusyCh
   const [error, setError] = useState<TranslationKey | null>(null)
   const [notice, setNotice] = useState('')
   const [now, setNow] = useState(() => Date.now())
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null)
-  const preview = useRef<string | null>(null)
 
-  const setPreview = (url: string | null) => {
-    if (preview.current) URL.revokeObjectURL(preview.current)
-    preview.current = url
-    setPreviewUrl(url)
-  }
-
-  // A página limpou o campo (anexo recusado): a miniatura vai junto.
+  // A página limpou o campo (anexo recusado): o aviso de sucesso vai junto.
   useEffect(() => {
-    if (!value && preview.current) setPreview(null)
     if (!value) setNotice('')
   }, [value])
   useEffect(() => () => {
     run.current += 1
     controller.current?.abort()
-    if (preview.current) URL.revokeObjectURL(preview.current)
   }, [])
   // Depois do envio o foco volta para "Trocar" (o botão que o envio escondeu).
   useEffect(() => {
@@ -196,7 +186,6 @@ export function ReferralAttachmentField({ kind, token, value, onChange, onBusyCh
     const result = await uploadReferralAttachment(token, kind, file, abort)
     if (!finish(ticket)) return
     if (result.ok) {
-      setPreview(file.type.startsWith('image/') ? URL.createObjectURL(file) : null)
       focusAfter.current = true
       setNow(Date.now())
       setNotice(t('portal.referral.attach.uploaded', { nome: t(ATTACHMENT_LABEL_KEYS[kind]) }))
@@ -225,7 +214,6 @@ export function ReferralAttachmentField({ kind, token, value, onChange, onBusyCh
     onBusyChange(false)
     setError(null)
     setNotice('')
-    setPreview(null)
     onChange(null)
     if (input.current) input.current.value = ''
   }
@@ -268,13 +256,9 @@ export function ReferralAttachmentField({ kind, token, value, onChange, onBusyCh
       )}
       {value && !busy && (
         <div className="flex items-center gap-3 text-sm">
-          {previewUrl && previewUrl.startsWith('blob:') ? (
-            <img src={previewUrl} alt={labelText} className="h-14 w-14 rounded border border-border object-cover" />
-          ) : (
-            <span className="flex h-14 w-14 items-center justify-center rounded border border-border text-muted-foreground" aria-hidden="true">
-              <Icon name="document" size={24} />
-            </span>
-          )}
+          <span className="flex h-14 w-14 items-center justify-center rounded border border-border text-muted-foreground" aria-hidden="true">
+            <Icon name="document" size={24} />
+          </span>
           <span className="min-w-0 flex-1">
             <span className="block truncate font-medium">{value.fileName}</span>
             <span className="text-xs text-muted-foreground">{formatFileSize(value.size)}</span>
