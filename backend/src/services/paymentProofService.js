@@ -178,9 +178,12 @@ class PaymentProofService {
     return rows.map(present);
   }
 
-  static async attach(key, body, query, actor) {
+  static async attach(key, rawBody, query, actor) {
     const clientKey = await this.clientKey(key);
-    if (!Buffer.isBuffer(body) || body.length === 0) throw fail('paymentProof.emptyFile', 'empty_file');
+    // `express.raw` entrega um Buffer; qualquer outra forma (corpo JSON, array) é tratada como vazia.
+    // A cópia fixa o tipo: daqui para a frente só existe um Buffer nosso.
+    const body = Buffer.isBuffer(rawBody) ? Buffer.from(rawBody) : Buffer.alloc(0);
+    if (body.length === 0) throw fail('paymentProof.emptyFile', 'empty_file');
     if (body.length > PROOF_MAX_BYTES) throw fail('paymentProof.fileTooLarge', 'file_too_large', 413, { max: '10 MB' });
     const meta = parseMeta(query);
     const mime = sniffProof(body);
