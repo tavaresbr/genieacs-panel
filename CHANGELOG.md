@@ -7,6 +7,16 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.124.1] - 2026-12-28
+
+### Maintenance
+
+- Cadastrar cliente com documento e comprovante obrigatórios, preenchimento por CEP (`b7bc179d`)
+- Anexos do cadastro: normaliza o que chega da requisição (CodeQL) (`937f45fc`)
+- Anexos do cadastro: tira a miniatura da foto (CodeQL) (`99a4e74e`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/2b3c68e03b35...05c7d041a90f)
+
 ## [1.124.0] - 2026-12-28
 
 ### New

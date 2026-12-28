@@ -1,28 +1,28 @@
 {
-  "version": "1.124.0",
-  "build": 2524,
-  "sourceCommit": "fbecc803721b",
+  "version": "1.124.1",
+  "build": 2529,
+  "sourceCommit": "05c7d041a90f",
   "releasedAt": "2026-12-28",
-  "basedOnTag": "v1.123.0",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/0483bfef669c...fbecc803721b",
+  "basedOnTag": "v1.124.0",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/2b3c68e03b35...05c7d041a90f",
   "changes": [
     {
-      "shortHash": "58798d48",
+      "shortHash": "b7bc179d",
       "date": "2026-12-28",
-      "title": "Anexar comprovante de pagamento ao recebimento de título",
-      "category": "New"
-    },
-    {
-      "shortHash": "cdff2eb3",
-      "date": "2026-12-28",
-      "title": "Senha do usuário leitor com valor de baixa entropia",
+      "title": "Cadastrar cliente com documento e comprovante obrigatórios, preenchimento por CEP",
       "category": "Maintenance"
     },
     {
-      "shortHash": "89c5c1e3",
+      "shortHash": "937f45fc",
       "date": "2026-12-28",
-      "title": "Corpo do upload sempre vira um Buffer próprio",
-      "category": "Fixed"
+      "title": "Anexos do cadastro: normaliza o que chega da requisição (CodeQL)",
+      "category": "Maintenance"
+    },
+    {
+      "shortHash": "99a4e74e",
+      "date": "2026-12-28",
+      "title": "Anexos do cadastro: tira a miniatura da foto (CodeQL)",
+      "category": "Maintenance"
     }
   ]
 }
