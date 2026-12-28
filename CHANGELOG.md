@@ -7,6 +7,14 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.123.0] - 2026-12-28
+
+### New
+
+- Aviso fixo por cliente, com pop-up obrigatório na ficha e na conversa (`233c6073`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/67aa1ad9e616...34c7b0673b3f)
+
 ## [1.122.0] - 2026-12-26
 
 ### New
