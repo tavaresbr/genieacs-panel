@@ -161,7 +161,7 @@ export function buildRouterScript(input: RouterScriptInput): string | null {
   const lines = [
     '# TR69 Controle: prepara esta RB (RouterOS 7) para o painel',
     '# Cole no Terminal do WinBox. "already exists" ao rodar de novo e normal.',
-    '/user group add name=tr69 policy=read,write,ppp,rest-api',
+    '/user group add name=tr69 policy=read,write,rest-api',
     input.updateExisting
       ? `/user set [find name=${user}] group=tr69 password=${routerOsQuote(password)}${address}`
       : `/user add name=${user} group=tr69 password=${routerOsQuote(password)}${address}`
@@ -270,7 +270,7 @@ export function buildTunnelScript(input: TunnelScriptInput): string | null {
   )
   if (password) {
     lines.push(
-      '/user group add name=tr69 policy=read,write,ppp,rest-api',
+      '/user group add name=tr69 policy=read,write,rest-api',
       `/user add name=${routerOsQuote(username)} group=tr69 password=${routerOsQuote(password)} address=${serverAddress}/32`
     )
     // Script refeito numa RB que já tinha o usuário do painel: o `add` acima dá

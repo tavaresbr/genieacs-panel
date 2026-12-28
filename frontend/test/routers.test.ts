@@ -79,12 +79,28 @@ describe('script de preparo da RB', () => {
 
   it('cria grupo restrito, usuário e o serviço HTTPS com certificado', () => {
     const script = buildRouterScript(base)!
-    expect(script).toContain('policy=read,write,ppp,rest-api')
+    expect(script).toContain('policy=read,write,rest-api')
     expect(script).toContain('/user add name="tr69" group=tr69 password="Abc123xyz"')
     expect(script).toContain('/certificate sign tr69-api')
     expect(script).toContain('/ip service set www-ssl certificate=tr69-api disabled=no port=443')
     // nada que abra a RB além do necessário
     expect(script).not.toMatch(/policy=[^\n]*(winbox|ssh|telnet|ftp|policy|password|sensitive|reboot)/)
+  })
+
+  it('o grupo só usa nomes de permissão que o RouterOS 7 conhece', () => {
+    // Visto numa RB real (7.25): `ppp` não é permissão; com ela o RouterOS recusa
+    // o grupo ("input does not match any value of policy") e o usuário nem é criado.
+    const conhecidas = new Set(['local', 'telnet', 'ssh', 'ftp', 'reboot', 'read', 'write', 'policy', 'test',
+      'winbox', 'password', 'web', 'sniff', 'sensitive', 'api', 'romon', 'rest-api'])
+    const tunel = buildTunnelScript({
+      tunnel: { address: '10.213.0.2', serverAddress: '10.213.0.1', serverPublicKey: `${'A'.repeat(43)}=`,
+        endpoint: 'painel.exemplo.com', port: 51820, privateKey: CHAVE_DA_RB },
+      username: 'tr69', password: 'Abc123xyz'
+    })!
+    for (const script of [buildRouterScript(base)!, tunel]) {
+      const politicas = /policy=(\S+)/.exec(script)![1].split(',')
+      expect(politicas.filter((nome) => !conhecidas.has(nome))).toEqual([])
+    }
   })
 
   it('sem HTTPS usa o serviço www e avisa que a senha trafega sem cifra', () => {
@@ -230,7 +246,7 @@ describe('buildTunnelScript', () => {
       '/ip address add address=10.99.0.2/32 network=10.99.0.1 interface=wg-tr69',
       '# Se a RB nao tem regras de firewall, a linha abaixo da erro e pode ser ignorada.',
       '/ip firewall filter add chain=input action=accept in-interface=wg-tr69 src-address=10.99.0.1 protocol=tcp dst-port=80 comment="tr69-painel" place-before=0',
-      '/user group add name=tr69 policy=read,write,ppp,rest-api',
+      '/user group add name=tr69 policy=read,write,rest-api',
       '/user add name="painel" group=tr69 password="Abc123xyz" address=10.99.0.1/32',
       '/ip service set www disabled=no port=80 address=10.99.0.1/32'
     ])
