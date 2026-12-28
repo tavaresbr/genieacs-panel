@@ -4636,8 +4636,32 @@ export interface ContactProfileContract {
 }
 
 /** The full client record behind the Contacts screen. */
+/** O aviso fixo de um cliente: um recado que o painel faz o operador ler ao abrir a ficha ou a conversa. */
+export interface ContactNotice {
+  id: number
+  message: string
+  showOnContact: boolean
+  showOnChat: boolean
+  /** 'YYYY-MM-DD'; vale até o fim desse dia. */
+  expiresAt: string | null
+  createdBy: string
+  createdAt: string
+  updatedBy: string
+  updatedAt: string
+  reads: { by: string; at: string }[]
+}
+
+export interface ContactNoticeInput {
+  message: string
+  showOnContact?: boolean
+  showOnChat?: boolean
+  expiresAt?: string | null
+}
+
 export interface ContactProfile {
   key: string
+  /** O aviso fixo (null quando não há, ou quando não aparece na ficha). */
+  notice?: ContactNotice | null
   /** `panel` for a client typed in the panel, with no SGP behind it. */
   source: 'sgp' | 'panel'
   clientId: string | null
@@ -4845,6 +4869,21 @@ export interface ContactSyncResult {
 export const contactsAPI = {
   get: (key: string) =>
     apiClient.get<ContactProfile>(`/contacts/${encodeURIComponent(key)}`),
+
+  /** O aviso fixo para o formulário de edição: vem mesmo com as flags desligadas. */
+  getNotice: (key: string) =>
+    apiClient.get<{ notice: ContactNotice | null }>(`/contacts/${encodeURIComponent(key)}/notice`),
+
+  saveNotice: (key: string, input: ContactNoticeInput) =>
+    apiClient.requestWithBody<{ notice: ContactNotice }>('PUT', `/contacts/${encodeURIComponent(key)}/notice`, input),
+
+  /** Apaga o aviso; `resolved` marca que o assunto foi resolvido (não só apagado). */
+  deleteNotice: (key: string, resolved = false) =>
+    apiClient.requestWithBody<unknown>('DELETE', `/contacts/${encodeURIComponent(key)}/notice`, resolved ? { resolved: true } : {}),
+
+  /** "Li e entendi" do usuário logado. */
+  readNotice: (key: string) =>
+    apiClient.post<{ notice: ContactNotice }>(`/contacts/${encodeURIComponent(key)}/notice/read`, {}),
 
   update: (key: string, patch: ContactProfilePatch) =>
     apiClient.requestWithBody<ContactProfile>('PATCH', `/contacts/${encodeURIComponent(key)}`, patch),
@@ -6947,12 +6986,16 @@ export type WaSubscriberPanel =
   | {
       ready: false
       attendance: WaSubscriberAttendance
+      /** O aviso fixo do cliente, já filtrado por `showOnChat`. */
+      notice?: ContactNotice | null
       ticketEnabled: false
       /** The TeiaH is configured: the address check can be offered for a lead. */
       teiahReady?: boolean
     }
   | {
       ready: true
+      /** O aviso fixo do cliente, já filtrado por `showOnChat`. */
+      notice?: ContactNotice | null
       attendance: WaSubscriberAttendance & {
         clientName: string | null
         document: string | null

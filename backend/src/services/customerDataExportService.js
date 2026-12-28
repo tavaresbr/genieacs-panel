@@ -4,6 +4,7 @@ import AuditLog from '../models/AuditLog.js';
 import CustomerAccount from '../models/CustomerAccount.js';
 import Tenant from '../models/Tenant.js';
 import { exportaColuna } from './tenantExportService.js';
+import { noticeKeysOf } from '../utils/noticeKey.js';
 import { timestampMs } from '../utils/helpers.js';
 
 /**
@@ -299,7 +300,19 @@ export async function alcanceDoAssinante(account) {
     if (contatoIds.length) q.orWhereIn('sgp_contact_id', contatoIds);
   }).orderBy('id');
 
+  // O aviso fixo do cliente (recado do operador sobre ele) e quem o leu: pelas
+  // chaves de cliente e de contrato da pessoa.
+  const chavesDeAviso = noticeKeysOf({ contatos, contratos, clientes });
+  const avisos = chavesDeAviso.length
+    ? await tdb('contact_notices').whereIn('notice_key', chavesDeAviso).orderBy('id')
+    : [];
+  const leiturasDeAviso = avisos.length
+    ? await tdb('contact_notice_reads').whereIn('notice_id', avisos.map((a) => a.id)).orderBy('id')
+    : [];
+
   return {
+    avisos,
+    leiturasDeAviso,
     deviceIds,
     posses,
     naPosse,
@@ -461,7 +474,7 @@ class CustomerDataExportService {
 
     const {
       deviceIds, naPosse, emPosseAgora, contratos, telefones: todosTelefones, vinculos, contatos,
-      clientes, documentos, asaasClientes, asaasCobrancas, conversas, conversaIds, conversasMessenger, messengerConversaIds, linksMessenger, conversasTelegram, telegramConversaIds, linksTelegram, eventos, amostras, horas, quedas, manutencoes, trocas, nos, noIds
+      clientes, documentos, asaasClientes, asaasCobrancas, conversas, conversaIds, conversasMessenger, messengerConversaIds, linksMessenger, conversasTelegram, telegramConversaIds, linksTelegram, eventos, amostras, horas, quedas, manutencoes, trocas, nos, noIds, avisos, leiturasDeAviso
     } = await alcanceDoAssinante(account);
 
     const dados = {};
@@ -598,6 +611,10 @@ class CustomerDataExportService {
         if (contratos.length) q.orWhereIn('referrer_contract', contratos);
       }).orderBy('id')
       : []);
+
+    // O aviso fixo do cliente e as leituras dele.
+    guardar('contact_notices', avisos);
+    guardar('contact_notice_reads', leiturasDeAviso);
 
     // Os chamados abertos no portal, pelo contrato.
     guardar('portal_tickets', contratos.length

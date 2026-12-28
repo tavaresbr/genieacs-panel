@@ -1315,6 +1315,43 @@ export const casos = [
     tabela: 'sgp_links',
     coluna: 'contract'
   },
+  // O aviso fixo do cliente, pela mesma chave da ficha: o contrato do vizinho
+  // não acha linha (404 `not_found`) e nada é gravado; o próprio grava, lê,
+  // marca como lido e apaga — nesta ordem, que é a da varredura.
+  {
+    chave: 'sgpContract',
+    label: 'GET /api/contacts/:key/notice',
+    method: 'GET',
+    path: (contract) => `/api/contacts/${encodeURIComponent(contract)}/notice`,
+    tabela: 'sgp_links',
+    coluna: 'contract'
+  },
+  {
+    chave: 'sgpContract',
+    label: 'PUT /api/contacts/:key/notice',
+    method: 'PUT',
+    path: (contract) => `/api/contacts/${encodeURIComponent(contract)}/notice`,
+    body: { message: 'Aviso da varredura' },
+    tabela: 'sgp_links',
+    coluna: 'contract'
+  },
+  {
+    chave: 'sgpContract',
+    label: 'POST /api/contacts/:key/notice/read',
+    method: 'POST',
+    path: (contract) => `/api/contacts/${encodeURIComponent(contract)}/notice/read`,
+    body: {},
+    tabela: 'sgp_links',
+    coluna: 'contract'
+  },
+  {
+    chave: 'sgpContract',
+    label: 'DELETE /api/contacts/:key/notice',
+    method: 'DELETE',
+    path: (contract) => `/api/contacts/${encodeURIComponent(contract)}/notice`,
+    tabela: 'sgp_links',
+    coluna: 'contract'
+  },
   {
     chave: 'sgpContract',
     label: 'POST /api/contacts/:key/sync',

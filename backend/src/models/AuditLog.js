@@ -213,6 +213,10 @@ class AuditLog {
     // mesmo motivo de `tenant.billing_changed`.
     CONTACT_UPDATED: 'contact.updated',
     CONTACT_CREATED: 'contact.created',
+    // O aviso fixo de um cliente. O `detail` guarda só contagens e ids, nunca o texto do recado.
+    CONTACT_NOTICE_SAVED: 'contact_notice.saved',
+    CONTACT_NOTICE_RESOLVED: 'contact_notice.resolved',
+    CONTACT_NOTICE_DELETED: 'contact_notice.deleted',
     CONTACT_SGP_CREATED: 'contact.sgp_created',
     // O CPF/CNPJ de quem ia ser cadastrado foi consultado na TeiaH Valid — um
     // birô de dados pessoais. O `detail` diz se achou, nunca o documento nem

@@ -24,6 +24,7 @@ import { whatsappErrorMessage } from '@/components/whatsapp-connection'
 import { ConversationList } from '@/components/whatsapp/conversation-list'
 import { ConversationThread } from '@/components/whatsapp/conversation-thread'
 import { SubscriberPanel } from '@/components/whatsapp/subscriber-panel'
+import { ConversationNotice, type PanelNotice } from '@/components/whatsapp/conversation-notice'
 import { ThreadComposer, type ComposerAttachment } from '@/components/whatsapp/thread-composer'
 import { DunningSection } from '@/components/whatsapp/dunning-section'
 import { CampaignsPanel } from '@/components/whatsapp/campaigns-panel'
@@ -256,6 +257,8 @@ function InboxTab({ initialConversation = null, backToList = 0, pileRequest = nu
   // What the SGP module hands the reply box — the second copy's text.
   // Com a conversa de quem pediu: o texto de uma não entra na caixa de outra.
   const [draft, setDraft] = useState<{ id: number; text: string; note?: boolean; conversationId: number } | null>(null)
+  // O aviso fixo que o painel do assinante trouxe; a conversa mostra a faixa e o pop-up.
+  const [panelNotice, setPanelNotice] = useState<PanelNotice | null>(null)
   // O que o atendente digitou em cada conversa e ainda não enviou (em memória).
   const [textDrafts] = useState(() => createDraftStore())
   // Os `clientToken` dos envios que não passam pela caixa: modelo da Meta e encaminhar.
@@ -1392,6 +1395,7 @@ function InboxTab({ initialConversation = null, backToList = 0, pileRequest = nu
             <div className={`${panes.thread} min-h-0 min-w-0 flex-col`}>
               {conversation ? (
                 <>
+                  <ConversationNotice conversation={conversation} panelNotice={panelNotice} />
                   <ConversationThread
                     conversation={conversation}
                     accounts={accounts}
@@ -1517,6 +1521,7 @@ function InboxTab({ initialConversation = null, backToList = 0, pileRequest = nu
                       row.id === conversation.id ? { ...row, lastMessageAt: last.createdAt ?? row.lastMessageAt } : row
                     )))
                   }}
+                  onNotice={(notice, key) => setPanelNotice({ conversationId: conversation.id, key, notice })}
                   onBound={() => {
                     void loadList(false)
                     void loadThreadRef.current(conversation.id, true)

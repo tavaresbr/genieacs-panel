@@ -195,6 +195,8 @@ class CustomerErasureService {
       portal_tickets: contratos.length
         ? await contar('portal_tickets', (q) => q.whereIn('contract', contratos))
         : 0,
+      contact_notices: alcance.avisos.length,
+      contact_notice_reads: alcance.leiturasDeAviso.length,
       mapping_nodes: nos.length
     };
 
@@ -404,6 +406,13 @@ class CustomerErasureService {
         await tdb('reseller_accounts', trx).whereIn('contract', contratos)
           .update({ password_hash: null, password_updated_at: null })
           .then(() => tdb('reseller_accounts', trx).whereIn('contract', contratos).increment('session_version', 1));
+      }
+
+      // O aviso fixo do cliente é texto livre do operador sobre ele: sai com as leituras.
+      if (alcance.avisos.length) {
+        const avisoIds = alcance.avisos.map((a) => a.id);
+        await tdb('contact_notice_reads', trx).whereIn('notice_id', avisoIds).del();
+        await tdb('contact_notices', trx).whereIn('id', avisoIds).del();
       }
 
       if (contratos.length) {

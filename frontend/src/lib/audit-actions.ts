@@ -23,6 +23,9 @@
 import type { TranslationKey } from '@/lib/i18n/dictionary'
 
 export const AUDIT_ACTION_LABEL_KEYS: Record<string, TranslationKey> = {
+  'contact_notice.saved': 'audit.action.contactNoticeSaved',
+  'contact_notice.resolved': 'audit.action.contactNoticeResolved',
+  'contact_notice.deleted': 'audit.action.contactNoticeDeleted',
   'portal_password.revealed': 'audit.action.portalPasswordRevealed',
   'portal_password.reset': 'audit.action.portalPasswordReset',
   'portal_customer.account_locked': 'audit.action.portalCustomerLocked',

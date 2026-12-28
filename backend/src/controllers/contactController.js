@@ -3,6 +3,7 @@ import AsaasProviderCustomerService from '../services/asaasProviderCustomerServi
 import { AsaasProviderError } from '../services/asaasProviderService.js';
 import ContactProfileService, { ContactProfileError } from '../services/contactProfileService.js';
 import ContactSheetService, { IMPORT_MAX_BYTES } from '../services/contactSheetService.js';
+import ContactNoticeService from '../services/contactNoticeService.js';
 import ContactSyncService from '../services/contactSyncService.js';
 import { capCityFilter } from '../services/reports/customerBaseReport.js';
 import ContactServiceStatusService from '../services/contactServiceStatusService.js';
@@ -71,9 +72,78 @@ class ContactController {
       if (!profile) {
         return res.status(404).json({ ...createErrorResponse(req.t('contacts.error.notFound'), 'not_found'), code: 'not_found' });
       }
-      return res.json(createResponse(req.t('contacts.loaded'), profile));
+      // O aviso fixo do cliente (só se ele pediu para aparecer na ficha).
+      const notice = await ContactNoticeService.forProfileKey(req.params.key);
+      return res.json(createResponse(req.t('contacts.loaded'), { ...profile, notice }));
     } catch (error) {
       return handleError(req, res, error, 'contacts.loadFailed');
+    }
+  }
+
+  /** `GET /api/contacts/:key/notice` — o aviso ativo do cliente, em qualquer destino (para a edição). */
+  static async getNotice(req, res) {
+    try {
+      const notice = await ContactNoticeService.forKey(req.params.key);
+      return res.json(createResponse(req.t('contactNotice.loaded'), { notice }));
+    } catch (error) {
+      return handleError(req, res, error, 'contacts.loadFailed');
+    }
+  }
+
+  /** `PUT /api/contacts/:key/notice` — grava o aviso fixo do cliente. */
+  static async saveNotice(req, res) {
+    try {
+      const { notice, audit } = await ContactNoticeService.save(req.params.key, req.body, actorOf(req));
+      await AuditLog.fromRequest(req, {
+        action: AuditLog.ACTIONS.CONTACT_NOTICE_SAVED,
+        subjectType: 'contact_notice',
+        subjectId: String(audit.noticeId),
+        detail: {
+          created: audit.created,
+          messageChanged: audit.messageChanged,
+          readsCleared: audit.clearedReads,
+          length: audit.length,
+          showOnContact: notice.showOnContact,
+          showOnChat: notice.showOnChat,
+          expires: notice.expiresAt !== null
+        }
+      });
+      return res.json(createResponse(req.t('contactNotice.saved'), { notice }));
+    } catch (error) {
+      return handleError(req, res, error, 'contacts.saveFailed');
+    }
+  }
+
+  /** `DELETE /api/contacts/:key/notice` — tira o aviso (`resolved`: o assunto foi resolvido). */
+  static async deleteNotice(req, res) {
+    try {
+      const removed = await ContactNoticeService.remove(req.params.key);
+      if (!removed) {
+        return res.status(404).json({ ...createErrorResponse(req.t('contactNotice.notFound'), 'not_found'), code: 'not_found' });
+      }
+      const resolved = req.body?.resolved === true;
+      await AuditLog.fromRequest(req, {
+        action: resolved ? AuditLog.ACTIONS.CONTACT_NOTICE_RESOLVED : AuditLog.ACTIONS.CONTACT_NOTICE_DELETED,
+        subjectType: 'contact_notice',
+        subjectId: String(removed.noticeId),
+        detail: { readsCleared: removed.reads }
+      });
+      return res.json(createResponse(req.t('contactNotice.deleted'), { notice: null }));
+    } catch (error) {
+      return handleError(req, res, error, 'contacts.saveFailed');
+    }
+  }
+
+  /** `POST /api/contacts/:key/notice/read` — o usuário logado leu o aviso. */
+  static async readNotice(req, res) {
+    try {
+      const notice = await ContactNoticeService.markRead(req.params.key, actorOf(req));
+      if (!notice) {
+        return res.status(404).json({ ...createErrorResponse(req.t('contactNotice.notFound'), 'not_found'), code: 'not_found' });
+      }
+      return res.json(createResponse(req.t('contactNotice.read'), { notice }));
+    } catch (error) {
+      return handleError(req, res, error, 'contacts.saveFailed');
     }
   }
 

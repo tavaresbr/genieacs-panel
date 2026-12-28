@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { BILLING_BADGE, BILLING_BORDER, billingLabel, invoiceStatus } from '@/lib/wa-billing-status'
 import { Link } from 'react-router'
-import { whatsappAPI, type SgpInvoice, type WaSubscriberPanel, type WaSubscriberPartError, type WhatsAppMessage, type WhatsAppTemplate } from '@/lib/api'
+import { whatsappAPI, type ContactNotice, type SgpInvoice, type WaSubscriberPanel, type WaSubscriberPartError, type WhatsAppMessage, type WhatsAppTemplate } from '@/lib/api'
 import { Icon } from '@/components/ui/icon'
 import { ContactLink } from '@/components/whatsapp/contact-link'
 import { TeiahLeadAddress, type LeadAddress } from '@/components/whatsapp/teiah-lead-address'
@@ -44,6 +44,8 @@ interface SubscriberPanelProps {
   onDraft?: (text: string) => void
   /** Mensagens que o painel acabou de mandar, para o fio mostrar sem recarregar. */
   onSent?: (messages: WhatsAppMessage[]) => void
+  /** O aviso fixo que o painel trouxe (já filtrado por `showOnChat`) e a chave do cadastro dele. */
+  onNotice?: (notice: ContactNotice | null, key: string | null) => void
 }
 
 function Card({ icon, title, children }: { icon: string; title: string; children: ReactNode }) {
@@ -83,7 +85,7 @@ const MATCHED_ON: Record<string, TranslationKey> = {
   conversation: 'whatsapp.sgp.matchedConversation'
 }
 
-export function SubscriberPanel({ conversationId, boundContract = null, onClose, onBound, onDraft, onSent }: SubscriberPanelProps) {
+export function SubscriberPanel({ conversationId, boundContract = null, onClose, onBound, onDraft, onSent, onNotice }: SubscriberPanelProps) {
   const { t, formatDateTime, intlLocale } = useTranslation()
   const { can } = useAuth()
   const toast = useToast()
@@ -124,6 +126,14 @@ export function SubscriberPanel({ conversationId, boundContract = null, onClose,
     return true
   }
   // The panel answer the list was last told about, so one answer is one reload.
+  // O aviso fixo do cliente vai para a conversa (faixa e pop-up), que mora acima do painel.
+  useEffect(() => {
+    if (!panel || panel.notice === undefined) return
+    const key = panel.ready ? (panel.contract?.contract ?? panel.contracts.selected ?? null) : null
+    onNotice?.(panel.notice, key)
+  // Só o painel novo conta; `onNotice` muda a cada render do pai.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [panel])
   const notifiedRef = useRef<WaSubscriberPanel | null>(null)
 
   const load = useCallback(async (params: { contract?: string | null; document?: string | null } = {}) => {
