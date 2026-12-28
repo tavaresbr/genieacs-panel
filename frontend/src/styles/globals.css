@@ -173,6 +173,30 @@
   @apply border border-border bg-card text-foreground hover:bg-secondary active:bg-secondary/80;
 }
 
+@utility action-segment {
+  /* Botões lado a lado num só contorno, como um grupo (a faixa de ações da ficha). */
+  @apply inline-flex items-stretch rounded-md border border-border bg-card;
+
+  & .modern-button-secondary {
+    @apply rounded-none border-0 bg-transparent hover:bg-secondary;
+  }
+
+  /* Importante: o botão de dentro zera as bordas, e o divisor é da própria divisa entre vizinhos. */
+  & > * + * {
+    @apply border-s! border-border;
+  }
+
+  & > :first-child,
+  & > :first-child .modern-button-secondary {
+    @apply rounded-s-[5px];
+  }
+
+  & > :last-child,
+  & > :last-child .modern-button-secondary {
+    @apply rounded-e-[5px];
+  }
+}
+
 @utility modern-button-danger {
   @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-md px-4 py-2 text-sm font-semibold transition-colors duration-150 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-45;
   @apply bg-destructive text-destructive-foreground hover:bg-destructive/90;
