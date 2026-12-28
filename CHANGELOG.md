@@ -7,6 +7,22 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.124.0] - 2026-12-28
+
+### New
+
+- Anexar comprovante de pagamento ao recebimento de título (`58798d48`)
+
+### Fixed
+
+- Corpo do upload sempre vira um Buffer próprio (`89c5c1e3`)
+
+### Maintenance
+
+- Senha do usuário leitor com valor de baixa entropia (`cdff2eb3`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/0483bfef669c...fbecc803721b)
+
 ## [1.123.0] - 2026-12-28
 
 ### New

@@ -1,16 +1,28 @@
 {
-  "version": "1.123.0",
-  "build": 2519,
-  "sourceCommit": "34c7b0673b3f",
+  "version": "1.124.0",
+  "build": 2524,
+  "sourceCommit": "fbecc803721b",
   "releasedAt": "2026-12-28",
-  "basedOnTag": "v1.122.0",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/67aa1ad9e616...34c7b0673b3f",
+  "basedOnTag": "v1.123.0",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/0483bfef669c...fbecc803721b",
   "changes": [
     {
-      "shortHash": "233c6073",
+      "shortHash": "58798d48",
       "date": "2026-12-28",
-      "title": "Aviso fixo por cliente, com pop-up obrigatório na ficha e na conversa",
+      "title": "Anexar comprovante de pagamento ao recebimento de título",
       "category": "New"
+    },
+    {
+      "shortHash": "cdff2eb3",
+      "date": "2026-12-28",
+      "title": "Senha do usuário leitor com valor de baixa entropia",
+      "category": "Maintenance"
+    },
+    {
+      "shortHash": "89c5c1e3",
+      "date": "2026-12-28",
+      "title": "Corpo do upload sempre vira um Buffer próprio",
+      "category": "Fixed"
     }
   ]
 }
