@@ -52,8 +52,7 @@ import {
   sameAddress,
   type AddressForm
 } from '@/lib/contact-address'
-import { MessengerLinkButton } from '@/components/contacts/messenger-link'
-import { TelegramLinkButton } from '@/components/contacts/telegram-link'
+import { ChannelLinkButton, ChannelLinkStrip, ContractTag, useChannelLink } from '@/components/contacts/channel-link'
 import { confirmDialog } from '@/components/ui/confirm-dialog'
 import { PaymentProofsCard, ProofFileField, proofFailure } from '@/components/contacts/payment-proofs'
 import { ResellerCredentialsDialog } from '@/components/whatsapp/reseller-credentials-dialog'
@@ -134,6 +133,15 @@ export default function ContactDetailPage() {
   // Sem contrato (cliente criado só no painel), a revenda usa a chave da ficha.
   const resellerKeys = contractNumbers.length ? contractNumbers : (profile?.key ? [profile.key] : [])
   const resellerContract = pickedContract && contractNumbers.includes(pickedContract) ? pickedContract : resellerKeys[0] ?? null
+  // O contrato que manda nos botões marcados com o número (links, revenda): um só seletor para todos.
+  const multiContract = contractNumbers.length > 1
+  const tagContract = multiContract ? resellerContract : null
+  const selectedContract = (profile?.contracts ?? []).find((c) => c.contract === resellerContract) ?? profile?.contracts?.[0] ?? null
+  const messengerLink = useChannelLink('messenger', selectedContract?.key)
+  const telegramLink = useChannelLink('telegram', selectedContract?.key)
+  const showAttend = can('whatsapp.send')
+  const showConsult = true // "Equipamento" sempre aparece (desligado quando não há ONT)
+  const showRegister = canEdit || Boolean(canReseller && resellerContract)
   // Aviso fixo: o pop-up abre uma vez por cliente nesta montagem (refetch e troca
   // de aba do navegador não reabrem); o aviso vem do cadastro e as ações o ajustam.
   const [notice, setNotice] = useState<ContactNotice | null>(null)
@@ -416,82 +424,24 @@ export default function ContactDetailPage() {
               {profile.source === 'panel'
                 ? <span className="modern-badge-info">{t('contacts.profile.sourcePanel')}</span>
                 : profile.clientId && <span>{t('contacts.profile.sgpClient', { id: profile.clientId })}</span>}
+              {canReseller && resellerContract && reseller && reseller.status !== 'ended' && (
+                <span className="modern-badge-info">
+                  {t('contacts.profile.resellerStatus', {
+                    status: t(reseller.status === 'active' ? 'whatsapp.reseller.sActive' : 'whatsapp.reseller.sSuspended')
+                  })}
+                </span>
+              )}
               {profile.lastSeenAt && (
                 <span>{t('contacts.profile.lastSeen', { time: formatDateTime(profile.lastSeenAt) })}</span>
               )}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            {profile.sgpUrl && isSafeExternalUrl(profile.sgpUrl) && (
-              <a className="modern-button-secondary" href={profile.sgpUrl} target="_blank" rel="noreferrer">
-                <Icon name="external" size={16} /> {t('contacts.profile.openInSgp')}
-              </a>
-            )}
             {profile.source === 'panel' && canPromote && (
               <button type="button" className="modern-button" data-testid="promote-sgp-button" onClick={() => setPromoting(true)}>
                 <Icon name="external" size={16} /> {t('contacts.promote.button')}
               </button>
             )}
-            {canEdit && (
-              <button
-                type="button"
-                className="modern-button-secondary"
-                disabled={syncing}
-                title={t('contacts.profile.syncHint')}
-                onClick={() => void sync()}
-              >
-                <Icon name="refresh" size={16} /> {syncing ? t('contacts.profile.syncing') : t('contacts.profile.sync')}
-              </button>
-            )}
-            <DevicesButton contracts={profile.contracts} />
-            {can('whatsapp.send') && <MessengerLinkButton contracts={profile.contracts} />}
-            {can('whatsapp.send') && <TelegramLinkButton contracts={profile.contracts} />}
-            {can('whatsapp.send') && (
-              <ChatNumberMenu accounts={numbers} onChoose={(accountId) => void openConversation(undefined, accountId)}>
-                {({ onClick, expanded }) => (
-                  <button
-                    type="button"
-                    className="modern-button-secondary"
-                    disabled={opening || !profile.whatsappPhone}
-                    title={profile.whatsappPhone ? undefined : t('contacts.profile.sendInvoiceNoPhone')}
-                    aria-haspopup={numbers.length > 1 ? 'menu' : undefined}
-                    aria-expanded={numbers.length > 1 ? expanded : undefined}
-                    onClick={onClick}
-                  >
-                    <Icon name="chat" size={16} /> {t('contacts.profile.openConversation')}
-                  </button>
-                )}
-              </ChatNumberMenu>
-            )}
-            {canReseller && resellerContract && (reseller && reseller.status !== 'ended' ? (
-              <span className="inline-flex flex-wrap items-center gap-2">
-                <span className="modern-badge-info">
-                  {t('contacts.profile.resellerStatus', {
-                    status: t(reseller.status === 'active' ? 'whatsapp.reseller.sActive' : 'whatsapp.reseller.sSuspended')
-                  })}
-                </span>
-                <button type="button" className="modern-button-secondary" onClick={() => setPreviewing(true)}>
-                  {t('whatsapp.reseller.preview.button')}
-                </button>
-              </span>
-            ) : (
-              <span className="inline-flex flex-col items-start">
-                {!reseller && contractNumbers.length > 1 && (
-                  <select
-                    className="modern-input mb-1"
-                    aria-label={t('contacts.profile.contract')}
-                    value={resellerContract ?? ''}
-                    onChange={(event) => setPickedContract(event.target.value)}
-                  >
-                    {contractNumbers.map((number) => <option key={number} value={number}>{number}</option>)}
-                  </select>
-                )}
-                <button type="button" className="modern-button" disabled={makingReseller} onClick={() => void makeReseller()}>
-                  {t('contacts.profile.makeReseller')}
-                </button>
-                <span className="text-xs text-muted-foreground">{t('contacts.profile.makeResellerHint')}</span>
-              </span>
-            ))}
             {(notice || canEdit) && (
               <ContactNoticeButton
                 hasNotice={Boolean(notice)}
@@ -505,6 +455,95 @@ export default function ContactDetailPage() {
             )}
           </div>
         </header>
+
+        {(showAttend || showConsult || showRegister) && (
+          <div className="-mt-1 mb-5 flex flex-col gap-3" data-testid="contact-actions">
+            <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
+              {multiContract && (
+                <ActionGroup label={t('contacts.toolbar.contract')}>
+                  <select
+                    className="modern-input w-auto"
+                    aria-label={t('contacts.toolbar.contractAria')}
+                    value={resellerContract ?? ''}
+                    onChange={(event) => setPickedContract(event.target.value)}
+                  >
+                    {contractNumbers.map((number) => <option key={number} value={number}>{number}</option>)}
+                  </select>
+                </ActionGroup>
+              )}
+              {showAttend && (
+                <ActionGroup label={t('contacts.toolbar.attend')}>
+                  <div className="action-segment">
+                    <ChatNumberMenu accounts={numbers} onChoose={(accountId) => void openConversation(undefined, accountId)}>
+                      {({ onClick, expanded }) => (
+                        <button
+                          type="button"
+                          className="modern-button-secondary"
+                          disabled={opening || !profile.whatsappPhone}
+                          title={profile.whatsappPhone ? undefined : t('contacts.profile.sendInvoiceNoPhone')}
+                          aria-haspopup={numbers.length > 1 ? 'menu' : undefined}
+                          aria-expanded={numbers.length > 1 ? expanded : undefined}
+                          onClick={onClick}
+                        >
+                          <Icon name="chat" size={16} /> {t('contacts.profile.openConversation')}
+                        </button>
+                      )}
+                    </ChatNumberMenu>
+                    {selectedContract && <ChannelLinkButton link={messengerLink} contract={tagContract} />}
+                    {selectedContract && <ChannelLinkButton link={telegramLink} contract={tagContract} />}
+                  </div>
+                </ActionGroup>
+              )}
+              {showConsult && (
+                <ActionGroup label={t('contacts.toolbar.consult')}>
+                  <div className="action-segment">
+                    {profile.sgpUrl && isSafeExternalUrl(profile.sgpUrl) && (
+                      <a className="modern-button-secondary" href={profile.sgpUrl} target="_blank" rel="noreferrer">
+                        <Icon name="external" size={16} /> {t('contacts.profile.openInSgp')}
+                      </a>
+                    )}
+                    <DevicesButton contracts={profile.contracts} />
+                  </div>
+                </ActionGroup>
+              )}
+              {showRegister && (
+                <ActionGroup label={t('contacts.toolbar.register')}>
+                  <div className="action-segment">
+                    {canEdit && (
+                      <button
+                        type="button"
+                        className="modern-button-secondary"
+                        disabled={syncing}
+                        title={t('contacts.profile.syncHint')}
+                        onClick={() => void sync()}
+                      >
+                        <Icon name="refresh" size={16} /> {syncing ? t('contacts.profile.syncing') : t('contacts.profile.sync')}
+                      </button>
+                    )}
+                    {canReseller && resellerContract && (reseller && reseller.status !== 'ended' ? (
+                      <button type="button" className="modern-button-secondary" onClick={() => setPreviewing(true)}>
+                        {t('whatsapp.reseller.preview.button')}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="modern-button-secondary"
+                        disabled={makingReseller}
+                        title={t('contacts.profile.makeResellerHint')}
+                        onClick={() => void makeReseller()}
+                      >
+                        {t('contacts.profile.makeReseller')}
+                        <ContractTag contract={tagContract} />
+                      </button>
+                    ))}
+                  </div>
+                </ActionGroup>
+              )}
+            </div>
+            <ChannelLinkStrip link={messengerLink} contract={tagContract} />
+            <ChannelLinkStrip link={telegramLink} contract={tagContract} />
+          </div>
+        )}
 
         {notice && (
           <ContactNoticeBanner notice={notice} className="mb-5" onEdit={canEdit ? () => setNoticeForm(true) : undefined} />
@@ -979,6 +1018,16 @@ function InvoicesCard({ contactKey, contracts, whatsappPhone, settleMethods, onP
         />
       )}
     </Card>
+  )
+}
+
+/** Um grupo de botões da faixa de ações, com o nome do grupo em cima. */
+function ActionGroup({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <span className="ps-1 text-xs text-muted-foreground">{label}</span>
+      {children}
+    </div>
   )
 }
 
