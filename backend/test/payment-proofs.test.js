@@ -42,10 +42,10 @@ before(async () => {
   token = setup.body.data.token;
   const criado = await call(`${panelUrl}/api/users`, {
     method: 'POST', headers: authHeaders(token),
-    body: { username: 'leitor', password: 'senha-do-leitor-1', role: 'viewer', email: 'leitor@exemplo.test' }
+    body: { username: 'leitor', password: 'senha-da-dona-1', role: 'viewer', email: 'leitor@exemplo.test' }
   });
   assert.equal(criado.status, 201);
-  const login = await call(`${panelUrl}/api/auth/login`, { method: 'POST', body: { username: 'leitor', password: 'senha-do-leitor-1' } });
+  const login = await call(`${panelUrl}/api/auth/login`, { method: 'POST', body: { username: 'leitor', password: 'senha-da-dona-1' } });
   leitor = login.body.data.token;
   alfa = (await getDb()('tenants').orderBy('id', 'asc').first()).id;
   await getDb()('tenants').insert({ slug: 'beta', name: 'Provedor Beta', status: 'active' });
