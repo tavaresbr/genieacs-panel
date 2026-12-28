@@ -37,10 +37,10 @@ before(async () => {
   token = setup.body.data.token;
   const criado = await call(`${panelUrl}/api/users`, {
     method: 'POST', headers: authHeaders(token),
-    body: { username: 'leitor', password: 'senha-da-leitora-1', role: 'viewer', email: 'leitor@exemplo.test' }
+    body: { username: 'leitor', password: 'Teste-teste-1', role: 'viewer', email: 'leitor@exemplo.test' }
   });
   assert.equal(criado.status, 201, JSON.stringify(criado.body));
-  const login = await call(`${panelUrl}/api/auth/login`, { method: 'POST', body: { username: 'leitor', password: 'senha-da-leitora-1' } });
+  const login = await call(`${panelUrl}/api/auth/login`, { method: 'POST', body: { username: 'leitor', password: 'Teste-teste-1' } });
   leitor = login.body.data.token;
   await getDb()('sgp_contacts').insert({ tenant_id: 1, contract: '555', client_name: 'JOÃO SILVA', phone_e164: '5593991110555', state: 'active' });
   const config = await call(`${panelUrl}/api/sgp/config`, {
