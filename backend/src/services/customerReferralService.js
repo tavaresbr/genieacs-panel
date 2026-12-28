@@ -17,6 +17,8 @@ import { whatsappPhoneOf } from './contactProfileService.js';
 import { normalizeTaxId } from '../utils/taxId.js';
 import SgpService from './sgpService.js';
 import { buildSignup, documentSpellings, hasSignup, maskDocument, revealDocument } from './referralSignup.js';
+import ReferralAttachmentService, { linkKeyOf } from './referralAttachmentService.js';
+import { lookupCep } from './addressLookupService.js';
 import { tdb } from '../config/database.js';
 import { currentTenantId } from '../config/tenantContext.js';
 import { getDb, isUniqueViolation } from '../config/database.js';
@@ -309,6 +311,63 @@ class CustomerReferralService {
     return { provider: provider?.name || null, referrerFirstName: firstName(row.client_name), signup: await this.signupOptions() };
   }
 
+  /**
+   * A chave de anexos de um link de cliente. Contrato que não existe mais dá o
+   * mesmo `invalid_link` da página (não vira consulta de quem é cliente).
+   */
+  static async attachmentLinkKey(contract) {
+    if (!(await contactOfKey(contract))) throw invalid('whatsapp.referral.invalidLink', 'invalid_link', 404);
+    return linkKeyOf(contract);
+  }
+
+  /** A chave de anexos do formulário geral (sem token). */
+  static generalAttachmentLinkKey() {
+    return linkKeyOf(null);
+  }
+
+  /**
+   * Os anexos do cadastro completo, conferidos ANTES de criar a indicação. O
+   * formulário simples (sem documento) não tem anexos e não muda.
+   */
+  static async claimAttachments(linkKey, input) {
+    if (!hasSignup(input)) return [];
+    return ReferralAttachmentService.claim(linkKey, input.attachments);
+  }
+
+  /** Vincula os anexos à indicação criada; se outro envio os levou, desfaz a indicação. */
+  static async bindAttachments(referral, attachments) {
+    if (attachments.length === 0) return;
+    if (await ReferralAttachmentService.bind(referral.id, attachments)) return;
+    await CustomerReferral.deleteById(referral.id).catch(() => 0);
+    throw invalid('whatsapp.referral.invalidAttachment', 'invalid_attachment');
+  }
+
+  /**
+   * O endereço de um CEP (BrasilAPI/ViaCEP, por `lookupCep`), só com os campos
+   * que o formulário preenche — nunca coordenadas.
+   */
+  static async lookupCep(raw) {
+    const cep = String(raw ?? '').replace(/\D/g, '');
+    if (String(raw ?? '').length > 12 || cep.length !== 8) throw invalid('whatsapp.referral.invalidCep', 'invalid_cep');
+    let found;
+    try {
+      found = await lookupCep(cep);
+    } catch {
+      // O motivo de cada fonte já foi ao log em `lookupCep`.
+      throw invalid('whatsapp.referral.cepUnavailable', 'cep_unavailable', 502);
+    }
+    if (!found?.found) throw invalid('whatsapp.referral.cepNotFound', 'cep_not_found', 404);
+    const data = found.data ?? {};
+    const state = String(data.state ?? '').toUpperCase();
+    return {
+      postalCode: cep,
+      addressLine: String(data.addressLine ?? ''),
+      district: String(data.district ?? ''),
+      city: String(data.city ?? ''),
+      state: /^[A-Z]{2}$/.test(state) ? state : ''
+    };
+  }
+
   static async submit(contract, input = {}) {
     const row = await contactOfKey(contract);
     if (!row) throw invalid('whatsapp.referral.invalidLink', 'invalid_link', 404);
@@ -343,6 +402,7 @@ class CustomerReferralService {
     }
 
     const signup = await this.signupColumns(input, variants);
+    const attachments = await this.claimAttachments(linkKeyOf(contract), input);
     const referral = await CustomerReferral.create({
       referrer_contract: String(contract),
       referrer_name: row.client_name || null,
@@ -352,6 +412,7 @@ class CustomerReferralService {
       status: 'new',
       ...signup
     });
+    await this.bindAttachments(referral, attachments);
     // O aviso a quem indicou nunca derruba o cadastro do indicado.
     this.notifyReferrer(referral, row).catch((error) => {
       console.warn(`Referral notice not sent: ${JSON.stringify(logSafe(error?.message, 300))}`);
@@ -402,6 +463,7 @@ class CustomerReferralService {
     }
 
     const signup = await this.signupColumns(input, variants);
+    const attachments = await this.claimAttachments(this.generalAttachmentLinkKey(), input);
     const referral = await CustomerReferral.create({
       referrer_contract: EXTERNAL_REFERRER,
       referrer_name: referrerName,
@@ -412,6 +474,7 @@ class CustomerReferralService {
       status: 'new',
       ...signup
     });
+    await this.bindAttachments(referral, attachments);
     return { referral: publicRow(referral), created: true };
   }
 
@@ -461,8 +524,9 @@ class CustomerReferralService {
       limit: Math.min(Math.max(Number(limit) || 200, 1), 500),
       offset: Math.max(Number(offset) || 0, 0)
     });
+    const attached = await ReferralAttachmentService.listByReferral(rows.map((row) => row.id));
     return {
-      referrals: rows.map(publicRow),
+      referrals: rows.map((row) => ({ ...publicRow(row), attachments: attached.get(Number(row.id)) ?? [] })),
       counts: { ...(await CustomerReferral.counts()), awaiting: await CustomerReferral.awaitingCount() },
       baseUrl: await this.baseUrl(),
       generalLink: await this.savedGeneralLink(),
@@ -496,7 +560,12 @@ class CustomerReferralService {
       }
       patch.note = text;
     }
-    return publicRow(await CustomerReferral.update(numeric, patch));
+    const updated = await CustomerReferral.update(numeric, patch);
+    // Perdida começa a contar os 30 dias dos anexos; voltar para nova/em contato zera.
+    if (patch.status !== undefined && patch.status !== row.status) {
+      await ReferralAttachmentService.setReleased(numeric, patch.status === 'lost');
+    }
+    return publicRow(updated);
   }
 
   static async #load(id) {
@@ -592,6 +661,8 @@ class CustomerReferralService {
       if (isUniqueViolation(error)) throw linked();
       throw error;
     }
+    // O indicado virou cliente: começam os 30 dias dos anexos (o relógio é a confirmação).
+    await ReferralAttachmentService.setReleased(referral.id, true, now);
     return publicRow(await CustomerReferral.getById(referral.id));
   }
 

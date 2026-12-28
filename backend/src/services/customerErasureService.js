@@ -5,6 +5,7 @@ import { invalidateContactDirectory } from '../config/contactDirectoryCache.js';
 import { alcanceDoAssinante } from './customerDataExportService.js';
 import { resolveStoredAttachment } from './waMediaFile.js';
 import { removeProofFiles } from './paymentProofService.js';
+import { removeAttachmentFiles } from './referralAttachmentService.js';
 
 /**
  * A outra metade do direito do titular: **apagar**.
@@ -199,6 +200,7 @@ class CustomerErasureService {
       contact_notices: alcance.avisos.length,
       contact_notice_reads: alcance.leiturasDeAviso.length,
       payment_proofs: alcance.comprovantes.length,
+      referral_attachments: alcance.anexosDeIndicacao.length,
       mapping_nodes: nos.length
     };
 
@@ -220,9 +222,9 @@ class CustomerErasureService {
    * É a mesma ordem que a varredura de mídia já usa, pelo mesmo motivo escrito
    * lá: contabilidade por último, e só para arquivo que realmente saiu.
    */
-  static async apagarAnexos(conversaIds, messengerConversaIds = [], comprovantes = []) {
+  static async apagarAnexos(conversaIds, messengerConversaIds = [], comprovantes = [], anexosDeIndicacao = []) {
     // Os comprovantes de pagamento: bytes em disco, apagados antes das linhas.
-    const dosComprovantes = await removeProofFiles(comprovantes);
+    const dosComprovantes = await removeProofFiles(comprovantes) + await removeAttachmentFiles(anexosDeIndicacao);
     // Os anexos do Messenger saem pelo mesmo caminho: bytes dele, apagados antes das linhas.
     let doMessenger = 0;
     if (messengerConversaIds.length) {
@@ -394,6 +396,11 @@ class CustomerErasureService {
       // virou o contrato dele (`contract`, o da confirmação). O livro da revenda
       // (`reseller_ledger`, `reseller_links`) fica: é registro financeiro, de
       // guarda por obrigação legal (LGPD art. 16, I).
+      // Os anexos (documento e comprovante de endereço) vão antes das indicações; os
+      // arquivos já saíram em `apagarAnexos`.
+      if (alcance.anexosDeIndicacao.length) {
+        await tdb('referral_attachments', trx).whereIn('id', alcance.anexosDeIndicacao.map((a) => a.id)).del();
+      }
       if (telefones.length || contratos.length) {
         await tdb('customer_referrals', trx).where((q) => {
           if (telefones.length) q.whereIn('phone_e164', telefones);

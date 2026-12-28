@@ -1912,5 +1912,22 @@ export default {
   'auth.sessionRevoked': '会话已结束',
   'auth.sessionsRevokedAll': '所有会话均已结束',
   'platformAlert.backup_failed.subject': '外部备份失败',
-  'platformAlert.backup_failed.body': '外部备份失败（步骤：{stage}，执行方：{source}）：{error}。请检查控制台中的“集成 → 外部备份”。'
+  'platformAlert.backup_failed.body': '外部备份失败（步骤：{stage}，执行方：{source}）：{error}。请检查控制台中的“集成 → 外部备份”。',
+  'whatsapp.referral.attachmentTooLarge': 'The file is too large (maximum {max}).',
+  'whatsapp.referral.attachmentBadType': 'Send a photo (JPG, PNG or WebP) or a PDF.',
+  'whatsapp.referral.attachmentEmpty': 'The file is empty.',
+  'whatsapp.referral.attachmentsLimit': 'Too many files sent for now. Try again later.',
+  'whatsapp.referral.invalidKind': 'Invalid attachment type.',
+  'whatsapp.referral.attachmentsRequired': 'Attach the front and back of the ID document and the proof of address.',
+  'whatsapp.referral.invalidAttachment': 'One of the attachments is no longer valid. Attach the files again.',
+  'whatsapp.referral.attachmentNotFound': 'Attachment not found',
+  'whatsapp.referral.attachmentReceived': 'Attachment received',
+  'whatsapp.referral.attachmentFailed': 'Could not process the attachment',
+  'whatsapp.referral.invalidCep': 'Enter a valid 8-digit postal code (CEP).',
+  'whatsapp.referral.cepNotFound': 'Postal code not found',
+  'whatsapp.referral.cepUnavailable': 'The postal code lookup is unavailable right now',
+  'whatsapp.referral.cepFound': 'Postal code found',
+  'whatsapp.referral.cepFailed': 'Could not look up the postal code',
+  'whatsapp.referral.lengthRequired': 'Send the file with its size declared (Content-Length).',
+  'whatsapp.referral.uploadBusy': 'Too many uploads at once. Try again in a moment.'
 };

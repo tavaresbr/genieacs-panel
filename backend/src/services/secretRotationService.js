@@ -3,6 +3,7 @@ import { getDb, tdb } from '../config/database.js';
 import AppState from '../models/AppState.js';
 import Tenant from '../models/Tenant.js';
 import { runInTenant } from '../config/tenantContext.js';
+import { recryptAttachment } from './referralAttachmentService.js';
 
 /**
  * A metade que faltava da rotação da `SECRET_BOX_KEY`.
@@ -293,6 +294,18 @@ const COLUNAS_COMPARTILHADAS = Object.freeze([
 ]);
 
 /**
+ * Segredo que é um ARQUIVO em disco (cifrado), com iv/tag/versão na linha.
+ * Hoje só os anexos do cadastro completo do indicado (0182): frente e verso do
+ * documento e comprovante de endereço.
+ */
+const ARQUIVOS = Object.freeze([
+  {
+    tabela: 'referral_attachments',
+    contexto: 'skygenpanel-referral-attachment-v1'
+  }
+]);
+
+/**
  * As caixas, criadas AQUI e não importadas dos serviços.
  *
  * Os serviços chamam `createSecretBox` no topo do módulo, então as chaves deles
@@ -301,7 +314,7 @@ const COLUNAS_COMPARTILHADAS = Object.freeze([
  */
 function caixas() {
   const porContexto = new Map();
-  for (const contexto of [...COLUNAS, ...COLUNAS_JSON, ...COLUNAS_COMPARTILHADAS, ...BLOBS].map((s) => s.contexto)) {
+  for (const contexto of [...COLUNAS, ...COLUNAS_JSON, ...COLUNAS_COMPARTILHADAS, ...BLOBS, ...ARQUIVOS].map((s) => s.contexto)) {
     if (!porContexto.has(contexto)) porContexto.set(contexto, createSecretBox(contexto));
   }
   return porContexto;
@@ -337,6 +350,7 @@ class SecretRotationService {
   static get COLUNAS_COMPARTILHADAS() { return COLUNAS_COMPARTILHADAS; }
   static get COLUNAS_JSON() { return COLUNAS_JSON; }
   static get BLOBS() { return BLOBS; }
+  static get ARQUIVOS() { return ARQUIVOS; }
 
   /**
    * Percorre todo provedor e conta, ou reescreve.
@@ -369,6 +383,9 @@ class SecretRotationService {
         }
         for (const alvo of BLOBS) {
           await this.rotacionarBlob(alvo, boxes.get(alvo.contexto), { dryRun, contar, resumo });
+        }
+        for (const alvo of ARQUIVOS) {
+          await this.rotacionarArquivos(alvo, boxes.get(alvo.contexto), { dryRun, contar, resumo });
         }
       });
     }
@@ -435,6 +452,20 @@ class SecretRotationService {
         [coluna]: JSON.stringify({ ...(v === undefined ? {} : { v }), ...cifrado })
       });
       resumo.reescritas += 1;
+    }
+  }
+
+  /** Os arquivos cifrados em disco: cada um é lido, aberto e reescrito com a chave viva. */
+  static async rotacionarArquivos(alvo, box, { dryRun, contar, resumo }) {
+    const linhas = await tdb(alvo.tabela).orderBy('id');
+    for (const linha of linhas) {
+      // eslint-disable-next-line no-await-in-loop -- um arquivo por vez
+      const feito = await recryptAttachment(linha, box, { dryRun });
+      // Sem arquivo (já apagado): nada a mover.
+      if (feito === null) continue;
+      contar(Number(linha.key_version) || LEGACY_KEY_VERSION);
+      if (feito.unreadable) throw new SecretUnreadableError(`${alvo.tabela}#${linha.id} (arquivo)`);
+      if (!dryRun) resumo.reescritas += 1;
     }
   }
 

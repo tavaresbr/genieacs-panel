@@ -403,7 +403,8 @@ describe('todo contexto do secretBox tem alvo na rotação', () => {
       ...SecretRotationService.COLUNAS,
       ...SecretRotationService.COLUNAS_JSON,
       ...SecretRotationService.COLUNAS_COMPARTILHADAS,
-      ...SecretRotationService.BLOBS
+      ...SecretRotationService.BLOBS,
+      ...SecretRotationService.ARQUIVOS
     ].map((alvo) => alvo.contexto));
 
     const usados = contextosUsados();
@@ -454,6 +455,35 @@ describe('o documento do indicado (cadastro completo) entra na rotação', () =>
       assert.equal(revealDocument(linha), '52998224725', 'o documento do indicado ficou ilegível');
     } finally {
       await getDb()('customer_referrals').where({ id }).del();
+    }
+  });
+});
+
+describe('os anexos do cadastro do indicado (arquivos cifrados) entram na rotação', () => {
+  it('re-cifra o ARQUIVO e o lê DEPOIS de largar a chave anterior', async () => {
+    const { default: ReferralAttachmentService } = await import('../src/services/referralAttachmentService.js');
+    process.env.SECRET_BOX_KEY = CHAVE_ANTIGA;
+    // O serviço guarda a caixa no primeiro uso: a de agora já nasce com a chave antiga.
+    const original = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from('documento-da-rotacao')]);
+    const guardado = await asTenant(() => ReferralAttachmentService.store({ linkKey: 'general', kind: 'doc_front', rawBody: original, fileName: 'rot.jpg' }));
+    const antes = await getDb()('referral_attachments').where({ id: guardado.id }).first();
+    try {
+      emRotacao();
+      const resumo = await SecretRotationService.run();
+      assert.ok(resumo.reescritas >= 1);
+      const depois = await getDb()('referral_attachments').where({ id: guardado.id }).first();
+      assert.notEqual(depois.storage_name, antes.storage_name, 'o arquivo novo tem outro nome');
+      assert.notEqual(depois.iv, antes.iv);
+
+      anteriorRemovida();
+      const caixa = createSecretBox('skygenpanel-referral-attachment-v1');
+      const { DATA_DIR } = await import('../src/config/paths.js');
+      const bytes = fs.readFileSync(path.join(DATA_DIR, 'referral-attachments', `t${tenantId}`, depois.storage_name));
+      const lido = caixa.decryptBytes({ ciphertext: bytes, iv: depois.iv, tag: depois.tag, keyVersion: depois.key_version });
+      assert.deepEqual(lido, original, 'o anexo ficou ilegível sem a chave anterior');
+      assert.equal(fs.existsSync(path.join(DATA_DIR, 'referral-attachments', `t${tenantId}`, antes.storage_name)), false, 'o arquivo antigo saiu');
+    } finally {
+      await getDb()('referral_attachments').where({ id: guardado.id }).del();
     }
   });
 });

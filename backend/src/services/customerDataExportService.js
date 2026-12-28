@@ -105,6 +105,32 @@ export const SEM_DADO_DE_ASSINANTE = Object.freeze({
 });
 
 /**
+ * Os anexos (linhas inteiras; os bytes ficam cifrados em disco) das indicações de
+ * uma pessoa: as que ela fez (`contratos`), a dela como indicada (`telefones`) e a
+ * que virou o contrato dela. É o MESMO recorte que a exclusão do art. 18 aplica às
+ * indicações em `customerErasureService`.
+ */
+export async function anexosDasIndicacoes(telefones, contratos) {
+  if (!telefones.length && !contratos.length) return [];
+  const indicacoes = tdb('customer_referrals').where((q) => {
+    q.whereRaw('1 = 0');
+    if (telefones.length) q.orWhereIn('phone_e164', telefones);
+    if (contratos.length) q.orWhereIn('referrer_contract', contratos).orWhereIn('contract', contratos);
+  }).select('id');
+  const anexos = await tdb('referral_attachments').whereIn('referral_id', indicacoes).orderBy('id');
+  if (anexos.length === 0) return anexos;
+  // Quem é só o INDICADOR não é o dono dos documentos do indicado: o nome do arquivo
+  // (que o indicado escolheu) fica de fora do dossiê dele. O indicado é quem tem o
+  // telefone da indicação, ou o contrato que ela virou.
+  const comoIndicado = new Set((await tdb('customer_referrals').where((q) => {
+    q.whereRaw('1 = 0');
+    if (telefones.length) q.orWhereIn('phone_e164', telefones);
+    if (contratos.length) q.orWhereIn('contract', contratos);
+  }).whereIn('id', [...new Set(anexos.map((a) => a.referral_id))]).select('id')).map((r) => Number(r.id)));
+  return anexos.map((a) => ({ ...a, comoIndicado: comoIndicado.has(Number(a.referral_id)) }));
+}
+
+/**
  * Tudo a que UM assinante alcança, reconstruído — e a razão de ser uma função
  * exportada e não um trecho dentro do `build`.
  *
@@ -315,10 +341,15 @@ export async function alcanceDoAssinante(account) {
     ? await tdb('payment_proofs').whereIn('client_key', chavesDeAviso).orderBy('id')
     : [];
 
+  // Os anexos (documento e comprovante de endereço) das indicações dele: as mesmas
+  // que a exclusão apaga (`anexosDasIndicacoes`), só os metadados saem no arquivo.
+  const anexosDeIndicacao = await anexosDasIndicacoes([...new Set(telefones)], [...contratos, ...contratosAsaas]);
+
   return {
     avisos,
     leiturasDeAviso,
     comprovantes,
+    anexosDeIndicacao,
     deviceIds,
     posses,
     naPosse,
@@ -480,7 +511,7 @@ class CustomerDataExportService {
 
     const {
       deviceIds, naPosse, emPosseAgora, contratos, telefones: todosTelefones, vinculos, contatos,
-      clientes, documentos, asaasClientes, asaasCobrancas, conversas, conversaIds, conversasMessenger, messengerConversaIds, linksMessenger, conversasTelegram, telegramConversaIds, linksTelegram, eventos, amostras, horas, quedas, manutencoes, trocas, nos, noIds, avisos, leiturasDeAviso, comprovantes
+      clientes, documentos, asaasClientes, asaasCobrancas, conversas, conversaIds, conversasMessenger, messengerConversaIds, linksMessenger, conversasTelegram, telegramConversaIds, linksTelegram, eventos, amostras, horas, quedas, manutencoes, trocas, nos, noIds, avisos, leiturasDeAviso, comprovantes, anexosDeIndicacao
     } = await alcanceDoAssinante(account);
 
     const dados = {};
@@ -623,6 +654,13 @@ class CustomerDataExportService {
     guardar('contact_notice_reads', leiturasDeAviso);
     // Os comprovantes: os metadados (os bytes ficam em disco, não vão no arquivo).
     guardar('payment_proofs', comprovantes);
+    // Os anexos do cadastro de indicação: SÓ os metadados (tipo, nome de exibição,
+    // tamanho, data); os bytes, cifrados, ficam em disco e nunca saem aqui.
+    guardar('referral_attachments', anexosDeIndicacao.map((a) => ({
+      id: a.id, referral_id: a.referral_id, kind: a.kind,
+      ...(a.comoIndicado ? { file_name: a.file_name } : {}),
+      mime: a.mime, size_bytes: a.size_bytes, created_at: a.created_at, bound_at: a.bound_at
+    })));
 
     // Os chamados abertos no portal, pelo contrato.
     guardar('portal_tickets', contratos.length

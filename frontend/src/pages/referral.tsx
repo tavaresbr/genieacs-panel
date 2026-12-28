@@ -1,9 +1,23 @@
-import { FormEvent, useEffect, useState } from 'react'
+import { FormEvent, useEffect, useRef, useState } from 'react'
 import { BrandMark } from '@/components/brand-mark'
+import { ReferralAttachmentField } from '@/components/referral-attachment-field'
 import { Icon } from '@/components/ui/icon'
 import { LanguageSwitcher } from '@/components/language-switcher'
 import { useTranslation } from '@/contexts/language-context'
 import { getActiveLocale } from '@/lib/i18n'
+import {
+  ATTACHMENT_KINDS,
+  EMPTY_ATTACHMENT_SLOTS,
+  attachmentIds,
+  cepDigits,
+  maskCep,
+  missingAttachment,
+  submitAttachmentErrorKey,
+  type AttachmentKind,
+  type AttachmentSlots,
+  type CepAddress,
+  type UploadedAttachment,
+} from '@/lib/referral-attachments'
 
 /**
  * A página que o link de indicação abre: um amigo de um cliente deixa nome e
@@ -17,7 +31,7 @@ type Info = {
   general?: boolean
   signup?: { plans: { id: string; name: string }[]; dueDays: { id: string; label: string }[] }
 }
-type Reply<T> = { success: boolean; message?: string; data?: T }
+type Reply<T> = { success: boolean; message?: string; code?: string; data?: T }
 
 async function request<T>(path: string, init?: RequestInit): Promise<Reply<T>> {
   const response = await fetch(`/api/customer/referral${path}`, {
@@ -38,6 +52,8 @@ export default function ReferralPage() {
   const token = new URLSearchParams(window.location.search).get('t') ?? ''
 
   const general = !token
+  // `cadastro=1` (o botão "Cadastrar cliente" da revenda): o cadastro completo, tudo obrigatório.
+  const cadastro = new URLSearchParams(window.location.search).get('cadastro') === '1'
   const [info, setInfo] = useState<Info | null>(null)
   const [state, setState] = useState<'loading' | 'ready' | 'invalid'>('loading')
   const [name, setName] = useState('')
@@ -60,6 +76,17 @@ export default function ReferralPage() {
   const [sending, setSending] = useState(false)
   const [done, setDone] = useState(false)
   const [error, setError] = useState('')
+  const [attachments, setAttachments] = useState<AttachmentSlots>(EMPTY_ATTACHMENT_SLOTS)
+  const [uploading, setUploading] = useState<Record<AttachmentKind, boolean>>({ doc_front: false, doc_back: false, address_proof: false })
+  const [zipStatus, setZipStatus] = useState<'idle' | 'loading' | 'notfound'>('idle')
+  // Campos que a pessoa mexeu à mão: o CEP não os sobrescreve.
+  const touched = useRef(new Set<string>())
+  const zipRun = useRef(0)
+  const lastZip = useRef('')
+  const numberRef = useRef<HTMLInputElement>(null)
+  const errorRef = useRef<HTMLDivElement>(null)
+  // Trava contra o envio duplo (Enter duplo): o estado só muda no próximo render.
+  const sendingRef = useRef(false)
 
   useEffect(() => {
     let alive = true
@@ -76,24 +103,104 @@ export default function ReferralPage() {
     return () => { alive = false }
   }, [token])
 
+  const fullMode = cadastro || document.trim() !== ''
+  const anyUploading = ATTACHMENT_KINDS.some((kind) => uploading[kind])
+  const attachmentsMissing = missingAttachment(attachments) !== null
+  const canSubmit = !sending && !anyUploading && (!fullMode || (!attachmentsMissing && consent))
+
+  const setAttachment = (kind: AttachmentKind, value: UploadedAttachment | null) => {
+    setError('')
+    setAttachments((current) => ({ ...current, [kind]: value }))
+  }
+  const setBusy = (kind: AttachmentKind, busy: boolean) =>
+    setUploading((current) => ({ ...current, [kind]: busy }))
+  const edit = (field: string, set: (value: string) => void) => (value: string) => {
+    touched.current.add(field)
+    set(value)
+  }
+
+  const changeZip = (value: string) => {
+    const masked = maskCep(value)
+    setZip(masked)
+    const digits = cepDigits(masked)
+    if (digits.length < 8) {
+      zipRun.current += 1
+      lastZip.current = ''
+      setZipStatus('idle')
+      return
+    }
+    if (digits === lastZip.current) return
+    lastZip.current = digits
+    const ticket = ++zipRun.current
+    setZipStatus('loading')
+    void (async () => {
+      const res = await request<CepAddress>(`/cep/${digits}`)
+      if (ticket !== zipRun.current) return
+      if (res.success && res.data) {
+        const address = res.data
+        const fill = (field: string, set: (updater: (current: string) => string) => void, found: string) =>
+          set((current) => (touched.current.has(field) && current.trim() ? current : found || current))
+        fill('street', setStreet, address.addressLine)
+        fill('neighborhood', setNeighborhood, address.district)
+        fill('city', setCity, address.city)
+        fill('state', setStateUf, String(address.state ?? '').toUpperCase().slice(0, 2))
+        setZipStatus('idle')
+        // Não rouba o foco de quem já foi para outro campo.
+        const active = window.document.activeElement
+        if (!active || active === window.document.body || active.id === 'referral-zip') numberRef.current?.focus()
+      } else {
+        setZipStatus('notfound')
+      }
+    })()
+  }
+
   const submit = async (event: FormEvent) => {
     event.preventDefault()
+    if (!canSubmit || sendingRef.current) return
+    sendingRef.current = true
     setSending(true)
     setError('')
     try {
       const base = general ? { name, phone, neighborhood, referrerName, referrerPhone } : { t: token, name, phone, neighborhood }
-      const full = document.trim()
-        ? { document, zip, street, number, city, state: stateUf, planId, dueDayId, consent, marketingConsent: marketing }
+      const ids = attachmentIds(attachments)
+      const full = fullMode
+        ? { document, zip, street, number, city, state: stateUf, planId, dueDayId, consent, marketingConsent: marketing, attachments: ids }
         : {}
       const res = await request('', { method: 'POST', body: JSON.stringify({ ...base, ...full }) })
-      if (res.success) setDone(true)
-      else setError(res.message || t('portal.referral.sendFailed'))
+      if (res.success) {
+        setDone(true)
+        return
+      }
+      const attachmentKey = submitAttachmentErrorKey(res.code)
+      if (attachmentKey) {
+        if (res.code === 'invalid_attachment') setAttachments(EMPTY_ATTACHMENT_SLOTS)
+        setError(t(attachmentKey))
+        window.setTimeout(() => window.document.getElementById(`referral-attachment-${ATTACHMENT_KINDS[0]}`)?.focus(), 0)
+        return
+      }
+      setError(res.message || t('portal.referral.sendFailed'))
+      window.setTimeout(() => errorRef.current?.focus(), 0)
     } finally {
+      sendingRef.current = false
       setSending(false)
     }
   }
 
   const provider = info?.provider ?? null
+
+  const neighborhoodField = (
+    <div>
+      <label className="field-label" htmlFor="referral-neighborhood">{fullMode ? t('portal.referral.district') : t('portal.referral.neighborhood')}</label>
+      <input
+        id="referral-neighborhood"
+        className="modern-input"
+        value={neighborhood}
+        maxLength={120}
+        onChange={(event) => edit('neighborhood', setNeighborhood)(event.target.value)}
+        required={fullMode}
+      />
+    </div>
+  )
 
   return (
     <main className="min-h-screen bg-background px-4 py-8 sm:flex sm:items-center sm:justify-center">
@@ -129,16 +236,20 @@ export default function ReferralPage() {
             <>
               <p className="page-kicker">{t('portal.referral.kicker')}</p>
               <h1 className="text-2xl font-bold">
-                {info?.referrerFirstName
-                  ? t('portal.referral.titleNamed', { nome: info.referrerFirstName })
-                  : t('portal.referral.title')}
+                {cadastro
+                  ? t('portal.referral.cadastroTitle')
+                  : info?.referrerFirstName
+                    ? t('portal.referral.titleNamed', { nome: info.referrerFirstName })
+                    : t('portal.referral.title')}
               </h1>
               <p className="mb-6 mt-2 text-sm leading-6 text-muted-foreground">
-                {provider
-                  ? t('portal.referral.subtitle', { provedor: provider })
-                  : t('portal.referral.subtitleNoProvider')}
+                {cadastro
+                  ? t('portal.referral.cadastroSubtitle')
+                  : provider
+                    ? t('portal.referral.subtitle', { provedor: provider })
+                    : t('portal.referral.subtitleNoProvider')}
               </p>
-              <form className="space-y-4" onSubmit={submit}>
+              <form className="space-y-4" onSubmit={submit} onChange={() => error && setError('')}>
                 {general && (
                   <>
                     <p className="text-sm font-semibold">{t('portal.referral.generalYou')}</p>
@@ -199,47 +310,54 @@ export default function ReferralPage() {
                     required
                   />
                 </div>
-                <div>
-                  <label className="field-label" htmlFor="referral-neighborhood">{t('portal.referral.neighborhood')}</label>
-                  <input
-                    id="referral-neighborhood"
-                    className="modern-input"
-                    value={neighborhood}
-                    maxLength={120}
-                    onChange={(event) => setNeighborhood(event.target.value)}
-                  />
-                </div>
+                {!fullMode && neighborhoodField}
                 <fieldset className="space-y-4 border-t pt-4">
-                  <legend className="text-sm font-semibold">{t('portal.referral.signupTitle')}</legend>
-                  <p className="text-xs leading-5 text-muted-foreground">{t('portal.referral.signupHint')}</p>
+                  <legend className="text-sm font-semibold">{cadastro ? t('portal.referral.cadastroLegend') : t('portal.referral.signupTitle')}</legend>
+                  {!cadastro && <p className="text-xs leading-5 text-muted-foreground">{t('portal.referral.signupHint')}</p>}
                   <div>
                     <label className="field-label" htmlFor="referral-document">{t('portal.referral.document')}</label>
-                    <input id="referral-document" className="modern-input" inputMode="numeric" value={document} maxLength={18} onChange={(event) => setDocument(event.target.value)} />
+                    <input id="referral-document" className="modern-input" inputMode="numeric" value={document} maxLength={18} onChange={(event) => setDocument(event.target.value)} required={cadastro} />
                   </div>
-                  {document.trim() && (
+                  {fullMode && (
                     <>
                       <div className="grid grid-cols-2 gap-3">
                         <div>
                           <label className="field-label" htmlFor="referral-zip">{t('portal.referral.zip')}</label>
-                          <input id="referral-zip" className="modern-input" inputMode="numeric" value={zip} maxLength={9} autoComplete="postal-code" onChange={(event) => setZip(event.target.value)} required />
+                          <input
+                            id="referral-zip"
+                            className="modern-input"
+                            inputMode="numeric"
+                            value={zip}
+                            maxLength={9}
+                            placeholder="00000-000"
+                            autoComplete="postal-code"
+                            aria-describedby="referral-zip-status"
+                            onChange={(event) => changeZip(event.target.value)}
+                            required
+                          />
                         </div>
                         <div>
                           <label className="field-label" htmlFor="referral-number">{t('portal.referral.number')}</label>
-                          <input id="referral-number" className="modern-input" value={number} maxLength={20} onChange={(event) => setNumber(event.target.value)} />
+                          <input ref={numberRef} id="referral-number" className="modern-input" value={number} maxLength={20} onChange={(event) => setNumber(event.target.value)} required={cadastro} />
                         </div>
                       </div>
+                      <p id="referral-zip-status" className="-mt-2 min-h-4 text-xs text-muted-foreground" role="status">
+                        {zipStatus === 'loading' && t('portal.referral.zipLooking')}
+                        {zipStatus === 'notfound' && t('portal.referral.zipNotFound')}
+                      </p>
                       <div>
                         <label className="field-label" htmlFor="referral-street">{t('portal.referral.street')}</label>
-                        <input id="referral-street" className="modern-input" value={street} maxLength={160} autoComplete="street-address" onChange={(event) => setStreet(event.target.value)} required />
+                        <input id="referral-street" className="modern-input" value={street} maxLength={160} autoComplete="street-address" onChange={(event) => edit('street', setStreet)(event.target.value)} required />
                       </div>
+                      {neighborhoodField}
                       <div className="grid grid-cols-3 gap-3">
                         <div className="col-span-2">
                           <label className="field-label" htmlFor="referral-city">{t('portal.referral.city')}</label>
-                          <input id="referral-city" className="modern-input" value={city} maxLength={120} onChange={(event) => setCity(event.target.value)} required />
+                          <input id="referral-city" className="modern-input" value={city} maxLength={120} onChange={(event) => edit('city', setCity)(event.target.value)} required />
                         </div>
                         <div>
                           <label className="field-label" htmlFor="referral-state">{t('portal.referral.state')}</label>
-                          <input id="referral-state" className="modern-input" value={stateUf} maxLength={2} onChange={(event) => setStateUf(event.target.value.toUpperCase())} required />
+                          <input id="referral-state" className="modern-input" value={stateUf} maxLength={2} onChange={(event) => edit('state', setStateUf)(event.target.value.toUpperCase())} required />
                         </div>
                       </div>
                       {(info?.signup?.plans.length ?? 0) > 0 && (
@@ -260,6 +378,23 @@ export default function ReferralPage() {
                           </select>
                         </div>
                       )}
+                      <div className="space-y-3 border-t pt-4">
+                        <p className="text-sm font-semibold">{t('portal.referral.attach.title')}</p>
+                        {ATTACHMENT_KINDS.map((kind) => (
+                          <ReferralAttachmentField
+                            key={kind}
+                            kind={kind}
+                            token={token}
+                            value={attachments[kind]}
+                            onChange={(value) => setAttachment(kind, value)}
+                            onBusyChange={(busy) => setBusy(kind, busy)}
+                          />
+                        ))}
+                        <p className="text-xs leading-5 text-muted-foreground">{t('portal.referral.attach.lgpd')}</p>
+                        {attachmentsMissing && !anyUploading && (
+                          <p className="text-xs leading-5 text-muted-foreground">{t('portal.referral.attach.missing')}</p>
+                        )}
+                      </div>
                       <label className="flex items-start gap-2 text-xs leading-5">
                         <input type="checkbox" className="mt-0.5" checked={consent} onChange={(event) => setConsent(event.target.checked)} required />
                         <span>{t('portal.referral.consentSignup')}</span>
@@ -272,14 +407,17 @@ export default function ReferralPage() {
                   )}
                 </fieldset>
                 {error && (
-                  <div className="rounded-md border border-destructive/35 bg-destructive/10 p-3 text-sm text-foreground" role="alert">
+                  <div ref={errorRef} tabIndex={-1} className="rounded-md border border-destructive/35 bg-destructive/10 p-3 text-sm text-foreground" role="alert">
                     {error}
                   </div>
                 )}
-                <button className="modern-button w-full" type="submit" disabled={sending}>
+                <button className="modern-button w-full" type="submit" disabled={!canSubmit} aria-describedby={fullMode && !consent && !attachmentsMissing ? 'referral-submit-help' : undefined}>
                   {sending ? <Icon name="refresh" size={17} className="animate-spin" /> : <Icon name="check" size={17} />}
-                  {sending ? t('portal.referral.sending') : t('portal.referral.submit')}
+                  {sending ? t('portal.referral.sending') : cadastro ? t('portal.referral.cadastroSubmit') : t('portal.referral.submit')}
                 </button>
+                {fullMode && !consent && !attachmentsMissing && (
+                  <p id="referral-submit-help" className="text-xs leading-5 text-muted-foreground">{t('portal.referral.consentHelp')}</p>
+                )}
                 <p className="text-xs leading-5 text-muted-foreground">{t('portal.referral.consent')}</p>
               </form>
             </>

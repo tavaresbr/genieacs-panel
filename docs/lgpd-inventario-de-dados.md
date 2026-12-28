@@ -60,7 +60,7 @@ São as que o dossiê percorre quando um assinante exerce o direito de acesso
 | **Rede** | `mapping_nodes`, `mapping_edges` | posição do assinante na planta de fibra |
 | **Atendimento (WhatsApp)** | `wa_conversations`, `wa_messages`, `wa_meta_contacts`, `wa_opt_outs`, `wa_marketing_opt_outs`, `wa_satisfaction`, `wa_bot_events`, `wa_conversation_tags`, `wa_alert_state`, `wa_broadcast_recipients`, `wa_dunning_sends`, `wa_dunning_pauses` | telefone, conteúdo das mensagens, anexos, avaliação |
 | **Operação** | `provisioning_runs`, `outage_incident_devices`, `maintenance_window_devices` | que aparelho foi ativado, atingido por queda ou avisado |
-| **Indicações e situação financeira** | `customer_referrals`, `sgp_billing_status` | nome e telefone de quem foi indicado (ainda não é cliente), contrato e fatura em aberto mais antiga |
+| **Indicações e situação financeira** | `customer_referrals`, `referral_attachments`, `sgp_billing_status` | nome e telefone de quem foi indicado (ainda não é cliente), contrato e fatura em aberto mais antiga; no cadastro completo, os anexos (frente e verso do documento e comprovante de endereço: arquivos cifrados em disco, só nome, tamanho e chave na tabela) |
 | **Trilha** | `audit_log` | quem fez o quê sobre aquele assinante |
 | **Exportação** | `teiah_exports` | o que já saiu do painel sobre ele |
 | **Consulta à TeiaH** | `teiah_consultations` | o que a TeiaH respondeu sobre o documento dele (nome, telefones, e-mails, endereços, score), guardado 30 dias para não consultar de novo |
@@ -145,6 +145,7 @@ diz isso; escolher um número para elas é decisão de negócio que ainda não f
 | Trilha de auditoria | `audit_log` | **365 dias** | 30–3650 dias | o provedor, numa tela — e o teto do plano pode encurtar o que ele escolheu | created_at | — |
 | Links de vínculo do Messenger | `messenger_link_tokens` | **30 dias** | — | ninguém: fixo no código | expires_at | links que ainda não venceram, usados ou não |
 | Links de vínculo do Telegram dos clientes | `telegram_link_tokens` | **30 dias** | — | ninguém: fixo no código | expires_at | links que ainda não venceram, usados ou não |
+| Anexos do cadastro do indicado | `referral_attachments` | **30 dias** | — | ninguém: fixo no código | o dia em que a indicação saiu de "novo" (confirmação ou perda), e no máximo 90 dias depois de vinculado, em qualquer estado; o anexo ainda sem cadastro conta 2 horas desde o envio | anexos de indicação nova ou em contato, até o teto de 90 dias desde o vínculo; só a confirmada e a perdida contam os 30 dias |
 | Eventos do bot | `wa_bot_events` | **180 dias** | — | ninguém: fixo no código | created_at | — |
 | Execuções de ativação | `provisioning_runs` | **90 dias** | 1–365 dias | o provedor, numa tela | updated_at | execuções ainda em andamento ou pendentes — só as terminadas saem |
 | Eventos do SGP | `sgp_events` | **90 dias** | 1–365 dias | o provedor, numa tela | updated_at | eventos ainda não processados — só os processados ou ignorados saem |

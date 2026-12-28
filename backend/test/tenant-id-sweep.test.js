@@ -50,7 +50,8 @@ process.env.PORTAL_BASE_DOMAIN = 'portal.exemplo.com';
 const { getDb, startTestServers, stopTestServers } = await import('./helpers/harness.js');
 const { casos } = await import('./helpers/idSweepCases.js');
 const { runInTenant } = await import('../src/config/tenantContext.js');
-const { tinsertReturningId } = await import('../src/config/database.js');
+const { tdb, tinsertReturningId } = await import('../src/config/database.js');
+const { default: ReferralAttachmentService } = await import('../src/services/referralAttachmentService.js');
 const { DATA_DIR } = await import('../src/config/paths.js');
 
 const { default: User } = await import('../src/models/User.js');
@@ -185,6 +186,15 @@ async function semear(tenantId, slug) {
     alvo.referral = await semearLinha('customer_referrals', {
       referrer_contract: '1001', name: 'Indicado Teste', phone_e164: '5511900000009', status: 'new'
     });
+
+    // O anexo do cadastro completo da indicação acima: arquivo cifrado de verdade, para o
+    // controle (o beta lendo o PRÓPRIO anexo) dar 200 e o do vizinho dar 404.
+    const guardado = await ReferralAttachmentService.store({
+      linkKey: 'general', kind: 'doc_front', fileName: 'frente.jpg',
+      rawBody: Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from(`documento-${slug}`)])
+    });
+    await tdb('referral_attachments').where({ id: guardado.id }).update({ referral_id: alvo.referral, bound_at: new Date() });
+    alvo.referralAttachment = guardado.id;
 
     alvo.reseller = await semearLinha('reseller_accounts', {
       contract: `rev-${slug}`, status: 'active', bonus_cents: 0, commission_bp: 0, window_months: 12
@@ -502,7 +512,7 @@ describe('o operador do beta pedindo, no host do beta, o id do alfa', () => {
       assert.ok(antes, 'a linha do alfa tem que existir antes da chamada');
       const esperado = caso.esperado ?? 404;
 
-      const { status, body } = await callAs(PAINEL_BETA, `${panelUrl}${caso.path(id)}`, {
+      const { status, body } = await callAs(PAINEL_BETA, `${panelUrl}${caso.path(id, ids.alfa)}`, {
         method: caso.method,
         headers: { Authorization: `Bearer ${betaToken}`, ...(caso.headers ?? {}) },
         body: corpo(caso, ids.alfa)
@@ -545,7 +555,7 @@ describe('a mesma pergunta com o id do próprio beta', () => {
       const id = ids.beta[caso.chave];
       assert.ok(id, `o seed do beta precisa ter gravado ${caso.chave}`);
 
-      const { status, body } = await callAs(PAINEL_BETA, `${panelUrl}${caso.path(id)}`, {
+      const { status, body } = await callAs(PAINEL_BETA, `${panelUrl}${caso.path(id, ids.beta)}`, {
         method: caso.method,
         headers: { Authorization: `Bearer ${betaToken}`, ...(caso.headers ?? {}) },
         body: corpo(caso, ids.beta)

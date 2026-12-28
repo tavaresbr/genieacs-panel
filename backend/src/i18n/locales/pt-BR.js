@@ -1911,5 +1911,22 @@ export default {
   'auth.sessionRevoked': 'Sessão encerrada',
   'auth.sessionsRevokedAll': 'Todas as sessões foram encerradas',
   'platformAlert.backup_failed.subject': 'Backup externo falhou',
-  'platformAlert.backup_failed.body': 'O backup externo falhou (etapa: {stage}, executado por: {source}): {error}. Confira Integrações → Backup externo no console.'
+  'platformAlert.backup_failed.body': 'O backup externo falhou (etapa: {stage}, executado por: {source}): {error}. Confira Integrações → Backup externo no console.',
+  'whatsapp.referral.attachmentTooLarge': 'O arquivo é grande demais (máximo {max}).',
+  'whatsapp.referral.attachmentBadType': 'Envie uma foto (JPG, PNG ou WebP) ou um PDF.',
+  'whatsapp.referral.attachmentEmpty': 'O arquivo está vazio.',
+  'whatsapp.referral.attachmentsLimit': 'Arquivos demais enviados por enquanto. Tente de novo mais tarde.',
+  'whatsapp.referral.invalidKind': 'Tipo de anexo inválido.',
+  'whatsapp.referral.attachmentsRequired': 'Anexe a frente e o verso do documento e o comprovante de endereço.',
+  'whatsapp.referral.invalidAttachment': 'Um dos anexos não vale mais. Anexe os arquivos de novo.',
+  'whatsapp.referral.attachmentNotFound': 'Anexo não encontrado',
+  'whatsapp.referral.attachmentReceived': 'Anexo recebido',
+  'whatsapp.referral.attachmentFailed': 'Não foi possível processar o anexo',
+  'whatsapp.referral.invalidCep': 'Informe um CEP válido, com 8 dígitos.',
+  'whatsapp.referral.cepNotFound': 'CEP não encontrado',
+  'whatsapp.referral.cepUnavailable': 'A consulta de CEP está indisponível agora',
+  'whatsapp.referral.cepFound': 'CEP encontrado',
+  'whatsapp.referral.cepFailed': 'Não foi possível consultar o CEP',
+  'whatsapp.referral.lengthRequired': 'Envie o arquivo com o tamanho informado (Content-Length).',
+  'whatsapp.referral.uploadBusy': 'Muitos envios ao mesmo tempo. Tente de novo em instantes.'
 };

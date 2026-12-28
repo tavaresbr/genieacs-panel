@@ -1,4 +1,10 @@
 import CustomerReferralService, { readReferralToken } from '../services/customerReferralService.js';
+import ReferralAttachmentService, {
+  ATTACHMENT_KINDS,
+  ATTACHMENT_MAX_BYTES,
+  UPLOAD_RETRY_AFTER_SECONDS,
+  acquireUploadSlot
+} from '../services/referralAttachmentService.js';
 import AuditLog from '../models/AuditLog.js';
 import { runInTenant } from '../config/tenantContext.js';
 import { hostMatchesTenant } from '../middleware/tenantResolver.js';
@@ -13,8 +19,9 @@ function handleError(req, res, error, fallbackKey) {
       code: error.code
     });
   }
+  // O detalhe (que pode trazer caminho de disco) fica só no log; a resposta é a frase genérica.
   console.error(`${fallbackKey}:`, error);
-  return res.status(500).json(createErrorResponse(req.t(fallbackKey), error.message));
+  return res.status(500).json(createErrorResponse(req.t(fallbackKey)));
 }
 
 /**
@@ -61,7 +68,110 @@ class ReferralController {
     }
   }
 
+  /**
+   * O portão do upload: roda ANTES de o servidor ler o corpo (até 8 MB, anônimo).
+   * Confere o `kind`, o token (assinatura e host), o `Content-Length` (obrigatório e
+   * no máximo 8 MB) e reserva uma vaga de upload simultâneo; a vaga volta quando a
+   * resposta termina. Nenhum byte do corpo é lido se algo disso falhar.
+   */
+  static attachmentGate(req, res, next) {
+    const refuse = (status, key, code, extra = {}, vars = undefined) => {
+      const message = req.t(key, vars);
+      return res.status(status).json({ success: false, message, error: message, code, ...extra });
+    };
+    if (typeof req.query?.kind !== 'string' || !ATTACHMENT_KINDS.includes(req.query.kind)) {
+      return refuse(400, 'whatsapp.referral.invalidKind', 'invalid_kind');
+    }
+    if (!isGeneral(req.query?.t)) {
+      const link = readReferralToken(req.query.t);
+      if (!link || !hostMatchesTenant(req, link.tenantId)) {
+        return refuse(404, 'whatsapp.referral.invalidLink', 'invalid_link');
+      }
+    }
+    const header = req.get('content-length');
+    if (typeof header !== 'string' || !/^\d{1,12}$/.test(header)) {
+      return refuse(411, 'whatsapp.referral.lengthRequired', 'length_required');
+    }
+    if (Number(header) > ATTACHMENT_MAX_BYTES) {
+      return refuse(413, 'whatsapp.referral.attachmentTooLarge', 'attachment_too_large', {}, { max: '8 MB' });
+    }
+    const release = acquireUploadSlot();
+    if (!release) {
+      res.set('Retry-After', String(UPLOAD_RETRY_AFTER_SECONDS));
+      return refuse(503, 'whatsapp.referral.uploadBusy', 'upload_busy');
+    }
+    res.on('close', release);
+    return next();
+  }
+
+  /**
+   * `POST /api/customer/referral/attachments?t=&kind=` — um anexo do cadastro
+   * completo (frente, verso ou comprovante). O corpo é o arquivo, cru.
+   */
+  static async publicAttachment(req, res) {
+    try {
+      const token = req.query?.t;
+      const send = (linkKey) => {
+        let fileName = '';
+        const header = req.get('x-file-name');
+        if (typeof header === 'string' && header.length <= 1024) {
+          try {
+            fileName = decodeURIComponent(header);
+          } catch {
+            fileName = header;
+          }
+        }
+        // `kind` e o corpo chegam de fora: só string e Buffer passam adiante
+        // (a query pode vir como lista; o corpo, como objeto ou texto).
+        const kind = typeof req.query?.kind === 'string' ? req.query.kind : '';
+        const rawBody = Buffer.isBuffer(req.body) ? Buffer.from(req.body.buffer, req.body.byteOffset, req.body.byteLength) : Buffer.alloc(0);
+        return ReferralAttachmentService.store({ linkKey, kind, rawBody, fileName });
+      };
+      const data = isGeneral(token)
+        ? await send(CustomerReferralService.generalAttachmentLinkKey())
+        : await withLink(req, token, async (link) => send(await CustomerReferralService.attachmentLinkKey(link.contract)));
+      return res.status(201).json(createResponse(req.t('whatsapp.referral.attachmentReceived'), data));
+    } catch (error) {
+      return handleError(req, res, error, 'whatsapp.referral.attachmentFailed');
+    }
+  }
+
+  /** `GET /api/customer/referral/cep/:cep` — o endereço de um CEP, para preencher o formulário. */
+  static async publicCep(req, res) {
+    try {
+      const data = await CustomerReferralService.lookupCep(req.params?.cep);
+      return res.json(createResponse(req.t('whatsapp.referral.cepFound'), data));
+    } catch (error) {
+      return handleError(req, res, error, 'whatsapp.referral.cepFailed');
+    }
+  }
+
   // ── A tela de Indicações ─────────────────────────────────────────────────
+
+  /** `GET /api/whatsapp/referrals/:id/attachments/:attId` — os bytes decifrados de um anexo. */
+  static async attachment(req, res) {
+    try {
+      const { buffer, mime, fileName, kind } = await ReferralAttachmentService.file(req.params.id, req.params.attId);
+      await AuditLog.fromRequest(req, {
+        action: AuditLog.ACTIONS.WHATSAPP_REFERRAL_ATTACHMENT_VIEWED,
+        subjectType: 'referral',
+        subjectId: String(Number(req.params.id)),
+        detail: { kind }
+      });
+      const encoded = encodeURIComponent(fileName).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+      res.set({
+        'Content-Type': mime,
+        'Content-Length': String(buffer.length),
+        'Content-Disposition': `inline; filename*=UTF-8''${encoded}`,
+        'X-Content-Type-Options': 'nosniff',
+        'Content-Security-Policy': 'sandbox',
+        'Cache-Control': 'no-store'
+      });
+      return res.status(200).end(buffer);
+    } catch (error) {
+      return handleError(req, res, error, 'whatsapp.referral.attachmentFailed');
+    }
+  }
 
   static async list(req, res) {
     try {

@@ -90,6 +90,7 @@ router.get('/referrals/referrers', ...leitura, ReferralController.referrers);
 router.get('/referrals/by-contract', ...leitura, ReferralController.byContract);
 router.post('/referrals/manual', ...gestao, ReferralController.manual);
 router.get('/referrals/:id/document', ...gestao, ReferralController.document);
+router.get('/referrals/:id/attachments/:attId', ...gestao, ReferralController.attachment);
 router.post('/referrals/:id/confirm', ...gestao, ReferralController.confirm);
 router.post('/referrals/:id/grant', ...gestao, ReferralController.grant);
 router.put('/referrals/general-link', ...gestao, ReferralController.setGeneralLink);
