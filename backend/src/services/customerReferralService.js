@@ -5,6 +5,7 @@ import SgpContact from '../models/SgpContact.js';
 import { contactOfKey } from './resellerLoginService.js';
 import SgpLink from '../models/SgpLink.js';
 import Setting from '../models/Setting.js';
+import ReferralPlanCatalogService from './referralPlanCatalogService.js';
 import Tenant from '../models/Tenant.js';
 import WaConversation from '../models/WaConversation.js';
 import WaOptOut from '../models/WaOptOut.js';
@@ -288,6 +289,18 @@ class CustomerReferralService {
   }
 
   /**
+   * O que a página pública recebe: com catálogo de planos por cidade, `catalog`
+   * traz só o que ele oferece e `plans` fica vazio (o formulário não oferece
+   * tudo); sem catálogo, `plans` é a lista do SGP e `catalog` vem sem cidades.
+   */
+  static async publicSignup() {
+    const options = await this.signupOptions();
+    const saved = await ReferralPlanCatalogService.get();
+    if (saved.cities.length === 0) return { ...options, catalog: { cities: [] } };
+    return { ...options, plans: [], catalog: ReferralPlanCatalogService.publicCatalog(saved, options.plans) };
+  }
+
+  /**
    * As colunas do cadastro completo, ou nada quando o corpo não traz documento
    * (o formulário simples). Se o documento ou o telefone já é de um cliente, o
    * contrato fica marcado para a conferência — e o indicado não é avisado: a
@@ -295,7 +308,9 @@ class CustomerReferralService {
    */
   static async signupColumns(input, phoneVariants) {
     if (!hasSignup(input)) return {};
-    const columns = buildSignup(input, await this.signupOptions());
+    const options = await this.signupOptions();
+    const columns = buildSignup(input, options);
+    await this.assertPlanInCity(columns.city, columns.plan_id, options.plans);
     const spellings = documentSpellings(normalizeTaxId(input.document));
     let existing = await tdb('sgp_contacts').whereIn('document', spellings).whereNotNull('contract').first();
     if (!existing && phoneVariants.length) {
@@ -304,11 +319,26 @@ class CustomerReferralService {
     return { ...columns, existing_contract: existing ? String(existing.contract) : null };
   }
 
+  /**
+   * Com catálogo configurado, o plano enviado precisa estar no catálogo da
+   * cidade enviada; senão `city_not_served` / `plan_not_available`. Sem
+   * catálogo, vale a regra de sempre (a lista do SGP, em `buildSignup`).
+   */
+  static async assertPlanInCity(city, planId, sgpPlans) {
+    // Sem lista de planos do SGP (fora do ar ou sem planos) não há o que oferecer: vale a regra de sempre.
+    if (sgpPlans.length === 0) return;
+    const saved = await ReferralPlanCatalogService.get();
+    if (saved.cities.length === 0) return;
+    const offer = ReferralPlanCatalogService.offerFor(ReferralPlanCatalogService.publicCatalog(saved, sgpPlans), city, planId);
+    if (offer.ok) return;
+    throw invalid(offer.code === 'city_not_served' ? 'whatsapp.referral.cityNotServed' : 'whatsapp.referral.planNotAvailable', offer.code);
+  }
+
   static async publicInfo(contract) {
     const row = await contactOfKey(contract);
     if (!row) throw invalid('whatsapp.referral.invalidLink', 'invalid_link', 404);
     const provider = await Tenant.findPortalContactById(currentTenantId());
-    return { provider: provider?.name || null, referrerFirstName: firstName(row.client_name), signup: await this.signupOptions() };
+    return { provider: provider?.name || null, referrerFirstName: firstName(row.client_name), signup: await this.publicSignup() };
   }
 
   /**
@@ -425,7 +455,7 @@ class CustomerReferralService {
   /** O que a página geral mostra: só o nome do provedor. */
   static async publicInfoGeneral() {
     const provider = await Tenant.findPortalContactById(currentTenantId());
-    return { provider: provider?.name || null, referrerFirstName: null, general: true, signup: await this.signupOptions() };
+    return { provider: provider?.name || null, referrerFirstName: null, general: true, signup: await this.publicSignup() };
   }
 
   /**

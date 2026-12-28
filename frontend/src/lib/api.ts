@@ -1,4 +1,5 @@
 import type { PortalReseller } from '@/lib/referrals'
+import type { CatalogCity, PlanCatalog } from '@/lib/referral-plan-catalog'
 import type { ConversationBilling } from '@/lib/wa-billing-status'
 import type { NotificationItem } from '@/lib/wa-notify'
 import { getActiveLocale, translate, type TranslationKey } from '@/lib/i18n'
@@ -8196,6 +8197,13 @@ export const whatsappAPI = {
 
   setReferralGeneralLink: (generalLink: string) =>
     apiClient.put<{ generalLink: string | null }>('/whatsapp/referrals/general-link', { generalLink }),
+
+  /** Planos por cidade do formulário de cadastro, mais os planos do SGP para escolher. */
+  referralPlanCatalog: () =>
+    apiClient.get<PlanCatalog>('/whatsapp/referrals/plan-catalog'),
+
+  saveReferralPlanCatalog: (cities: CatalogCity[]) =>
+    apiClient.put<PlanCatalog>('/whatsapp/referrals/plan-catalog', { cities }),
 
   /** A prévia do convite Indique e Ganhe da janela de encerrar. */
   getReferralInvite: (conversationId: number) =>

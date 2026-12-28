@@ -13,6 +13,7 @@ import { percentFromBp, reaisFromCents, reminderTemplatePayload, reminderTemplat
 import { ResellerPreviewDialog } from './reseller-preview-dialog'
 import { ContactLink } from './contact-link'
 import { ResellerCredentialsDialog } from './reseller-credentials-dialog'
+import { PlanCatalogSettings } from './plan-catalog-settings'
 import type { TranslationKey } from '@/lib/i18n'
 
 /** A aba "Revendas": quem revende e o que falta pagar a cada um. Os padrões ficam em "Configurações". */
@@ -189,6 +190,8 @@ export function ResellerSettings() {
           </>
         )}
       </div>
+
+      <PlanCatalogSettings />
     </section>
   )
 }

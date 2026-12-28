@@ -124,7 +124,7 @@ describe('o cadastro completo', () => {
 
   it('o formulário informa as listas de plano e vencimento', async () => {
     const res = await call(`${portalUrl}/api/customer/referral`);
-    assert.deepEqual(res.body.data.signup, { plans: [], dueDays: [] });
+    assert.deepEqual(res.body.data.signup, { plans: [], dueDays: [], catalog: { cities: [] } });
   });
 
   it('o pedido da fila é confirmado pelo contrato criado: sai de "aguardando"', async () => {

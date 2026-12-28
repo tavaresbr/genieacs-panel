@@ -184,6 +184,7 @@ export const AUDIT_ACTION_LABEL_KEYS: Record<string, TranslationKey> = {
   'whatsapp.referral_document_viewed': 'audit.action.whatsappReferralDocumentViewed',
   'whatsapp.referral_attachment_viewed': 'audit.action.whatsappReferralAttachmentViewed',
   'whatsapp.referral_link_config': 'audit.action.whatsappReferralLinkConfig',
+  'whatsapp.referral_plan_catalog_updated': 'audit.action.whatsappReferralPlanCatalogUpdated',
   'portal_brand.updated': 'audit.action.portalBrandUpdated',
   'whatsapp.reseller_created': 'audit.action.whatsappResellerCreated',
   'whatsapp.reseller_updated': 'audit.action.whatsappResellerUpdated',
