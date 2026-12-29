@@ -2632,6 +2632,93 @@ const REFERRAL_ATTACHMENT_TABLES = [
   ['referral_attachments', referralAttachmentsTable]
 ];
 
+const REFERRAL_PRICE_COLUMNS = [
+  ['plan_price_cents', (t) => t.integer('plan_price_cents').nullable()],
+  ['plan_discount_cents', (t) => t.integer('plan_discount_cents').nullable()]
+];
+
+/** Linhas por volta no conserto das chaves: a memória não cresce com a tabela. */
+const NOTICE_REPAIR_BATCH = 500;
+
+/**
+ * A chave de hoje para cada chave antiga `contact:<id>` (a linha ganhou o
+ * cliente do SGP) ou `contract:<contrato>` (o contrato ganhou linha em
+ * `sgp_contacts`) de UM provedor. Quem continua valendo não entra no mapa.
+ */
+async function currentNoticeKeys(db, tenantId, keys) {
+  const ids = [];
+  const contracts = [];
+  for (const key of keys) {
+    const byId = /^contact:(\d{1,10})$/.exec(key);
+    if (byId) ids.push(Number(byId[1]));
+    else if (key.startsWith('contract:')) contracts.push(key.slice('contract:'.length));
+  }
+  const rows = (column, values) => (values.length
+    // tenant-scope-exempt: migração, um provedor por vez (`tenant_id` no filtro).
+    ? db('sgp_contacts').where({ tenant_id: tenantId }).whereIn(column, values).select('id', 'contract', 'client_ref')
+    : []);
+  const keyOf = (row) => (String(row.client_ref ?? '').trim() ? `client:${String(row.client_ref).trim()}` : `contact:${row.id}`);
+  const current = new Map();
+  for (const row of await rows('id', ids)) {
+    if (keyOf(row) !== `contact:${row.id}`) current.set(`contact:${row.id}`, keyOf(row));
+  }
+  for (const row of await rows('contract', contracts)) current.set(`contract:${row.contract}`, keyOf(row));
+  return current;
+}
+
+/** Um aviso por chave: fica o mais novo, os outros saem com as leituras. */
+async function moveNotice(db, tenantId, from, to) {
+  // tenant-scope-exempt: migração, um provedor por vez (`tenant_id` no filtro).
+  const notices = await db('contact_notices').where({ tenant_id: tenantId }).whereIn('notice_key', [from, to]);
+  if (notices.length === 0) return;
+  const age = (row) => (typeof row.updated_at === 'number' ? row.updated_at : new Date(row.updated_at).getTime() || 0);
+  notices.sort((a, b) => (age(b) - age(a)) || (Number(b.notice_key === to) - Number(a.notice_key === to)) || (b.id - a.id));
+  const [keep, ...stale] = notices;
+  for (const row of stale) {
+    // tenant-scope-exempt: migração, pelo id da linha já filtrada pelo provedor.
+    await db('contact_notice_reads').where({ tenant_id: tenantId, notice_id: row.id }).del();
+    // tenant-scope-exempt: idem.
+    await db('contact_notices').where({ tenant_id: tenantId, id: row.id }).del();
+  }
+  if (keep.notice_key !== to) {
+    // tenant-scope-exempt: idem.
+    await db('contact_notices').where({ tenant_id: tenantId, id: keep.id }).update({ notice_key: to });
+  }
+}
+
+/**
+ * Conserta avisos fixos e comprovantes gravados numa chave que a linha já não
+ * usa: sem isto eles sumiam da ficha. Idempotente, por provedor e em lotes.
+ */
+async function repairNoticeKeys(db) {
+  for (const table of ['sgp_contacts', 'contact_notices', 'contact_notice_reads', 'payment_proofs']) {
+    if (!(await db.schema.hasTable(table))) return;
+  }
+  for (const [table, column] of [['contact_notices', 'notice_key'], ['payment_proofs', 'client_key']]) {
+    let last = 0;
+    for (;;) {
+      // tenant-scope-exempt: migração, percorre as linhas de todos os provedores.
+      const batch = await db(table)
+        .where('id', '>', last)
+        .where((q) => q.where(column, 'like', 'contact:%').orWhere(column, 'like', 'contract:%'))
+        .orderBy('id')
+        .limit(NOTICE_REPAIR_BATCH)
+        .select('id', 'tenant_id', column);
+      if (batch.length === 0) break;
+      last = batch[batch.length - 1].id;
+      for (const tenantId of new Set(batch.map((row) => row.tenant_id))) {
+        const keys = [...new Set(batch.filter((row) => row.tenant_id === tenantId).map((row) => row[column]))];
+        for (const [from, to] of await currentNoticeKeys(db, tenantId, keys)) {
+          if (!keys.includes(from)) continue;
+          if (table === 'contact_notices') await moveNotice(db, tenantId, from, to);
+          // tenant-scope-exempt: migração, um provedor por vez (`tenant_id` no filtro).
+          else await db('payment_proofs').where({ tenant_id: tenantId, client_key: from }).update({ client_key: to });
+        }
+      }
+    }
+  }
+}
+
 const PAYMENT_PROOF_TABLES = [
   ['payment_proofs', paymentProofsTable]
 ];
@@ -9810,6 +9897,27 @@ export const migrations = [
     async up(db) {
       if (!(await db.schema.hasTable('tenants'))) return;
       await createTableIfMissing(db, 'referral_attachments', referralAttachmentsTable(db));
+    }
+  },
+  {
+    /**
+     * Duas coisas (0183). Primeiro o conserto dos avisos fixos e comprovantes
+     * que ficaram numa chave antiga (`repairNoticeKeys`); depois o preço e o
+     * desconto, em centavos, que o indicado viu ao escolher o plano. As colunas
+     * vão por último: é por elas que `isApplied` sabe que o passo terminou.
+     */
+    id: '0183_notice_keys_and_referral_price',
+    async isApplied(db) {
+      if (!(await db.schema.hasTable('tenants'))) return true;
+      if (!(await db.schema.hasTable('customer_referrals'))) return true;
+      return (await missingColumns(db, 'customer_referrals', REFERRAL_PRICE_COLUMNS)).length === 0;
+    },
+    async up(db) {
+      if (!(await db.schema.hasTable('tenants'))) return;
+      await repairNoticeKeys(db);
+      if (!(await db.schema.hasTable('customer_referrals'))) return;
+      const falta = await missingColumns(db, 'customer_referrals', REFERRAL_PRICE_COLUMNS);
+      if (falta.length) await db.schema.alterTable('customer_referrals', (t) => { for (const add of falta) add(t); });
     }
   }
 ];

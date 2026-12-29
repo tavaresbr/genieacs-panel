@@ -1,5 +1,5 @@
 import { tdb, tinsert } from '../config/database.js';
-import { noticeKeyOf } from '../utils/noticeKey.js';
+import { allNoticeKeysOf, noticeKeyOf } from '../utils/noticeKey.js';
 import ContactProfileService, { ContactProfileError } from './contactProfileService.js';
 
 /**
@@ -58,10 +58,20 @@ class ContactNoticeService {
     return row;
   }
 
-  /** O aviso ativo (não vencido) de uma chave, como linha; `null` se não há. */
-  static async activeRow(noticeKey) {
-    if (!noticeKey) return null;
-    const row = await tdb('contact_notices').where({ notice_key: noticeKey }).first();
+  /**
+   * Os avisos guardados sob qualquer chave da linha, na precedência de
+   * `allNoticeKeysOf`: o primeiro é o que vale (o da chave de hoje, se houver).
+   */
+  static async storedRows(row) {
+    const keys = allNoticeKeysOf(row);
+    if (keys.length === 0) return [];
+    const rows = await tdb('contact_notices').whereIn('notice_key', keys);
+    return rows.sort((a, b) => keys.indexOf(a.notice_key) - keys.indexOf(b.notice_key));
+  }
+
+  /** O aviso ativo (não vencido) de uma linha, como linha do banco; `null` se não há. */
+  static async activeRow(contactRow) {
+    const [row] = await this.storedRows(contactRow);
     if (!row) return null;
     if (row.expires_at && row.expires_at < today()) return null;
     return row;
@@ -75,7 +85,7 @@ class ContactNoticeService {
 
   /** O aviso ativo do cliente de uma linha, no formato da API, ou `null`. */
   static async forRow(row, { target = null } = {}) {
-    const found = await this.activeRow(noticeKeyOf(row));
+    const found = await this.activeRow(row);
     if (!found) return null;
     if (target === 'contact' && !found.show_on_contact) return null;
     if (target === 'chat' && !found.show_on_chat) return null;
@@ -142,13 +152,15 @@ class ContactNoticeService {
       updated_by: actor,
       updated_at: now
     };
-    const existing = await tdb('contact_notices').where({ notice_key: noticeKey }).first();
+    const [existing, ...stale] = await this.storedRows(row);
     let id;
     let messageChanged = true;
     if (existing) {
       id = existing.id;
       messageChanged = existing.message !== input.message;
-      await tdb('contact_notices').where({ id }).update(values);
+      // Um só aviso por cliente: os de chaves antigas saem, e o que vale passa para a chave de hoje.
+      for (const old of stale) await this.drop(old.id);
+      await tdb('contact_notices').where({ id }).update({ ...values, notice_key: noticeKey });
     } else {
       try {
         await tinsert('contact_notices', { notice_key: noticeKey, created_by: actor, created_at: now, ...values });
@@ -169,20 +181,27 @@ class ContactNoticeService {
     };
   }
 
+  /** Apaga uma linha de aviso e as leituras dela; devolve quantas leituras saíram. */
+  static async drop(id) {
+    const reads = await tdb('contact_notice_reads').where({ notice_id: id }).del();
+    await tdb('contact_notices').where({ id }).del();
+    return reads;
+  }
+
   /** Apaga o aviso e as leituras. `null` quando não havia aviso. */
   static async remove(key) {
-    const row = await this.rowOf(key);
-    const found = await tdb('contact_notices').where({ notice_key: noticeKeyOf(row) }).first();
-    if (!found) return null;
-    const reads = await tdb('contact_notice_reads').where({ notice_id: found.id }).del();
-    await tdb('contact_notices').where({ id: found.id }).del();
-    return { noticeId: found.id, reads };
+    const rows = await this.storedRows(await this.rowOf(key));
+    if (rows.length === 0) return null;
+    let reads = 0;
+    // Também os de chaves antigas: sobrando um, ele voltaria a aparecer.
+    for (const found of rows) reads += await this.drop(found.id);
+    return { noticeId: rows[0].id, reads };
   }
 
   /** Registra que `username` leu o aviso ativo. `null` se não há aviso ativo. */
   static async markRead(key, username) {
     const row = await this.rowOf(key);
-    const found = await this.activeRow(noticeKeyOf(row));
+    const found = await this.activeRow(row);
     if (!found) return null;
     const now = new Date();
     const where = { notice_id: found.id, username };

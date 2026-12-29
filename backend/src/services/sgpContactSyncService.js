@@ -2,7 +2,8 @@ import SgpService, { SgpError } from './sgpService.js';
 import SgpContact from '../models/SgpContact.js';
 import SgpClient from '../models/SgpClient.js';
 import AppState from '../models/AppState.js';
-import { tdb } from '../config/database.js';
+import { getDb, tdb } from '../config/database.js';
+import { noticeKeyOf, rekeyNotices } from '../utils/noticeKey.js';
 import { currentTenantId } from '../config/tenantContext.js';
 
 const STATE_KEY = 'sgp_contacts_sync_last_run';
@@ -281,7 +282,11 @@ class SgpContactSyncService {
     if (old.phone_manual && !contractRow.phone_manual) {
       await SgpContact.setManualPhoneById(contractRow.id, old.phone_manual);
     }
-    await tdb('sgp_contacts').where({ id: old.id }).del();
+    await getDb().transaction(async (trx) => {
+      // O aviso fixo e os comprovantes presos à linha que vai sair passam ao contrato.
+      await rekeyNotices([`contact:${old.id}`], noticeKeyOf(contractRow), trx);
+      await tdb('sgp_contacts', trx).where({ id: old.id }).del();
+    });
   }
 }
 

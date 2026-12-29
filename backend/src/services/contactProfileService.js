@@ -1,4 +1,4 @@
-import { tdb, tinsert } from '../config/database.js';
+import { getDb, tdb, tinsert } from '../config/database.js';
 import SgpClient from '../models/SgpClient.js';
 import SgpContact from '../models/SgpContact.js';
 import SgpLink from '../models/SgpLink.js';
@@ -7,6 +7,7 @@ import TeiahService from './teiahService.js';
 import AsaasProviderService from './asaasProviderService.js';
 import AsaasInvoiceService from './asaasInvoiceService.js';
 import { normalizeTaxId } from '../utils/taxId.js';
+import { allNoticeKeysOf, noticeKeyOf, rekeyNotices } from '../utils/noticeKey.js';
 import { CITY_MAX_LENGTH, stateCodeOf } from './serviceCitiesService.js';
 import { normalizarTelefoneBr } from '../utils/wa/waDestino.js';
 
@@ -408,7 +409,12 @@ class ContactProfileService {
       phones: row.phone_e164 ? [row.phone_e164] : []
     });
     if (row.id && !row.client_ref) {
-      await tdb('sgp_contacts').where({ id: row.id }).update({ client_ref: client.sgp_client_id, updated_at: new Date() });
+      // O aviso fixo e os comprovantes acompanham a linha para a chave do cliente.
+      const newKey = noticeKeyOf({ ...row, client_ref: client.sgp_client_id });
+      await getDb().transaction(async (trx) => {
+        await tdb('sgp_contacts', trx).where({ id: row.id }).update({ client_ref: client.sgp_client_id, updated_at: new Date() });
+        await rekeyNotices(allNoticeKeysOf(row), newKey, trx);
+      });
     }
     return client;
   }
