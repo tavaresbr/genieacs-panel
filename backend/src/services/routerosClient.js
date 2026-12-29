@@ -28,6 +28,14 @@ export const ROUTEROS_ID = /^\*[0-9A-Fa-f]{1,16}$/;
 /** Login PPPoE: o que a RB aceita sem aspas nem espaço, em tamanho razoável. */
 export const PPP_NAME = /^[A-Za-z0-9._@:+-]{1,64}$/;
 
+/**
+ * A RB devolve a data zero (`1970-01-01 00:00:00`; `jan/01/1970 00:00:00` em
+ * versões antigas) para quem nunca conectou. Isso é "nunca", e não uma data.
+ */
+function neverLoggedOut(value) {
+  return value == null || value === '' || /^(1970-01-01|jan\/01\/1970)\b/i.test(String(value));
+}
+
 const SECRET_FIELDS = ['.id', 'name', 'profile', 'service', 'disabled', 'comment',
   'last-logged-out', 'last-caller-id', 'last-disconnect-reason'];
 const ACTIVE_FIELDS = ['.id', 'name', 'service', 'caller-id', 'address', 'uptime'];
@@ -65,7 +73,7 @@ export function shapeSecret(row, activeByName) {
     address: active?.address ?? null,
     activeId: active?.['.id'] ?? null,
     lastCallerId: active?.['caller-id'] ?? row['last-caller-id'] ?? null,
-    lastLoggedOut: row['last-logged-out'] ?? null,
+    lastLoggedOut: neverLoggedOut(row['last-logged-out']) ? null : row['last-logged-out'],
     lastDisconnectReason: row['last-disconnect-reason'] ?? null
   };
 }
@@ -264,6 +272,11 @@ export class RouterOsClient {
       throw new RouterError('routers.invalidInput', null, { status: 400, code: 'router_invalid_input' });
     }
     await this.request('PATCH', `/ppp/secret/${assertRouterOsId(id)}`, { body: { profile } });
+  }
+
+  /** Troca o comentário do secret. Vazio apaga o comentário. */
+  async setSecretComment(id, comment) {
+    await this.request('PATCH', `/ppp/secret/${assertRouterOsId(id)}`, { body: { comment } });
   }
 
   /** Derruba a sessão em curso do cliente, se houver. Devolve quantas derrubou. */

@@ -1705,11 +1705,13 @@ export const routersAPI = {
   setDisabled: (id: number, secretId: string, disabled: boolean, reason?: string) =>
     apiClient.post(`/routers/${id}/clients/${encodeURIComponent(secretId)}/disabled`, { disabled, ...(reason ? { reason } : {}) }),
   kick: (id: number, secretId: string) => apiClient.post(`/routers/${id}/clients/${encodeURIComponent(secretId)}/kick`, {}),
+  setComment: (id: number, secretId: string, comment: string) =>
+    apiClient.put(`/routers/${id}/clients/${encodeURIComponent(secretId)}/comment`, { comment }),
   setProfile: (id: number, secretId: string, profile: string) =>
     apiClient.put(`/routers/${id}/clients/${encodeURIComponent(secretId)}/profile`, { profile }),
   bulk: (id: number, action: 'enable' | 'disable' | 'kick', ids: string[], reason?: string) =>
     apiClient.post<{ results: RouterBulkResult[] }>(`/routers/${id}/clients/bulk`, { action, ids, ...(reason ? { reason } : {}) }),
-  createClient: (id: number, input: { name: string; password: string; profile?: string }) =>
+  createClient: (id: number, input: { name: string; password: string; profile?: string; comment?: string }) =>
     apiClient.post(`/routers/${id}/clients`, input),
   removeClient: (id: number, secretId: string) => apiClient.delete(`/routers/${id}/clients/${encodeURIComponent(secretId)}`)
 }

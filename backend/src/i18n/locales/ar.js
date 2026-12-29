@@ -30,6 +30,7 @@ export default {
   'routers.clientDisabled': "تم تعليق العميل {name}",
   'routers.clientKicked': "تم قطع جلسة {name}",
   'routers.profileChanged': "تم تغيير باقة {name} إلى {profile}",
+  'routers.commentChanged': "تم تغيير تعليق {name}",
   'routers.bulkDone': "تم تحديث {ok} من {total} عميل",
   'routers.clientCreated': "تم إنشاء العميل {name}",
   'routers.clientRemoved': "تمت إزالة العميل {name}",

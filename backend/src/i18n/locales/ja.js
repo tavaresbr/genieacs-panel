@@ -30,6 +30,7 @@ export default {
   'routers.clientDisabled': "顧客 {name} を停止しました",
   'routers.clientKicked': "{name} のセッションを切断しました",
   'routers.profileChanged': "{name} のプランを {profile} に変更しました",
+  'routers.commentChanged': "{name} のコメントを変更しました",
   'routers.bulkDone': "{total} 件中 {ok} 件を更新しました",
   'routers.clientCreated': "顧客 {name} を作成しました",
   'routers.clientRemoved': "顧客 {name} を削除しました",

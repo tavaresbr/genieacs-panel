@@ -30,6 +30,7 @@ export default {
   'routers.clientDisabled': "고객 {name}을(를) 정지했습니다",
   'routers.clientKicked': "{name}의 세션을 끊었습니다",
   'routers.profileChanged': "{name}의 요금제를 {profile}(으)로 변경했습니다",
+  'routers.commentChanged': "{name}의 코멘트를 변경했습니다",
   'routers.bulkDone': "{total}명 중 {ok}명을 업데이트했습니다",
   'routers.clientCreated': "고객 {name}을(를) 생성했습니다",
   'routers.clientRemoved': "고객 {name}을(를) 삭제했습니다",
