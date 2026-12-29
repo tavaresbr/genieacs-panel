@@ -3115,7 +3115,7 @@ export const platformAPI = {
   lookupCnpj: (cnpj: string) =>
     apiClient.get<Partial<TenantBilling> & {
       tradeName?: string
-      existing: Array<{ id: number; slug: string; name: string; status: string }>
+      existing: Array<{ id: number; slug: string; name: string; status: string; billing: TenantBilling | null }>
     }>(`/platform/cnpj?cnpj=${encodeURIComponent(cnpj.replace(/\D/g, ''))}`),
 
   /**
@@ -3136,6 +3136,15 @@ export const platformAPI = {
    * e nunca junto com o status — a rota recusa as duas intenções no mesmo
    * corpo, porque só uma delas muda o endereço que o ISP já recebeu.
    */
+  /**
+   * Atualiza o cadastro fiscal de um provedor que já existe. Só os campos
+   * mandados mudam; `changed` são os que de fato mudaram.
+   */
+  updateTenantBilling: (id: number, billing: Partial<Record<keyof TenantBilling, string>>) =>
+    apiClient.requestWithBody<{ billing: TenantBilling | null; changed: Array<keyof TenantBilling> }>(
+      'PUT', `/platform/tenants/${id}/billing`, { billing }
+    ),
+
   updateTenant: (id: number, payload: { name?: string; slug?: string }) =>
     apiClient.requestWithBody<{ tenant: Tenant }>('PATCH', `/platform/tenants/${id}`, payload),
 

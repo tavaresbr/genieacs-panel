@@ -1,7 +1,7 @@
 'use client'
 
 import { useRef, useState } from 'react'
-import { platformAPI, type Tenant } from '@/lib/api'
+import { platformAPI, type Tenant, type TenantBilling } from '@/lib/api'
 import { useToast } from '@/components/ui/toast'
 import { Icon } from '@/components/ui/icon'
 import { useTranslation } from '@/contexts/language-context'
@@ -11,7 +11,7 @@ import {
 import { panelLink } from '@/lib/panel-link'
 import { whatsappShareUrl } from '@/lib/whatsapp-share'
 import {
-  billingPayload, emptyRegistration, isValidCnpj, maskCnpj, onlyDigits, slugFromName, suggestedName,
+  billingChanges, billingPayload, emptyRegistration, isValidCnpj, maskCnpj, onlyDigits, slugFromName, suggestedName,
   type RegistrationForm
 } from '@/lib/tenant-registration'
 
@@ -34,6 +34,19 @@ interface Criado {
   conviteFalhou: string | null
 }
 
+/** Um provedor que já tem o CNPJ digitado, com o cadastro de hoje. */
+interface Existente {
+  id: number
+  name: string
+  slug: string
+  billing: TenantBilling | null
+}
+
+/** O rótulo de cada campo do cadastro, para a tabela do que vai mudar. */
+const ROTULOS = Object.fromEntries(
+  [...IDENTITY_FIELDS, ...ADDRESS_FIELDS, ...CONTACT_FIELDS].map((campo) => [campo.chave, campo.label])
+) as Record<keyof TenantBilling, BillingField['label']>
+
 /** A razão social e a inscrição: o CNPJ tem campo próprio, no topo. */
 const CAMPOS_EMPRESA = IDENTITY_FIELDS.filter((campo) => campo.chave !== 'taxId')
 
@@ -48,6 +61,10 @@ const CAMPOS_EMPRESA = IDENTITY_FIELDS.filter((campo) => campo.chave !== 'taxId'
  *
  * A consulta só SUGERE: tudo o que ela preenche continua editável, e sem ela
  * (Receita fora do ar, ISP sem CNPJ) o cadastro termina digitado à mão.
+ *
+ * Quando o CNPJ já é de um provedor, a tela oferece ATUALIZAR o cadastro dele
+ * em vez de criar outro: mostra campo a campo o que mudaria (o gravado e o do
+ * formulário) e só grava depois da confirmação.
  */
 export function TenantRegistration({ onCreated, onViewTenants }: Props) {
   const { t } = useTranslation()
@@ -57,7 +74,10 @@ export function TenantRegistration({ onCreated, onViewTenants }: Props) {
   const [painel, setPainel] = useState({ name: '', slug: '' })
   const [ownerEmail, setOwnerEmail] = useState('')
   const [consulta, setConsulta] = useState<Consulta>({ estado: 'idle' })
-  const [existentes, setExistentes] = useState<Array<{ id: number; name: string; slug: string }>>([])
+  const [existentes, setExistentes] = useState<Existente[]>([])
+  // De qual provedor a confirmação de atualização está aberta.
+  const [atualizandoId, setAtualizandoId] = useState<number | null>(null)
+  const [gravandoAtualizacao, setGravandoAtualizacao] = useState(false)
   const [salvando, setSalvando] = useState(false)
   const [criado, setCriado] = useState<Criado | null>(null)
   // Nome e subdomínio seguem a sugestão até alguém digitar neles.
@@ -77,6 +97,7 @@ export function TenantRegistration({ onCreated, onViewTenants }: Props) {
     const meu = ++pedido.current
     setConsulta({ estado: 'checking' })
     setExistentes([])
+    setAtualizandoId(null)
     const res = await platformAPI.lookupCnpj(digitos)
     if (meu !== pedido.current) return
     if (!res.success || !res.data) {
@@ -110,6 +131,7 @@ export function TenantRegistration({ onCreated, onViewTenants }: Props) {
     // Qualquer mudança invalida a consulta em curso e o aviso de duplicado.
     pedido.current += 1
     setExistentes([])
+    setAtualizandoId(null)
     setConsulta({ estado: 'idle' })
     if (digitos.length === 14 && isValidCnpj(digitos)) void consultar(digitos)
   }
@@ -122,6 +144,7 @@ export function TenantRegistration({ onCreated, onViewTenants }: Props) {
     setOwnerEmail('')
     setConsulta({ estado: 'idle' })
     setExistentes([])
+    setAtualizandoId(null)
     setCriado(null)
   }
 
@@ -169,6 +192,31 @@ export function TenantRegistration({ onCreated, onViewTenants }: Props) {
       onCreated()
     } finally {
       setSalvando(false)
+    }
+  }
+
+  const alvo = existentes.find((p) => p.id === atualizandoId) ?? null
+  const mudancas = alvo ? billingChanges(form, alvo.billing) : []
+
+  const atualizar = async () => {
+    if (!alvo || !mudancas.length || gravandoAtualizacao) return
+    setGravandoAtualizacao(true)
+    try {
+      // Exatamente o que a tabela mostrou, e nada além.
+      const res = await platformAPI.updateTenantBilling(
+        alvo.id, Object.fromEntries(mudancas.map((m) => [m.key, m.to]))
+      )
+      if (!res.success || !res.data) {
+        toast.error(res.message || t('platform.saveFailed'))
+        return
+      }
+      const gravado = res.data.billing
+      setExistentes((lista) => lista.map((p) => (p.id === alvo.id ? { ...p, billing: gravado } : p)))
+      setAtualizandoId(null)
+      toast.success(t('platform.register.updated', { provider: alvo.name }))
+      onCreated()
+    } finally {
+      setGravandoAtualizacao(false)
     }
   }
 
@@ -311,11 +359,87 @@ export function TenantRegistration({ onCreated, onViewTenants }: Props) {
                 : t('platform.register.cnpjHint')}
       </p>
       {existentes.length > 0 && (
-        <p className="mt-2 text-sm text-amber-600 dark:text-amber-400" role="status">
-          {t('platform.register.existing', {
-            providers: existentes.map((p) => `${p.name} (${p.slug})`).join(', ')
-          })}
-        </p>
+        <div className="mt-3 rounded-md border border-amber-500/40 bg-amber-500/5 p-3" role="status">
+          <p className="text-sm text-amber-700 dark:text-amber-400">
+            {t('platform.register.existing', {
+              providers: existentes.map((p) => `${p.name} (${p.slug})`).join(', ')
+            })}
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {existentes.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                className="modern-button-secondary"
+                aria-expanded={atualizandoId === p.id}
+                disabled={salvando || gravandoAtualizacao}
+                onClick={() => setAtualizandoId((atual) => (atual === p.id ? null : p.id))}
+              >
+                <Icon name="refresh" size={17} />
+                {t('platform.register.update', { provider: p.name })}
+              </button>
+            ))}
+          </div>
+
+          {alvo && (
+            <div className="mt-3 rounded-md border border-border bg-card p-3">
+              <h3 className="text-sm font-semibold text-foreground">
+                {t('platform.register.updateTitle', { provider: alvo.name })}
+              </h3>
+              {mudancas.length === 0 ? (
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {t('platform.register.updateNone', { provider: alvo.name })}
+                </p>
+              ) : (
+                <>
+                  <p className="mt-1 text-sm text-muted-foreground">{t('platform.register.updateHint')}</p>
+                  <div className="mt-3 overflow-x-auto">
+                    <table className="w-full text-left text-sm">
+                      <thead>
+                        <tr className="text-xs uppercase tracking-wide text-muted-foreground">
+                          <th scope="col" className="py-1 pr-4 font-semibold">{t('platform.register.updateField')}</th>
+                          <th scope="col" className="py-1 pr-4 font-semibold">{t('platform.register.updateCurrent')}</th>
+                          <th scope="col" className="py-1 font-semibold">{t('platform.register.updateNew')}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {mudancas.map((m) => (
+                          <tr key={m.key} className="border-t border-border align-top">
+                            <th scope="row" className="py-1.5 pr-4 font-medium text-foreground">{t(ROTULOS[m.key])}</th>
+                            <td className="break-words py-1.5 pr-4 text-muted-foreground">
+                              {m.from || t('platform.register.updateEmpty')}
+                            </td>
+                            <td className="break-words py-1.5 font-medium text-foreground">{m.to}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                {mudancas.length > 0 && (
+                  <button
+                    type="button"
+                    className="modern-button"
+                    disabled={gravandoAtualizacao}
+                    onClick={() => void atualizar()}
+                  >
+                    {gravandoAtualizacao ? t('common.saving') : t('platform.register.updateConfirm')}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="modern-button-secondary"
+                  disabled={gravandoAtualizacao}
+                  onClick={() => setAtualizandoId(null)}
+                >
+                  {t('common.cancel')}
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
       )}
 
       <fieldset className="mt-6">

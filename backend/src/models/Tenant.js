@@ -171,7 +171,7 @@ class Tenant {
     return getDb()('tenants')
       .where({ billing_tax_id: taxId })
       .orderBy('id', 'asc')
-      .select('id', 'slug', 'name', 'status');
+      .select('id', 'slug', 'name', 'status', ...Tenant.BILLING_COLUMNS);
   }
 
   /**
