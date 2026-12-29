@@ -51,8 +51,12 @@ function allowMetricsScraper(req, res, next) {
 router.get('/tenants', authenticateToken, requirePlatformAdmin, PlatformController.listTenants);
 // O progresso dos primeiros passos de cada provedor (percentual e "travado").
 router.get('/tenants/onboarding', authenticateToken, requirePlatformAdmin, PlatformController.onboardingSummaries);
+// O cadastro da Receita para o provedor novo: só sugere, não grava.
+router.get('/cnpj', authenticateToken, requirePlatformAdmin, PlatformController.lookupCnpj);
 router.post('/tenants', authenticateToken, requirePlatformAdmin, PlatformController.create);
 router.patch('/tenants/:id', authenticateToken, requirePlatformAdmin, PlatformController.update);
+// O cadastro fiscal de um provedor que já existe, atualizado pelo console.
+router.put('/tenants/:id/billing', authenticateToken, requirePlatformAdmin, PlatformController.updateBilling);
 router.delete('/tenants/:id', authenticateToken, requirePlatformAdmin, PlatformController.remove);
 
 // O que o processo contou desde que subiu, no formato que o Prometheus lê,

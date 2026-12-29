@@ -1705,11 +1705,13 @@ export const routersAPI = {
   setDisabled: (id: number, secretId: string, disabled: boolean, reason?: string) =>
     apiClient.post(`/routers/${id}/clients/${encodeURIComponent(secretId)}/disabled`, { disabled, ...(reason ? { reason } : {}) }),
   kick: (id: number, secretId: string) => apiClient.post(`/routers/${id}/clients/${encodeURIComponent(secretId)}/kick`, {}),
+  setComment: (id: number, secretId: string, comment: string) =>
+    apiClient.put(`/routers/${id}/clients/${encodeURIComponent(secretId)}/comment`, { comment }),
   setProfile: (id: number, secretId: string, profile: string) =>
     apiClient.put(`/routers/${id}/clients/${encodeURIComponent(secretId)}/profile`, { profile }),
   bulk: (id: number, action: 'enable' | 'disable' | 'kick', ids: string[], reason?: string) =>
     apiClient.post<{ results: RouterBulkResult[] }>(`/routers/${id}/clients/bulk`, { action, ids, ...(reason ? { reason } : {}) }),
-  createClient: (id: number, input: { name: string; password: string; profile?: string }) =>
+  createClient: (id: number, input: { name: string; password: string; profile?: string; comment?: string }) =>
     apiClient.post(`/routers/${id}/clients`, input),
   removeClient: (id: number, secretId: string) => apiClient.delete(`/routers/${id}/clients/${encodeURIComponent(secretId)}`)
 }
@@ -3108,8 +3110,19 @@ export const platformAPI = {
       emailed: boolean
     }>(`/platform/tenants/${tenantId}/invites`, payload),
 
-  createTenant: (payload: { slug: string; name: string }) =>
-    apiClient.post<{ tenant: Tenant }>('/platform/tenants', payload),
+  /** `billing` é o cadastro fiscal do cadastro completo (pelo CNPJ); o formulário rápido não o manda. */
+  createTenant: (payload: { slug: string; name: string; billing?: Partial<Record<keyof TenantBilling, string>> }) =>
+    apiClient.post<{ tenant: Tenant; billing: TenantBilling | null }>('/platform/tenants', payload),
+
+  /**
+   * O cadastro da Receita de um CNPJ, para preencher o provedor novo. Só
+   * sugere. `existing` são os provedores que já têm esse CNPJ.
+   */
+  lookupCnpj: (cnpj: string) =>
+    apiClient.get<Partial<TenantBilling> & {
+      tradeName?: string
+      existing: Array<{ id: number; slug: string; name: string; status: string; billing: TenantBilling | null }>
+    }>(`/platform/cnpj?cnpj=${encodeURIComponent(cnpj.replace(/\D/g, ''))}`),
 
   /**
    * Suspends or reactivates.
@@ -3129,6 +3142,15 @@ export const platformAPI = {
    * e nunca junto com o status — a rota recusa as duas intenções no mesmo
    * corpo, porque só uma delas muda o endereço que o ISP já recebeu.
    */
+  /**
+   * Atualiza o cadastro fiscal de um provedor que já existe. Só os campos
+   * mandados mudam; `changed` são os que de fato mudaram.
+   */
+  updateTenantBilling: (id: number, billing: Partial<Record<keyof TenantBilling, string>>) =>
+    apiClient.requestWithBody<{ billing: TenantBilling | null; changed: Array<keyof TenantBilling> }>(
+      'PUT', `/platform/tenants/${id}/billing`, { billing }
+    ),
+
   updateTenant: (id: number, payload: { name?: string; slug?: string }) =>
     apiClient.requestWithBody<{ tenant: Tenant }>('PATCH', `/platform/tenants/${id}`, payload),
 

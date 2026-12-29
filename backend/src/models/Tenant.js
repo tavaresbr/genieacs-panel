@@ -149,7 +149,7 @@ class Tenant {
    * dois é a razão de este método não aceitar um objeto completo montado com
    * defaults.
    */
-  static async updateBilling(id, patch) {
+  static async updateBilling(id, patch, trx = null) {
     const update = {};
     for (const coluna of Tenant.BILLING_COLUMNS) {
       if (!(coluna in patch)) continue;
@@ -158,8 +158,20 @@ class Tenant {
     }
     if (!Object.keys(update).length) return false;
     update.updated_at = new Date();
-    const changed = await getDb()('tenants').where({ id }).update(update);
+    const changed = await (trx || getDb())('tenants').where({ id }).update(update);
     return changed > 0;
+  }
+
+  /**
+   * Os provedores que já têm este CNPJ/CPF no cadastro fiscal — para o console
+   * avisar, antes de criar, que a empresa já é cliente.
+   */
+  static async findByTaxId(taxId) {
+    if (!taxId) return [];
+    return getDb()('tenants')
+      .where({ billing_tax_id: taxId })
+      .orderBy('id', 'asc')
+      .select('id', 'slug', 'name', 'status', ...Tenant.BILLING_COLUMNS);
   }
 
   /**

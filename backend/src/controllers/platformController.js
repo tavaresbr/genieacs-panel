@@ -24,6 +24,9 @@ import { catalogueSizes, catalogueSource, propagateCatalogue, seedDefaults } fro
 import Vendor from '../models/Vendor.js';
 import { createResponse, createErrorResponse } from '../utils/helpers.js';
 import { slugProblem } from '../utils/slug.js';
+import { billingPatch } from '../utils/billingPatch.js';
+import { normalizeTaxId, isValidCnpj } from '../utils/taxId.js';
+import { lookupCnpj } from '../services/cnpjLookupService.js';
 import OnboardingService from '../services/onboardingService.js';
 import { tenantMediaRoot } from '../services/waMediaService.js';
 import { proofRoot } from '../services/paymentProofService.js';
@@ -482,6 +485,92 @@ class PlatformController {
   }
 
   /**
+   * `PUT /api/platform/tenants/:id/billing` — o console atualiza o cadastro
+   * fiscal de um provedor que já existe (o caminho do "este CNPJ já está
+   * cadastrado" do cadastro completo).
+   *
+   * Mesma conferência e mesmo contrato da porta do provedor: campo ausente não
+   * é tocado, campo presente e vazio apaga. A tela manda só o que mostrou na
+   * confirmação. Nome e subdomínio não passam por aqui (`PATCH /tenants/:id`).
+   */
+  static async updateBilling(req, res) {
+    try {
+      const id = Number(req.params.id);
+      const antes = Number.isInteger(id) && id > 0 ? await Tenant.findById(id) : null;
+      if (!antes) {
+        return res.status(404).json(createErrorResponse('Provider not found'));
+      }
+      const analise = billingPatch(req.body?.billing ?? null);
+      if (analise.error) {
+        return res.status(400).json(createErrorResponse(req.t(analise.error)));
+      }
+      // Só o que muda de fato: um salvamento que repete o cadastro não escreve
+      // nem deixa linha na trilha.
+      // As colunas vêm da lista fixa do modelo, nunca do corpo do pedido.
+      const mudou = (coluna) => Object.hasOwn(analise.patch, coluna)
+        && (antes[coluna] ?? null) !== analise.patch[coluna];
+      const patch = new Map(
+        Tenant.BILLING_COLUMNS.filter(mudou).map((coluna) => [coluna, analise.patch[coluna]])
+      );
+      const fields = [...patch.keys()].sort();
+      if (fields.length) {
+        await Tenant.updateBilling(id, Object.fromEntries(patch));
+        await PlatformAudit.fromRequest(req, {
+          action: PlatformAudit.ACTIONS.TENANT_BILLING_CHANGED,
+          tenant: antes,
+          detail: { fields }
+        });
+      }
+      const depois = await Tenant.findById(id);
+      return res.json(createResponse(null, {
+        billing: Tenant.presentBilling(depois),
+        changed: fields.map((coluna) => coluna.replace(/^billing_/, '').replace(/_([a-z])/g, (_, c) => c.toUpperCase()))
+      }));
+    } catch (error) {
+      console.error('Platform billing update error:', error);
+      return res.status(500).json(createErrorResponse(req.t('common.internalError'), error.message));
+    }
+  }
+
+  /**
+   * `GET /api/platform/cnpj?cnpj=` — o cadastro da Receita, para o console
+   * preencher o provedor novo. Só sugere, como a consulta do provedor.
+   *
+   * `existing` são os provedores que já têm esse CNPJ, com o cadastro de hoje:
+   * a tela oferece atualizar o cadastro deles (`updateBilling`) e ainda deixa
+   * criar outro, porque uma empresa com dois painéis é rara mas não é erro.
+   */
+  static async lookupCnpj(req, res) {
+    const cnpj = normalizeTaxId(req.query?.cnpj);
+    if (!isValidCnpj(cnpj)) {
+      return res.status(400).json(createErrorResponse(req.t('tenant.billingTaxIdInvalid')));
+    }
+    let existing = [];
+    try {
+      existing = (await Tenant.findByTaxId(cnpj)).map((linha) => ({
+        id: Number(linha.id),
+        slug: linha.slug,
+        name: linha.name,
+        status: linha.status,
+        // O cadastro de hoje: a tela mostra o que mudaria antes de atualizar.
+        billing: Tenant.presentBilling(linha)
+      }));
+    } catch (error) {
+      console.error('Platform CNPJ lookup error:', error);
+      return res.status(500).json(createErrorResponse(req.t('common.internalError'), error.message));
+    }
+    try {
+      const result = await lookupCnpj(cnpj);
+      if (!result.found) {
+        return res.status(404).json(createErrorResponse(req.t('tenant.cnpjNotFound')));
+      }
+      return res.json(createResponse(req.t('tenant.cnpjFound'), { taxId: cnpj, ...result.data, existing }));
+    } catch (error) {
+      return res.status(502).json(createErrorResponse(req.t('tenant.cnpjLookupFailed'), error.message));
+    }
+  }
+
+  /**
    * Creates a provider, seeded exactly as one created at boot would be.
    *
    * The two writes are one transaction on purpose. `seedDefaults` is what gives
@@ -507,6 +596,18 @@ class PlatformController {
           createErrorResponse(`Name must be between 1 and ${NAME_MAX_LENGTH} characters`)
         );
       }
+      // O cadastro fiscal é opcional: o formulário rápido não o manda, o
+      // cadastro completo (pelo CNPJ) manda. Conferido ANTES de criar, com a
+      // mesma função da porta do provedor, para que um CNPJ com dígito trocado
+      // não deixe para trás um provedor sem cadastro.
+      let fiscal = null;
+      if (req.body?.billing !== undefined && req.body.billing !== null) {
+        const analise = billingPatch(req.body.billing);
+        if (analise.error) {
+          return res.status(400).json(createErrorResponse(req.t(analise.error)));
+        }
+        fiscal = analise.patch;
+      }
       if (await Tenant.findBySlug(slug)) {
         return res.status(409).json(createErrorResponse('Slug already taken'));
       }
@@ -515,6 +616,8 @@ class PlatformController {
       try {
         await getDb().transaction(async (trx) => {
           id = await Tenant.create({ slug, name }, trx);
+          // Na mesma transação: o provedor nasce com o cadastro ou não nasce.
+          if (fiscal) await Tenant.updateBilling(id, fiscal, trx);
           // The same call the boot path makes, so a provider minted at
           // runtime is born through the code that mints one at boot rather
           // than through a second implementation that would drift from it —
@@ -548,7 +651,8 @@ class PlatformController {
       });
       const subscriptions = await subscriptionsByTenant();
       return res.status(201).json(createResponse('Tenant created successfully', {
-        tenant: present(created, 0, subscriptions.get(Number(id)) || null)
+        tenant: present(created, 0, subscriptions.get(Number(id)) || null),
+        billing: Tenant.presentBilling(created)
       }));
     } catch (error) {
       console.error('Create tenant error:', error);

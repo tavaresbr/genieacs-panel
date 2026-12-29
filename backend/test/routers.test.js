@@ -297,6 +297,49 @@ describe('roteadores pela API', () => {
     assert.equal(feio.status, 400);
   });
 
+  it('edita e apaga o comentário de um cliente; cliente que não existe é 404', async () => {
+    const r = await api(donoToken, `/${routerId}/clients/*1/comment`, { method: 'PUT', body: { comment: ' João, casa azul ' } });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.equal(secrets.find((s) => s['.id'] === '*1').comment, 'João, casa azul');
+    const lista = await api(techToken, `/${routerId}/clients`);
+    assert.equal(lista.body.data.clients.find((c) => c.id === '*1').comment, 'João, casa azul');
+    const vazio = await api(donoToken, `/${routerId}/clients/*1/comment`, { method: 'PUT', body: { comment: '' } });
+    assert.equal(vazio.status, 200);
+    assert.equal(secrets.find((s) => s['.id'] === '*1').comment, '');
+    assert.equal((await api(donoToken, `/${routerId}/clients/*1/comment`, { method: 'PUT', body: { comment: 'x'.repeat(121) } })).status, 400);
+    assert.equal((await api(donoToken, `/${routerId}/clients/*1/comment`, { method: 'PUT', body: { comment: 7 } })).status, 400);
+    assert.equal((await api(donoToken, `/${routerId}/clients/*99/comment`, { method: 'PUT', body: { comment: 'x' } })).status, 404);
+  });
+
+  it('quem nunca conectou não ganha a data zero da RB como "última conexão"', async () => {
+    const nunca = { '.id': '*A1', name: 'nunca.conectou', service: 'pppoe', profile: 'default', disabled: 'false', 'last-logged-out': '1970-01-01 00:00:00' };
+    const antigo = { '.id': '*A2', name: 'nunca.antigo', service: 'pppoe', profile: 'default', disabled: 'false', 'last-logged-out': 'jan/01/1970 00:00:00' };
+    secrets.push(nunca, antigo);
+    try {
+      const lista = (await api(techToken, `/${routerId}/clients`)).body.data.clients;
+      assert.equal(lista.find((c) => c.name === 'nunca.conectou').lastLoggedOut, null);
+      assert.equal(lista.find((c) => c.name === 'nunca.antigo').lastLoggedOut, null);
+      assert.equal(lista.find((c) => c.id === '*2').lastLoggedOut, '2026-12-12 18:10:29');
+    } finally {
+      secrets.splice(secrets.indexOf(nunca), 1);
+      secrets.splice(secrets.indexOf(antigo), 1);
+    }
+  });
+
+  it('o comentário do cliente novo vai para a RB; sem comentário, o campo nem é enviado', async () => {
+    const com = await api(donoToken, `/${routerId}/clients`, { method: 'POST', body: { name: 'm100.051', password: 'abc123', comment: '  Maria da Silva, Rua 2  ' } });
+    assert.equal(com.status, 201, JSON.stringify(com.body));
+    assert.equal(secrets.find((s) => s.name === 'm100.051').comment, 'Maria da Silva, Rua 2');
+    const sem = await api(donoToken, `/${routerId}/clients`, { method: 'POST', body: { name: 'm100.052', password: 'abc123' } });
+    assert.equal(sem.status, 201);
+    assert.ok(!('comment' in secrets.find((s) => s.name === 'm100.052')));
+    const longo = await api(donoToken, `/${routerId}/clients`, { method: 'POST', body: { name: 'm100.053', password: 'abc123', comment: 'x'.repeat(121) } });
+    assert.equal(longo.status, 400);
+    const controle = await api(donoToken, `/${routerId}/clients`, { method: 'POST', body: { name: 'm100.053', password: 'abc123', comment: 'a\nb' } });
+    assert.equal(controle.status, 400);
+    assert.ok(!secrets.some((s) => s.name === 'm100.053'));
+  });
+
   it('cada papel faz o que pode', async () => {
     // viewer: nem a lista (traz login e MAC de cliente), muito menos o corte
     assert.equal((await api(viewerToken, '')).status, 403);
@@ -311,6 +354,7 @@ describe('roteadores pela API', () => {
     // criar credencial e trocar plano (velocidade) também são de quem configura
     assert.equal((await api(techToken, `/${routerId}/clients`, { method: 'POST', body: { name: 'm100.060', password: 'x' } })).status, 403);
     assert.equal((await api(techToken, `/${routerId}/clients/*3/profile`, { method: 'PUT', body: { profile: 'default' } })).status, 403);
+    assert.equal((await api(techToken, `/${routerId}/clients/*3/comment`, { method: 'PUT', body: { comment: 'x' } })).status, 403);
   });
 
   it('trocar o endereço da RB exige redigitar a senha; renomear não mexe em TLS nem porta', async () => {

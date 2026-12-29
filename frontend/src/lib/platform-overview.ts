@@ -9,7 +9,9 @@ export const PLATFORM_TABS = [
   'home', 'tenants', 'plans', 'subscriptions', 'delinquency', 'revenue', 'coupons', 'leads',
   'admins', 'audit', 'settings', 'deployment', 'catalogue', 'help', 'affiliates',
   // A página de status (0128): as verificações e os incidentes.
-  'status'
+  'status',
+  // O cadastro completo de um provedor, pelo CNPJ.
+  'register'
 ] as const
 
 export type PlatformTab = (typeof PLATFORM_TABS)[number]
@@ -17,7 +19,7 @@ export type PlatformTab = (typeof PLATFORM_TABS)[number]
 /** Os grupos do menu lateral do console (só a apresentação: as abas são as mesmas). */
 export const PLATFORM_NAV_GROUPS = [
   { label: 'platform.nav.overview', items: [['home', 'platform.tabs.home', 'home']] },
-  { label: 'platform.nav.clients', items: [['tenants', 'platform.tabs.tenants', 'building'], ['leads', 'platform.tabs.leads', 'contacts'], ['affiliates', 'platform.tabs.affiliates', 'sparkles']] },
+  { label: 'platform.nav.clients', items: [['tenants', 'platform.tabs.tenants', 'building'], ['register', 'platform.tabs.register', 'edit'], ['leads', 'platform.tabs.leads', 'contacts'], ['affiliates', 'platform.tabs.affiliates', 'sparkles']] },
   { label: 'platform.nav.finance', items: [['plans', 'platform.tabs.plans', 'box'], ['subscriptions', 'platform.tabs.subscriptions', 'invoice'], ['delinquency', 'platform.tabs.delinquency', 'warning'], ['revenue', 'platform.tabs.revenue', 'chart'], ['coupons', 'platform.tabs.coupons', 'filter']] },
   { label: 'platform.nav.platform', items: [['admins', 'platform.tabs.admins', 'lock'], ['audit', 'platform.tabs.audit', 'trail'], ['deployment', 'platform.tabs.deployment', 'server'], ['status', 'platform.tabs.status', 'signal'], ['catalogue', 'platform.tabs.catalogue', 'database']] },
   { label: 'platform.nav.system', items: [['settings', 'platform.tabs.settings', 'settings'], ['help', 'platform.tabs.help', 'info']] }

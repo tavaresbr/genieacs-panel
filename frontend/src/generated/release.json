@@ -1,28 +1,28 @@
 {
-  "version": "1.125.1",
-  "build": 2538,
-  "sourceCommit": "c988c5971f3f",
+  "version": "1.126.0",
+  "build": 2548,
+  "sourceCommit": "368d20ee2403",
   "releasedAt": "2026-12-29",
-  "basedOnTag": "v1.125.0",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/14deb0445ef1...c988c5971f3f",
+  "basedOnTag": "v1.125.2",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/312c2b963ba2...368d20ee2403",
   "changes": [
     {
-      "shortHash": "0ac99a17",
-      "date": "2026-12-28",
-      "title": "Planos por cidade no formulário de cadastro, com valor e desconto",
-      "category": "Maintenance"
-    },
-    {
-      "shortHash": "b748cb4a",
-      "date": "2026-12-28",
-      "title": "Teste do catálogo de planos: senha de teste de baixa entropia (gitleaks)",
-      "category": "Maintenance"
-    },
-    {
-      "shortHash": "d2003624",
-      "date": "2026-12-28",
-      "title": "Grupo do script da RB sem a permissão `ppp`, que não existe",
+      "shortHash": "0f95df62",
+      "date": "2026-12-29",
+      "title": "Grupo do painel na RB com a permissão `api`",
       "category": "Fixed"
+    },
+    {
+      "shortHash": "72bbd87b",
+      "date": "2026-12-29",
+      "title": "Cadastro completo do provedor pelo CNPJ",
+      "category": "New"
+    },
+    {
+      "shortHash": "2000788e",
+      "date": "2026-12-29",
+      "title": "Menu lateral por grupo e cards de integração compactos",
+      "category": "New"
     }
   ]
 }

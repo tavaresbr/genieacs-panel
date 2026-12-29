@@ -39,6 +39,7 @@ router.post('/:id/clients/bulk', ...act, RouterController.bulk);
 router.post('/:id/clients/:secretId/disabled', ...act, RouterController.setDisabled);
 router.post('/:id/clients/:secretId/kick', ...act, RouterController.kick);
 router.put('/:id/clients/:secretId/profile', ...config, RouterController.setProfile);
+router.put('/:id/clients/:secretId/comment', ...config, RouterController.setComment);
 // Apagar o cliente da RB não tem volta: é de quem configura, não do plantão.
 router.delete('/:id/clients/:secretId', ...config, RouterController.removeClient);
 

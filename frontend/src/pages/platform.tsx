@@ -22,6 +22,7 @@ import { PlatformHelp } from '@/components/platform/platform-help'
 import { PlatformStatus } from '@/components/platform/platform-status'
 import { PlatformOverviewTab, type OverviewTarget } from '@/components/platform/platform-overview'
 import { TenantData } from '@/components/platform/tenant-data'
+import { TenantRegistration } from '@/components/platform/tenant-registration'
 import { TenantGateway } from '@/components/platform/tenant-gateway'
 import { TenantGenieAcs } from '@/components/platform/tenant-genieacs'
 import { AcsHealthStatus } from '@/components/platform/acs-health-status'
@@ -565,6 +566,9 @@ export default function PlatformPage() {
         {aba === 'help' && <PlatformHelp />}
         {aba === 'status' && <PlatformStatus />}
         {aba === 'affiliates' && <PlatformAffiliates />}
+        {aba === 'register' && (
+          <TenantRegistration onCreated={() => void loadTenants()} onViewTenants={() => setAba('tenants')} />
+        )}
 
         {aba === 'tenants' && <PlatformBoxCard box={platformBox} />}
         {aba === 'tenants' && !creating && (

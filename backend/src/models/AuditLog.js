@@ -50,6 +50,7 @@ class AuditLog {
     ROUTER_CLIENT_DISABLED: 'router.client_disabled',
     ROUTER_CLIENT_KICKED: 'router.client_kicked',
     ROUTER_CLIENT_PROFILE_CHANGED: 'router.client_profile_changed',
+    ROUTER_CLIENT_COMMENT_CHANGED: 'router.client_comment_changed',
     ROUTER_CLIENT_CREATED: 'router.client_created',
     ROUTER_CLIENT_REMOVED: 'router.client_removed',
     // Suspensão automática por inadimplência: a config (operador) e o que o robô faz (autor `system`).

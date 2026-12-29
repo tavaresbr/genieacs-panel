@@ -30,6 +30,7 @@ export default {
   'routers.clientDisabled': "Клиент {name} приостановлен",
   'routers.clientKicked': "Сессия {name} сброшена",
   'routers.profileChanged': "Тариф {name} изменён на {profile}",
+  'routers.commentChanged': "Комментарий {name} изменён",
   'routers.bulkDone': "Обновлено клиентов: {ok} из {total}",
   'routers.clientCreated': "Клиент {name} создан",
   'routers.clientRemoved': "Клиент {name} удалён",

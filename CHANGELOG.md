@@ -7,6 +7,27 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.126.0] - 2026-12-29
+
+### New
+
+- Cadastro completo do provedor pelo CNPJ (`72bbd87b`)
+- Menu lateral por grupo e cards de integração compactos (`2000788e`)
+
+### Fixed
+
+- Grupo do painel na RB com a permissão `api` (`0f95df62`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/312c2b963ba2...368d20ee2403)
+
+## [1.125.2] - 2026-12-29
+
+### Fixed
+
+- O script do túnel sempre remove o túnel antigo da RB (`2854ee32`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/708ae3e8cd10...8745570b8604)
+
 ## [1.125.1] - 2026-12-29
 
 ### Fixed
