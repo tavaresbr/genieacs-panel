@@ -7,6 +7,14 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.125.2] - 2026-12-29
+
+### Fixed
+
+- O script do túnel sempre remove o túnel antigo da RB (`2854ee32`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/708ae3e8cd10...8745570b8604)
+
 ## [1.125.1] - 2026-12-29
 
 ### Fixed

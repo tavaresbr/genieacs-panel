@@ -1,27 +1,15 @@
 {
-  "version": "1.125.1",
-  "build": 2538,
-  "sourceCommit": "c988c5971f3f",
+  "version": "1.125.2",
+  "build": 2541,
+  "sourceCommit": "8745570b8604",
   "releasedAt": "2026-12-29",
-  "basedOnTag": "v1.125.0",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/14deb0445ef1...c988c5971f3f",
+  "basedOnTag": "v1.125.1",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/708ae3e8cd10...8745570b8604",
   "changes": [
     {
-      "shortHash": "0ac99a17",
-      "date": "2026-12-28",
-      "title": "Planos por cidade no formulário de cadastro, com valor e desconto",
-      "category": "Maintenance"
-    },
-    {
-      "shortHash": "b748cb4a",
-      "date": "2026-12-28",
-      "title": "Teste do catálogo de planos: senha de teste de baixa entropia (gitleaks)",
-      "category": "Maintenance"
-    },
-    {
-      "shortHash": "d2003624",
-      "date": "2026-12-28",
-      "title": "Grupo do script da RB sem a permissão `ppp`, que não existe",
+      "shortHash": "2854ee32",
+      "date": "2026-12-29",
+      "title": "O script do túnel sempre remove o túnel antigo da RB",
       "category": "Fixed"
     }
   ]
