@@ -276,20 +276,45 @@ export default function Settings() {
     const parado = dono ? panelModules.find((m) => m.code === dono && !(m.enabled && m.allowed)) : null
     if (parado) setActiveTab('modules')
   }, [panelModules, activeTab])
-  const tabRailRef = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    const rail = tabRailRef.current
-    const ativa = rail?.querySelector<HTMLElement>('[data-active="true"]')
-    if (!rail || !ativa || rail.scrollWidth <= rail.clientWidth) return
-    const deslocamento = ativa.getBoundingClientRect().left - rail.getBoundingClientRect().left
-    rail.scrollTo({ left: rail.scrollLeft + deslocamento - (rail.clientWidth - ativa.offsetWidth) / 2 })
-  }, [activeTab, platformManaged, canEditProvider])
   const [testResult, setTestResult] = useState<{success: boolean, message: string, deviceCount?: number} | null>(null)
   const [genieAuthConfig, setGenieAuthConfig] = useState<GenieAcsAuthConfig | null>(null)
   // O ACS é da plataforma (só leitura aqui) — ou é do provedor, na self-hosted
   // e na SaaS quando o console marcou que ele usa o próprio servidor. Até a
   // resposta chegar, vale o lado seguro: só leitura.
   const genieAcsManaged = platformManaged && genieAuthConfig?.platformManaged !== false
+  /**
+   * O menu lateral: os grupos e as páginas que este operador vê. Um grupo sem
+   * página some. `railTab` é a página que o menu acende — uma integração aberta
+   * acende "Integrações", e a tela de um módulo acende "Módulos".
+   */
+  const navGroups = ([
+    { key: 'connections', label: 'settings.group.connections', items: [
+      { tab: 'integrations', label: 'settings.tab.integrations', show: true },
+      { tab: 'provider', label: 'settings.tab.provider', show: canEditProvider },
+      { tab: 'virtual-params', label: 'settings.tab.virtualParams', show: !genieAcsManaged }
+    ] },
+    { key: 'devices', label: 'settings.group.devices', items: [
+      { tab: 'provisioning', label: 'settings.tab.provisioning', show: isModuleUsable('provisioning') },
+      { tab: 'vendors', label: 'settings.tab.vendors', show: true },
+      { tab: 'wifi-security', label: 'settings.tab.wifiSecurity', show: true }
+    ] },
+    { key: 'support', label: 'settings.group.support', items: [
+      { tab: 'customer-portal', label: 'settings.tab.customerPortal', show: true }
+    ] },
+    { key: 'account', label: 'settings.group.account', items: [
+      { tab: 'general', label: 'settings.tab.general', show: true },
+      { tab: 'security', label: 'settings.tab.security', show: true },
+      { tab: 'modules', label: 'settings.tab.modules', show: true }
+    ] },
+    { key: 'system', label: 'settings.group.system', items: [
+      // Trocar de banco apaga o destino; a SaaS não monta a rota nem mostra a página.
+      { tab: 'database', label: 'settings.tab.database', show: !isSaas },
+      { tab: 'about', label: 'settings.tab.about', show: true }
+    ] }
+  ] satisfies Array<{ key: string; label: TranslationKey; items: Array<{ tab: string; label: TranslationKey; show: boolean }> }>)
+    .map((group) => ({ ...group, items: group.items.filter((item) => item.show) }))
+    .filter((group) => group.items.length > 0)
+  const railTab = moduleView ? 'modules' : INTEGRATION_TABS.includes(activeTab) ? 'integrations' : activeTab
   // Com o ACS da plataforma, "Parâmetros TR-069" não existe para o provedor. Um
   // `?tab=` antigo pode apontar para ela: a tela vai para a primeira aba que ele
   // tem — depois de saber de quem é o ACS, para não tirar dali quem tem o próprio.
@@ -1863,140 +1888,51 @@ export default function Settings() {
           </div>
         </header>
 
-        <div className="mb-6">
-          <div ref={tabRailRef} className="tab-rail" role="tablist" aria-label={t('settings.sectionsAria')}>
-            <span className="tab-group-label" role="presentation" data-group="connections">{t('settings.group.connections')}</span>
-            {/* As integrações (SGP, TeiaH, WhatsApp, chatbot) moram numa aba
-                só, em cards; é a primeira da trilha e a que a tela abre. A trilha
-                a acende enquanto uma delas está aberta. */}
-            <button
-              onClick={() => setActiveTab('integrations')}
-              className="tab-button"
-              data-active={(activeTab === 'integrations' || INTEGRATION_TABS.includes(activeTab)) && !moduleView}
-              role="tab"
-              aria-selected={(activeTab === 'integrations' || INTEGRATION_TABS.includes(activeTab)) && !moduleView}
+        <div className="lg:grid lg:grid-cols-[13.5rem_minmax(0,1fr)] lg:gap-8">
+          {/* No celular e no tablet o menu vira uma lista suspensa: a coluna
+              lateral tomaria a tela inteira antes do conteúdo. */}
+          <div className="mb-5 lg:hidden">
+            <select
+              className="modern-input w-full"
+              aria-label={t('settings.sectionsAria')}
+              value={railTab}
+              onChange={(event) => setActiveTab(event.target.value)}
             >
-              {t('settings.tab.integrations')}
-            </button>
-            {canEditProvider && (
-              <button
-                onClick={() => setActiveTab('provider')}
-                className="tab-button"
-                data-active={activeTab === 'provider'}
-                role="tab"
-                aria-selected={activeTab === 'provider'}
-              >
-                {t('settings.tab.provider')}
-              </button>
-            )}
-            {!genieAcsManaged && (
-              <button
-                onClick={() => setActiveTab('virtual-params')}
-                className="tab-button"
-                data-active={activeTab === 'virtual-params'}
-                role="tab"
-                aria-selected={activeTab === 'virtual-params'}
-              >
-                {t('settings.tab.virtualParams')}
-              </button>
-            )}
-            <span className="tab-group-label" role="presentation" data-group="devices">{t('settings.group.devices')}</span>
-            {isModuleUsable('provisioning') && (
-              <button
-                onClick={() => setActiveTab('provisioning')}
-                className="tab-button"
-                data-active={activeTab === 'provisioning' && !moduleView}
-                role="tab"
-                aria-selected={activeTab === 'provisioning' && !moduleView}
-              >
-                {t('settings.tab.provisioning')}
-              </button>
-            )}
-            <button
-              onClick={() => setActiveTab('vendors')}
-              className="tab-button"
-              data-active={activeTab === 'vendors'}
-              role="tab"
-              aria-selected={activeTab === 'vendors'}
-            >
-              {t('settings.tab.vendors')}
-            </button>
-            <button
-              onClick={() => setActiveTab('wifi-security')}
-              className="tab-button"
-              data-active={activeTab === 'wifi-security'}
-              role="tab"
-              aria-selected={activeTab === 'wifi-security'}
-            >
-              {t('settings.tab.wifiSecurity')}
-            </button>
-            <span className="tab-group-label" role="presentation" data-group="support">{t('settings.group.support')}</span>
-            <button
-              onClick={() => setActiveTab('customer-portal')}
-              className="tab-button"
-              data-active={activeTab === 'customer-portal'}
-              role="tab"
-              aria-selected={activeTab === 'customer-portal'}
-            >
-              {t('settings.tab.customerPortal')}
-            </button>
-            <span className="tab-group-label" role="presentation" data-group="account">{t('settings.group.account')}</span>
-            {/* Na SaaS o ACS costuma ser da plataforma: "Painel e ACS" o mostra
-                só para leitura, e os parâmetros TR-069 só existem para quem os
-                configura — a self-hosted, a caixa da plataforma e o provedor
-                que o console marcou como dono do próprio servidor. */}
-            <button
-              onClick={() => setActiveTab('general')}
-              className="tab-button"
-              data-active={activeTab === 'general'}
-              role="tab"
-              aria-selected={activeTab === 'general'}
-            >
-              {t('settings.tab.general')}
-            </button>
-            <button
-              onClick={() => setActiveTab('security')}
-              className="tab-button"
-              data-active={activeTab === 'security'}
-              role="tab"
-              aria-selected={activeTab === 'security'}
-            >
-              {t('settings.tab.security')}
-            </button>
-            <button
-              onClick={() => setActiveTab('modules')}
-              className="tab-button"
-              data-active={activeTab === 'modules' || moduleView !== null}
-              role="tab"
-              aria-selected={activeTab === 'modules' || moduleView !== null}
-            >
-              {t('settings.tab.modules')}
-            </button>
-            <span className="tab-group-label" role="presentation" data-group="system">{t('settings.group.system')}</span>
-            {/* Switching databases wipes the target; the SaaS edition does not
-                mount the route, so it does not show the tab either. */}
-            {!isSaas && (
-              <button
-                onClick={() => setActiveTab('database')}
-                className="tab-button"
-                data-active={activeTab === 'database'}
-                role="tab"
-                aria-selected={activeTab === 'database'}
-              >
-                {t('settings.tab.database')}
-              </button>
-            )}
-            <button
-              onClick={() => setActiveTab('about')}
-              className="tab-button"
-              data-active={activeTab === 'about'}
-              role="tab"
-              aria-selected={activeTab === 'about'}
-            >
-              {t('settings.tab.about')}
-            </button>
+              {navGroups.map((group) => (
+                <optgroup key={group.key} label={t(group.label)}>
+                  {group.items.map((item) => (
+                    <option key={item.tab} value={item.tab}>{t(item.label)}</option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
           </div>
-        </div>
+          <nav
+            className="settings-nav hidden lg:block"
+            role="tablist"
+            aria-orientation="vertical"
+            aria-label={t('settings.sectionsAria')}
+          >
+            {navGroups.map((group) => (
+              <div key={group.key} className="settings-nav-group" data-group={group.key}>
+                <p className="settings-nav-label" role="presentation">{t(group.label)}</p>
+                {group.items.map((item) => (
+                  <button
+                    key={item.tab}
+                    type="button"
+                    onClick={() => setActiveTab(item.tab)}
+                    className="settings-nav-item"
+                    data-active={railTab === item.tab}
+                    role="tab"
+                    aria-selected={railTab === item.tab}
+                  >
+                    {t(item.label)}
+                  </button>
+                ))}
+              </div>
+            ))}
+          </nav>
+          <div className="min-w-0">
 
         {/* Content */}
         {activeTab === 'integrations' && (
@@ -4570,6 +4506,8 @@ export default function Settings() {
             </button>
           </div>
         )}
+          </div>
+        </div>
       </div>
       {confirmElement}
       {passwordPrompt.element}

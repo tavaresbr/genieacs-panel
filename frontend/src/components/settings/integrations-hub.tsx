@@ -23,7 +23,13 @@ interface Card {
   icon: string
   title: TranslationKey
   description: TranslationKey
+  group: 'billing' | 'messaging'
 }
+
+const GROUPS: Array<{ key: Card['group']; label: TranslationKey }> = [
+  { key: 'billing', label: 'settings.integrations.groupBilling' },
+  { key: 'messaging', label: 'settings.integrations.groupMessaging' }
+]
 
 /**
  * Configuração → Integrações: um card por sistema de fora, e o clique leva à
@@ -34,25 +40,25 @@ export function IntegrationsHub({ onOpen, canTeiah, canAsaas, canFocusChat, canC
   const { t } = useTranslation()
 
   const cards: Card[] = [
-    { tab: 'sgp', icon: 'invoice', title: 'settings.tab.sgp', description: 'settings.integrations.sgpDesc' },
+    { tab: 'sgp', icon: 'invoice', title: 'settings.tab.sgp', description: 'settings.integrations.sgpDesc', group: 'billing' },
     ...(canAsaas
-      ? [{ tab: 'asaas', icon: 'invoice', title: 'settings.tab.asaas', description: 'settings.integrations.asaasDesc' } as Card]
+      ? [{ tab: 'asaas', icon: 'invoice', title: 'settings.tab.asaas', description: 'settings.integrations.asaasDesc', group: 'billing' } as Card]
       : []),
     ...(canTeiah
-      ? [{ tab: 'teiah', icon: 'document', title: 'settings.tab.teiah', description: 'settings.integrations.teiahDesc' } as Card]
+      ? [{ tab: 'teiah', icon: 'document', title: 'settings.tab.teiah', description: 'settings.integrations.teiahDesc', group: 'billing' } as Card]
       : []),
-    ...(canFocusChat
-      ? [{ tab: 'focuschat', icon: 'chat', title: 'settings.tab.focuschat', description: 'settings.integrations.focuschatDesc' } as Card]
-      : []),
-    { tab: 'whatsapp', icon: 'chat', title: 'sidebar.nav.whatsapp', description: 'settings.integrations.whatsappDesc' },
+    { tab: 'whatsapp', icon: 'chat', title: 'sidebar.nav.whatsapp', description: 'settings.integrations.whatsappDesc', group: 'messaging' },
     ...(canTelegram
-      ? [{ tab: 'telegram', icon: 'chat', title: 'settings.tab.telegram', description: 'settings.integrations.telegramDesc' } as Card]
+      ? [{ tab: 'telegram', icon: 'chat', title: 'settings.tab.telegram', description: 'settings.integrations.telegramDesc', group: 'messaging' } as Card]
       : []),
     ...(canMessenger
-      ? [{ tab: 'messenger', icon: 'chat', title: 'sidebar.nav.messenger', description: 'settings.integrations.messengerDesc' } as Card]
+      ? [{ tab: 'messenger', icon: 'chat', title: 'sidebar.nav.messenger', description: 'settings.integrations.messengerDesc', group: 'messaging' } as Card]
+      : []),
+    ...(canFocusChat
+      ? [{ tab: 'focuschat', icon: 'chat', title: 'settings.tab.focuschat', description: 'settings.integrations.focuschatDesc', group: 'messaging' } as Card]
       : []),
     ...(canChatbot
-      ? [{ tab: 'chatbot', icon: 'terminal', title: 'settings.tab.chatbot', description: 'settings.integrations.chatbotDesc' } as Card]
+      ? [{ tab: 'chatbot', icon: 'terminal', title: 'settings.tab.chatbot', description: 'settings.integrations.chatbotDesc', group: 'messaging' } as Card]
       : [])
   ]
 
@@ -62,27 +68,35 @@ export function IntegrationsHub({ onOpen, canTeiah, canAsaas, canFocusChat, canC
   return (
     <section>
       <h2 className="section-heading">{t('settings.integrations.title')}</h2>
-      <p className="section-description mb-6">{t('settings.integrations.description')}</p>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {shown.map((card) => (
-          <button
-            key={card.tab}
-            type="button"
-            onClick={() => onOpen(card.tab)}
-            className="modern-card group flex h-full flex-col items-start gap-3 p-5 text-left transition hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-primary"
-          >
-            <span className="inline-flex size-11 items-center justify-center rounded-lg bg-primary/10 text-primary">
-              <Icon name={card.icon} size={22} />
-            </span>
-            <span className="text-base font-semibold text-foreground">{t(card.title)}</span>
-            <span className="flex-1 text-sm leading-6 text-muted-foreground">{t(card.description)}</span>
-            <span className="inline-flex items-center gap-1 text-sm font-semibold text-primary">
-              {t('settings.integrations.open')}
-              <Icon name="chevron-right" size={16} className="transition group-hover:translate-x-0.5" />
-            </span>
-          </button>
-        ))}
-      </div>
+      <p className="section-description mb-5">{t('settings.integrations.description')}</p>
+      {GROUPS.map((group) => {
+        const inGroup = shown.filter((card) => card.group === group.key)
+        if (inGroup.length === 0) return null
+        return (
+          <div key={group.key} className="mb-6" data-testid={`integrations-${group.key}`}>
+            <h3 className="mb-2 text-xs font-semibold text-muted-foreground">{t(group.label)}</h3>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-3">
+              {inGroup.map((card) => (
+                <button
+                  key={card.tab}
+                  type="button"
+                  onClick={() => onOpen(card.tab)}
+                  className="modern-card group flex h-full items-start gap-3 p-4 text-left transition hover:border-primary/50 hover:shadow-md focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-primary"
+                >
+                  <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                    <Icon name={card.icon} size={18} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-semibold text-foreground">{t(card.title)}</span>
+                    <span className="mt-0.5 block text-sm leading-5 text-muted-foreground">{t(card.description)}</span>
+                  </span>
+                  <Icon name="chevron-right" size={16} className="mt-1 shrink-0 text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-primary" />
+                </button>
+              ))}
+            </div>
+          </div>
+        )
+      })}
     </section>
   )
 }

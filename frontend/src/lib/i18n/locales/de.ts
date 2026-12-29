@@ -1322,7 +1322,7 @@ const de: Dictionary = {
   // Einstellungen
   'settings.kicker': 'Systemverwaltung',
   'settings.title': 'Panel-Konfiguration',
-  'settings.description': 'Verwalten Sie die GenieACS-Verbindung, die Parameterpfade der Hersteller, die Administratorkonten und die Datenbank des Panels.',
+  'settings.description': 'Verbindungen, Geräte, Support und Konto des Anbieters.',
   'settings.sectionsAria': 'Konfigurationsbereiche',
   'settings.tab.provider': 'Allgemein',
   'settings.tab.general': 'Panel und ACS',
@@ -6219,6 +6219,8 @@ const de: Dictionary = {
   'settings.tab.integrations': 'Integrationen',
   'settings.integrations.title': 'Integrationen',
   'settings.integrations.description': 'Die externen Systeme, mit denen dieses Panel spricht. Wähle eines zum Einrichten.',
+  'settings.integrations.groupBilling': 'ERP und Abrechnung',
+  'settings.integrations.groupMessaging': 'Nachrichten',
   'settings.integrations.back': 'Zurück zu Integrationen',
   'settings.integrations.tabs.connection': 'Verbindung',
   'settings.integrations.tabs.fleet': 'Bereitstellung',

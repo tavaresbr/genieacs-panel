@@ -1319,7 +1319,7 @@ const ja: Dictionary = {
   // 設定
   'settings.kicker': 'システム管理',
   'settings.title': 'パネルの設定',
-  'settings.description': 'GenieACS への接続、ベンダーごとのパラメーターパス、管理者アカウント、パネルのデータ保存先を管理します。',
+  'settings.description': '接続、機器、サポート、事業者アカウント。',
   'settings.sectionsAria': '設定のセクション',
   'settings.tab.provider': '一般',
   'settings.tab.general': 'パネルと ACS',
@@ -6215,6 +6215,8 @@ const ja: Dictionary = {
   'settings.tab.integrations': '連携',
   'settings.integrations.title': '連携',
   'settings.integrations.description': 'このパネルが連携する外部システム。設定するものを選んでください。',
+  'settings.integrations.groupBilling': 'ERP と請求',
+  'settings.integrations.groupMessaging': 'メッセージ',
   'settings.integrations.back': '連携に戻る',
   'settings.integrations.tabs.connection': '接続',
   'settings.integrations.tabs.fleet': 'プロビジョニング',
