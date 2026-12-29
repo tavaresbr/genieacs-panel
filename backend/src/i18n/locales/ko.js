@@ -1968,5 +1968,6 @@ export default {
   'finance.error.alreadyReceived': '이미 수금 처리된 항목입니다',
   'finance.error.notReceived': '수금 처리되지 않은 항목입니다',
   'finance.error.chargeWithoutContact': '이 청구의 문서 번호를 가진 연락처가 없습니다',
+  'finance.error.tooManyRows': '20,000행이 넘습니다. 기간을 줄인 뒤 내보내세요.',
   'finance.error.failed': '재무 작업을 완료하지 못했습니다'
 };

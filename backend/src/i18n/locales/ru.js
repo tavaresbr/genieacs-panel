@@ -1966,5 +1966,6 @@ export default {
   'finance.error.alreadyReceived': 'Этот платёж уже получен',
   'finance.error.notReceived': 'Этот платёж ещё не получен',
   'finance.error.chargeWithoutContact': 'Нет контакта с документом этого начисления',
+  'finance.error.tooManyRows': 'Больше 20 000 строк. Сократите период, чтобы выгрузить.',
   'finance.error.failed': 'Не удалось выполнить финансовую операцию'
 };

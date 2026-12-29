@@ -19,7 +19,7 @@ import { inBatches } from '../reports/delinquencyReport.js';
 import { contactKey } from '../waContactService.js';
 import { monthRange, statusOf, summarize } from './financeDates.js';
 import {
-  EXPORT_LIMIT, PAGE_SIZE, cents, columnsFrom, date, hasSettledRange, listFilters, notes, numberOrNull, oneOf,
+  LIMITS, PAGE_SIZE, cents, columnsFrom, date, hasSettledRange, listFilters, notes, numberOrNull, oneOf,
   queryReader, settlement, text, whereSettledBetween
 } from './financeInput.js';
 import { fail, findRow } from './financeStore.js';
@@ -62,13 +62,15 @@ async function asaasAccess(user) {
     configured,
     webhookEnabled: configured && config.webhookEnabled,
     canRefresh: configured && roleHas(user?.role, 'asaas.config'),
-    canSettle: configured && config.allowWriteCharges && roleHas(user?.role, 'asaas.act')
+    // As duas capacidades que a baixa na ficha do cliente exige.
+    canSettle: configured && config.allowWriteCharges
+      && roleHas(user?.role, 'contacts.edit') && roleHas(user?.role, 'asaas.act')
   };
 }
 
 /** Quando o painel leu o Asaas pela última vez: o fim da última importação ou, sem ele, a linha mais nova. */
 async function lastReadAt() {
-  const finished = (await AsaasImportService.getStatus()).lastRun?.finishedAt;
+  const finished = (await AsaasImportService.getLastRun())?.finishedAt;
   if (finished) return finished;
   const newest = await tdb('asaas_charges').max({ at: 'last_seen_at' }).first();
   return newest?.at ? new Date(newest.at).toISOString() : null;
@@ -91,14 +93,16 @@ function manualEntry(row, today) {
   };
 }
 
-function asaasEntry(row, names, today) {
+/** O nome do cliente fica em branco até `nameCharges`, que só busca os das linhas que precisam dele. */
+function asaasEntry(row, today) {
   const paid = PAID_STATUSES.includes(row.status);
   const amountCents = Number(row.value_cents ?? 0);
   return {
     id: `asaas:${row.asaas_id}`,
     source: 'asaas',
     dueDate: row.due_date,
-    customerName: names.get(row.customer_asaas_id) ?? '',
+    customerName: '',
+    customerAsaasId: row.customer_asaas_id,
     document: row.document ?? null,
     description: row.description ?? '',
     notes: null,
@@ -128,7 +132,8 @@ function narrow(query, filters, today, { open, settled, settledOn }) {
     if (from) query.where('due_date', '>=', from);
     if (to) query.where('due_date', '<=', to);
   }
-  return query.orderBy('due_date', 'asc').orderBy('id', 'asc').limit(EXPORT_LIMIT);
+  // Uma a mais que o teto, para saber que ele cortou.
+  return query.orderBy('due_date', 'asc').orderBy('id', 'asc').limit(LIMITS.rows + 1);
 }
 
 const MANUAL = {
@@ -148,11 +153,13 @@ const charges = () => tdb('asaas_charges')
   .whereIn('status', [...OPEN_STATUSES, ...PAID_STATUSES])
   .whereNotNull('due_date');
 
-async function asaasEntries(rows, today) {
-  const ids = [...new Set(rows.map((row) => row.customer_asaas_id).filter(Boolean))];
+/** Preenche o nome das cobranças do Asaas entre as linhas; as manuais já o têm. */
+async function nameCharges(entries) {
+  const charged = entries.filter((entry) => entry.source === 'asaas');
+  const ids = [...new Set(charged.map((entry) => entry.customerAsaasId).filter(Boolean))];
   const customers = await inBatches(ids, (chunk) => tdb('asaas_customers').whereIn('asaas_id', chunk).select('asaas_id', 'name'));
   const names = new Map(customers.map((c) => [c.asaas_id, c.name]));
-  return rows.map((row) => asaasEntry(row, names, today));
+  for (const entry of charged) entry.customerName = names.get(entry.customerAsaasId) ?? '';
 }
 
 /** O contato de cada CPF/CNPJ (a junção da inadimplência), com preferência para o que tem contrato. */
@@ -171,7 +178,7 @@ async function contactsByDocument(documents) {
 /** Contrato e botão de receber, só para as linhas que vão sair. */
 async function present(entries, access) {
   const contacts = await contactsByDocument(entries.map((entry) => entry.document));
-  return entries.map(({ invoiceUrl, document, description, ...entry }) => {
+  return entries.map(({ invoiceUrl, document, description, customerAsaasId, ...entry }) => {
     const contact = document ? contacts.get(document) : null;
     const open = entry.status !== 'settled';
     return {
@@ -202,14 +209,23 @@ function matcher(q) {
 
 const byDue = (a, b) => a.dueDate.localeCompare(b.dueDate) || a.id.localeCompare(b.id, 'en', { numeric: true });
 
-/** As duas fontes, filtradas e em ordem de vencimento. */
+/**
+ * As duas fontes, filtradas e em ordem de vencimento, até o teto. `truncated`
+ * diz que ficou linha de fora: os vencimentos mais novos, de uma origem ou da
+ * junção. Só com busca os nomes já vêm preenchidos (é neles que ela procura).
+ */
 async function collect(filters, access, today) {
   const { source } = filters;
-  const manual = source === 'asaas' ? [] : (await narrow(tdb(TABLE), filters, today, MANUAL))
-    .map((row) => manualEntry(row, today));
-  const asaas = source === 'manual' || !access.configured ? []
-    : await asaasEntries(await narrow(charges(), filters, today, ASAAS), today);
-  return [...manual, ...asaas].filter(matcher(filters.q)).sort(byDue);
+  const manual = source === 'asaas' ? [] : await narrow(tdb(TABLE), filters, today, MANUAL);
+  const asaas = source === 'manual' || !access.configured ? [] : await narrow(charges(), filters, today, ASAAS);
+  const overflowed = manual.length > LIMITS.rows || asaas.length > LIMITS.rows;
+  const all = [
+    ...manual.slice(0, LIMITS.rows).map((row) => manualEntry(row, today)),
+    ...asaas.slice(0, LIMITS.rows).map((row) => asaasEntry(row, today))
+  ];
+  if (filters.q) await nameCharges(all);
+  const entries = all.filter(matcher(filters.q)).sort(byDue);
+  return { entries: entries.slice(0, LIMITS.rows), truncated: overflowed || entries.length > LIMITS.rows };
 }
 
 /** Os quatro cartões: tudo o que falta receber e o recebido no mês, qualquer que seja o filtro. */
@@ -251,11 +267,14 @@ class ReceivablesService {
   static async list(query = {}, { user } = {}, today = hojeNoFuso()) {
     const filters = parseFilters(query);
     const access = await asaasAccess(user);
-    const entries = await collect(filters, access, today);
+    const { entries, truncated } = await collect(filters, access, today);
     const start = (filters.page - 1) * PAGE_SIZE;
+    const page = entries.slice(start, start + PAGE_SIZE);
+    if (!filters.q) await nameCharges(page);
     return {
-      rows: await present(entries.slice(start, start + PAGE_SIZE), access),
+      rows: await present(page, access),
       total: entries.length,
+      truncated,
       page: filters.page,
       pageSize: PAGE_SIZE,
       summary: await summaryOf(access, today),
@@ -265,8 +284,11 @@ class ReceivablesService {
 
   /** As linhas do recorte, sem paginação, para a planilha. */
   static async exportRows(query = {}, { user } = {}, today = hojeNoFuso()) {
-    const entries = await collect(parseFilters(query), await asaasAccess(user), today);
-    return entries.slice(0, EXPORT_LIMIT);
+    const filters = parseFilters(query);
+    const { entries, truncated } = await collect(filters, await asaasAccess(user), today);
+    if (truncated) fail('tooManyRows', 422);
+    if (!filters.q) await nameCharges(entries);
+    return entries;
   }
 
   static async create(body = {}, { username = null } = {}, today = hojeNoFuso()) {

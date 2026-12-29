@@ -15,6 +15,7 @@ const { permissionsOf } = await import('../src/config/permissions.js');
 const { tinsert } = await import('../src/config/database.js');
 const { hojeNoFuso } = await import('../src/utils/wa/waCobranca.js');
 const { addMonths, monthRange } = await import('../src/services/finance/financeDates.js');
+const { LIMITS } = await import('../src/services/finance/financeInput.js');
 
 const DOC = '52998224725';
 const SEM_CONTATO = '11144477735';
@@ -69,6 +70,15 @@ const cobranca = (id, extra = {}, document = DOC) => asTenant(() => AsaasCharge.
   id, customerId: document === DOC ? 'cus_com' : 'cus_sem', status: 'PENDING', valueCents: 9_990,
   dueDate: today, description: `Mensalidade ${id}`, invoiceUrl: `https://asaas.test/i/${id}`, ...extra
 }, { document, seenAt: new Date('2026-01-10T12:00:00Z') }));
+
+/** O SQL que o pedido disparou. */
+const consultas = async (fn) => {
+  const vistas = [];
+  const ouvir = (query) => vistas.push(query);
+  getDb().on('query', ouvir);
+  try { await fn(); } finally { getDb().off('query', ouvir); }
+  return vistas;
+};
 
 /** Roda `fn` com o papel `admin` sem uma capacidade (o Set é o da própria matriz). */
 const semCapacidade = async (capacidade, fn) => {
@@ -221,6 +231,81 @@ describe('a lista junta Asaas e manuais', () => {
     }
   });
 
+  it('sem contacts.edit não se baixa no Asaas, mesmo com asaas.act (como na ficha do cliente)', async () => {
+    const original = AsaasProviderCustomerService.settleCharge;
+    let chamadas = 0;
+    AsaasProviderCustomerService.settleCharge = async () => { chamadas += 1; return { charge: { id: 'pay_futura' } }; };
+    try {
+      await semCapacidade('contacts.edit', async () => {
+        const data = await lista();
+        assert.equal(data.asaas.canSettle, false);
+        assert.equal(data.rows.find((r) => r.id === 'asaas:pay_futura').canSettle, false);
+        const res = await api('/receivables/asaas/pay_futura/receive', { method: 'POST', body: {} });
+        assert.equal(res.status, 403, JSON.stringify(res.body));
+      });
+      assert.equal(chamadas, 0);
+    } finally {
+      AsaasProviderCustomerService.settleCharge = original;
+    }
+  });
+
+  it('com mais linhas que o teto, a lista avisa com truncated e a planilha recusa', async () => {
+    assert.equal((await lista()).truncated, false);
+    await getDb()('audit_log').where({ action: 'finance.exported' }).del();
+    const teto = LIMITS.rows;
+    try {
+      // Três cobranças do Asaas e um lançamento manual: o corte pega a origem e a junção.
+      LIMITS.rows = 2;
+      const cortada = await lista();
+      assert.equal(cortada.truncated, true);
+      assert.equal(cortada.total, 2);
+      assert.deepEqual(cortada.rows.map((r) => r.id), ['asaas:pay_vencida', 'asaas:pay_recebida']);
+      const { status, body } = await api('/receivables?format=csv');
+      assert.equal(status, 422, JSON.stringify(body));
+      assert.equal(body.code, 'tooManyRows');
+      // Só a junção passa do teto (3 do Asaas + 1 manual).
+      LIMITS.rows = 3;
+      assert.equal((await lista()).truncated, true);
+      assert.equal((await api('/receivables?format=csv')).status, 422);
+      assert.equal((await trilha('finance.exported')).length, 0);
+      LIMITS.rows = 4;
+      assert.equal((await lista()).truncated, false);
+    } finally {
+      LIMITS.rows = teto;
+    }
+  });
+
+  it('a leitura do Asaas não conta a base a cada lista', async () => {
+    const vistas = await consultas(() => lista());
+    assert.deepEqual(vistas.map((q) => q.sql).filter((sql) => /count\(/i.test(sql)), []);
+  });
+
+  it('sem busca, só busca o nome dos clientes da página', async () => {
+    const extras = Array.from({ length: 30 }, (_, i) => `pay_pag_${String(i).padStart(2, '0')}`);
+    for (const [i, id] of extras.entries()) {
+      await asTenant(() => AsaasCustomer.upsertFromAsaas({ id: `cus_pag_${i}`, name: `Cliente ${i}` }, { seenAt: new Date() }));
+      await cobranca(id, { customerId: `cus_pag_${i}`, dueDate: addMonths(today, 3, day) });
+    }
+    try {
+      let data;
+      const vistas = await consultas(async () => { data = await lista('?source=asaas&page=2'); });
+      assert.equal(data.total, 33);
+      assert.equal(data.rows.length, 8);
+      assert.ok(data.rows.every((r) => r.customerName), JSON.stringify(data.rows));
+      const nomes = vistas.filter((q) => /asaas_customers/.test(q.sql));
+      const pedidos = nomes.flatMap((q) => q.bindings.filter((b) => String(b).startsWith('cus_')));
+      assert.equal(pedidos.length, 8);
+      // Com busca, o nome de todas entra na comparação.
+      assert.equal((await lista('?q=cliente%2029')).total, 1);
+      const csv = await fetch(`${panelUrl}/api/finance/receivables?format=csv&source=asaas`, { headers: authHeaders(token) });
+      assert.match(await csv.text(), /Cliente 29/);
+    } finally {
+      await getDb()('asaas_charges').whereIn('asaas_id', extras).del();
+      await getDb()('asaas_customers').where('asaas_id', 'like', 'cus_pag_%').del();
+      await getDb()('audit_log').where({ action: 'finance.exported' }).del();
+    }
+  });
+
   it('exporta CSV com fórmula neutralizada', async () => {
     const res = await fetch(`${panelUrl}/api/finance/receivables?format=csv&status=overdue`, { headers: authHeaders(token) });
     assert.equal(res.status, 200);
@@ -316,6 +401,26 @@ describe('atualizar do Asaas', () => {
     }
     const rota = listRoutes().find((r) => r.path === '/api/finance/receivables/asaas/refresh');
     assert.ok(rota.handlers.join(' ').includes('asaasAdminLimiter'));
+  });
+
+  it('registra a atualização na trilha só quando a leitura começa de fato', async () => {
+    await getDb()('audit_log').where({ action: 'finance.asaas_refresh' }).del();
+    const original = AsaasImportService.start;
+    try {
+      AsaasImportService.start = async () => { throw new Error('já está lendo'); };
+      assert.notEqual((await refresh()).status, 202);
+      assert.equal((await trilha('finance.asaas_refresh')).length, 0);
+      AsaasImportService.start = async () => {};
+      assert.equal((await refresh()).status, 202);
+      const linhas = await trilha('finance.asaas_refresh');
+      assert.equal(linhas.length, 1);
+      assert.equal(linhas[0].subject_type, 'finance');
+      assert.equal(linhas[0].subject_id, 'asaas');
+      // Nada de cliente na trilha.
+      assert.deepEqual(JSON.parse(linhas[0].detail ?? '{}') ?? {}, {});
+    } finally {
+      AsaasImportService.start = original;
+    }
   });
 
   it('sem asaas.config dá 403 e asaas.canRefresh=false', async () => {

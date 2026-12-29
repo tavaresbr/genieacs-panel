@@ -211,7 +211,8 @@ export const AUDIT_ACTION_LABEL_KEYS: Record<string, TranslationKey> = {
   'finance.receivable_deleted': 'audit.action.financeReceivableDeleted',
   'finance.receivable_received': 'audit.action.financeReceivableReceived',
   'finance.receivable_unreceived': 'audit.action.financeReceivableUnreceived',
-  'finance.exported': 'audit.action.financeExported'
+  'finance.exported': 'audit.action.financeExported',
+  'finance.asaas_refresh': 'audit.action.financeAsaasRefresh'
 }
 
 /** A chave da frase, ou `null` para a ação que este frontend não conhece. */

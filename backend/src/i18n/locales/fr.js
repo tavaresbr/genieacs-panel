@@ -1961,5 +1961,6 @@ export default {
   'finance.error.alreadyReceived': 'Ce compte a déjà été encaissé',
   'finance.error.notReceived': 'Ce compte n’a pas été encaissé',
   'finance.error.chargeWithoutContact': 'Aucun contact n’a le document de cette facture',
+  'finance.error.tooManyRows': 'Plus de 20 000 lignes. Réduisez la période pour exporter.',
   'finance.error.failed': 'Impossible de terminer l’opération financière'
 };

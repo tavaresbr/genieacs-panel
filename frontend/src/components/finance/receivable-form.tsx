@@ -95,7 +95,10 @@ export function ReceivableFormModal({ receivable, onClose, onSaved }: {
             </label>
           )}
           <button type="button" className="modern-button-secondary" onClick={onClose}>{t('common.cancel')}</button>
-          <button type="submit" className="modern-button" disabled={busy}>{t('finance.form.save')}</button>
+          {/* `aria-disabled`, como na baixa: desativado, o botão perde o foco e o Esc deixa de fechar. */}
+          <button type="submit" className="modern-button aria-disabled:cursor-not-allowed aria-disabled:opacity-60" aria-disabled={busy}>
+            {t('finance.form.save')}
+          </button>
         </>
       )}
     >

@@ -1963,5 +1963,6 @@ export default {
   'finance.error.alreadyReceived': 'Questo importo è già stato incassato',
   'finance.error.notReceived': 'Questo importo non è stato incassato',
   'finance.error.chargeWithoutContact': 'Nessun contatto ha il documento di questo addebito',
+  'finance.error.tooManyRows': 'Più di 20.000 righe. Riduci il periodo per esportare.',
   'finance.error.failed': 'Impossibile completare l’operazione finanziaria'
 };

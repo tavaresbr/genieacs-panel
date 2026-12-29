@@ -9,7 +9,7 @@ import { hojeNoFuso } from '../../utils/wa/waCobranca.js';
 import { addMonths, monthRange, statusOf, summarize } from './financeDates.js';
 import { CATEGORIES, PAYMENT_METHODS } from './financeLists.js';
 import {
-  EXPORT_LIMIT, PAGE_SIZE, cents, columnsFrom, date, hasSettledRange, listFilters, notes, numberOrNull, oneOf,
+  LIMITS, PAGE_SIZE, cents, columnsFrom, date, hasSettledRange, listFilters, notes, numberOrNull, oneOf,
   queryReader, settlement, text, whereSettledBetween
 } from './financeInput.js';
 import { removeAttachmentFiles } from './payableAttachmentService.js';
@@ -20,7 +20,7 @@ const SUPPLIERS_LIMIT = 200;
 const RECURRENCES = ['none', 'monthly', 'installments'];
 const STATUS_FILTERS = ['all', 'open', 'overdue', 'paid'];
 
-export { EXPORT_LIMIT, FinanceError, PAGE_SIZE };
+export { FinanceError, PAGE_SIZE };
 
 /** Os campos editáveis: nome na API → coluna e validação. */
 const FIELDS = {
@@ -148,10 +148,13 @@ class PayablesService {
 
   /** As linhas do recorte, sem paginação, para a planilha. */
   static async exportRows(query = {}, today = hojeNoFuso()) {
-    const rows = await ordered(filtered(parseFilters(query), today)).limit(EXPORT_LIMIT);
+    // Uma a mais que o teto: passou, recusa em vez de mandar o arquivo cortado.
+    const rows = await ordered(filtered(parseFilters(query), today)).limit(LIMITS.rows + 1);
+    if (rows.length > LIMITS.rows) fail('tooManyRows', 422);
     return rows.map((row) => toPayable(row, today));
   }
 
+  /** `next` é a conta do mês seguinte, quando a mensal já nasce paga. */
   static async create(body = {}, { username = null } = {}, today = hojeNoFuso()) {
     const columns = columnsFrom(FIELDS, body);
     const recurrence = oneOf(body.recurrence ?? 'none', RECURRENCES, 'invalidRecurrence');
@@ -178,13 +181,18 @@ class PayablesService {
       created_by: username
     }));
 
-    const ids = await getDb().transaction(async (trx) => {
+    const { ids, nextId } = await getDb().transaction(async (trx) => {
       const out = [];
       for (const row of rows) out.push(await tinsertReturningId(TABLE, row, trx));
-      return out;
+      // Mensal lançada já paga: a do mês seguinte nasce junto, como na baixa.
+      const next = body.paid === true && recurrence === 'monthly' ? await createNext(trx, seriesId, out[0]) : null;
+      return { ids: out, nextId: next };
     });
     const saved = await ordered(tdb(TABLE).whereIn('id', ids));
-    return saved.map((row) => toPayable(row, today));
+    return {
+      rows: saved.map((row) => toPayable(row, today)),
+      next: nextId ? toPayable(await findPayableRow(nextId), today) : null
+    };
   }
 
   static async update(id, body = {}, today = hojeNoFuso()) {
@@ -202,13 +210,14 @@ class PayablesService {
    * `following` apaga as não pagas da série com vencimento desta em diante e
    * encerra a repetição. Sem série, é o mesmo que `one`. Com `one`, a mais
    * recente de uma mensal viva deixa antes a do mês seguinte: a série continua
-   * e a rotina diária não recria a apagada.
+   * e a rotina diária não recria a apagada. `nextId` é a que nasceu assim.
    */
   static async remove(id, scope, today = hojeNoFuso()) {
     const row = await findPayableRow(id);
     const chosen = oneOf(scope || 'one', ['one', 'following'], 'invalidFilter');
     // Os anexos saem do disco só depois de as linhas saírem de vez.
     let files = [];
+    let nextId = null;
     const deleted = await getDb().transaction(async (trx) => {
       if (chosen === 'following' && row.series_id) {
         const doomed = () => tdb(TABLE, trx)
@@ -223,13 +232,13 @@ class PayablesService {
           .update({ series_ended: true, updated_at: new Date() });
         return count;
       }
-      if (isMonthly(row)) await createNext(trx, row.series_id, row.id);
+      if (isMonthly(row)) nextId = await createNext(trx, row.series_id, row.id);
       await tdb(TABLE, trx).where({ id: row.id }).update({ updated_at: new Date() });
       files = (await tdb(TABLE, trx).where({ id: row.id }).select('attachment_path')).map((r) => r.attachment_path);
       return tdb(TABLE, trx).where({ id: row.id }).del();
     });
     await removeAttachmentFiles(files);
-    return { row: toPayable(row, today), scope: chosen, deleted };
+    return { row: toPayable(row, today), scope: chosen, deleted, nextId };
   }
 
   /** Quita a conta; numa mensal, a do mês seguinte já nasce junto (`next`). */

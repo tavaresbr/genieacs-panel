@@ -191,6 +191,8 @@ export default function FinanceReceivablesPage() {
             />
           </div>
         ))}
+
+        {data?.truncated && <p className="text-sm text-muted-foreground" role="status">{t('finance.pagination.truncated')}</p>}
       </div>
 
       {form && (

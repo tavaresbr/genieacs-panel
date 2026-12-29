@@ -1965,5 +1965,6 @@ export default {
   'finance.error.alreadyReceived': 'この入金はすでに記録されています',
   'finance.error.notReceived': 'この入金は記録されていません',
   'finance.error.chargeWithoutContact': 'この請求の書類番号を持つ連絡先がありません',
+  'finance.error.tooManyRows': '20,000行を超えています。期間を絞ってから出力してください。',
   'finance.error.failed': '財務の操作を完了できませんでした'
 };

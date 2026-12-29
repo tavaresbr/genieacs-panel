@@ -1965,5 +1965,6 @@ export default {
   'finance.error.alreadyReceived': 'यह राशि पहले ही प्राप्त हो चुकी है',
   'finance.error.notReceived': 'यह राशि प्राप्त नहीं हुई है',
   'finance.error.chargeWithoutContact': 'इस शुल्क के दस्तावेज़ वाला कोई संपर्क नहीं है',
+  'finance.error.tooManyRows': '20,000 से अधिक पंक्तियाँ हैं। निर्यात के लिए अवधि घटाएँ।',
   'finance.error.failed': 'वित्त कार्रवाई पूरी नहीं हो सकी'
 };

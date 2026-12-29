@@ -1964,5 +1964,6 @@ export default {
   'finance.error.alreadyReceived': 'Esta conta já foi recebida',
   'finance.error.notReceived': 'Esta conta não foi recebida',
   'finance.error.chargeWithoutContact': 'Nenhum contato tem o documento desta cobrança',
+  'finance.error.tooManyRows': 'São mais de 20.000 linhas. Reduza o período para exportar.',
   'finance.error.failed': 'Não foi possível concluir a operação do financeiro'
 };

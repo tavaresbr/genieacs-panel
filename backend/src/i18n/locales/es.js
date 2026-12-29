@@ -1962,5 +1962,6 @@ export default {
   'finance.error.alreadyReceived': 'Esta cuenta ya fue cobrada',
   'finance.error.notReceived': 'Esta cuenta no fue cobrada',
   'finance.error.chargeWithoutContact': 'Ningún contacto tiene el documento de este cobro',
+  'finance.error.tooManyRows': 'Hay más de 20.000 filas. Reduzca el período para exportar.',
   'finance.error.failed': 'No se pudo completar la operación de finanzas'
 };

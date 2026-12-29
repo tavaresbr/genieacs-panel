@@ -10041,6 +10041,8 @@ export interface FinanceList<T> {
   page: number
   pageSize: number
   summary: FinanceSummary
+  /** Só nas contas a receber: o teto de linhas cortou os vencimentos mais novos. */
+  truncated?: boolean
 }
 
 export type PayableRecurrence = 'none' | 'monthly' | 'installments'
@@ -10166,9 +10168,9 @@ export const financeAPI = {
     apiClient.get<PayableList>(`/finance/payables${financeQuery(filters)}`),
   exportPayables: (filters: PayableFilters = {}) =>
     apiClient.getBlob(`/finance/payables${financeQuery(filters, 'csv')}`),
-  /** Devolve todas as parcelas criadas. */
+  /** Devolve todas as parcelas criadas; `next` é a do mês seguinte de uma mensal já paga. */
   createPayable: (body: PayableCreate) =>
-    apiClient.post<{ rows: Payable[] }>('/finance/payables', body),
+    apiClient.post<{ rows: Payable[]; next: Payable | null }>('/finance/payables', body),
   updatePayable: (id: number, body: Partial<PayableInput>) =>
     apiClient.patch<{ row: Payable }>(`/finance/payables/${id}`, body),
   /** `following` apaga também as não pagas seguintes da série. */

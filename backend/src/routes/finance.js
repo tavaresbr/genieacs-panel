@@ -1,5 +1,4 @@
 import express from 'express';
-import AsaasProviderController from '../controllers/asaasProviderController.js';
 import FinanceController from '../controllers/financeController.js';
 import { requireAddon } from '../middleware/addonGate.js';
 import { authenticateToken, requirePermission } from '../middleware/auth.js';
@@ -27,8 +26,8 @@ router.post('/payables/:id/attachment', ...guard, FinanceController.attachPayabl
 router.delete('/payables/:id/attachment', ...guard, FinanceController.detachPayable);
 router.get('/receivables', ...guard, FinanceController.listReceivables);
 router.post('/receivables', ...guard, FinanceController.createReceivable);
-router.post('/receivables/asaas/refresh', ...guard, ...asaasGate, requirePermission('asaas.config'), asaasAdminLimiter, AsaasProviderController.startImport);
-router.post('/receivables/asaas/:chargeId/receive', ...guard, ...asaasGate, requirePermission('asaas.act'), asaasAdminLimiter, FinanceController.receiveAsaasCharge);
+router.post('/receivables/asaas/refresh', ...guard, ...asaasGate, requirePermission('asaas.config'), asaasAdminLimiter, FinanceController.refreshAsaas);
+router.post('/receivables/asaas/:chargeId/receive', ...guard, ...asaasGate, requirePermission('contacts.edit'), requirePermission('asaas.act'), asaasAdminLimiter, FinanceController.receiveAsaasCharge);
 router.patch('/receivables/:id', ...guard, FinanceController.updateReceivable);
 router.delete('/receivables/:id', ...guard, FinanceController.removeReceivable);
 router.post('/receivables/:id/receive', ...guard, FinanceController.receiveReceivable);

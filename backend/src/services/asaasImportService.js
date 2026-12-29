@@ -57,6 +57,11 @@ class AsaasImportService {
     return AsaasProviderService.credentialOf(config);
   }
 
+  /** O resumo da última passada gravada, sem as contagens de `getStatus`. */
+  static async getLastRun() {
+    return readJson(await AppState.get(STATE_KEY));
+  }
+
   static async getStatus() {
     const [customers, openCharges, overdueCharges, withoutDocument, duplicateDocuments, matchingSgp] = await Promise.all([
       AsaasCustomer.count(),
@@ -67,7 +72,7 @@ class AsaasImportService {
       AsaasCustomer.countMatchingSgp()
     ]);
     return {
-      lastRun: readJson(await AppState.get(STATE_KEY)),
+      lastRun: await this.getLastRun(),
       running: this.running.has(currentTenantId()),
       lastError: readJson(await AppState.get(ERROR_KEY)),
       totals: { customers, openCharges, overdueCharges, withoutDocument, duplicateDocuments, matchingSgp }

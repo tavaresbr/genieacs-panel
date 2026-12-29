@@ -1,4 +1,5 @@
 import AuditLog from '../models/AuditLog.js';
+import AsaasProviderController from './asaasProviderController.js';
 import PayablesService from '../services/finance/payablesService.js';
 import PayableAttachmentService from '../services/finance/payableAttachmentService.js';
 import ReceivablesService from '../services/finance/receivablesService.js';
@@ -72,6 +73,9 @@ const auditPayable = (req, name, row, detail = {}) => AuditLog.fromRequest(req, 
   subjectId: row.id,
   detail: { supplier: row.supplier, amountCents: row.amountCents, dueDate: row.dueDate, ...detail }
 });
+
+/** A conta do mês seguinte que o ato criou sozinho, quando criou. */
+const successor = (nextId) => (nextId ? { nextId } : {});
 
 /** A trilha do anexo guarda tamanho e tipo, nunca o nome do arquivo. */
 const auditAttachment = (req, name, { row, size, mime }) => auditPayable(req, name, {
@@ -148,10 +152,12 @@ class FinanceController {
   });
 
   static createPayable = action(async (req, res) => {
-    const rows = await PayablesService.create(req.body, { username: req.user?.username });
+    const { rows, next } = await PayablesService.create(req.body, { username: req.user?.username });
     // Uma linha na trilha por ato, não por parcela.
-    await auditPayable(req, AuditLog.ACTIONS.FINANCE_PAYABLE_CREATED, rows[0], { count: rows.length });
-    return res.status(201).json({ success: true, data: { rows } });
+    await auditPayable(req, AuditLog.ACTIONS.FINANCE_PAYABLE_CREATED, rows[0], {
+      count: rows.length, ...successor(next?.id)
+    });
+    return res.status(201).json({ success: true, data: { rows, next } });
   });
 
   static updatePayable = action(async (req, res) => {
@@ -161,15 +167,17 @@ class FinanceController {
   });
 
   static removePayable = action(async (req, res) => {
-    const { row, scope, deleted } = await PayablesService.remove(req.params.id, req.query.scope);
-    await auditPayable(req, AuditLog.ACTIONS.FINANCE_PAYABLE_DELETED, row, { scope, count: deleted });
+    const { row, scope, deleted, nextId } = await PayablesService.remove(req.params.id, req.query.scope);
+    await auditPayable(req, AuditLog.ACTIONS.FINANCE_PAYABLE_DELETED, row, {
+      scope, count: deleted, ...successor(nextId)
+    });
     return res.json({ success: true, data: { deleted } });
   });
 
   static payPayable = action(async (req, res) => {
     const { row, next } = await PayablesService.pay(req.params.id, req.body);
     await auditPayable(req, AuditLog.ACTIONS.FINANCE_PAYABLE_PAID, row, {
-      paidAt: row.paidAt, paidAmountCents: row.paidAmountCents
+      paidAt: row.paidAt, paidAmountCents: row.paidAmountCents, ...successor(next?.id)
     });
     return res.json({ success: true, data: { row, next } });
   });
@@ -242,6 +250,20 @@ class FinanceController {
     const row = await ReceivablesService.unreceive(req.params.id);
     await auditReceivable(req, AuditLog.ACTIONS.FINANCE_RECEIVABLE_UNRECEIVED, row);
     return res.json({ success: true, data: { row } });
+  });
+
+  /**
+   * "Atualizar do Asaas": a mesma partida de `/api/asaas/import`, que responde
+   * por conta própria; a trilha só entra se a leitura começou (202).
+   */
+  static refreshAsaas = action(async (req, res) => {
+    await AsaasProviderController.startImport(req, res);
+    if (res.statusCode !== 202) return;
+    await AuditLog.fromRequest(req, {
+      action: AuditLog.ACTIONS.FINANCE_ASAAS_REFRESH,
+      subjectType: 'finance',
+      subjectId: 'asaas'
+    });
   });
 
   static receiveAsaasCharge = action(async (req, res) => {

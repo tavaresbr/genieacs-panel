@@ -1957,5 +1957,6 @@ export default {
   'finance.error.alreadyReceived': 'تم تحصيل هذا الحساب من قبل',
   'finance.error.notReceived': 'لم يتم تحصيل هذا الحساب',
   'finance.error.chargeWithoutContact': 'لا توجد جهة اتصال تحمل مستند هذه المطالبة',
+  'finance.error.tooManyRows': 'يوجد أكثر من 20,000 صف. قلّص الفترة للتصدير.',
   'finance.error.failed': 'تعذّر إتمام العملية المالية'
 };

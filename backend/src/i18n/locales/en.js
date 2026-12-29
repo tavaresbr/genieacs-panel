@@ -1965,5 +1965,6 @@ export default {
   'finance.error.alreadyReceived': 'This account has already been received',
   'finance.error.notReceived': 'This account has not been received',
   'finance.error.chargeWithoutContact': 'No contact has the document of this charge',
+  'finance.error.tooManyRows': 'More than 20,000 rows. Narrow the period to export.',
   'finance.error.failed': 'Could not complete the finance operation'
 };

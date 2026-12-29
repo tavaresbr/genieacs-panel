@@ -145,9 +145,18 @@ export const withoutSettled = (today: string) => ({ settledFrom: '', settledTo: 
 /**
  * Os filtros de cada cartão do resumo, para a lista mostrar o que o cartão
  * somou. "Pago/Recebido no mês" conta pelo dia da baixa, então o período de
- * vencimento sai; "Em aberto" soma todos os meses, e sai também.
+ * vencimento sai; "Em aberto" soma todos os meses, e sai também. O cartão não
+ * olha categoria, origem nem busca: saem junto.
  */
 export function summaryPickFilters(
+  pick: SummaryPick, kind: FinanceKind, today: string, current?: { settledFrom: string; settledTo: string }
+) {
+  const rest = kind === 'payables' ? { q: '', category: '' as const } : { q: '', source: 'all' as const }
+  return { ...rest, ...cardFilters(pick, kind, today, current) }
+}
+
+/** A situação e o período de cada cartão. */
+function cardFilters(
   pick: SummaryPick, kind: FinanceKind, today: string, current?: { settledFrom: string; settledTo: string }
 ) {
   const none = { settledFrom: '', settledTo: '' }

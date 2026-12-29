@@ -1965,5 +1965,6 @@ export default {
   'finance.error.alreadyReceived': '該帳款已收款',
   'finance.error.notReceived': '該帳款尚未收款',
   'finance.error.chargeWithoutContact': '沒有聯絡人使用此帳單的證件號碼',
+  'finance.error.tooManyRows': '超過 20,000 列。請縮短期間後再匯出。',
   'finance.error.failed': '無法完成財務操作'
 };

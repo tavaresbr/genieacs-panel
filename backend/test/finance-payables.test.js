@@ -8,6 +8,7 @@ const { default: User } = await import('../src/models/User.js');
 const { default: TenantUser } = await import('../src/models/TenantUser.js');
 const { hojeNoFuso } = await import('../src/utils/wa/waCobranca.js');
 const { addMonths, monthRange } = await import('../src/services/finance/financeDates.js');
+const { LIMITS } = await import('../src/services/finance/financeInput.js');
 
 let panelUrl;
 let token;
@@ -224,6 +225,75 @@ describe('GET /api/finance/payables', () => {
     assert.equal(linha.subject_id, 'payables');
     assert.equal(JSON.parse(linha.detail).count, 1);
     assert.equal((await trilha('reports.exported')).length, 0);
+  });
+});
+
+describe('teto de linhas da planilha', () => {
+  it('passando do teto recusa com 422 em vez de mandar o arquivo cortado; no teto, exporta', async () => {
+    await limpar();
+    await getDb()('audit_log').where({ action: 'finance.exported' }).del();
+    await criar({ recurrence: 'installments', installments: 3 });
+    const teto = LIMITS.rows;
+    LIMITS.rows = 2;
+    try {
+      const { status, body } = await api('/payables?format=csv');
+      assert.equal(status, 422, JSON.stringify(body));
+      assert.equal(body.code, 'tooManyRows');
+      assert.ok(body.message && !body.message.startsWith('finance.'), body.message);
+      assert.equal((await trilha('finance.exported')).length, 0);
+      LIMITS.rows = 3;
+      const res = await fetch(`${panelUrl}/api/finance/payables?format=csv`, { headers: authHeaders(token) });
+      assert.equal(res.status, 200);
+      assert.equal((await res.text()).trim().split('\r\n').length, 4);
+    } finally {
+      LIMITS.rows = teto;
+      await limpar();
+      await getDb()('audit_log').where({ action: 'finance.exported' }).del();
+    }
+  });
+});
+
+describe('trilha da conta criada sozinha', () => {
+  const detalhe = async (action, id) => JSON.parse((await trilha(action, id))[0].detail);
+
+  it('a baixa de uma mensal registra o id da conta seguinte; a avulsa não', async () => {
+    const [mensal] = await criar({ recurrence: 'monthly' });
+    const paga = await api(`/payables/${mensal.id}/pay`, { method: 'POST', body: {} });
+    assert.equal((await detalhe('finance.payable_paid', mensal.id)).nextId, paga.body.data.next.id);
+    const [avulsa] = await criar();
+    await api(`/payables/${avulsa.id}/pay`, { method: 'POST', body: {} });
+    assert.ok(!('nextId' in await detalhe('finance.payable_paid', avulsa.id)));
+    await limpar();
+  });
+
+  it('excluir a mais recente de uma mensal registra o id da que nasceu no lugar', async () => {
+    const [mensal] = await criar({ supplier: 'Some SA', recurrence: 'monthly' });
+    await api(`/payables/${mensal.id}`, { method: 'DELETE' });
+    const [nova] = await getDb()('finance_payables').where({ supplier: 'Some SA' });
+    assert.equal((await detalhe('finance.payable_deleted', mensal.id)).nextId, nova.id);
+    await limpar();
+  });
+
+  it('mensal lançada como já paga cria a do mês seguinte na hora, devolve em next e registra', async () => {
+    const { status, body } = await api('/payables', { method: 'POST', body: base({ recurrence: 'monthly', paid: true }) });
+    assert.equal(status, 201, JSON.stringify(body));
+    assert.equal(body.data.rows.length, 1);
+    assert.equal(body.data.rows[0].status, 'settled');
+    assert.equal(body.data.next.dueDate, addMonths(today, 1, day));
+    assert.equal(body.data.next.paidAt, null);
+    assert.equal((await getDb()('finance_payables')).length, 2);
+    assert.equal((await detalhe('finance.payable_created', body.data.rows[0].id)).nextId, body.data.next.id);
+    await limpar();
+  });
+
+  it('avulsa, parcelada paga e mensal em aberto devolvem next nulo', async () => {
+    for (const extra of [
+      { paid: true }, { recurrence: 'installments', installments: 2, paid: true }, { recurrence: 'monthly' }
+    ]) {
+      const { body } = await api('/payables', { method: 'POST', body: base(extra) });
+      assert.equal(body.data.next, null, JSON.stringify(extra));
+    }
+    await limpar();
   });
 });
 

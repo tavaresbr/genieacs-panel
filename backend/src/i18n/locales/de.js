@@ -1966,5 +1966,6 @@ export default {
   'finance.error.alreadyReceived': 'Dieser Posten wurde bereits als erhalten erfasst',
   'finance.error.notReceived': 'Dieser Posten wurde nicht als erhalten erfasst',
   'finance.error.chargeWithoutContact': 'Kein Kontakt hat das Dokument dieser Forderung',
+  'finance.error.tooManyRows': 'Mehr als 20.000 Zeilen. Grenzen Sie den Zeitraum ein, um zu exportieren.',
   'finance.error.failed': 'Der Finanzvorgang konnte nicht abgeschlossen werden'
 };

@@ -13,7 +13,7 @@ import { tdb } from '../../config/database.js';
 import { DATA_DIR } from '../../config/paths.js';
 import { currentTenantId } from '../../config/tenantContext.js';
 import { PROOF_MAX_BYTES, sanitizeFileName, sniffProof } from '../paymentProofService.js';
-import { FinanceError, fail, findPayableRow } from './financeStore.js';
+import { fail, findPayableRow } from './financeStore.js';
 
 export const PAYABLE_ATTACHMENT_DIR = 'finance-attachments';
 export const PAYABLE_ATTACHMENT_UPLOAD_PATH = '/api/finance/payables/:id/attachment';
@@ -86,7 +86,6 @@ class PayableAttachmentService {
     // `express.raw` entrega um Buffer; qualquer outra forma é tratada como vazia.
     const body = Buffer.isBuffer(rawBody) ? Buffer.from(rawBody) : Buffer.alloc(0);
     if (body.length === 0) fail('emptyFile');
-    if (body.length > PROOF_MAX_BYTES) throw new FinanceError('finance.error.fileTooLarge', 413);
     const mime = sniffProof(body);
     if (!mime) fail('unsupportedType', 415);
 

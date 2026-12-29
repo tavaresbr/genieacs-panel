@@ -81,8 +81,11 @@ export function useFinanceList<F extends FinanceListFilters, D extends { rows: u
     return () => window.clearTimeout(timer)
   }, [search, filters.q, update])
 
-  const pick = (chosen: SummaryPick) =>
+  const pick = (chosen: SummaryPick) => {
+    // A caixa de busca também: senão a espera reaplicaria o texto digitado.
+    setSearch('')
     update(summaryPickFilters(chosen, kind, todayInBrazil(), filters))
+  }
 
   const settledOnly = Boolean(filters.settledFrom)
   const clearSettled = () => update(withoutSettled(todayInBrazil()))

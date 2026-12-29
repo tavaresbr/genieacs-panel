@@ -8,6 +8,7 @@ import { confirmDialog } from '@/components/ui/confirm-dialog'
 import { useToast } from '@/components/ui/toast'
 import { useTranslation } from '@/contexts/language-context'
 import { financeAPI, type Payable, type PayableRecurrence } from '@/lib/api'
+import { displayDate } from '@/lib/date-format'
 import { failureText } from '@/lib/failure-message'
 import {
   FINANCE_CATEGORIES, PAYMENT_METHODS, categoryLabelKey, methodLabelKey, type FinanceCategory, type PaymentMethod
@@ -83,6 +84,8 @@ export function PayableFormModal({ payable, suppliers, onClose, onSaved, onChang
     setBusy(true)
     try {
       let savedId: number
+      // Mensal lançada já paga: o aviso é o mesmo da baixa.
+      let saved = t('finance.form.saved')
       if (payable) {
         const { recurrence: _r, installments: _i, paid: _p, ...changes } = result.body
         const res = await financeAPI.updatePayable(payable.id, changes)
@@ -93,11 +96,13 @@ export function PayableFormModal({ payable, suppliers, onClose, onSaved, onChang
         if (!res.success || !res.data) { setFailure(failureText(t('finance.form.saveFailed'), res)); return }
         // Numa parcelada o anexo vai na primeira.
         savedId = res.data.rows[0].id
+        const next = res.data.next
+        if (next) saved = t('finance.payables.paidWithNext', { date: displayDate(next.dueDate) ?? next.dueDate })
       }
       // A conta já está salva: a falha do anexo é avisada e a janela fecha, para não lançar em dobro.
       const sent = file ? await financeAPI.attachPayable(savedId, file) : null
       if (sent && !sent.success) toast.error(failureText(t('finance.form.attachFailed'), sent))
-      else toast.success(t('finance.form.saved'))
+      else toast.success(saved)
       onSaved()
     } finally {
       setBusy(false)
@@ -137,7 +142,10 @@ export function PayableFormModal({ payable, suppliers, onClose, onSaved, onChang
             </label>
           )}
           <button type="button" className="modern-button-secondary" onClick={onClose}>{t('common.cancel')}</button>
-          <button type="submit" className="modern-button" disabled={busy}>{t('finance.form.save')}</button>
+          {/* `aria-disabled`, como na baixa: desativado, o botão perde o foco e o Esc deixa de fechar. */}
+          <button type="submit" className="modern-button aria-disabled:cursor-not-allowed aria-disabled:opacity-60" aria-disabled={busy}>
+            {t('finance.form.save')}
+          </button>
         </>
       )}
     >

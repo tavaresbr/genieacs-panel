@@ -6,7 +6,11 @@ import { isRealDate } from './financeDates.js';
 import { fail } from './financeStore.js';
 
 export const PAGE_SIZE = 25;
-export const EXPORT_LIMIT = 20_000;
+/**
+ * O teto de linhas de um recorte (planilhas e a lista de contas a receber).
+ * Objeto, e não constante, para o teste baixar o teto sem gravar 20 mil linhas.
+ */
+export const LIMITS = { rows: 20_000 };
 
 export function text(value, max, requiredError) {
   const out = typeof value === 'string' ? value.trim() : '';

@@ -53,9 +53,11 @@ const vencimentos = async () => (await linhas()).map((r) => r.due_date);
 
 describe('rollMonthly', () => {
   it('31/01 paga gera 28/02 uma vez só; vencida a de 28/02, volta ao 31/03', async () => {
-    await criar({ paid: true, paymentMethod: 'pix', notes: 'contrato 9' });
-    assert.equal(await rodar('2027-02-01'), 1);
-    assert.equal(await rodar('2027-02-01'), 0);
+    await criar({ paymentMethod: 'pix', notes: 'contrato 9' });
+    // Paga sem a seguinte ter nascido junto, e antes de vencer: é a rotina que a cria.
+    await getDb()('finance_payables').update({ paid_at: '2027-01-15', paid_amount_cents: 120_000 });
+    assert.equal(await rodar('2027-01-15'), 1);
+    assert.equal(await rodar('2027-01-15'), 0);
     assert.deepEqual(await vencimentos(), ['2027-01-31', '2027-02-28']);
 
     const [primeira, segunda] = await linhas();

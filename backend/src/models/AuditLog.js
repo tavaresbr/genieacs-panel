@@ -381,7 +381,8 @@ class AuditLog {
     FINANCE_RECEIVABLE_DELETED: 'finance.receivable_deleted',
     FINANCE_RECEIVABLE_RECEIVED: 'finance.receivable_received',
     FINANCE_RECEIVABLE_UNRECEIVED: 'finance.receivable_unreceived',
-    FINANCE_EXPORTED: 'finance.exported'
+    FINANCE_EXPORTED: 'finance.exported',
+    FINANCE_ASAAS_REFRESH: 'finance.asaas_refresh'
   });
 
   /**

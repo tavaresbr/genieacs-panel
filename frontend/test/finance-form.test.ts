@@ -84,18 +84,20 @@ describe('amountInput', () => {
 describe('summaryPickFilters', () => {
   const hoje = '2026-12-29'
   const semBaixa = { settledFrom: '', settledTo: '' }
+  const semRecorte = { q: '' }
 
   it('"Pago no mês" filtra pelo dia da baixa e limpa o período de vencimento', () => {
     expect(summaryPickFilters('settled', 'payables', hoje))
-      .toEqual({ status: 'paid', from: '', to: '', settledFrom: '2026-12-01', settledTo: '2026-12-31' })
+      .toEqual({ status: 'paid', from: '', to: '', settledFrom: '2026-12-01', settledTo: '2026-12-31', ...semRecorte, category: '' })
     expect(summaryPickFilters('settled', 'receivables', hoje))
-      .toEqual({ status: 'received', from: '', to: '', settledFrom: '2026-12-01', settledTo: '2026-12-31' })
+      .toEqual({ status: 'received', from: '', to: '', settledFrom: '2026-12-01', settledTo: '2026-12-31', ...semRecorte, source: 'all' })
   })
 
   it('os outros cartões desfazem o recorte por baixa', () => {
-    expect(summaryPickFilters('open', 'payables', hoje)).toEqual({ status: 'open', from: '', to: '', ...semBaixa })
-    expect(summaryPickFilters('dueToday', 'payables', hoje)).toEqual({ status: 'open', from: hoje, to: hoje, ...semBaixa })
-    expect(summaryPickFilters('overdue', 'receivables', hoje)).toEqual({ status: 'overdue', ...semBaixa })
+    expect(summaryPickFilters('open', 'payables', hoje)).toEqual({ status: 'open', from: '', to: '', ...semBaixa, ...semRecorte, category: '' })
+    expect(summaryPickFilters('dueToday', 'payables', hoje)).toEqual({ status: 'open', from: hoje, to: hoje, ...semBaixa, ...semRecorte, category: '' })
+    expect(summaryPickFilters('overdue', 'receivables', hoje))
+      .toEqual({ status: 'overdue', ...semBaixa, ...semRecorte, source: 'all' })
   })
 
   it('sair do recorte por baixa pelo cartão "Em atraso" devolve o período do mês', () => {
@@ -104,11 +106,23 @@ describe('summaryPickFilters', () => {
     filtros = { ...filtros, ...summaryPickFilters('overdue', 'receivables', hoje, filtros) }
     // "Todas" na barra: sem recorte ligado, a tela só troca a situação.
     filtros = { ...filtros, status: 'all' }
-    expect(filtros).toEqual({ status: 'all', from: '2026-12-01', to: '2026-12-31', ...semBaixa })
+    expect(filtros).toEqual({ status: 'all', from: '2026-12-01', to: '2026-12-31', ...semBaixa, q: '', source: 'all' })
   })
 
   it('"Em atraso" sem recorte por baixa não mexe no período escolhido', () => {
-    expect(summaryPickFilters('overdue', 'payables', hoje, semBaixa)).toEqual({ status: 'overdue', ...semBaixa })
+    expect(summaryPickFilters('overdue', 'payables', hoje, semBaixa))
+      .toEqual({ status: 'overdue', ...semBaixa, ...semRecorte, category: '' })
+  })
+
+  it('o cartão desfaz categoria, origem e busca, que ele não considera', () => {
+    for (const pick of ['open', 'dueToday', 'overdue', 'settled'] as const) {
+      const antesPagar = { category: 'link', q: 'energia' }
+      expect({ ...antesPagar, ...summaryPickFilters(pick, 'payables', hoje) }, pick)
+        .toMatchObject({ category: '', q: '' })
+      const antesReceber = { source: 'asaas', q: 'maria' }
+      expect({ ...antesReceber, ...summaryPickFilters(pick, 'receivables', hoje) }, pick)
+        .toMatchObject({ source: 'all', q: '' })
+    }
   })
 
   it('tirar o recorte por baixa devolve o período do mês', () => {
