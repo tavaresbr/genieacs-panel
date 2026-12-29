@@ -2,7 +2,7 @@ import Tenant from '../models/Tenant.js';
 import TenantUser from '../models/TenantUser.js';
 import User from '../models/User.js';
 import { normalizeRole } from '../config/permissions.js';
-import { createResponse, createErrorResponse, isValidEmail } from '../utils/helpers.js';
+import { createResponse, createErrorResponse } from '../utils/helpers.js';
 import TenantExportService from '../services/tenantExportService.js';
 import AuditLog from '../models/AuditLog.js';
 import SubscriptionService from '../services/subscriptionService.js';
@@ -16,7 +16,8 @@ import PlatformAudit from '../models/PlatformAudit.js';
 import { translateError } from '../i18n/index.js';
 import { EDITION } from '../config/edition.js';
 import { panelBaseDomain, usesTenantSubdomains } from '../middleware/tenantResolver.js';
-import { normalizeTaxId, isValidTaxId, isValidCnpj } from '../utils/taxId.js';
+import { normalizeTaxId, isValidCnpj } from '../utils/taxId.js';
+import { billingPatch } from '../utils/billingPatch.js';
 import { lookupCnpj } from '../services/cnpjLookupService.js';
 import { lookupCep, geocodeAddress } from '../services/addressLookupService.js';
 import { run as runCityNormalize } from '../services/cityNormalizeService.js';
@@ -47,71 +48,6 @@ function tenantChargeRefusal(req, res, error) {
     code: error.code,
     ...(error.detail?.status ? { status: error.detail.status } : {})
   });
-}
-
-/**
- * O cadastro fiscal vindo do corpo, normalizado — ou o motivo de recusa.
- *
- * Recebe camelCase da tela e devolve as colunas do banco. Campo ausente não é
- * tocado; campo presente e vazio vira nulo, que é como se apaga o que foi
- * preenchido por engano. Essa diferença é o contrato inteiro desta função, e é
- * por isso que ela não monta um objeto completo com defaults.
- *
- * O CNPJ (ou CPF, do MEI) é o único campo conferido além do tamanho, e é por
- * onde a nota fiscal falha: um dígito trocado só aparece no dia da emissão,
- * quando quem conserta já é o financeiro e não quem digitou.
- */
-const CAMPOS_FATURAMENTO = [
-  ['legalName', 'billing_legal_name', 160],
-  ['taxId', 'billing_tax_id', 20],
-  ['stateRegistration', 'billing_state_registration', 32],
-  ['postalCode', 'billing_postal_code', 8],
-  ['addressLine', 'billing_address_line', 160],
-  ['addressNumber', 'billing_address_number', 16],
-  ['addressExtra', 'billing_address_extra', 80],
-  ['district', 'billing_district', 80],
-  ['city', 'billing_city', 80],
-  ['state', 'billing_state', 2],
-  ['email', 'billing_email', 160],
-  ['phone', 'billing_phone', 32]
-];
-
-function billingPatch(entrada) {
-  if (typeof entrada !== 'object' || Array.isArray(entrada)) {
-    return { error: 'tenant.billingInvalid' };
-  }
-  const patch = {};
-  for (const [chave, coluna, limite] of CAMPOS_FATURAMENTO) {
-    if (!(chave in entrada)) continue;
-    const bruto = entrada[chave];
-    if (bruto === null || bruto === undefined || String(bruto).trim() === '') {
-      patch[coluna] = null;
-      continue;
-    }
-    let valor = String(bruto).trim();
-
-    // Os três que o banco guarda sem enfeite, porque é assim que se comparam.
-    if (coluna === 'billing_tax_id' || coluna === 'billing_postal_code') {
-      valor = normalizeTaxId(valor);
-    }
-    if (coluna === 'billing_state') valor = valor.toUpperCase();
-
-    if (valor.length > limite) return { error: 'tenant.billingInvalid' };
-    if (coluna === 'billing_tax_id' && !isValidTaxId(valor)) {
-      return { error: 'tenant.billingTaxIdInvalid' };
-    }
-    if (coluna === 'billing_postal_code' && valor.length !== 8) {
-      return { error: 'tenant.billingPostalCodeInvalid' };
-    }
-    if (coluna === 'billing_state' && !/^[A-Z]{2}$/.test(valor)) {
-      return { error: 'tenant.billingInvalid' };
-    }
-    if (coluna === 'billing_email' && !isValidEmail(valor)) {
-      return { error: 'tenant.billingEmailInvalid' };
-    }
-    patch[coluna] = valor;
-  }
-  return { patch };
 }
 
 /**
