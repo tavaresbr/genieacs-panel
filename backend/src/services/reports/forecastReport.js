@@ -5,14 +5,21 @@ import { money } from './receiptsReport.js';
 export const FORECAST_COLUMNS = Object.freeze([
   { header: 'Vencimento', field: 'month' },
   { header: 'Cobranças', field: 'count' },
-  { header: 'Total (R$)', field: 'totalText' }
+  { header: 'Total (R$)', field: 'totalText' },
+  { header: 'Contratos SGP com fatura em aberto', field: 'sgpContracts' }
 ]);
 
 /**
  * O que ainda se espera receber: as cobranças em aberto da conta Asaas
  * (`PENDING`/`OVERDUE`), por mês de vencimento; o que já venceu vai junto na
  * linha "vencido". É a soma do que está cobrado, não uma estimativa: não
- * considera inadimplência futura nem contratos do SGP, que não guardam fatura.
+ * considera inadimplência futura.
+ *
+ * O SGP entra só como contagem: o painel não guarda as faturas dele, apenas a
+ * data da fatura em aberto mais antiga de cada contrato já consultado
+ * (`sgp_billing_status`). Cada contrato conta uma vez, no mês dessa fatura, e
+ * sem valor; `summary.sgp.checked` diz quantos contratos foram consultados
+ * — a contagem é um piso, nunca o total.
  */
 export async function forecastReport({ today } = {}) {
   const hoje = /^\d{4}-\d{2}-\d{2}$/.test(String(today ?? '')) ? today : hojeNoFuso(new Date());
@@ -38,10 +45,31 @@ export async function forecastReport({ today } = {}) {
     if (late) overdue += cents;
     else if (due && due <= limit30) next30 += cents;
   }
+  // SGP: contratos consultados com fatura em aberto, no mês da mais antiga.
+  const snapshots = await tdb('sgp_billing_status').select('oldest_due_date');
+  let sgpContracts = 0;
+  let sgpOverdue = 0;
+  let sgpNext30 = 0;
+  for (const s of snapshots) {
+    const due = String(s.oldest_due_date ?? '').slice(0, 10);
+    if (!due) continue;
+    const late = due < hoje;
+    const key = late ? 'overdue' : due.slice(0, 7);
+    const b = buckets.get(key) ?? { month: key, count: 0, totalCents: 0 };
+    b.sgpContracts = (b.sgpContracts ?? 0) + 1;
+    buckets.set(key, b);
+    sgpContracts += 1;
+    if (late) sgpOverdue += 1;
+    else if (due <= limit30) sgpNext30 += 1;
+  }
+  const [{ n: totalContracts }] = await tdb('sgp_contacts').whereNotNull('contract').count({ n: '*' });
   const order = (k) => (k === 'overdue' ? '0' : k === 'noDate' ? '9' : `1${k}`);
-  const rows = [...buckets.values()].sort((a, b) => (order(a.month) < order(b.month) ? -1 : 1));
+  const rows = [...buckets.values()].map((b) => ({ ...b, sgpContracts: b.sgpContracts ?? 0 })).sort((a, b) => (order(a.month) < order(b.month) ? -1 : 1));
   return {
-    summary: { count: open.length, totalCents: total, overdueCents: overdue, next30Cents: next30 },
+    summary: {
+      count: open.length, totalCents: total, overdueCents: overdue, next30Cents: next30,
+      sgp: { contracts: sgpContracts, overdue: sgpOverdue, next30: sgpNext30, checked: snapshots.length, totalContracts: Number(totalContracts) || 0 }
+    },
     rows
   };
 }
