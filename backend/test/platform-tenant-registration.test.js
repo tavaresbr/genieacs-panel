@@ -217,6 +217,14 @@ describe('PUT /api/platform/tenants/:id/billing', () => {
     assert.deepEqual(JSON.parse(trilha.detail).fields, ['billing_address_line', 'billing_address_number']);
   });
 
+  it('exige o console', async () => {
+    const res = await call(url(`/api/platform/tenants/${id}/billing`), {
+      method: 'PUT', body: { billing: { city: 'Outra' } }
+    });
+    assert.ok([401, 403].includes(res.status), `status ${res.status}`);
+    assert.equal((await getDb()('tenants').where({ id }).first()).billing_city, 'São Luís');
+  });
+
   it('não escreve nem registra quando nada muda', async () => {
     const antes = await getDb()('platform_audit').where({ action: 'tenant.billing_changed' }).count({ n: '*' }).first();
     const res = await noConsole(`/api/platform/tenants/${id}/billing`, {

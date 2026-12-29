@@ -190,6 +190,7 @@ const POR_ID = new Map([
   // que quem não é da plataforma recebe 404.
   ['PATCH /api/platform/tenants/:id', 'plano de controle; o 404 de quem não é da plataforma está em platform-tenants.test.js'],
   ['DELETE /api/platform/tenants/:id', 'plano de controle; prova em platform-tenant-delete.test.js'],
+  ['PUT /api/platform/tenants/:id/billing', 'plano de controle; o id é do provedor que o console escolheu — prova em platform-tenant-registration.test.js, inclusive a recusa de quem não tem sessão'],
   ['GET /api/platform/tenants/:id/members', 'plano de controle; prova em platform-members.test.js'],
   ['POST /api/platform/tenants/:id/members', 'plano de controle; prova em platform-members.test.js'],
   ['POST /api/platform/tenants/:id/invites', 'plano de controle; prova em platform-members.test.js'],
@@ -632,7 +633,12 @@ describe('toda rota endereçada por um parâmetro', () => {
   //
   // E a consulta de CEP do formulário de indicação (`/api/customer/referral/cep/:cep`): sobe 98 → 99
   // aqui e 34 → 35 no teto de fora do console. Prova em referral-cep.test.js.
-  const TETO_DE_EXCECOES = 99;
+  //
+  // E `PUT /api/platform/tenants/:id/billing`: o console atualizando o cadastro
+  // fiscal de um provedor (o CNPJ repetido do cadastro completo). Mesmo pedágio
+  // das outras do console — uma linha em `DO_CONSOLE` e mais uma aqui, 99 → 100.
+  // `TETO_FORA_DO_CONSOLE` não se move.
+  const TETO_DE_EXCECOES = 100;
 
 
   /**
@@ -678,6 +684,7 @@ describe('toda rota endereçada por um parâmetro', () => {
     'POST /api/platform/tenants/:id/charges/:chargeId/refund',
     'POST /api/platform/tenants/:id/charges/:chargeId/invoice',
     'GET /api/platform/tenants/:id/export',
+    'PUT /api/platform/tenants/:id/billing',
     'GET /api/platform/tenants/:id/genieacs',
     'PUT /api/platform/tenants/:id/genieacs',
     'POST /api/platform/tenants/:id/genieacs/test',
