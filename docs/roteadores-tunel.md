@@ -91,7 +91,7 @@ O script é curto e não mexe em nada que já existe na RB, além do que está a
 | `/interface wireguard peers add interface=wg-tr69 public-key=… endpoint-address=… endpoint-port=… allowed-address=10.213.0.1/32 persistent-keepalive=25s` | Diz para onde ligar (o servidor do painel) e que **só o endereço do servidor** pode falar por esse túnel. O `persistent-keepalive` mantém a conexão aberta mesmo atrás de CGNAT. |
 | `/ip address add address=10.213.x.y/32 network=10.213.0.1 interface=wg-tr69` | Dá à RB o endereço dela dentro do túnel. É um `/32`: a RB enxerga só o servidor, não as outras RBs. |
 | `/ip firewall filter add chain=input action=accept in-interface=wg-tr69 src-address=10.213.0.1 protocol=tcp dst-port=80 comment="tr69-painel" place-before=0` | Deixa o painel chegar no serviço web da RB **pelo túnel**. Se a RB não tem nenhuma regra de firewall, esta linha dá erro e pode ser ignorada. |
-| `/user group add name=tr69 policy=read,write,ppp,rest-api` | Cria um grupo com permissão limitada para o painel. |
+| `/user group add name=tr69 policy=read,write,rest-api` | Cria um grupo com permissão limitada para o painel. |
 | `/user add name=… group=tr69 password=… address=10.213.0.1/32` | Cria o usuário do painel. Ele **só consegue entrar vindo do servidor, pelo túnel**. |
 | `/ip service set www disabled=no port=80 address=10.213.0.1/32` | Liga o serviço web (WebFig e API REST) da RB na porta 80, **aceitando só o painel**. |
 
