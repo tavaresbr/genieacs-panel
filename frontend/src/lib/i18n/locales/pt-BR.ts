@@ -5249,7 +5249,6 @@ const ptBR: Dictionary = {
   'routers.tunnel.scriptTitle': 'Script para colar na RB',
   'routers.tunnel.scriptSecret': 'Este script contém a chave do túnel e a senha da RB. Ele aparece só agora: copie antes de fechar e não envie para ninguém.',
   'routers.tunnel.scriptHow': 'Copie e cole no Terminal do WinBox (menu Terminal). Depois clique em "Testar conexão" aqui. Um aviso de que o item já existe é normal ao rodar de novo.',
-  'routers.tunnel.scriptReplaces': 'As duas primeiras linhas removem o túnel antigo da RB antes de criar o novo.',
   'routers.tunnel.scriptNoUser': 'Sem senha digitada, o script só refaz o túnel: o usuário que já existe na RB continua valendo.',
   'routers.tunnel.scriptInvalid': 'O servidor devolveu dados do túnel que o painel não reconhece, então nenhum script foi gerado. Clique em Concluir, abra a RB em Editar e use "Gerar novo script".',
   'routers.tunnel.done': 'Concluir',

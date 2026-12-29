@@ -5255,7 +5255,6 @@ const it: Dictionary = {
   'routers.tunnel.scriptTitle': 'Script da incollare nel router',
   'routers.tunnel.scriptSecret': 'Questo script contiene la chiave del tunnel e la password del router. Compare solo adesso: copialo prima di chiudere e non inviarlo a nessuno.',
   'routers.tunnel.scriptHow': 'Copia e incolla nel Terminal di WinBox (menu Terminal). Poi fai clic su "Prova connessione" qui. Un avviso che l\'elemento esiste già è normale quando lo esegui di nuovo.',
-  'routers.tunnel.scriptReplaces': 'Le prime due righe rimuovono il vecchio tunnel dal router prima di creare quello nuovo.',
   'routers.tunnel.scriptNoUser': 'Senza password digitata, lo script rifà solo il tunnel: l\'utente che esiste già nel router resta valido.',
   'routers.tunnel.scriptInvalid': 'Il server ha restituito dati del tunnel che il pannello non riconosce, quindi non è stato generato alcuno script. Fai clic su Fine, apri il router in Modifica e usa "Genera nuovo script".',
   'routers.tunnel.done': 'Fine',

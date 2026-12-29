@@ -113,7 +113,7 @@ describe('escolher o túnel no formulário', () => {
 })
 
 describe('o script do túnel, depois de salvar', () => {
-  const issued = { routerId: 7, tunnel, replaceExisting: false }
+  const issued = { routerId: 7, tunnel }
 
   it('mostra o painel do script com a chave, o aviso e o que fazer', () => {
     const html = desenhar({ transport: 'wireguard', tunnelInfo: disponivel, issued, username: 'painel', password: 'Abc123xyz' })
@@ -131,10 +131,9 @@ describe('o script do túnel, depois de salvar', () => {
   })
 
   it('"Gerar novo script" sem senha digitada: remove o túnel antigo e não mexe no usuário', () => {
-    const html = desenhar({ issued: { ...issued, replaceExisting: true } }, rbDoTunel)
+    const html = desenhar({ issued }, rbDoTunel)
     expect(html).toContain('/interface wireguard remove [find name=wg-tr69]')
     expect(html).not.toContain('/user add')
-    expect(html).toContain('As duas primeiras linhas removem o túnel antigo')
   })
 
   it('resposta torta do servidor não vira script: a tela diz o que fazer', () => {

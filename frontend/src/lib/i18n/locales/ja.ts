@@ -5249,7 +5249,6 @@ const ja: Dictionary = {
   'routers.tunnel.scriptTitle': 'ルーターに貼り付けるスクリプト',
   'routers.tunnel.scriptSecret': 'このスクリプトにはトンネルの鍵とルーターのパスワードが含まれています。表示されるのは今だけです。閉じる前にコピーし、誰にも送らないでください。',
   'routers.tunnel.scriptHow': 'コピーして WinBox の Terminal(Terminal メニュー)に貼り付けてください。その後、ここで「接続テスト」をクリックします。再実行時に「既に存在する」と表示されるのは正常です。',
-  'routers.tunnel.scriptReplaces': '最初の2行は、新しいトンネルを作成する前にルーターの古いトンネルを削除します。',
   'routers.tunnel.scriptNoUser': 'パスワードが入力されていない場合、スクリプトはトンネルだけを作り直します。ルーターに既にあるユーザーはそのまま使われます。',
   'routers.tunnel.scriptInvalid': 'サーバーから返されたトンネルのデータをパネルが認識できないため、スクリプトは生成されませんでした。「完了」をクリックし、ルーターの編集を開いて「新しいスクリプトを生成」を使用してください。',
   'routers.tunnel.done': '完了',

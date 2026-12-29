@@ -189,7 +189,6 @@ export interface IssuedTunnel {
   routerId: number
   tunnel: RouterTunnelSecret
   /** Veio de "Gerar novo script": a RB já tem o túnel antigo, e o script começa removendo-o. */
-  replaceExisting: boolean
 }
 
 /**
@@ -265,7 +264,7 @@ export function RouterFormDialog({ router, onClose, onSaved, preset }: { router:
     username: username.trim(), password, useTls, port: scriptPort, allowFrom, updateExisting
   })
   const tunnelScript = issued
-    ? buildTunnelScript({ tunnel: issued.tunnel, username: username.trim(), password, replaceExisting: issued.replaceExisting })
+    ? buildTunnelScript({ tunnel: issued.tunnel, username: username.trim(), password })
     : null
   const copy = async (text: string | null) => {
     if (!text) return
@@ -313,7 +312,7 @@ export function RouterFormDialog({ router, onClose, onSaved, preset }: { router:
       // O túnel acabou de ser alocado: o formulário fica aberto, porque o script com a chave só existe agora.
       if (res.data?.tunnel) {
         setTestResult(null)
-        setIssued({ routerId: res.data.router.id, tunnel: res.data.tunnel, replaceExisting: false })
+        setIssued({ routerId: res.data.router.id, tunnel: res.data.tunnel })
       } else {
         onSaved()
       }
@@ -340,7 +339,7 @@ export function RouterFormDialog({ router, onClose, onSaved, preset }: { router:
     const res = await routersAPI.tunnel.rekey(router.id)
     setBusy(null)
     if (res.success && res.data?.tunnel) {
-      setIssued({ routerId: router.id, tunnel: res.data.tunnel, replaceExisting: true })
+      setIssued({ routerId: router.id, tunnel: res.data.tunnel })
     } else {
       setTestResult({ ok: false, text: res.message || t('routers.actionFailed') })
     }
@@ -370,7 +369,6 @@ export function RouterFormDialog({ router, onClose, onSaved, preset }: { router:
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0 flex-1 space-y-1 text-xs text-muted-foreground">
                   <p>{t('routers.tunnel.scriptHow')}</p>
-                  {issued.replaceExisting && <p>{t('routers.tunnel.scriptReplaces')}</p>}
                   {!password && <p>{t('routers.tunnel.scriptNoUser')}</p>}
                 </div>
                 <button type="button" className="modern-button-secondary min-h-9" onClick={() => void copy(tunnelScript)}>{t('common.copy')}</button>

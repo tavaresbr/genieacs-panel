@@ -186,8 +186,6 @@ export interface TunnelScriptInput {
   username: string
   /** Sem senha (RB já preparada, só as chaves mudaram), saem só as linhas do túnel e do firewall. */
   password?: string
-  /** A RB já tem o túnel antigo: o script começa removendo a interface e a regra dele. */
-  replaceExisting?: boolean
 }
 
 /** Chave WireGuard: 32 bytes em base64 (43 caracteres e um `=`). */
@@ -251,34 +249,31 @@ export function buildTunnelScript(input: TunnelScriptInput): string | null {
   if (!ROUTER_USER.test(username) || routerScriptProblem({ username, useTls: false, port: 80 })) return null
   if (password && !SCRIPT_PASSWORD.test(password)) return null
 
+  // As tres linhas de `remove` saem SEMPRE: uma RB que ja teve o tunel (script
+  // colado de novo, RB apagada e cadastrada outra vez) guarda a interface com a
+  // chave antiga, o `add` da "already have interface" e o tunel nunca fecha.
+  // Visto numa RB real. Sem nada para remover, o `[find ...]` nao acha e nao da erro.
   const lines = [
     '# TR69 Controle: liga esta RB (RouterOS 7) ao painel pelo tunel',
-    '# Cole no Terminal do WinBox. "already exists" ao rodar de novo e normal.'
-  ]
-  if (input.replaceExisting) {
-    lines.push(
-      '/interface wireguard remove [find name=wg-tr69]',
-      '/ip firewall filter remove [find comment="tr69-painel"]'
-    )
-  }
-  lines.push(
+    '# Cole no Terminal do WinBox. Pode colar de novo: ele refaz o tunel do zero.',
+    '/ip address remove [find interface=wg-tr69]',
+    '/interface wireguard remove [find name=wg-tr69]',
+    '/ip firewall filter remove [find comment="tr69-painel"]',
     `/interface wireguard add name=wg-tr69 private-key=${routerOsQuote(privateKey)}`,
     `/interface wireguard peers add interface=wg-tr69 public-key=${routerOsQuote(serverPublicKey)} endpoint-address=${endpoint} endpoint-port=${port} allowed-address=${serverAddress}/32 persistent-keepalive=25s`,
     `/ip address add address=${address}/32 network=${serverAddress} interface=wg-tr69`,
     '# Se a RB nao tem regras de firewall, a linha abaixo da erro e pode ser ignorada.',
     `/ip firewall filter add chain=input action=accept in-interface=wg-tr69 src-address=${serverAddress} protocol=tcp dst-port=80 comment="tr69-painel" place-before=0`
-  )
+  ]
   if (password) {
     lines.push(
+      '# "already exists" nas duas linhas abaixo e normal quando o grupo ou o usuario ja existem.',
       '/user group add name=tr69 policy=read,write,rest-api',
-      `/user add name=${routerOsQuote(username)} group=tr69 password=${routerOsQuote(password)} address=${serverAddress}/32`
+      `/user add name=${routerOsQuote(username)} group=tr69 password=${routerOsQuote(password)} address=${serverAddress}/32`,
+      // O usuario ja existia: o `add` falhou e a senha antiga ficaria; o `set` poe a que o painel gravou.
+      `/user set [find name=${routerOsQuote(username)}] group=tr69 password=${routerOsQuote(password)} address=${serverAddress}/32`,
+      `/ip service set www disabled=no port=80 address=${serverAddress}/32`
     )
-    // Script refeito numa RB que já tinha o usuário do painel: o `add` acima dá
-    // "already exists" e a senha antiga ficaria; o `set` a troca pela que o painel gravou.
-    if (input.replaceExisting) {
-      lines.push(`/user set [find name=${routerOsQuote(username)}] group=tr69 password=${routerOsQuote(password)} address=${serverAddress}/32`)
-    }
-    lines.push(`/ip service set www disabled=no port=80 address=${serverAddress}/32`)
   }
   return lines.join('\n')
 }
