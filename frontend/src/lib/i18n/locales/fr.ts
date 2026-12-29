@@ -5086,7 +5086,7 @@ const fr: Dictionary = {
   'finance.receivables.intro': 'Saisissez un montant à recevoir qui ne vient pas d’Asaas.',
   'finance.receivables.contract': 'Contrat {contract}',
   'finance.receivables.readOnly': 'Lecture seule',
-  'finance.receivables.readOnlyHint': 'Encaissement impossible ici : autorisation manquante, l’encaissement est désactivé dans les réglages Asaas ou le client n’est pas relié à un contact.',
+  'finance.receivables.readOnlyHint': 'Encaissement impossible ici : Asaas n’est pas connecté, autorisation manquante, l’encaissement est désactivé dans les réglages Asaas ou le client n’est pas relié à un contact.',
   'finance.receivables.savedNotReceived': 'Le compte a été enregistré, mais pas l’encaissement',
   'finance.receivables.received': 'Encaissement enregistré',
   'finance.receivables.receiveFailed': 'Impossible d’enregistrer l’encaissement',

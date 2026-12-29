@@ -5095,7 +5095,7 @@ const ar: Dictionary = {
   'finance.receivables.intro': 'سجّل مبلغًا مستحقًا لا يأتي من Asaas.',
   'finance.receivables.contract': 'العقد {contract}',
   'finance.receivables.readOnly': 'للقراءة فقط',
-  'finance.receivables.readOnlyHint': 'لا يمكن الاستلام من هنا: لا توجد صلاحية، أو التسوية معطّلة في إعدادات Asaas، أو العميل غير مرتبط بجهة اتصال.',
+  'finance.receivables.readOnlyHint': 'لا يمكن الاستلام من هنا: Asaas غير متصل، أو لا توجد صلاحية، أو التسوية معطّلة في إعدادات Asaas، أو العميل غير مرتبط بجهة اتصال.',
   'finance.receivables.savedNotReceived': 'تم حفظ الحساب لكن لم يُسجَّل الاستلام',
   'finance.receivables.received': 'تم تسجيل الاستلام',
   'finance.receivables.receiveFailed': 'تعذّر تسجيل الاستلام',

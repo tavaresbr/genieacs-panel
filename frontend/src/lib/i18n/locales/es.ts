@@ -5086,7 +5086,7 @@ const es: Dictionary = {
   'finance.receivables.intro': 'Registre un importe por cobrar que no viene de Asaas.',
   'finance.receivables.contract': 'Contrato {contract}',
   'finance.receivables.readOnly': 'Solo lectura',
-  'finance.receivables.readOnlyHint': 'No se puede cobrar desde aquí: falta permiso, la baja está desactivada en la configuración de Asaas o el cliente no está vinculado a un contacto.',
+  'finance.receivables.readOnlyHint': 'No se puede cobrar desde aquí: Asaas no está conectado, falta permiso, la baja está desactivada en la configuración de Asaas o el cliente no está vinculado a un contacto.',
   'finance.receivables.savedNotReceived': 'La cuenta se guardó, pero no se registró el cobro',
   'finance.receivables.received': 'Cobro registrado',
   'finance.receivables.receiveFailed': 'No se pudo registrar el cobro',

@@ -1,11 +1,13 @@
 'use client'
 
+import { useId } from 'react'
 import { FinanceStatusBadge } from '@/components/finance/finance-status'
-import { FinanceRowMenu } from '@/components/finance/row-menu'
+import { FinanceRowMenu, type RowMenuItem } from '@/components/finance/row-menu'
 import { useTranslation } from '@/contexts/language-context'
 import type { Receivable } from '@/lib/api'
 import { displayDate } from '@/lib/date-format'
 import { formatDocument } from '@/lib/document'
+import { receivableActions } from '@/lib/finance'
 import { formatMoney } from '@/lib/money'
 
 export interface ReceivableActions {
@@ -18,6 +20,7 @@ export interface ReceivableActions {
 /** As contas da página: tabela no computador, cartões no celular. */
 export function ReceivablesTable({ rows, ...actions }: { rows: Receivable[] } & ReceivableActions) {
   const { t } = useTranslation()
+  const hintId = useId()
 
   // A segunda linha do cliente: o contrato ou, sem ele, o CPF/CNPJ.
   const detail = (row: Receivable) => {
@@ -31,34 +34,27 @@ export function ReceivablesTable({ rows, ...actions }: { rows: Receivable[] } & 
 
   const buttons = (row: Receivable) => {
     const name = row.customerName || row.description || '—'
-    const manual = row.source === 'manual'
-    // Só endereço web: o que vem do gateway não vira `javascript:` num link.
-    const invoice = row.invoiceUrl && /^https?:\/\//i.test(row.invoiceUrl) ? row.invoiceUrl : null
+    const can = receivableActions(row)
+    const items: (RowMenuItem | false)[] = [
+      can.edit && { icon: 'edit', label: t('common.edit'), onSelect: () => actions.onEdit(row) },
+      can.unreceive && { icon: 'refresh', label: t('finance.action.unreceive'), onSelect: () => actions.onUnreceive(row) },
+      can.remove && { icon: 'trash', label: t('common.delete'), onSelect: () => actions.onDelete(row), danger: true },
+      can.invoiceUrl !== null && { icon: 'external', label: t('finance.action.viewInvoice'), href: can.invoiceUrl }
+    ]
     return (
       <div className="flex items-center justify-end gap-2">
-        {row.canSettle && (
+        {can.receive && (
           <button type="button" className="modern-button-secondary" onClick={() => actions.onReceive(row)}>
             {t('finance.action.receive')}<span className="sr-only"> {name}</span>
           </button>
         )}
-        {!manual && !row.canSettle && row.status !== 'settled' && (
-          <span className="text-xs whitespace-nowrap text-muted-foreground" title={t('finance.receivables.readOnlyHint')}>
+        {can.readOnly && (
+          // O motivo está escrito abaixo da lista, para quem não passa o mouse.
+          <span className="text-xs whitespace-nowrap text-muted-foreground" aria-describedby={hintId}>
             {t('finance.receivables.readOnly')}
-            <span className="sr-only">: {t('finance.receivables.readOnlyHint')}</span>
           </span>
         )}
-        {manual ? (
-          <FinanceRowMenu
-            name={name}
-            items={[
-              { icon: 'edit', label: t('common.edit'), onSelect: () => actions.onEdit(row) },
-              row.status === 'settled' && { icon: 'refresh', label: t('finance.action.unreceive'), onSelect: () => actions.onUnreceive(row) },
-              { icon: 'trash', label: t('common.delete'), onSelect: () => actions.onDelete(row), danger: true }
-            ]}
-          />
-        ) : invoice && (
-          <FinanceRowMenu name={name} items={[{ icon: 'external', label: t('finance.action.viewInvoice'), href: invoice }]} />
-        )}
+        {items.some(Boolean) && <FinanceRowMenu name={name} items={items} />}
       </div>
     )
   }
@@ -116,6 +112,11 @@ export function ReceivablesTable({ rows, ...actions }: { rows: Receivable[] } & 
           </tbody>
         </table>
       </div>
+      {rows.some((row) => receivableActions(row).readOnly) && (
+        <p id={hintId} className="field-hint">
+          <strong>{t('finance.receivables.readOnly')}:</strong> {t('finance.receivables.readOnlyHint')}
+        </p>
+      )}
     </>
   )
 }

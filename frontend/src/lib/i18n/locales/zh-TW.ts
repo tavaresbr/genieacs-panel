@@ -5087,7 +5087,7 @@ const zhTW: Dictionary = {
   'finance.receivables.intro': '登錄一筆不來自 Asaas 的應收金額。',
   'finance.receivables.contract': '合約 {contract}',
   'finance.receivables.readOnly': '唯讀',
-  'finance.receivables.readOnlyHint': '無法在此收款：缺少權限、Asaas 設定中已關閉銷帳，或該客戶未連結到聯絡人。',
+  'finance.receivables.readOnlyHint': '無法在此收款：未連接 Asaas、缺少權限、Asaas 設定中已關閉銷帳，或該客戶未連結到聯絡人。',
   'finance.receivables.savedNotReceived': '帳單已儲存，但未記錄收款',
   'finance.receivables.received': '收款已記錄',
   'finance.receivables.receiveFailed': '無法記錄收款',

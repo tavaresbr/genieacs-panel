@@ -5093,7 +5093,7 @@ const ko: Dictionary = {
   'finance.receivables.intro': 'Asaas에서 오지 않는 받을 금액을 등록합니다.',
   'finance.receivables.contract': '계약 {contract}',
   'finance.receivables.readOnly': '읽기 전용',
-  'finance.receivables.readOnlyHint': '여기서는 수납할 수 없습니다. 권한이 없거나, Asaas 설정에서 수납 처리가 꺼져 있거나, 고객이 연락처와 연결되지 않았습니다.',
+  'finance.receivables.readOnlyHint': '여기서는 수납할 수 없습니다. Asaas가 연결되지 않았거나, 권한이 없거나, Asaas 설정에서 수납 처리가 꺼져 있거나, 고객이 연락처와 연결되지 않았습니다.',
   'finance.receivables.savedNotReceived': '항목은 저장되었지만 수납이 기록되지 않았습니다',
   'finance.receivables.received': '수납이 기록되었습니다',
   'finance.receivables.receiveFailed': '수납을 기록하지 못했습니다',

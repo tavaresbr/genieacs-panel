@@ -5092,7 +5092,7 @@ const it: Dictionary = {
   'finance.receivables.intro': 'Registra un importo da incassare che non arriva da Asaas.',
   'finance.receivables.contract': 'Contratto {contract}',
   'finance.receivables.readOnly': 'Sola lettura',
-  'finance.receivables.readOnlyHint': 'Non si può incassare da qui: manca il permesso, il saldo è disattivato nelle impostazioni Asaas o il cliente non è collegato a un contatto.',
+  'finance.receivables.readOnlyHint': 'Non si può incassare da qui: Asaas non è collegato, manca il permesso, il saldo è disattivato nelle impostazioni Asaas o il cliente non è collegato a un contatto.',
   'finance.receivables.savedNotReceived': 'Il conto è stato salvato, ma l’incasso non è stato registrato',
   'finance.receivables.received': 'Incasso registrato',
   'finance.receivables.receiveFailed': 'Impossibile registrare l’incasso',

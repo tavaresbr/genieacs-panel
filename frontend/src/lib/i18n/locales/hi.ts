@@ -5094,7 +5094,7 @@ const hi: Dictionary = {
   'finance.receivables.intro': 'ऐसी प्राप्य राशि दर्ज करें जो Asaas से नहीं आती।',
   'finance.receivables.contract': 'अनुबंध {contract}',
   'finance.receivables.readOnly': 'केवल पढ़ने के लिए',
-  'finance.receivables.readOnlyHint': 'यहाँ से प्राप्ति दर्ज नहीं हो सकती: अनुमति नहीं है, Asaas सेटिंग में निपटान बंद है, या ग्राहक किसी संपर्क से जुड़ा नहीं है।',
+  'finance.receivables.readOnlyHint': 'यहाँ से प्राप्ति दर्ज नहीं हो सकती: Asaas जुड़ा नहीं है, अनुमति नहीं है, Asaas सेटिंग में निपटान बंद है, या ग्राहक किसी संपर्क से जुड़ा नहीं है।',
   'finance.receivables.savedNotReceived': 'खाता सहेजा गया, पर प्राप्ति दर्ज नहीं हुई',
   'finance.receivables.received': 'प्राप्ति दर्ज हो गई',
   'finance.receivables.receiveFailed': 'प्राप्ति दर्ज नहीं हो सकी',

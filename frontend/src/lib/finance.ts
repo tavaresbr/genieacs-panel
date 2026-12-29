@@ -3,6 +3,7 @@
  * ordem em que as listas os mostram (`services/finance/financeLists.js`), e os
  * textos e cores de cada um.
  */
+import type { Receivable } from '@/lib/api'
 import type { TranslationKey } from '@/lib/i18n/dictionary'
 
 export const FINANCE_CATEGORIES = [
@@ -31,5 +32,20 @@ export function statusBadge(status: FinanceStatus, kind: FinanceKind): { classNa
       className: 'modern-badge-success',
       labelKey: kind === 'payables' ? 'finance.status.paid' : 'finance.status.received'
     }
+  }
+}
+
+/** O que uma linha de contas a receber oferece. */
+export function receivableActions(row: Receivable) {
+  // A do Asaas se muda no Asaas: aqui não se edita, exclui nem desfaz.
+  const manual = row.source === 'manual'
+  return {
+    receive: row.canSettle,
+    readOnly: !manual && !row.canSettle && row.status !== 'settled',
+    edit: manual,
+    unreceive: manual && row.status === 'settled',
+    remove: manual,
+    // Só endereço web: o que vem do gateway não vira `javascript:` num link.
+    invoiceUrl: row.invoiceUrl && /^https?:\/\//i.test(row.invoiceUrl) ? row.invoiceUrl : null
   }
 }

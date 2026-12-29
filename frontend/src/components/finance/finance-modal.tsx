@@ -11,7 +11,7 @@ import { escapeShouldClose, useDialogFocus } from '@/lib/use-dialog-focus'
  * A janela das telas do financeiro: cabeçalho com fechar, corpo e rodapé.
  * O corpo e o rodapé vivem num `<form>`, e Enter envia. Esc fecha.
  */
-export function FinanceModal({ title, subtitle, onClose, onSubmit, footer, children, initialFocus, wide = false }: {
+export function FinanceModal({ title, subtitle, onClose, onSubmit, footer, children, initialFocus, describedBy, wide = false }: {
   title: string
   subtitle?: string
   onClose: () => void
@@ -20,6 +20,8 @@ export function FinanceModal({ title, subtitle, onClose, onSubmit, footer, child
   children?: ReactNode
   /** Seletor do campo que recebe o foco ao abrir. */
   initialFocus?: string
+  /** Id de um texto que descreve a janela inteira, lido ao abrir. */
+  describedBy?: string
   wide?: boolean
 }) {
   const { t } = useTranslation()
@@ -35,7 +37,7 @@ export function FinanceModal({ title, subtitle, onClose, onSubmit, footer, child
 
   return createPortal(
     <div
-      className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby={titleId}
+      className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={describedBy}
       onKeyDown={(event) => { if (event.key === 'Escape' && escapeShouldClose(event, event.target, false)) onClose() }}
     >
       <form

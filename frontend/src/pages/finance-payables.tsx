@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useState } from 'react'
 import { FinanceFilters } from '@/components/finance/finance-filters'
 import { FinanceModal } from '@/components/finance/finance-modal'
 import { FinancePagination } from '@/components/finance/finance-pagination'
@@ -6,6 +6,7 @@ import { FinanceSummary } from '@/components/finance/finance-summary'
 import { PayableFormModal } from '@/components/finance/payable-form'
 import { PayablesTable } from '@/components/finance/payables-table'
 import { SettleDialog } from '@/components/finance/settle-dialog'
+import { useFinanceList } from '@/components/finance/use-finance-list'
 import { confirmDialog } from '@/components/ui/confirm-dialog'
 import { Icon } from '@/components/ui/icon'
 import { useToast } from '@/components/ui/toast'
@@ -13,9 +14,9 @@ import { useTranslation } from '@/contexts/language-context'
 import { financeAPI, type Payable, type PayableFilters, type PayableList } from '@/lib/api'
 import { displayDate, todayInBrazil } from '@/lib/date-format'
 import { failureText } from '@/lib/failure-message'
-import { FINANCE_CATEGORIES, categoryLabelKey, type FinanceCategory, type SummaryPick } from '@/lib/finance'
-import { defaultPeriod, summaryPickFilters, withoutSettled } from '@/lib/finance-form'
-import { downloadBlob, openBlobInTab } from '@/lib/open-blob'
+import { FINANCE_CATEGORIES, categoryLabelKey, type FinanceCategory } from '@/lib/finance'
+import { defaultPeriod } from '@/lib/finance-form'
+import { openBlobInTab } from '@/lib/open-blob'
 
 type Status = NonNullable<PayableFilters['status']>
 
@@ -36,76 +37,26 @@ const initialFilters = (): Filters => ({
 
 const toQuery = ({ category, ...filters }: Filters): PayableFilters => ({ ...filters, category: category || undefined })
 
+const SOURCE = {
+  kind: 'payables' as const,
+  initialFilters,
+  list: (filters: Filters) => financeAPI.listPayables(toQuery(filters)),
+  exportCsv: (filters: Filters) => financeAPI.exportPayables(toQuery(filters)),
+  filename: 'contas-a-pagar.csv'
+}
+
 /** `/finance/payables`: contas a pagar. */
 export default function FinancePayablesPage() {
   const { t } = useTranslation()
   const toast = useToast()
-  const [filters, setFilters] = useState<Filters>(initialFilters)
-  const [search, setSearch] = useState('')
-  const [data, setData] = useState<PayableList | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
-  const [exporting, setExporting] = useState(false)
+  const {
+    filters, update, search, setSearch, data, loading, error, reload,
+    pick, settledOnly, clearSettled, changeStatus, exporting, exportCsv
+  } = useFinanceList<Filters, PayableList>(SOURCE)
   /** `null` fechado; `{ row: null }` conta nova. */
   const [form, setForm] = useState<{ row: Payable | null } | null>(null)
   const [paying, setPaying] = useState<Payable | null>(null)
   const [deleting, setDeleting] = useState<Payable | null>(null)
-  /** Sobe depois de cada gravação: a releitura usa os filtros de agora, não os de quando a ação começou. */
-  const [reloadKey, setReloadKey] = useState(0)
-  const reload = () => setReloadKey((key) => key + 1)
-
-  const update = useCallback((patch: Partial<Filters>) => setFilters((now) => ({ ...now, page: 1, ...patch })), [])
-
-  // Resposta lenta de um filtro antigo não sobrescreve a do atual.
-  useEffect(() => {
-    let stale = false
-    setLoading(true)
-    void financeAPI.listPayables(toQuery(filters)).then((res) => {
-      if (stale) return
-      if (res.success && res.data) {
-        // A última linha da página foi excluída: volta uma.
-        if (res.data.rows.length === 0 && filters.page > 1) {
-          setFilters((now) => ({ ...now, page: now.page - 1 }))
-          return
-        }
-        setData(res.data)
-        setError('')
-      } else {
-        setData(null)
-        setError(failureText(t('finance.payables.loadFailed'), res))
-      }
-      setLoading(false)
-    })
-    return () => { stale = true }
-  }, [filters, reloadKey, t])
-
-  useEffect(() => {
-    const q = search.trim()
-    if (q === filters.q) return undefined
-    const timer = window.setTimeout(() => update({ q }), 300)
-    return () => window.clearTimeout(timer)
-  }, [search, filters.q, update])
-
-  const pick = (chosen: SummaryPick) => update(summaryPickFilters(chosen, 'payables', todayInBrazil(), filters) as Partial<Filters>)
-
-  const settledOnly = Boolean(filters.settledFrom)
-  const clearSettled = () => update(withoutSettled(todayInBrazil()))
-  // Trocar a situação desfaz o recorte por dia do pagamento, que só tem contas pagas.
-  const changeStatus = (status: Status) => update({ ...(settledOnly ? withoutSettled(todayInBrazil()) : {}), status })
-
-  const exportCsv = async () => {
-    setExporting(true)
-    try {
-      const res = await financeAPI.exportPayables(toQuery({ ...filters, page: 1 }))
-      if (!res.success || !res.blob) {
-        toast.error(failureText(t('finance.action.exportFailed'), res))
-        return
-      }
-      downloadBlob(res.blob, res.filename || 'contas-a-pagar.csv')
-    } finally {
-      setExporting(false)
-    }
-  }
 
   const pay = async (row: Payable, { date, amountCents }: { date: string; amountCents: number }) => {
     const res = await financeAPI.payPayable(row.id, { paidAt: date, paidAmountCents: amountCents })

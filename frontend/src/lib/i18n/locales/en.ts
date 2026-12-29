@@ -5088,7 +5088,7 @@ const en = {
   'finance.receivables.intro': 'Record an amount to receive that does not come from Asaas.',
   'finance.receivables.contract': 'Contract {contract}',
   'finance.receivables.readOnly': 'Read only',
-  'finance.receivables.readOnlyHint': 'This cannot be received here: you lack permission, settling is turned off in the Asaas settings, or the customer is not matched to a contact.',
+  'finance.receivables.readOnlyHint': 'This cannot be received here: Asaas is not connected, you lack permission, settling is turned off in the Asaas settings, or the customer is not matched to a contact.',
   'finance.receivables.savedNotReceived': 'The entry was saved, but the receipt was not recorded',
   'finance.receivables.received': 'Receipt recorded',
   'finance.receivables.receiveFailed': 'Could not record the receipt',

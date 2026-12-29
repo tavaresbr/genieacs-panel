@@ -50,12 +50,15 @@ export function SettleDialog({ kind, title, defaultAmountCents, fixedAmount = fa
   return (
     <FinanceModal
       title={title}
+      describedBy={warning ? `${id}-warning` : undefined}
       onClose={onClose}
       onSubmit={() => void submit()}
       footer={(
         <>
           <button type="button" className="modern-button-secondary" onClick={onClose}>{t('common.cancel')}</button>
-          <button type="submit" className="modern-button" disabled={busy} aria-describedby={warning ? `${id}-warning` : undefined}>
+          {/* `aria-disabled`, e não `disabled`: desativado, o botão perde o foco para o `body`
+              e o Esc deixa de fechar a janela depois de um erro. O `submit` já ignora o duplo clique. */}
+          <button type="submit" className="modern-button aria-disabled:cursor-not-allowed aria-disabled:opacity-60" aria-disabled={busy}>
             {t(paying ? 'finance.settle.confirmPay' : 'finance.settle.confirmReceive')}
           </button>
         </>
@@ -69,7 +72,7 @@ export function SettleDialog({ kind, title, defaultAmountCents, fixedAmount = fa
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <label className="field-label" htmlFor={`${id}-date`}>{t(paying ? 'finance.settle.paidDate' : 'finance.settle.receivedDate')}</label>
-          <input id={`${id}-date`} type="date" className="modern-input" value={date} max={today} onChange={(event) => setDate(event.target.value)} />
+          <input id={`${id}-date`} type="date" className="modern-input" aria-describedby={warning ? `${id}-warning` : undefined} value={date} max={today} onChange={(event) => setDate(event.target.value)} />
         </div>
         <div>
           <label className="field-label" htmlFor={`${id}-amount`}>{t(paying ? 'finance.settle.paidAmount' : 'finance.settle.receivedAmount')}</label>

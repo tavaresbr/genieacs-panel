@@ -5090,7 +5090,7 @@ const de: Dictionary = {
   'finance.receivables.intro': 'Erfassen Sie eine Forderung, die nicht aus Asaas stammt.',
   'finance.receivables.contract': 'Vertrag {contract}',
   'finance.receivables.readOnly': 'Nur Lesen',
-  'finance.receivables.readOnlyHint': 'Hier nicht möglich: Berechtigung fehlt, das Ausbuchen ist in den Asaas-Einstellungen deaktiviert oder der Kunde ist keinem Kontakt zugeordnet.',
+  'finance.receivables.readOnlyHint': 'Hier nicht möglich: Asaas ist nicht verbunden, die Berechtigung fehlt, das Ausbuchen ist in den Asaas-Einstellungen deaktiviert oder der Kunde ist keinem Kontakt zugeordnet.',
   'finance.receivables.savedNotReceived': 'Der Posten wurde gespeichert, aber der Zahlungseingang nicht erfasst',
   'finance.receivables.received': 'Zahlungseingang erfasst',
   'finance.receivables.receiveFailed': 'Der Zahlungseingang konnte nicht erfasst werden',

@@ -5094,7 +5094,7 @@ const ru: Dictionary = {
   'finance.receivables.intro': 'Внесите сумму к получению, которой нет в Asaas.',
   'finance.receivables.contract': 'Договор {contract}',
   'finance.receivables.readOnly': 'Только чтение',
-  'finance.receivables.readOnlyHint': 'Отметить получение здесь нельзя: нет прав, проведение оплат отключено в настройках Asaas или клиент не связан с контактом.',
+  'finance.receivables.readOnlyHint': 'Отметить получение здесь нельзя: Asaas не подключён, нет прав, проведение оплат отключено в настройках Asaas или клиент не связан с контактом.',
   'finance.receivables.savedNotReceived': 'Счёт сохранён, но получение не отмечено',
   'finance.receivables.received': 'Получение отмечено',
   'finance.receivables.receiveFailed': 'Не удалось отметить получение',

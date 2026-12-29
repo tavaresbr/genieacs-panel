@@ -5086,7 +5086,7 @@ const ptBR: Dictionary = {
   'finance.receivables.intro': 'Lance um valor a receber que não vem do Asaas.',
   'finance.receivables.contract': 'Contrato {contract}',
   'finance.receivables.readOnly': 'Somente leitura',
-  'finance.receivables.readOnlyHint': 'Não dá para receber por aqui: falta permissão, a baixa está desligada nas configurações do Asaas ou o cliente não foi ligado a um contato.',
+  'finance.receivables.readOnlyHint': 'Não dá para receber por aqui: o Asaas não está conectado, falta permissão, a baixa está desligada nas configurações do Asaas ou o cliente não foi ligado a um contato.',
   'finance.receivables.savedNotReceived': 'A conta foi salva, mas o recebimento não foi registrado',
   'finance.receivables.received': 'Recebimento registrado',
   'finance.receivables.receiveFailed': 'Não foi possível registrar o recebimento',

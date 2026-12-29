@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AsaasFreshness } from '@/components/finance/asaas-freshness'
 import { FinanceFilters } from '@/components/finance/finance-filters'
 import { FinancePagination } from '@/components/finance/finance-pagination'
@@ -6,6 +6,7 @@ import { FinanceSummary } from '@/components/finance/finance-summary'
 import { ReceivableFormModal } from '@/components/finance/receivable-form'
 import { ReceivablesTable } from '@/components/finance/receivables-table'
 import { SettleDialog } from '@/components/finance/settle-dialog'
+import { useFinanceList } from '@/components/finance/use-finance-list'
 import { confirmDialog } from '@/components/ui/confirm-dialog'
 import { Icon } from '@/components/ui/icon'
 import { useToast } from '@/components/ui/toast'
@@ -13,9 +14,7 @@ import { useTranslation } from '@/contexts/language-context'
 import { financeAPI, type Receivable, type ReceivableFilters, type ReceivableList } from '@/lib/api'
 import { todayInBrazil } from '@/lib/date-format'
 import { failureText } from '@/lib/failure-message'
-import type { SummaryPick } from '@/lib/finance'
-import { defaultPeriod, summaryPickFilters, withoutSettled } from '@/lib/finance-form'
-import { downloadBlob } from '@/lib/open-blob'
+import { defaultPeriod } from '@/lib/finance-form'
 
 type Status = NonNullable<ReceivableFilters['status']>
 type Source = NonNullable<ReceivableFilters['source']>
@@ -38,56 +37,26 @@ const initialFilters = (): Filters => ({
   status: 'all', ...defaultPeriod(todayInBrazil()), settledFrom: '', settledTo: '', source: 'all', q: '', page: 1
 })
 
+const SOURCE = {
+  kind: 'receivables' as const,
+  initialFilters,
+  list: (filters: Filters) => financeAPI.listReceivables(filters),
+  exportCsv: (filters: Filters) => financeAPI.exportReceivables(filters),
+  filename: 'contas-a-receber.csv'
+}
+
 /** `/finance/receivables`: contas a receber. */
 export default function FinanceReceivablesPage() {
   const { t } = useTranslation()
   const toast = useToast()
-  const [filters, setFilters] = useState<Filters>(initialFilters)
-  const [search, setSearch] = useState('')
-  const [data, setData] = useState<ReceivableList | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
-  const [exporting, setExporting] = useState(false)
+  const {
+    filters, update, search, setSearch, data, loading, error, reload,
+    pick, settledOnly, clearSettled, changeStatus, exporting, exportCsv
+  } = useFinanceList<Filters, ReceivableList>(SOURCE)
   const [refreshing, setRefreshing] = useState(false)
   /** `null` fechado; `{ row: null }` conta nova. */
   const [form, setForm] = useState<{ row: Receivable | null } | null>(null)
   const [receiving, setReceiving] = useState<Receivable | null>(null)
-  /** Sobe depois de cada gravação: a releitura usa os filtros de agora, não os de quando a ação começou. */
-  const [reloadKey, setReloadKey] = useState(0)
-  const reload = () => setReloadKey((key) => key + 1)
-
-  const update = useCallback((patch: Partial<Filters>) => setFilters((now) => ({ ...now, page: 1, ...patch })), [])
-
-  // Resposta lenta de um filtro antigo não sobrescreve a do atual.
-  useEffect(() => {
-    let stale = false
-    setLoading(true)
-    void financeAPI.listReceivables(filters).then((res) => {
-      if (stale) return
-      if (res.success && res.data) {
-        // A última linha da página foi excluída: volta uma.
-        if (res.data.rows.length === 0 && filters.page > 1) {
-          setFilters((now) => ({ ...now, page: now.page - 1 }))
-          return
-        }
-        setData(res.data)
-        setError('')
-      } else {
-        setData(null)
-        setError(failureText(t('finance.payables.loadFailed'), res))
-      }
-      setLoading(false)
-    })
-    return () => { stale = true }
-  }, [filters, reloadKey, t])
-
-  useEffect(() => {
-    const q = search.trim()
-    if (q === filters.q) return undefined
-    const timer = window.setTimeout(() => update({ q }), 300)
-    return () => window.clearTimeout(timer)
-  }, [search, filters.q, update])
-
   // A releitura atrasada do "Atualizar do Asaas" não sobrevive à tela.
   const mounted = useRef(false)
   const delayed = useRef<number | undefined>(undefined)
@@ -98,28 +67,6 @@ export default function FinanceReceivablesPage() {
       window.clearTimeout(delayed.current)
     }
   }, [])
-
-  const pick = (chosen: SummaryPick) =>
-    update(summaryPickFilters(chosen, 'receivables', todayInBrazil(), filters) as Partial<Filters>)
-
-  const settledOnly = Boolean(filters.settledFrom)
-  const clearSettled = () => update(withoutSettled(todayInBrazil()))
-  // Trocar a situação desfaz o recorte por dia do recebimento, que só tem contas recebidas.
-  const changeStatus = (status: Status) => update({ ...(settledOnly ? withoutSettled(todayInBrazil()) : {}), status })
-
-  const exportCsv = async () => {
-    setExporting(true)
-    try {
-      const res = await financeAPI.exportReceivables({ ...filters, page: 1 })
-      if (!res.success || !res.blob) {
-        toast.error(failureText(t('finance.action.exportFailed'), res))
-        return
-      }
-      downloadBlob(res.blob, res.filename || 'contas-a-receber.csv')
-    } finally {
-      setExporting(false)
-    }
-  }
 
   const refreshAsaas = async () => {
     setRefreshing(true)
@@ -139,7 +86,11 @@ export default function FinanceReceivablesPage() {
     const res = row.source === 'asaas'
       ? await financeAPI.receiveAsaasCharge(row.id, { paymentDate: date })
       : await financeAPI.receiveReceivable(row.id, { receivedAt: date, receivedAmountCents: amountCents })
-    if (!res.success) return failureText(t('finance.receivables.receiveFailed'), res)
+    if (!res.success) {
+      // O Asaas pode recusar porque a cobrança já mudou lá; a lista não fica velha.
+      if (row.source === 'asaas') reload()
+      return failureText(t('finance.receivables.receiveFailed'), res)
+    }
     toast.success(t('finance.receivables.received'))
     setReceiving(null)
     reload()

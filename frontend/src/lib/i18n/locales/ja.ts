@@ -5086,7 +5086,7 @@ const ja: Dictionary = {
   'finance.receivables.intro': 'Asaas に由来しない入金予定を登録します。',
   'finance.receivables.contract': '契約 {contract}',
   'finance.receivables.readOnly': '閲覧のみ',
-  'finance.receivables.readOnlyHint': 'ここでは入金処理できません。権限がないか、Asaas の設定で消込が無効か、顧客が連絡先に紐付いていません。',
+  'finance.receivables.readOnlyHint': 'ここでは入金処理できません。Asaas が接続されていないか、権限がないか、Asaas の設定で消込が無効か、顧客が連絡先に紐付いていません。',
   'finance.receivables.savedNotReceived': '保存しましたが、入金は記録されませんでした',
   'finance.receivables.received': '入金を記録しました',
   'finance.receivables.receiveFailed': '入金を記録できませんでした',

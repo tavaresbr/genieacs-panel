@@ -5086,7 +5086,7 @@ const zhCN: Dictionary = {
   'finance.receivables.intro': '录入一笔不来自 Asaas 的应收金额。',
   'finance.receivables.contract': '合同 {contract}',
   'finance.receivables.readOnly': '只读',
-  'finance.receivables.readOnlyHint': '无法在此收款：缺少权限、Asaas 设置中已关闭销账，或该客户未关联到联系人。',
+  'finance.receivables.readOnlyHint': '无法在此收款：未连接 Asaas、缺少权限、Asaas 设置中已关闭销账，或该客户未关联到联系人。',
   'finance.receivables.savedNotReceived': '账单已保存，但未记录收款',
   'finance.receivables.received': '收款已记录',
   'finance.receivables.receiveFailed': '无法记录收款',
