@@ -3104,8 +3104,19 @@ export const platformAPI = {
       emailed: boolean
     }>(`/platform/tenants/${tenantId}/invites`, payload),
 
-  createTenant: (payload: { slug: string; name: string }) =>
-    apiClient.post<{ tenant: Tenant }>('/platform/tenants', payload),
+  /** `billing` é o cadastro fiscal do cadastro completo (pelo CNPJ); o formulário rápido não o manda. */
+  createTenant: (payload: { slug: string; name: string; billing?: Partial<Record<keyof TenantBilling, string>> }) =>
+    apiClient.post<{ tenant: Tenant; billing: TenantBilling | null }>('/platform/tenants', payload),
+
+  /**
+   * O cadastro da Receita de um CNPJ, para preencher o provedor novo. Só
+   * sugere. `existing` são os provedores que já têm esse CNPJ.
+   */
+  lookupCnpj: (cnpj: string) =>
+    apiClient.get<Partial<TenantBilling> & {
+      tradeName?: string
+      existing: Array<{ id: number; slug: string; name: string; status: string }>
+    }>(`/platform/cnpj?cnpj=${encodeURIComponent(cnpj.replace(/\D/g, ''))}`),
 
   /**
    * Suspends or reactivates.

@@ -24,6 +24,9 @@ import { catalogueSizes, catalogueSource, propagateCatalogue, seedDefaults } fro
 import Vendor from '../models/Vendor.js';
 import { createResponse, createErrorResponse } from '../utils/helpers.js';
 import { slugProblem } from '../utils/slug.js';
+import { billingPatch } from '../utils/billingPatch.js';
+import { normalizeTaxId, isValidCnpj } from '../utils/taxId.js';
+import { lookupCnpj } from '../services/cnpjLookupService.js';
 import OnboardingService from '../services/onboardingService.js';
 import { tenantMediaRoot } from '../services/waMediaService.js';
 import { proofRoot } from '../services/paymentProofService.js';
@@ -482,6 +485,38 @@ class PlatformController {
   }
 
   /**
+   * `GET /api/platform/cnpj?cnpj=` — o cadastro da Receita, para o console
+   * preencher o provedor novo. Só sugere, como a consulta do provedor.
+   *
+   * `existing` são os provedores que já têm esse CNPJ: a tela avisa e deixa
+   * seguir, porque uma empresa com dois painéis é rara mas não é erro.
+   */
+  static async lookupCnpj(req, res) {
+    const cnpj = normalizeTaxId(req.query?.cnpj);
+    if (!isValidCnpj(cnpj)) {
+      return res.status(400).json(createErrorResponse(req.t('tenant.billingTaxIdInvalid')));
+    }
+    let existing = [];
+    try {
+      existing = (await Tenant.findByTaxId(cnpj)).map((linha) => ({
+        id: Number(linha.id), slug: linha.slug, name: linha.name, status: linha.status
+      }));
+    } catch (error) {
+      console.error('Platform CNPJ lookup error:', error);
+      return res.status(500).json(createErrorResponse(req.t('common.internalError'), error.message));
+    }
+    try {
+      const result = await lookupCnpj(cnpj);
+      if (!result.found) {
+        return res.status(404).json(createErrorResponse(req.t('tenant.cnpjNotFound')));
+      }
+      return res.json(createResponse(req.t('tenant.cnpjFound'), { taxId: cnpj, ...result.data, existing }));
+    } catch (error) {
+      return res.status(502).json(createErrorResponse(req.t('tenant.cnpjLookupFailed'), error.message));
+    }
+  }
+
+  /**
    * Creates a provider, seeded exactly as one created at boot would be.
    *
    * The two writes are one transaction on purpose. `seedDefaults` is what gives
@@ -507,6 +542,18 @@ class PlatformController {
           createErrorResponse(`Name must be between 1 and ${NAME_MAX_LENGTH} characters`)
         );
       }
+      // O cadastro fiscal é opcional: o formulário rápido não o manda, o
+      // cadastro completo (pelo CNPJ) manda. Conferido ANTES de criar, com a
+      // mesma função da porta do provedor, para que um CNPJ com dígito trocado
+      // não deixe para trás um provedor sem cadastro.
+      let fiscal = null;
+      if (req.body?.billing !== undefined && req.body.billing !== null) {
+        const analise = billingPatch(req.body.billing);
+        if (analise.error) {
+          return res.status(400).json(createErrorResponse(req.t(analise.error)));
+        }
+        fiscal = analise.patch;
+      }
       if (await Tenant.findBySlug(slug)) {
         return res.status(409).json(createErrorResponse('Slug already taken'));
       }
@@ -515,6 +562,8 @@ class PlatformController {
       try {
         await getDb().transaction(async (trx) => {
           id = await Tenant.create({ slug, name }, trx);
+          // Na mesma transação: o provedor nasce com o cadastro ou não nasce.
+          if (fiscal) await Tenant.updateBilling(id, fiscal, trx);
           // The same call the boot path makes, so a provider minted at
           // runtime is born through the code that mints one at boot rather
           // than through a second implementation that would drift from it —
@@ -548,7 +597,8 @@ class PlatformController {
       });
       const subscriptions = await subscriptionsByTenant();
       return res.status(201).json(createResponse('Tenant created successfully', {
-        tenant: present(created, 0, subscriptions.get(Number(id)) || null)
+        tenant: present(created, 0, subscriptions.get(Number(id)) || null),
+        billing: Tenant.presentBilling(created)
       }));
     } catch (error) {
       console.error('Create tenant error:', error);
