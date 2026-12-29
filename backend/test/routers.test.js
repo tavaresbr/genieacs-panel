@@ -297,6 +297,20 @@ describe('roteadores pela API', () => {
     assert.equal(feio.status, 400);
   });
 
+  it('o comentário do cliente novo vai para a RB; sem comentário, o campo nem é enviado', async () => {
+    const com = await api(donoToken, `/${routerId}/clients`, { method: 'POST', body: { name: 'm100.051', password: 'abc123', comment: '  Maria da Silva, Rua 2  ' } });
+    assert.equal(com.status, 201, JSON.stringify(com.body));
+    assert.equal(secrets.find((s) => s.name === 'm100.051').comment, 'Maria da Silva, Rua 2');
+    const sem = await api(donoToken, `/${routerId}/clients`, { method: 'POST', body: { name: 'm100.052', password: 'abc123' } });
+    assert.equal(sem.status, 201);
+    assert.ok(!('comment' in secrets.find((s) => s.name === 'm100.052')));
+    const longo = await api(donoToken, `/${routerId}/clients`, { method: 'POST', body: { name: 'm100.053', password: 'abc123', comment: 'x'.repeat(121) } });
+    assert.equal(longo.status, 400);
+    const controle = await api(donoToken, `/${routerId}/clients`, { method: 'POST', body: { name: 'm100.053', password: 'abc123', comment: 'a\nb' } });
+    assert.equal(controle.status, 400);
+    assert.ok(!secrets.some((s) => s.name === 'm100.053'));
+  });
+
   it('cada papel faz o que pode', async () => {
     // viewer: nem a lista (traz login e MAC de cliente), muito menos o corte
     assert.equal((await api(viewerToken, '')).status, 403);

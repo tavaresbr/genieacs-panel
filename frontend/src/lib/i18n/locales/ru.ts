@@ -5450,6 +5450,8 @@ const ru: Dictionary = {
   'routers.newClientDialog.loginHint': 'Буквы, цифры и . _ @ : + - (без пробелов), до 64 символов.',
   'routers.newClientDialog.password': 'Пароль PPPoE',
   'routers.newClientDialog.confirm': 'Создать клиента',
+  'routers.newClientDialog.comment': 'Комментарий (необязательно)',
+  'routers.newClientDialog.commentHint': 'Показывается под логином в списке и в поле Comment на роутере. Например, имя клиента.',
   'audit.action.operatorCreated': 'Оператор создан',
   'audit.action.inviteCreated': 'Приглашение создано',
   'audit.action.inviteAccepted': 'Приглашение принято',

@@ -5442,6 +5442,8 @@ const zhCN: Dictionary = {
   'routers.newClientDialog.loginHint': '字母、数字和 . _ @ : + -（无空格），最多 64 个字符。',
   'routers.newClientDialog.password': 'PPPoE 密码',
   'routers.newClientDialog.confirm': '创建客户',
+  'routers.newClientDialog.comment': '备注（可选）',
+  'routers.newClientDialog.commentHint': '显示在列表中登录名的下方以及路由器的 Comment 字段中。例如客户姓名。',
   'audit.action.operatorCreated': '创建了操作员',
   'audit.action.inviteCreated': '创建了邀请',
   'audit.action.inviteAccepted': '接受了邀请',

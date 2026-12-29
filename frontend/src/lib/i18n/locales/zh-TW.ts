@@ -5443,6 +5443,8 @@ const zhTW: Dictionary = {
   'routers.newClientDialog.loginHint': '字母、數字和 . _ @ : + -（無空格），最多 64 個字元。',
   'routers.newClientDialog.password': 'PPPoE 密碼',
   'routers.newClientDialog.confirm': '建立客戶',
+  'routers.newClientDialog.comment': '備註（選填）',
+  'routers.newClientDialog.commentHint': '顯示在清單中登入名稱的下方以及路由器的 Comment 欄位中。例如客戶姓名。',
   'audit.action.operatorCreated': '建立了操作員',
   'audit.action.inviteCreated': '建立了邀請',
   'audit.action.inviteAccepted': '接受了邀請',

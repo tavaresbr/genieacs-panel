@@ -5442,6 +5442,8 @@ const ptBR: Dictionary = {
   'routers.newClientDialog.loginHint': 'Letras, números e . _ @ : + - (sem espaço), até 64 caracteres.',
   'routers.newClientDialog.password': 'Senha do PPPoE',
   'routers.newClientDialog.confirm': 'Criar cliente',
+  'routers.newClientDialog.comment': 'Comentário (opcional)',
+  'routers.newClientDialog.commentHint': 'Aparece embaixo do login na lista e no campo Comment da RB. Por exemplo, o nome do cliente.',
   'audit.action.operatorCreated': 'Operador criado',
   'audit.action.inviteCreated': 'Convite criado',
   'audit.action.inviteAccepted': 'Convite aceito',

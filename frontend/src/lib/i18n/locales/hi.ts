@@ -5450,6 +5450,8 @@ const hi: Dictionary = {
   'routers.newClientDialog.loginHint': 'अक्षर, अंक और . _ @ : + - (बिना स्पेस), अधिकतम 64 वर्ण।',
   'routers.newClientDialog.password': 'PPPoE पासवर्ड',
   'routers.newClientDialog.confirm': 'ग्राहक बनाएँ',
+  'routers.newClientDialog.comment': 'टिप्पणी (वैकल्पिक)',
+  'routers.newClientDialog.commentHint': 'सूची में लॉगिन के नीचे और राउटर के Comment फ़ील्ड में दिखती है। उदाहरण: ग्राहक का नाम।',
   'audit.action.operatorCreated': 'ऑपरेटर बनाया गया',
   'audit.action.inviteCreated': 'आमंत्रण बनाया गया',
   'audit.action.inviteAccepted': 'आमंत्रण स्वीकार किया गया',

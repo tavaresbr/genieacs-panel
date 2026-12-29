@@ -520,11 +520,15 @@ class RouterService {
     const profile = String(body?.profile ?? '').trim();
     if (!PPP_NAME.test(name) || !password || password.length > 128 || /["\\\n\r]/.test(password)) throw invalid();
     if (profile && !PPP_NAME.test(profile)) throw invalid();
+    // Comentário do secret na RB (nome do cliente, endereço…): texto livre e
+    // opcional, sem caractere de controle.
+    const comment = String(body?.comment ?? '').trim();
+    if (comment.length > 120 || /[\u0000-\u001f\u007f]/.test(comment)) throw invalid();
     const client = clientFor(row);
     if ((await client.listSecrets()).some((item) => item.name === name)) {
       throw new RouterError('routers.clientExists', null, { status: 409, code: 'router_client_exists' });
     }
-    const secretId = await client.createSecret({ name, password, profile });
+    const secretId = await client.createSecret({ name, password, profile, comment });
     summaryCache.delete(cacheKey(row.id));
     return { router: row, name, profile: profile || null, secretId };
   }

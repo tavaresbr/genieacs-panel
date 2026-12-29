@@ -5444,6 +5444,8 @@ const en = {
   'routers.newClientDialog.loginHint': 'Letters, numbers and . _ @ : + - (no spaces), up to 64 characters.',
   'routers.newClientDialog.password': 'PPPoE password',
   'routers.newClientDialog.confirm': 'Create customer',
+  'routers.newClientDialog.comment': 'Comment (optional)',
+  'routers.newClientDialog.commentHint': 'Shown under the login in the list and in the Comment field on the router. For example, the customer name.',
   'audit.action.operatorCreated': 'Operator created',
   'audit.action.inviteCreated': 'Invitation created',
   'audit.action.inviteAccepted': 'Invitation accepted',

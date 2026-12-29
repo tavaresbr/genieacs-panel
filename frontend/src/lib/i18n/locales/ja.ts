@@ -5442,6 +5442,8 @@ const ja: Dictionary = {
   'routers.newClientDialog.loginHint': '英数字と . _ @ : + -(スペース不可)、64 文字まで。',
   'routers.newClientDialog.password': 'PPPoE パスワード',
   'routers.newClientDialog.confirm': '顧客を作成',
+  'routers.newClientDialog.comment': 'コメント（任意）',
+  'routers.newClientDialog.commentHint': '一覧のログインの下と、ルーターの Comment 欄に表示されます。例：顧客名。',
   'audit.action.operatorCreated': 'オペレーターを作成',
   'audit.action.inviteCreated': '招待を作成',
   'audit.action.inviteAccepted': '招待を受諾',

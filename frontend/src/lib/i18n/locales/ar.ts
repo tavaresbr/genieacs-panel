@@ -5451,6 +5451,8 @@ const ar: Dictionary = {
   'routers.newClientDialog.loginHint': 'أحرف وأرقام و . _ @ : + - (بلا مسافات)، حتى 64 حرفًا.',
   'routers.newClientDialog.password': 'كلمة مرور PPPoE',
   'routers.newClientDialog.confirm': 'إنشاء العميل',
+  'routers.newClientDialog.comment': 'تعليق (اختياري)',
+  'routers.newClientDialog.commentHint': 'يظهر أسفل اسم الدخول في القائمة وفي حقل Comment على الراوتر. مثلاً اسم العميل.',
   'audit.action.operatorCreated': 'تم إنشاء مشغّل',
   'audit.action.inviteCreated': 'تم إنشاء دعوة',
   'audit.action.inviteAccepted': 'تم قبول الدعوة',

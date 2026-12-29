@@ -5442,6 +5442,8 @@ const es: Dictionary = {
   'routers.newClientDialog.loginHint': 'Letras, números y . _ @ : + - (sin espacios), hasta 64 caracteres.',
   'routers.newClientDialog.password': 'Contraseña PPPoE',
   'routers.newClientDialog.confirm': 'Crear cliente',
+  'routers.newClientDialog.comment': 'Comentario (opcional)',
+  'routers.newClientDialog.commentHint': 'Aparece debajo del login en la lista y en el campo Comment del router. Por ejemplo, el nombre del cliente.',
   'audit.action.operatorCreated': 'Operador creado',
   'audit.action.inviteCreated': 'Invitación creada',
   'audit.action.inviteAccepted': 'Invitación aceptada',

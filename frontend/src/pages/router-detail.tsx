@@ -457,6 +457,7 @@ function NewClientDialog({ profiles, routerId, onClose, onDone }: { profiles: st
   const toast = useToast()
   const [name, setName] = useState('')
   const [password, setPassword] = useState('')
+  const [comment, setComment] = useState('')
   const [profile, setProfile] = useState(profiles.includes('default') ? 'default' : (profiles[0] ?? ''))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -466,7 +467,7 @@ function NewClientDialog({ profiles, routerId, onClose, onDone }: { profiles: st
     event.preventDefault()
     if (!valid) return
     setBusy(true)
-    const res = await routersAPI.createClient(routerId, { name: name.trim(), password, ...(profile ? { profile } : {}) })
+    const res = await routersAPI.createClient(routerId, { name: name.trim(), password, ...(profile ? { profile } : {}), ...(comment.trim() ? { comment: comment.trim() } : {}) })
     setBusy(false)
     if (res.success) { toast.success(res.message || ''); onDone() } else setError(res.message || t('routers.actionFailed'))
   }
@@ -488,6 +489,11 @@ function NewClientDialog({ profiles, routerId, onClose, onDone }: { profiles: st
           <select id="new-plan" className="modern-input" value={profile} onChange={(e) => setProfile(e.target.value)}>
             {profiles.map((item) => <option key={item} value={item}>{item}</option>)}
           </select>
+        </div>
+        <div>
+          <label className="field-label" htmlFor="new-comment">{t('routers.newClientDialog.comment')}</label>
+          <input id="new-comment" className="modern-input" value={comment} maxLength={120} onChange={(e) => setComment(e.target.value)} />
+          <p className="field-hint">{t('routers.newClientDialog.commentHint')}</p>
         </div>
         {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
         <div className="flex justify-end gap-2">

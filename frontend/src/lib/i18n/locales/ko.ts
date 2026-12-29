@@ -5449,6 +5449,8 @@ const ko: Dictionary = {
   'routers.newClientDialog.loginHint': '영문, 숫자와 . _ @ : + -(공백 불가), 최대 64자.',
   'routers.newClientDialog.password': 'PPPoE 비밀번호',
   'routers.newClientDialog.confirm': '고객 생성',
+  'routers.newClientDialog.comment': '코멘트 (선택)',
+  'routers.newClientDialog.commentHint': '목록의 로그인 아래와 라우터의 Comment 필드에 표시됩니다. 예: 고객 이름.',
   'audit.action.operatorCreated': '운영자 생성',
   'audit.action.inviteCreated': '초대 생성',
   'audit.action.inviteAccepted': '초대 수락',
