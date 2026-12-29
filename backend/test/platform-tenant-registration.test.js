@@ -249,3 +249,37 @@ describe('PUT /api/platform/tenants/:id/billing', () => {
     assert.equal(sumido.status, 404, JSON.stringify(sumido.body));
   });
 });
+
+describe('GET /api/platform/cep', () => {
+  it('exige o console', async () => {
+    const res = await call(url('/api/platform/cep?cep=65000000'));
+    assert.ok([401, 403].includes(res.status), `status ${res.status}`);
+  });
+
+  it('recusa o que não tem oito dígitos antes de consultar', async () => {
+    const res = await noConsole('/api/platform/cep?cep=6500');
+    assert.equal(res.status, 400, JSON.stringify(res.body));
+  });
+
+  it('devolve o endereço do CEP', async () => {
+    const original = globalThis.fetch;
+    globalThis.fetch = async (alvo, ...resto) => {
+      // Só as duas fontes de CEP, pelo host exato; o resto (o próprio painel) segue.
+      if (!['brasilapi.com.br', 'viacep.com.br'].includes(new URL(String(alvo)).hostname)) return original(alvo, ...resto);
+      return new Response(JSON.stringify({
+        cep: '65000000', state: 'MA', city: 'São Luís', neighborhood: 'Centro', street: 'Rua das Flores',
+        uf: 'MA', localidade: 'São Luís', bairro: 'Centro', logradouro: 'Rua das Flores'
+      }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    };
+    try {
+      const res = await noConsole('/api/platform/cep?cep=65000-000');
+      assert.equal(res.status, 200, JSON.stringify(res.body));
+      assert.equal(res.body.data.city, 'São Luís');
+      assert.equal(res.body.data.state, 'MA');
+      assert.equal(res.body.data.addressLine, 'Rua das Flores');
+      assert.equal(res.body.data.district, 'Centro');
+    } finally {
+      globalThis.fetch = original;
+    }
+  });
+});

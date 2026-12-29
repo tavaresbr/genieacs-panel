@@ -11,7 +11,8 @@ import {
 import { panelLink } from '@/lib/panel-link'
 import { whatsappShareUrl } from '@/lib/whatsapp-share'
 import {
-  billingChanges, billingPayload, emptyRegistration, isValidCnpj, maskCnpj, onlyDigits, slugFromName, suggestedName,
+  billingChanges, billingPayload, emptyRegistration, isValidCnpj, maskCep, maskCnpj, onlyDigits, slugFromName, suggestedName,
+  withCepAddress,
   type RegistrationForm
 } from '@/lib/tenant-registration'
 
@@ -85,6 +86,10 @@ export function TenantRegistration({ onCreated, onViewTenants }: Props) {
   // A resposta de um CNPJ que já foi trocado na tela não pode preencher nada.
   const pedido = useRef(0)
 
+  // O endereço do CEP. Número e complemento ficam: o CEP não os conhece.
+  const [buscandoCep, setBuscandoCep] = useState(false)
+  const pedidoCep = useRef(0)
+
   const cnpjDigitos = onlyDigits(form.taxId)
   const cnpjCompleto = cnpjDigitos.length === 14
   const cnpjValido = cnpjCompleto && isValidCnpj(cnpjDigitos)
@@ -108,6 +113,8 @@ export function TenantRegistration({ onCreated, onViewTenants }: Props) {
     setExistentes(existing ?? [])
     // Um CNPJ novo substitui o que o anterior preencheu, campo a campo; a
     // inscrição estadual não vem da Receita e fica como está.
+    pedidoCep.current += 1
+    setBuscandoCep(false)
     setForm((atual) => {
       const novo = { ...emptyRegistration(), taxId: atual.taxId, stateRegistration: atual.stateRegistration }
       for (const [chave, valor] of Object.entries(dados)) {
@@ -121,6 +128,39 @@ export function TenantRegistration({ onCreated, onViewTenants }: Props) {
       return { name, slug: mexeu.current.slug ? atual.slug : slugFromName(name) }
     })
     setConsulta({ estado: 'found', nome: dados.legalName ?? '' })
+  }
+
+  const cepDigitos = onlyDigits(form.postalCode)
+
+  const consultarCep = async (digitos: string) => {
+    const meu = ++pedidoCep.current
+    setBuscandoCep(true)
+    try {
+      const res = await platformAPI.lookupCep(digitos)
+      // O CEP mudou (ou o CNPJ preencheu outro) enquanto a consulta voltava.
+      if (meu !== pedidoCep.current) return
+      if (!res.success || !res.data) {
+        toast.error(res.message || t('settings.providerAddress.cepLookupFailed'))
+        return
+      }
+      const dados = res.data
+      setForm((atual) => withCepAddress(atual, dados))
+      toast.success(t('settings.providerAddress.cepFilled'))
+    } finally {
+      if (meu === pedidoCep.current) setBuscandoCep(false)
+    }
+  }
+
+  // Só o CEP DIGITADO consulta sozinho: o que o CNPJ preenche já veio com o
+  // endereço, e consultar de novo trocaria a rua da Receita pela dos Correios.
+  const mudarCep = (valor: string) => {
+    const mascarado = maskCep(valor)
+    const digitos = onlyDigits(mascarado)
+    mudar('postalCode', mascarado)
+    if (digitos === cepDigitos) return
+    pedidoCep.current += 1
+    setBuscandoCep(false)
+    if (digitos.length === 8) void consultarCep(digitos)
   }
 
   const mudarCnpj = (valor: string) => {
@@ -307,8 +347,19 @@ export function TenantRegistration({ onCreated, onViewTenants }: Props) {
             inputMode={inputMode}
             disabled={salvando}
             autoComplete="off"
-            onChange={(e) => mudar(chave, e.target.value)}
+            onChange={(e) => (chave === 'postalCode' ? mudarCep(e.target.value) : mudar(chave, e.target.value))}
           />
+          {chave === 'postalCode' && (
+            <button
+              type="button"
+              className="modern-button-secondary mt-2"
+              disabled={cepDigitos.length !== 8 || buscandoCep || salvando}
+              onClick={() => void consultarCep(cepDigitos)}
+            >
+              <Icon name={buscandoCep ? 'refresh' : 'search'} size={17} className={buscandoCep ? 'animate-spin' : ''} />
+              {t(buscandoCep ? 'settings.providerAddress.cepLooking' : 'settings.providerAddress.cepFill')}
+            </button>
+          )}
           {hint && <p className="field-hint">{t(hint)}</p>}
         </div>
       ))}

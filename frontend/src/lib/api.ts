@@ -3138,6 +3138,10 @@ export const platformAPI = {
    * e nunca junto com o status — a rota recusa as duas intenções no mesmo
    * corpo, porque só uma delas muda o endereço que o ISP já recebeu.
    */
+  /** O endereço de um CEP, para o cadastro do provedor novo. Só sugere, como o CNPJ. */
+  lookupCep: (cep: string) =>
+    apiClient.get<Partial<TenantBilling>>(`/platform/cep?cep=${encodeURIComponent(cep.replace(/\D/g, ''))}`),
+
   /**
    * Atualiza o cadastro fiscal de um provedor que já existe. Só os campos
    * mandados mudam; `changed` são os que de fato mudaram.

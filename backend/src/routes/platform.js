@@ -1,6 +1,7 @@
 import express from 'express';
 import { timingSafeEqual } from 'node:crypto';
 import PlatformController from '../controllers/platformController.js';
+import TenantController from '../controllers/tenantController.js';
 import PlatformGenieAcsController from '../controllers/platformGenieAcsController.js';
 import { authenticateToken, requirePlatformAdmin } from '../middleware/auth.js';
 import { platformExportLimiter } from '../middleware/rateLimit.js';
@@ -53,6 +54,9 @@ router.get('/tenants', authenticateToken, requirePlatformAdmin, PlatformControll
 router.get('/tenants/onboarding', authenticateToken, requirePlatformAdmin, PlatformController.onboardingSummaries);
 // O cadastro da Receita para o provedor novo: só sugere, não grava.
 router.get('/cnpj', authenticateToken, requirePlatformAdmin, PlatformController.lookupCnpj);
+// O endereço de um CEP, para o mesmo cadastro. O manipulador é o do provedor
+// (`GET /api/tenant/cep`): a consulta é a mesma, o que muda é quem pode pedir.
+router.get('/cep', authenticateToken, requirePlatformAdmin, TenantController.lookupCep);
 router.post('/tenants', authenticateToken, requirePlatformAdmin, PlatformController.create);
 router.patch('/tenants/:id', authenticateToken, requirePlatformAdmin, PlatformController.update);
 // O cadastro fiscal de um provedor que já existe, atualizado pelo console.

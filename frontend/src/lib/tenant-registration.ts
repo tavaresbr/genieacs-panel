@@ -118,3 +118,29 @@ export function billingChanges(
   }
   return saida
 }
+
+/** A máscara do CEP enquanto se digita: 65000-000. */
+export function maskCep(value: string): string {
+  const d = onlyDigits(value).slice(0, 8)
+  return d.length > 5 ? `${d.slice(0, 5)}-${d.slice(5)}` : d
+}
+
+/** O que um CEP sabe dizer: número e complemento não são dele, e ficam. */
+export const CEP_FIELDS = ['addressLine', 'district', 'city', 'state'] as const
+
+/**
+ * O formulário com o endereço do CEP por cima. Só o que a consulta trouxe
+ * substitui: o CEP geral de uma cidade pequena vem sem rua nem bairro, e não
+ * pode apagar o que já estava digitado.
+ */
+export function withCepAddress(
+  form: RegistrationForm,
+  dados: Partial<Record<(typeof CEP_FIELDS)[number], string | null>>
+): RegistrationForm {
+  const novo = { ...form }
+  for (const chave of CEP_FIELDS) {
+    const valor = String(dados[chave] ?? '').trim()
+    if (valor) novo[chave] = valor
+  }
+  return novo
+}
