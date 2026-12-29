@@ -20,7 +20,34 @@ export const AI_DEFAULT_BASE_URL = AI_PROVIDERS[AI_PROVIDER_OPENAI].defaultBaseU
 export const AI_DEFAULT_MODEL = AI_PROVIDERS[AI_PROVIDER_OPENAI].defaultModel;
 
 const TIMEOUT_MS = 25_000;
+/** Teto por hora de uma conversa sem vínculo com cliente (a vinculada tem `LIMITE_POR_CONVERSA_HORA`). */
+export const LIMITE_SEM_VINCULO_HORA = 15;
+/**
+ * Quanto do teto do provedor (por hora e por dia) as conversas SEM vínculo
+ * confiável podem usar. O resto fica reservado para os clientes identificados:
+ * meia dúzia de números novos não deixa a base toda no menu.
+ */
+export const FATIA_SEM_CONFIANCA = 0.75;
 const MAX_BYTES = 1024 * 1024;
+
+/**
+ * De quem é a conversa, para os tetos: `vinculada` (tem contrato ou cadastro de
+ * cliente) e `confiavel` (esse vínculo vale como o de quem escreve). Chamada
+ * sem conversa (nada a ver com um contato) conta como as duas.
+ */
+async function vinculoDaConversa(conversationId) {
+  if (conversationId == null) return { vinculada: true, confiavel: true };
+  const { default: WaConversation } = await import('../models/WaConversation.js');
+  const { default: WaConversationService } = await import('./waConversationService.js');
+  const conversa = await WaConversation.getById(conversationId);
+  if (!conversa || !(conversa.contract || conversa.sgp_contact_id)) return { vinculada: false, confiavel: false };
+  return { vinculada: true, confiavel: !(await WaConversationService.isUntrustedBinding(conversa)) };
+}
+
+/** O teto que vale para este vínculo (0 = sem teto, e continua sem). */
+const tetoDe = (limite, confiavel) => (confiavel || !(limite > 0)
+  ? limite
+  : Math.max(1, Math.floor(limite * FATIA_SEM_CONFIANCA)));
 
 const erro = (code, status = 502, details = null) => new WaError(
   `whatsapp.ai.error.${code.replace(/^ai_/, '').replace(/_([a-z])/g, (_m, c) => c.toUpperCase())}`,
@@ -83,12 +110,14 @@ class WaAiClient {
     if (TAREFAS_AUTOMATICAS.includes(task)) {
       const { default: WaBotConfigService } = await import('./waBotConfigService.js');
       const { ai } = await WaBotConfigService.getConfig();
-      const limite = Number(ai?.dailyCallLimit ?? 3000);
+      const { vinculada, confiavel } = await vinculoDaConversa(conversationId);
+      const limite = tetoDe(Number(ai?.dailyCallLimit ?? 3000), confiavel);
       if (limite > 0 && await WaAiUsageService.chamadasDeHoje(TAREFAS_AUTOMATICAS) >= limite) throw erro('ai_daily_limit', 429);
       // Teto por hora (janela em memória): do provedor todo e de cada conversa.
       const tenant = currentTenantId();
-      if (conversationId != null && !tomarVaga(`c:${tenant}:${conversationId}`, LIMITE_POR_CONVERSA_HORA)) throw erro('ai_hourly_limit', 429);
-      if (!tomarVaga(`t:${tenant}`, Number(ai?.hourlyCallLimit ?? 600))) throw erro('ai_hourly_limit', 429);
+      const porConversa = vinculada ? LIMITE_POR_CONVERSA_HORA : LIMITE_SEM_VINCULO_HORA;
+      if (conversationId != null && !tomarVaga(`c:${tenant}:${conversationId}`, porConversa)) throw erro('ai_hourly_limit', 429);
+      if (!tomarVaga(`t:${tenant}`, tetoDe(Number(ai?.hourlyCallLimit ?? 600), confiavel))) throw erro('ai_hourly_limit', 429);
     }
     const id = aiProviderOrDefault(provider);
     const adapter = AI_ADAPTERS[id];
