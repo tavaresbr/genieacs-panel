@@ -46,7 +46,7 @@ class SgpContact {
   static async listWithContract() {
     return tdb('sgp_contacts')
       .whereNotNull('contract')
-      .select('contract', 'client_name', 'document', 'phone_e164', 'phone_manual')
+      .select('contract', 'client_name', 'document', 'phone_e164', 'phone_manual', 'login', 'state')
       .orderBy('id');
   }
 

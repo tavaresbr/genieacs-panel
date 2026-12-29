@@ -64,7 +64,7 @@ export const SEM_DADO_DE_ASSINANTE = Object.freeze({
   settings: 'configuração do provedor',
   wa_agents: 'disponibilidade da equipe no WhatsApp',
   wa_tags: 'as etiquetas que o provedor criou para as conversas',
-  app_state: 'relógios dos jobs do provedor',
+  app_state: 'relógios dos jobs do provedor; o registro da suspensão automática de roteadores é limpo na exclusão do titular',
   vendors: 'catálogo de fabricantes',
   reseller_notices: 'trava interna que impede repetir o aviso de atraso à revenda; sem dado do cliente além do vínculo',
   wifi_security_config: 'política de WiFi do provedor',
@@ -328,7 +328,11 @@ export async function alcanceDoAssinante(account) {
 
   // O aviso fixo do cliente (recado do operador sobre ele) e quem o leu: pelas
   // chaves de cliente e de contrato da pessoa.
-  const chavesDeAviso = noticeKeysOf({ contatos, contratos, clientes });
+  // Também as outras linhas do mesmo cliente: um aviso pode ter ficado na chave de uma delas.
+  const linhasDoCliente = chavesCliente.length
+    ? await tdb('sgp_contacts').whereIn('client_ref', chavesCliente).select('id', 'client_ref', 'sgp_client_id', 'contract', 'document')
+    : [];
+  const chavesDeAviso = noticeKeysOf({ contatos: [...contatos, ...linhasDoCliente], contratos, clientes });
   const avisos = chavesDeAviso.length
     ? await tdb('contact_notices').whereIn('notice_key', chavesDeAviso).orderBy('id')
     : [];

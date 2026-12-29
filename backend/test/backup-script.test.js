@@ -61,6 +61,10 @@ before(() => {
   db.close();
   fs.writeFileSync(path.join(dados, 'wa-media', 't1', '9', 'foto.jpg'), 'bytes da foto');
   fs.writeFileSync(path.join(dados, 'db-config.json'), '{"client":"sqlite3"}', { mode: 0o600 });
+  for (const pasta of ['messenger-media', 'payment-proofs', 'referral-attachments']) {
+    fs.mkdirSync(path.join(dados, pasta, 't1'), { recursive: true });
+    fs.writeFileSync(path.join(dados, pasta, 't1', 'arquivo'), `bytes de ${pasta}`);
+  }
 });
 
 function rodar(verbo = 'run', extra = {}) {
@@ -97,10 +101,18 @@ describe('o backup de um install SQLite', () => {
     assert.equal(m.schemaMigration, '0044_o_topo_do_ledger');
     assert.equal(m.includesEnv, false, 'o .env não entra sem alguém pedir');
 
-    for (const arquivo of ['panel.sqlite', 'wa-media.tar.gz', 'db-config.json']) {
+    for (const arquivo of ['panel.sqlite', 'wa-media.tar.gz', 'messenger-media.tar.gz',
+      'payment-proofs.tar.gz', 'referral-attachments.tar.gz', 'db-config.json']) {
       assert.ok(m.files[arquivo], `${arquivo} não está no manifesto`);
       assert.ok(m.files[arquivo].bytes > 0, `${arquivo} saiu vazio`);
       assert.equal(m.files[arquivo].sha256.length, 64);
+    }
+
+    // Cada pasta volta inteira com o `tar -xzf` do guia de restauração.
+    const volta = fs.mkdtempSync(path.join(base, 'volta-'));
+    for (const pasta of ['messenger-media', 'payment-proofs', 'referral-attachments']) {
+      execFileSync('tar', ['-xzf', path.join(destino, copia, `${pasta}.tar.gz`), '-C', volta]);
+      assert.equal(fs.readFileSync(path.join(volta, pasta, 't1', 'arquivo'), 'utf8'), `bytes de ${pasta}`);
     }
 
     // E o banco copiado tem o assinante dentro, que é o ponto de tudo isto.

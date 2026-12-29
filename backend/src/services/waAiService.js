@@ -1,6 +1,6 @@
 import { CONFIRMACAO } from '../utils/wa/confirmacao.js';
 import SgpService from './sgpService.js';
-import { mascararSensivel, nomeSeguro } from '../utils/wa/sensivel.js';
+import { mascararSegredos, mascararSensivel, nomeSeguro } from '../utils/wa/sensivel.js';
 
 /** Ferramentas que gastam algo (mensagens, direito mensal): uma vez por atendimento. */
 const UMA_VEZ_POR_TURNO = new Set(['consultar_fatura', 'liberar_em_confianca']);
@@ -296,7 +296,8 @@ async function historico(conversationId, limite = HISTORICO, { midia = false, do
       : texto;
     // Fora da última fala do cliente, também sem links: o link da fatura leva o
     // nome, o documento e o endereço do titular e não é para o provedor de IA.
-    const final = (i === ultimaDoCliente ? content : mascararSensivel(content).replace(/https?:\/\/\S+/gi, '[link]')).slice(0, 2000);
+    // Senha e código digitados nunca vão: nem na fala que segue inteira.
+    const final = mascararSegredos(i === ultimaDoCliente ? content : mascararSensivel(content).replace(/https?:\/\/\S+/gi, '[link]')).slice(0, 2000);
     const role = m.direction === 'in' ? 'user' : 'assistant';
     const arquivo = vistas.has(m.id) ? await lerMidia(m) : null; // eslint-disable-line no-await-in-loop -- poucas, em ordem
     if (arquivo) {
@@ -1174,10 +1175,18 @@ class WaAiService {
           if (pedido.indisponiveis?.length) {
             avisos.push(`ATENÇÃO: não foi possível consultar agora o(s) contrato(s) ${pedido.indisponiveis.join(', ')}. Não diga que eles não têm fatura; avise que não foi possível consultar e ofereça tentar de novo ou transferir para um atendente.`);
           }
+          // Contratos do mesmo CPF onde este número não consta: deles só saem valor e vencimento.
+          const semCodigo = !link?.restrito && pedido.restritos?.length
+            ? `ATENÇÃO: para o(s) contrato(s) ${pedido.restritos.join(', ')} o número desta conversa não é o cadastrado: deles só saem valor e vencimento, sem código de pagamento nem link. Não diga o contrário; se o cliente precisar dos códigos, ofereça transferir para um atendente.`
+            : null;
+          if (semCodigo) avisos.push(semCodigo);
+          const resumo = semCodigo && pedido.todosRestritos
+            ? 'Há fatura em aberto. O servidor anexa logo depois da sua resposta o valor e o vencimento. Não repita nem tente enviar códigos.'
+            : this.textoFaturaParaModelo(link, partes);
           return {
             // O modelo lê só o resumo (valor e vencimento): PIX, linha digitável e
             // link são anexados pelo servidor e não passam pelo provedor de IA.
-            paraModelo: [this.textoFaturaParaModelo(link, partes), ...avisos].join(' '),
+            paraModelo: [resumo, ...avisos].join(' '),
             anexo: partes,
             intent: 'fatura'
           };

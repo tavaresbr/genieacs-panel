@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { mascararParaAprendizado, mascararSensivel } from '../src/utils/wa/sensivel.js';
+import { mascararParaAprendizado, mascararSegredos, mascararSensivel } from '../src/utils/wa/sensivel.js';
 
 describe('mascararParaAprendizado', () => {
   it('mascara telefones brasileiros em vários formatos', () => {
@@ -103,5 +103,40 @@ describe('entrada longa e dígitos de largura total', () => {
     assert.equal(mascararSensivel(`cpf ${cpf}`), 'cpf [documento omitido]');
     assert.equal(mascararParaAprendizado(`cpf ${cpf}`), 'cpf [documento omitido]');
     assert.equal(mascararParaAprendizado('liga (１１) ９９９９９-８８８８'), 'liga [telefone omitido]');
+  });
+});
+
+describe('senhas e códigos digitados pelo cliente', () => {
+  it('mascara o valor depois da palavra-chave (pt, en, es)', () => {
+    const casos = {
+      'minha senha do wifi é girassol': 'minha senha do wifi é [senha omitida]',
+      'senha: abc': 'senha: [senha omitida]',
+      'password hunter22': 'password [senha omitida]',
+      'password: swordfish': 'password: [senha omitida]',
+      'mi contraseña es gato': 'mi contraseña es [senha omitida]',
+      'código 123456 chegou': 'código [senha omitida] chegou',
+      'token ab9f8e7d': 'token [senha omitida]',
+      'a senha do meu wifi da rede 2.4g é casa2024': 'a senha do meu wifi da rede 2.4g é [senha omitida]'
+    };
+    for (const [entra, sai] of Object.entries(casos)) {
+      assert.equal(mascararSegredos(entra), sai);
+      assert.equal(mascararParaAprendizado(entra), sai);
+    }
+  });
+
+  it('não estraga frases comuns', () => {
+    for (const texto of [
+      'esqueci a senha', 'a senha não funciona', 'a senha está errada', 'a senha é muito difícil', 'qual é a senha?',
+      'quero trocar a senha do wifi', 'o código do contrato é 4321', 'senha do wifi desde 10/12/2026',
+      'o código é enviado por SMS', 'senha do wifi 5ghz não pega', 'my password is wrong'
+    ]) assert.equal(mascararSegredos(texto), texto);
+  });
+
+  it('entrada longa termina depressa', () => {
+    for (const lixo of ['senha '.repeat(20_000), 'senha a a a a a a a '.repeat(5_000), 'a'.repeat(200_000), `senha${' '.repeat(100_000)}`, 'senha: '.repeat(20_000)]) {
+      const t0 = Date.now();
+      mascararSegredos(lixo);
+      assert.ok(Date.now() - t0 < 500, `levou ${Date.now() - t0} ms`);
+    }
   });
 });

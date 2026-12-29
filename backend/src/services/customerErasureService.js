@@ -6,6 +6,7 @@ import { alcanceDoAssinante } from './customerDataExportService.js';
 import { resolveStoredAttachment } from './waMediaFile.js';
 import { removeProofFiles } from './paymentProofService.js';
 import { removeAttachmentFiles } from './referralAttachmentService.js';
+import RouterAutoSuspendService from './routerAutoSuspendService.js';
 
 /**
  * A outra metade do direito do titular: **apagar**.
@@ -261,6 +262,12 @@ class CustomerErasureService {
     const { contratos, telefones, vinculos, contatos, conversaIds, messengerConversaIds, linksMessenger, telegramConversaIds, linksTelegram, eventos, amostras, horas, quedas, manutencoes, trocas, noIds } = alcance;
     const idsDe = (linhas) => linhas.map((l) => l.id);
     const marca = `erased:${account.id}`;
+
+    // O registro da suspensão automática de roteadores (app_state) leva nome, contrato e login.
+    await RouterAutoSuspendService.forgetPerson({
+      contracts: contratos,
+      logins: [account.pppoe_username, ...[...vinculos, ...contatos].map((linha) => linha.login)].filter(Boolean)
+    });
 
     await getDb().transaction(async (trx) => {
       // Filhas antes da mãe, como a exclusão de provedor.

@@ -314,6 +314,21 @@ describe('CPF que só existe no Asaas', () => {
     assert.match((await respostas()).at(-1), /Não encontrei cadastro/);
   });
 
+  it('a consulta que só existe no Asaas conta como tentativa e não zera o teto', async () => {
+    await semearAsaas(DOC_SO_ASAAS, [{ id: 'pay_solo', cents: 8990, due: '2026-10-20' }], { telefone: FONE });
+    await receber('oi');
+    await receber('11111111111');
+    await receber('11111111111');
+    await receber(DOC_SO_ASAAS);
+    assert.ok((await respostas()).some((m) => m === PIX_ASAAS), 'a consulta legítima segue respondida');
+    assert.equal(Number((await conversa()).bot_doc_attempts), 3);
+    const antes = (await respostas()).length;
+    await receber(DOC_SO_ASAAS);
+    const depois = (await respostas()).slice(antes);
+    assert.equal(depois.length, 1, depois.join(' | '));
+    assert.ok(!depois[0].includes('89,90'), 'o teto foi contornado');
+  });
+
   it('CPF que não está em lugar nenhum segue "não encontrado"', async () => {
     await receber('oi');
     await receber(DOC_SO_ASAAS);

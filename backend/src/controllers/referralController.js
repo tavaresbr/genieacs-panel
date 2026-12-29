@@ -64,7 +64,11 @@ class ReferralController {
       const result = isGeneral(body.t)
         ? await CustomerReferralService.submitGeneral(body)
         : await withLink(req, body.t, (link) => CustomerReferralService.submit(link.contract, body));
-      return res.status(result.created ? 201 : 200).json(createResponse(req.t('whatsapp.referral.received'), { created: result.created }));
+      return res.status(result.created ? 201 : 200).json(createResponse(req.t('whatsapp.referral.received'), {
+        created: result.created,
+        // Só quando um cadastro completo caiu num indicado já listado: diz se os dados e anexos ficaram.
+        ...(result.stored === undefined ? {} : { stored: result.stored })
+      }));
     } catch (error) {
       return handleError(req, res, error, 'whatsapp.referral.submitFailed');
     }

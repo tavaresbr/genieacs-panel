@@ -6,7 +6,8 @@
 # Three things, and the third is the one people forget:
 #
 #   1. the database — Postgres, MySQL or SQLite, whichever this install uses;
-#   2. the DATA_DIR tree — the WhatsApp attachments and db-config.json. Paths in
+#   2. the DATA_DIR tree — chat attachments (WhatsApp, Messenger), payment
+#      proofs, registration documents and db-config.json. Paths in
 #      the database are relative to DATA_DIR on purpose, so a restore may move
 #      the directory; what it may not do is leave the tree behind;
 #   3. the fingerprint of the encryption keys. SECRET_BOX_KEY and JWT_SECRET are
@@ -177,14 +178,16 @@ cmd_run() {
   # someday exits 0 having written nothing.
   [ -s "$arquivo_banco" ] || die "The database dump came out empty: $arquivo_banco"
 
-  # The attachments. Their paths in the database are relative to DATA_DIR, so the
-  # tree restores anywhere — but a database without it is an inbox whose
-  # attachments no longer open.
-  local arquivo_midia=""
-  if [ -d "${SKYGP_MEDIA_DIR:-}" ]; then
-    arquivo_midia="$destino/wa-media.tar.gz"
-    tar -czf "$arquivo_midia" -C "$SKYGP_DATA_DIR" wa-media
-  fi
+  # The files the database points at, one archive per DATA_DIR folder (the same
+  # list as DATA_FOLDERS in backend/src/services/backup/localBackup.js). Their
+  # paths in the database are relative to DATA_DIR, so the trees restore
+  # anywhere. Bytes are copied as they are: registration documents stay sealed.
+  local arquivos_dados=() pasta
+  for pasta in wa-media messenger-media payment-proofs referral-attachments; do
+    [ -d "$SKYGP_DATA_DIR/$pasta" ] || continue
+    tar -czf "$destino/$pasta.tar.gz" -C "$SKYGP_DATA_DIR" "$pasta"
+    arquivos_dados+=("$destino/$pasta.tar.gz")
+  done
 
   local arquivo_config=""
   if [ -f "$SKYGP_DATA_DIR/db-config.json" ]; then
@@ -235,10 +238,11 @@ cmd_run() {
     printf '  "files": {\n'
     printf '    "%s": { "bytes": %s, "sha256": "%s" }' \
       "$(basename "$arquivo_banco")" "$(stat -c%s "$arquivo_banco")" "$(digest "$arquivo_banco")"
-    if [ -n "$arquivo_midia" ]; then
-      printf ',\n    "wa-media.tar.gz": { "bytes": %s, "sha256": "%s" }' \
-        "$(stat -c%s "$arquivo_midia")" "$(digest "$arquivo_midia")"
-    fi
+    local arquivo
+    for arquivo in ${arquivos_dados[@]+"${arquivos_dados[@]}"}; do
+      printf ',\n    "%s": { "bytes": %s, "sha256": "%s" }' \
+        "$(basename "$arquivo")" "$(stat -c%s "$arquivo")" "$(digest "$arquivo")"
+    done
     if [ -n "$arquivo_config" ]; then
       printf ',\n    "db-config.json": { "bytes": %s, "sha256": "%s" }' \
         "$(stat -c%s "$arquivo_config")" "$(digest "$arquivo_config")"

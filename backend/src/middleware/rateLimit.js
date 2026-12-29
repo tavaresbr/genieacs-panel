@@ -876,3 +876,14 @@ export const reportSendLimiter = limiter({
   keyGenerator: (req) => (req.user?.userId ? `user:${req.user.userId}` : `ip:${ipKey(req)}`),
   message: limitMessage('rateLimit.requests', 'rate_limited')
 });
+
+/**
+ * Rotas de roteadores que fazem o painel discar para fora (testar, listar as
+ * RBs e os clientes, prévia e passada): por operador, folgado para a tela.
+ */
+export const routerOutboundLimiter = limiter({
+  windowMs: 60 * 1000,
+  max: 60,
+  keyGenerator: (req) => (req.user?.userId ? `user:${req.user.userId}` : `ip:${ipKey(req)}`),
+  message: limitMessage('rateLimit.requests', 'rate_limited')
+});

@@ -312,18 +312,21 @@ class ReferralAttachmentService {
   /**
    * Vincula os anexos conferidos à indicação recém-criada. Se outro envio
    * simultâneo levou algum no meio do caminho, nada fica vinculado e o chamador
-   * desfaz a indicação (`false`).
+   * desfaz a indicação (`false`). Com `trx`, roda dentro dela: no `false` o
+   * chamador é quem desfaz a transação.
    */
-  static async bind(referralId, rows) {
+  static async bind(referralId, rows, trx = null) {
     const now = new Date();
     const conflict = new Error('referral attachments already bound');
+    const link = async (inside) => {
+      const changed = await tdb('referral_attachments', inside)
+        .whereIn('id', rows.map((row) => row.id)).whereNull('referral_id')
+        .update({ referral_id: referralId, bound_at: now });
+      if (changed !== rows.length) throw conflict;
+    };
     try {
-      await getDb().transaction(async (trx) => {
-        const changed = await tdb('referral_attachments', trx)
-          .whereIn('id', rows.map((row) => row.id)).whereNull('referral_id')
-          .update({ referral_id: referralId, bound_at: now });
-        if (changed !== rows.length) throw conflict;
-      });
+      if (trx) await link(trx);
+      else await getDb().transaction(link);
       return true;
     } catch (error) {
       if (error === conflict) return false;

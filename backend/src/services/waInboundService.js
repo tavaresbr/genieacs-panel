@@ -736,12 +736,13 @@ async function depoisDeGravar({ conversation, encerradaNaChegada, dados, mensage
   // nota e etiqueta para alguém conferir no SGP. Nunca lança.
   if (!fromMe && pareceComprovante(anexo?.attachment_type)) {
     const atual = conversation.contract ? conversation : await WaConversation.getById(conversation.id);
-    // Vínculo só por CPF/CNPJ digitado, de um número que não é do contrato:
-    // quem sabe o documento não é o titular e não pode suspender a cobrança
-    // dele mandando uma imagem. Sem pausa, sem nota, sem etiqueta.
+    // Vínculo que não vale como o de quem escreve (só o CPF/CNPJ digitado, ou
+    // um vínculo antigo num contrato que não é o do telefone): essa pessoa não
+    // suspende a cobrança de outra mandando uma imagem. Sem pausa, sem nota,
+    // sem etiqueta.
     let naoConfiavel = false;
     try {
-      naoConfiavel = Boolean(atual?.contract) && await WaConversationService.isUntrustedDocumentBinding(atual);
+      naoConfiavel = Boolean(atual?.contract) && await WaConversationService.isUntrustedBinding(atual);
     } catch (error) {
       // Na dúvida, não pausa a régua.
       naoConfiavel = true;

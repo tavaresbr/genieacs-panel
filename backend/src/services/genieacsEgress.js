@@ -287,7 +287,8 @@ export class GenieAcsEgress {
         body: options.body,
         signal: options.signal,
         rejectUnauthorized,
-        maxBytes: this.MAX_RESPONSE_BYTES
+        // `maxBytes` deixa quem chama pedir um teto MENOR (a RB, por exemplo).
+        maxBytes: Math.min(options.maxBytes || this.MAX_RESPONSE_BYTES, this.MAX_RESPONSE_BYTES)
       });
       recordAcsRequest({ outcome: 'ok' });
       return response;

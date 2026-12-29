@@ -1,4 +1,5 @@
 import WaMessage from '../models/WaMessage.js';
+import { tdb } from '../config/database.js';
 import WhatsAppAccount from '../models/WhatsAppAccount.js';
 import WhatsAppConfigService, { WaError } from './whatsappConfigService.js';
 import WaSendService, { destinationFor } from './waSendService.js';
@@ -94,7 +95,21 @@ class WaMessageActionService {
         id: message.external_id
       }));
     }
-    return WaMessage.update(message.id, { deleted_at: new Date(), updated_at: new Date() });
+    // Condicional no próprio UPDATE: entre a leitura acima e aqui um reenvio pode
+    // ter posto a linha de volta na fila, e ela sairia já marcada como apagada.
+    const agora = new Date();
+    const marcadas = await tdb('wa_messages')
+      .where({ id: message.id })
+      .whereNull('deleted_at')
+      .where((q) => {
+        if (message.direction !== 'out') return;
+        q.whereNull('delivery_status').orWhereNotIn('delivery_status', ['queued', 'sending']);
+      })
+      .update({ deleted_at: agora, updated_at: agora });
+    if (!marcadas) {
+      throw new WaError('whatsapp.error.messageNotActionable', { code: 'message_pending', status: 409 });
+    }
+    return WaMessage.getById(message.id);
   }
 }
 

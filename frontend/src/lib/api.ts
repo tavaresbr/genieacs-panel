@@ -1557,6 +1557,8 @@ export interface RouterInfo {
   port: number
   useTls: boolean
   verifyTls: boolean
+  /** Sem HTTPS ou sem conferir o certificado, no modo direto. */
+  insecure?: boolean
   username: string
   hasPassword: boolean
   version: string | null
@@ -1624,9 +1626,19 @@ export interface AutosuspendConfig {
   enabled: boolean
   daysOverdue: number
   maxPerRun: number
+  /** Disjuntor: fatia máxima (%) da base casada que uma rodada pode suspender. */
+  maxSharePercent?: number
   autoReactivate: boolean
   exemptLogins: string[]
 }
+/** Login que o painel não sabe de quem é: nunca é suspenso sozinho. */
+export interface AutosuspendAmbiguous {
+  login: string
+  reason: 'multiple_contracts' | 'multiple_secrets' | 'contract_state' | 'router_unreachable'
+  contracts: string[]
+  secrets: { routerId: number; routerName: string; login: string }[]
+}
+export interface AutosuspendBreaker { candidates: number; matched: number; limit: number }
 export interface AutosuspendLastRun {
   at: string
   suspended: number
@@ -1635,6 +1647,8 @@ export interface AutosuspendLastRun {
   failed: number
   truncated: boolean
   manual: boolean
+  ambiguous?: AutosuspendAmbiguous[]
+  aborted?: AutosuspendBreaker
 }
 export interface AutosuspendSuspended {
   routerId: number
@@ -1664,7 +1678,9 @@ export interface AutosuspendPreview {
   candidates: AutosuspendCandidate[]
   checked: number
   truncated: boolean
-  skipped: { noLogin: number; notOnRouter: number; alreadySuspended: number; exempt: number; sgpRefused: number; pardoned?: number }
+  skipped: { noLogin: number; notOnRouter: number; alreadySuspended: number; exempt: number; sgpRefused: number; pardoned?: number; cancelled?: number }
+  ambiguous?: AutosuspendAmbiguous[]
+  breaker?: AutosuspendBreaker & { tripped: boolean }
 }
 export interface AutosuspendRunResult {
   suspended: number
@@ -1672,6 +1688,7 @@ export interface AutosuspendRunResult {
   checked: number
   failed: number
   truncated: boolean
+  aborted?: AutosuspendBreaker
 }
 
 export const routersAPI = {
@@ -6637,6 +6654,9 @@ export interface WhatsAppReferral {
   dueDayId?: string | null
   planName?: string | null
   dueDayLabel?: string | null
+  /** O preço e o desconto (centavos) que o indicado viu; só com catálogo por cidade. */
+  planPriceCents?: number | null
+  planDiscountCents?: number | null
   /** Aceitou receber ofertas (aceite separado do cadastro). */
   marketingConsent?: boolean
   /** Contrato de um cliente que já tem esse CPF ou telefone, para a conferência. */

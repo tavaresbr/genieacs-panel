@@ -517,7 +517,7 @@ O que existe em três lugares, e cada um tem seu backup:
 | O quê | Onde | Como guardar |
 | --- | --- | --- |
 | Tudo que é dado | Postgres | `pg_dump` diário, retenção 30 dias, um por semana guardado 1 ano |
-| Anexos do WhatsApp | volume `paneldata` (`/var/lib/skygenpanel`) | snapshot do volume no mesmo horário |
+| Anexos (WhatsApp, Messenger), comprovantes de pagamento e documentos de cadastro | volume `paneldata` (`/var/lib/skygenpanel`): `wa-media/`, `messenger-media/`, `payment-proofs/`, `referral-attachments/` | snapshot do volume no mesmo horário |
 | Os três segredos + `saas.env` | cofre da equipe | uma cópia; sem eles o dump é ilegível na parte cifrada |
 
 ```bash
@@ -551,8 +551,9 @@ um e-mail que ninguém lê.
 
 Cada passada escreve um diretório em `/var/backups/skygenpanel` com o dump do banco (o
 dialeto que o install usa, descoberto por `backend/scripts/backup-target.js`, que é o
-único lugar que conhece a precedência `DATABASE_URL` > `db-config.json` > SQLite), o
-`tar.gz` de `wa-media`, o `db-config.json`, e um `manifest.json` com tamanhos, `sha256`, a
+único lugar que conhece a precedência `DATABASE_URL` > `db-config.json` > SQLite), um
+`tar.gz` por pasta de arquivos do `DATA_DIR` (`wa-media`, `messenger-media`,
+`payment-proofs`, `referral-attachments`), o `db-config.json`, e um `manifest.json` com tamanhos, `sha256`, a
 versão do painel e **em que migração o dump foi tirado**. Retenção: 30 diárias mais o
 domingo de cada uma das últimas 52 semanas.
 
@@ -637,10 +638,15 @@ id da chave no cabeçalho (`node backend/scripts/backup-crypto.js inspect <arqui
 restore recusa a chave errada dizendo qual era a certa.
 
 **O que vai no arquivo.** Um `.tar` com o diretório do backup — o dump do banco, o
-`wa-media.tar.gz`, o `db-config.json` e o `manifest.json` (migração do topo, sha256 de cada
+`tar.gz` de cada pasta de arquivos, o `db-config.json` e o `manifest.json` (migração do topo, sha256 de cada
 arquivo e as impressões digitais de `SECRET_BOX_KEY`/`JWT_SECRET`) — cifrado. O `.env` não
 vai: guarde `SECRET_BOX_KEY` e `JWT_SECRET` no mesmo cofre da chave privada, ou os segredos
 dentro do banco restaurado voltam nulos.
+
+No backup tirado pelo painel, a opção "incluir os anexos do WhatsApp" desliga só os
+anexos de conversa (`wa-media` e `messenger-media`): comprovantes de pagamento e documentos
+de cadastro vão sempre. Os documentos de cadastro vão cifrados, como estão no disco — só
+abrem com a `SECRET_BOX_KEY` da época do backup.
 
 **Docker/SaaS.** A imagem traz `postgresql16-client` (pg_dump 16, a versão do `postgres:16`
 do compose — um pg_dump mais velho que o servidor se recusa a exportar). O dump e o arquivo
@@ -692,8 +698,10 @@ install -m 0640 -o skygenpanel <pasta>/panel.sqlite /var/lib/skygenpanel/panel.s
 pg_restore --clean --if-exists --no-owner --dbname="$DATABASE_URL" <pasta>/database.dump
 # MySQL
 mysql --defaults-extra-file=cred.cnf --binary-mode skygp < <pasta>/database.sql
-# anexos
-tar -xzf <pasta>/wa-media.tar.gz -C /var/lib/skygenpanel
+# arquivos: um tar.gz por pasta (só existem os das pastas que o install tinha)
+for t in <pasta>/{wa-media,messenger-media,payment-proofs,referral-attachments}.tar.gz; do
+  [ -f "$t" ] && tar -xzf "$t" -C /var/lib/skygenpanel
+done
 skygenpanel backup verify             # as impressões das chaves batem?
 systemctl start skygenpanel
 ```

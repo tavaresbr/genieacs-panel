@@ -165,7 +165,14 @@ class ContactController {
   /** `GET /api/contacts/:key/payment-proofs/:id/file` — os bytes, sem deixar o navegador interpretá-los. */
   static async proofFile(req, res) {
     try {
-      const { buffer, mime, fileName } = await PaymentProofService.file(req.params.key, req.params.id);
+      const { id, contract, buffer, mime, fileName } = await PaymentProofService.file(req.params.key, req.params.id);
+      await AuditLog.fromRequest(req, {
+        action: AuditLog.ACTIONS.CONTACT_PROOF_VIEWED,
+        subjectType: 'contact_proof',
+        subjectId: String(id),
+        // Só ids e tipo: nunca o nome do arquivo nem o conteúdo.
+        detail: { proofId: id, contract, mime }
+      });
       const encoded = encodeURIComponent(fileName).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
       res.set({
         'Content-Type': mime,

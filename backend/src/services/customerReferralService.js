@@ -173,6 +173,9 @@ const publicRow = (row) => ({
   dueDayId: row.due_day_id || null,
   planName: row.plan_name || null,
   dueDayLabel: row.due_day_label || null,
+  // O que o indicado viu ao escolher (só com catálogo por cidade), em centavos.
+  planPriceCents: row.plan_price_cents ?? null,
+  planDiscountCents: row.plan_discount_cents ?? null,
   marketingConsent: Boolean(row.marketing_consent),
   existingContract: row.existing_contract || null
 });
@@ -310,27 +313,33 @@ class CustomerReferralService {
     if (!hasSignup(input)) return {};
     const options = await this.signupOptions();
     const columns = buildSignup(input, options);
-    await this.assertPlanInCity(columns.city, columns.plan_id, options.plans);
+    const offer = await this.assertPlanInCity(columns.city, columns.plan_id, options.plans);
     const spellings = documentSpellings(normalizeTaxId(input.document));
     let existing = await tdb('sgp_contacts').whereIn('document', spellings).whereNotNull('contract').first();
     if (!existing && phoneVariants.length) {
       existing = await tdb('sgp_contacts').whereIn('phone_e164', phoneVariants).whereNotNull('contract').first();
     }
-    return { ...columns, existing_contract: existing ? String(existing.contract) : null };
+    return {
+      ...columns,
+      plan_price_cents: offer?.priceCents ?? null,
+      plan_discount_cents: offer?.discountCents ?? null,
+      existing_contract: existing ? String(existing.contract) : null
+    };
   }
 
   /**
    * Com catálogo configurado, o plano enviado precisa estar no catálogo da
    * cidade enviada; senão `city_not_served` / `plan_not_available`. Sem
    * catálogo, vale a regra de sempre (a lista do SGP, em `buildSignup`).
+   * Devolve a oferta do plano (preço e desconto), ou `null` sem catálogo.
    */
   static async assertPlanInCity(city, planId, sgpPlans) {
     // Sem lista de planos do SGP (fora do ar ou sem planos) não há o que oferecer: vale a regra de sempre.
-    if (sgpPlans.length === 0) return;
+    if (sgpPlans.length === 0) return null;
     const saved = await ReferralPlanCatalogService.get();
-    if (saved.cities.length === 0) return;
+    if (saved.cities.length === 0) return null;
     const offer = ReferralPlanCatalogService.offerFor(ReferralPlanCatalogService.publicCatalog(saved, sgpPlans), city, planId);
-    if (offer.ok) return;
+    if (offer.ok) return offer.plan;
     throw invalid(offer.code === 'city_not_served' ? 'whatsapp.referral.cityNotServed' : 'whatsapp.referral.planNotAvailable', offer.code);
   }
 
@@ -373,6 +382,57 @@ class CustomerReferralService {
   }
 
   /**
+   * "Cadastrar cliente" (`cadastro`): o formulário diz que tudo é obrigatório,
+   * e o servidor cobra — sem isto um envio incompleto viraria uma indicação
+   * simples, sem documento nem comprovante. O link público simples não manda
+   * `cadastro` e segue como sempre.
+   */
+  static assertRegistration(input) {
+    if (input.cadastro !== true) return;
+    const filled = (value) => typeof value === 'string' && value.trim() !== '';
+    if (!hasSignup(input) || !filled(input.number) || !filled(input.neighborhood)) {
+      throw invalid('whatsapp.referral.signupRequired', 'signup_required');
+    }
+  }
+
+  /**
+   * O indicado que já está na lista deste indicador. O formulário simples não
+   * muda nada. Com o cadastro completo: a indicação ainda aberta e sem cadastro
+   * é COMPLETADA (nome e telefone ficam os de antes); a que já tem cadastro, ou
+   * já saiu de nova/em contato, fica como está e a resposta diz `stored: false`
+   * (os anexos enviados não foram guardados).
+   */
+  static async resubmitted(existing, input, { linkKey, variants, neighborhood }) {
+    const kept = { referral: publicRow(existing), created: false };
+    if (!hasSignup(input)) return kept;
+    const open = !existing.signup_at && !existing.confirmed_at && ['new', 'contacted'].includes(existing.status);
+    if (!open) return { ...kept, stored: false };
+    const signup = await this.signupColumns(input, variants);
+    const attachments = await this.claimAttachments(linkKey, input);
+    const lost = new Error('referral changed meanwhile');
+    try {
+      // Cadastro e anexos juntos: ou entram os dois, ou nenhum.
+      await getDb().transaction(async (trx) => {
+        const changed = await CustomerReferral.updateWhere(
+          existing.id,
+          { signup_at: null, confirmed_at: null, status: existing.status },
+          { ...signup, ...(neighborhood ? { neighborhood } : {}) },
+          trx
+        );
+        if (changed === 0) throw lost;
+        if (attachments.length && !(await ReferralAttachmentService.bind(existing.id, attachments, trx))) {
+          throw invalid('whatsapp.referral.invalidAttachment', 'invalid_attachment');
+        }
+      });
+    } catch (error) {
+      if (error !== lost) throw error;
+      // Outro envio (ou o operador) mexeu nela no meio do caminho.
+      return { ...kept, stored: false };
+    }
+    return { referral: publicRow(await CustomerReferral.getById(existing.id)), created: false, stored: true };
+  }
+
+  /**
    * O endereço de um CEP (BrasilAPI/ViaCEP, por `lookupCep`), só com os campos
    * que o formulário preenche — nunca coordenadas.
    */
@@ -401,6 +461,7 @@ class CustomerReferralService {
   static async submit(contract, input = {}) {
     const row = await contactOfKey(contract);
     if (!row) throw invalid('whatsapp.referral.invalidLink', 'invalid_link', 404);
+    this.assertRegistration(input);
 
     const clean = (value, max) => (typeof value === 'string' ? value.trim().replace(/\s+/g, ' ').slice(0, max) : '');
     const name = clean(input.name, 120);
@@ -416,15 +477,20 @@ class CustomerReferralService {
     const links = await SgpLink.getByContracts([contract]);
     const own = whatsappPhoneOf(links[0] ?? null, row).phone;
     if (own && variantesTelefoneBr(own).some((spelling) => variants.includes(spelling))) {
-      // Responde como um cadastro aceito (sem criar nada nem avisar ninguém): quem
-      // tem o link não descobre, por um erro diferente, o telefone do dono dele.
-      return { referral: null, created: true };
+      // Formulário simples: responde como um cadastro aceito (sem criar nada nem
+      // avisar ninguém), e quem tem o link não descobre o telefone do dono dele.
+      if (!hasSignup(input)) return { referral: null, created: true };
+      // Cadastro completo não pode fingir que guardou. A recusa só vem depois de
+      // documento, endereço e os três anexos válidos: sondar o telefone custa caro.
+      await this.signupColumns(input, variants);
+      await this.claimAttachments(linkKeyOf(contract), input);
+      throw invalid('whatsapp.referral.ownPhone', 'own_phone');
     }
 
     // O mesmo indicado de novo (a pessoa tocou duas vezes, ou digitou sem o 9
     // na segunda) não duplica.
     const again = await CustomerReferral.findDuplicate(contract, variants);
-    if (again) return { referral: publicRow(again), created: false };
+    if (again) return this.resubmitted(again, input, { linkKey: linkKeyOf(contract), variants, neighborhood });
     // O link é feito para ser compartilhado: sem teto, qualquer um com ele geraria
     // aviso de WhatsApp ao dono do link e encheria a lista.
     if (await CustomerReferral.countSince(contract, new Date(Date.now() - DAY_MS)) >= MAX_PER_LINK_DAY) {
@@ -464,6 +530,7 @@ class CustomerReferralService {
    * o operador confirma quando o indicado virar cliente.
    */
   static async submitGeneral(input = {}) {
+    this.assertRegistration(input);
     const clean = (value, max) => (typeof value === 'string' ? value.trim().replace(/\s+/g, ' ').slice(0, max) : '');
     const referrerName = clean(input.referrerName, 120);
     if (referrerName.length < 2) throw invalid('whatsapp.referral.invalidReferrerName', 'invalid_referrer_name');
@@ -479,12 +546,22 @@ class CustomerReferralService {
     if (variantesTelefoneBr(referrerPhone).some((spelling) => variants.includes(spelling))) {
       throw invalid('whatsapp.referral.selfReferral', 'self_referral');
     }
-    const again = await CustomerReferral.findDuplicate(EXTERNAL_REFERRER, variants);
-    if (again) return { referral: publicRow(again), created: false };
+    const referrerVariants = variantesTelefoneBr(referrerPhone);
+    const same = await tdb('customer_referrals')
+      .where({ referrer_contract: EXTERNAL_REFERRER }).whereIn('phone_e164', variants).orderBy('id');
+    const mine = same.find((r) => referrerVariants.includes(r.referrer_phone_e164));
+    // Só completa a indicação quem a fez (mesmo telefone de quem indica). O
+    // cadastro completo de OUTRO indicador vira uma indicação própria, com a
+    // resposta de sempre: nada do outro é alterado nem revelado, e os
+    // documentos não se perdem. O operador decide qual confirmar.
+    if (mine && hasSignup(input)) {
+      return this.resubmitted(mine, input, { linkKey: this.generalAttachmentLinkKey(), variants, neighborhood });
+    }
+    if (same.length && !hasSignup(input)) return { referral: publicRow(mine ?? same[0]), created: false };
     // Teto por telefone, bem abaixo do global: um número só não se cadastra (nem é
     // cadastrado) repetidamente por quem troca de IP. O global fica de reserva.
     const since = new Date(Date.now() - DAY_MS);
-    if (await CustomerReferral.countByPhoneSince('referrer_phone_e164', variantesTelefoneBr(referrerPhone), since) >= MAX_PER_PHONE_DAY
+    if (await CustomerReferral.countByPhoneSince('referrer_phone_e164', referrerVariants, since) >= MAX_PER_PHONE_DAY
       || await CustomerReferral.countByPhoneSince('phone_e164', variants, since, { anyReferrer: true }) >= MAX_PER_REFERRED_DAY) {
       throw invalid('whatsapp.referral.rateLimited', 'referral_rate_limited', 429);
     }

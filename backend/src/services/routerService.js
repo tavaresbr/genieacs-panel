@@ -19,6 +19,27 @@ import {
  * Guarda só o cadastro da RB (endereço e a conta técnica, com a senha cifrada).
  */
 
+/** Quantas RBs um provedor cadastra, no máximo. */
+export const ROUTERS_MAX = 50;
+/** Quantas RBs a lista consulta ao mesmo tempo. */
+const LIST_CONCURRENCY = 4;
+
+/** `map` com no máximo `limit` chamadas em andamento, na ordem da entrada. */
+async function mapLimited(items, limit, fn) {
+  const out = new Array(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const index = next;
+      next += 1;
+      // eslint-disable-next-line no-await-in-loop -- cada operário faz um por vez
+      out[index] = await fn(items[index]);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return out;
+}
+
 /** O maior lote de uma ação em massa. */
 export const BULK_MAX = 200;
 
@@ -153,6 +174,8 @@ export function publicRouter(row, status = null) {
     useTls: Boolean(row.use_tls),
     verifyTls: Boolean(row.verify_tls),
     transport: row.transport ?? 'direct',
+    // Pelo egresso, sem HTTPS ou sem conferir o certificado, a senha da RB trafega exposta.
+    insecure: (row.transport ?? 'direct') === 'direct' && (!row.use_tls || !row.verify_tls),
     username: row.username,
     hasPassword: Boolean(row.password),
     version: row.version ?? null,
@@ -280,7 +303,7 @@ class RouterService {
 
   static async list() {
     const rows = await Router.list();
-    const summaries = await Promise.all(rows.map(async (row) => {
+    const summaries = await mapLimited(rows, LIST_CONCURRENCY, async (row) => {
       const key = cacheKey(row.id);
       const cached = summaryCache.get(key);
       if (cached && Date.now() - cached.at < SUMMARY_TTL_MS) return cached.value;
@@ -295,7 +318,7 @@ class RouterService {
       }
       summaryCache.set(key, { at: Date.now(), value });
       return value;
-    }));
+    });
     const status = tunnelStatusFor(rows);
     return rows.map((row, index) => ({ ...publicRouter(row, status), summary: summaries[index] }));
   }
@@ -316,6 +339,9 @@ class RouterService {
    */
   static async create(body) {
     const input = parseRouterInput(body);
+    if ((await Router.list()).length >= ROUTERS_MAX) {
+      throw new RouterError('routers.tooMany', { max: ROUTERS_MAX }, { status: 409, code: 'router_limit' });
+    }
     if (input.transport === 'wireguard') return RouterService.createTunnelled(input);
     const info = await probeBeforeSave(input);
     try {

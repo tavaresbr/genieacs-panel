@@ -39,7 +39,7 @@ export default function RoutersPage() {
   useEffect(() => { void load() }, [load])
 
   const remove = async (router: RouterInfo) => {
-    if (!(await confirmDialog(t('routers.removeConfirm', { name: router.name }), { danger: true }))) return
+    if (!(await confirmDialog(`${t('routers.removeConfirm', { name: router.name })} ${t('routers.removeSuspendedNote')}`, { danger: true }))) return
     const res = await routersAPI.remove(router.id)
     if (res.success) {
       toast.success(t('routers.removed', { name: router.name }))
@@ -104,6 +104,10 @@ export default function RoutersPage() {
                       {offline ? t('routers.status.offline') : t('routers.status.online')}
                     </span>
                   </div>
+
+                  {router.insecure && (
+                    <p className="mt-2 text-xs text-destructive" data-testid="router-insecure">{t('routers.insecureHint')}</p>
+                  )}
 
                   <dl className="my-5 grid grid-cols-3 gap-2">
                     <Stat label={t('routers.stat.clients')} value={router.summary.total} />

@@ -67,6 +67,16 @@ const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
  *    "83 with no mobile on record, 12 asked not to be contacted" tells them what
  *    to fix, and which of the two problems is theirs.
  */
+/**
+ * A situação do contrato pelo cadastro e pelo vínculo da ONT. Se um diz
+ * cancelado e o outro não, é `disputed`: ninguém é cortado por ele.
+ */
+function contractStateOf(link, contact) {
+  const known = [contact?.state, link?.state].filter((state) => state && state !== 'unknown');
+  if (!known.includes('cancelled')) return known[0] ?? 'unknown';
+  return known.every((state) => state === 'cancelled') ? 'cancelled' : 'disputed';
+}
+
 class WaBillingService {
   /**
    * Os instantes das montagens de campanha na última janela, POR PROVEDOR.
@@ -456,6 +466,8 @@ class WaBillingService {
         deviceId: link?.device_id || null,
         // O login PPPoE do cadastro (a suspensão automática de roteadores casa por ele).
         login: String(contact?.login || link?.login || '').trim() || null,
+        // A situação do contrato para a mesma suspensão: cancelado não conta.
+        state: contractStateOf(link, contact),
         phone,
         phoneSource
       });

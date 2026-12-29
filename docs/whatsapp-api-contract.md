@@ -2247,6 +2247,9 @@ conversa (até 8; mesma busca do Módulo SGP, a partir do vínculo da conversa �
   (pergunta) e `fatura` (envio).
 - IA: `consultar_fatura` ganha `contrato` e `todos`; o servidor confere que o contrato é do cadastro da conversa
   (`contractNotInRegistry` → nada sai) e os códigos continuam anexados pelo servidor, sem passar pelo provedor de IA.
+- **Restrição por contrato.** Fora o contrato do vínculo da conversa, cada contrato do cadastro só sai com PIX, linha, link e
+  cidade se o telefone da conversa constar NELE (`phoneOnFile`) ou se um atendente vinculou a conversa
+  (`bound_via = 'operator'`). Senão sai só valor e vencimento (`whatsapp.bot.invoiceRestricted`).
 
 ## Nome de quem mandou cada mensagem
 
@@ -2385,6 +2388,11 @@ campo; bot, campanha, alerta e as outras rotas de envio não mudam.
 - **Teto diário da IA.** Chamada bem-sucedida sem `usage` conta `calls: 1` com tokens 0 em `wa_ai_usage`. A tentativa que
   saiu e falhou (tempo esgotado depois do envio, resposta 4xx/5xx/429, corpo inválido) também conta uma chamada com tokens
   0; o pedido que nem saiu (endereço recusado, sem rota) não conta.
+- **Tetos por hora e por dia, por vínculo.** Conversa sem contrato nem cadastro de cliente: 15 chamadas por hora (vinculada:
+  60). Conversa sem vínculo confiável (sem vínculo, ou restrita) só usa até 75% de `hourlyCallLimit` e de `dailyCallLimit` do
+  provedor; o resto fica para os clientes identificados. Barrada, a mensagem segue pelo menu.
+- **Senhas e códigos.** O que vai ao provedor de IA (atendimento, resumo, classificação e aprendizado) leva
+  `[senha omitida]` no lugar do valor de senha/código digitado (`mascararSegredos`). O painel continua mostrando o original.
 - **Sugerir resposta.** `POST /conversations/:id/suggest-reply` não grava nem apaga `bot_step` (o aviso de "fora do prazo"
   vai só para o modelo). Em conversa de grupo responde `409` com `code: 'ai_no_suggestion'`
   (`whatsapp.ai.error.noSuggestion`), sem registrar erro da IA.
@@ -2395,6 +2403,9 @@ campo; bot, campanha, alerta e as outras rotas de envio não mudam.
   dígito; não achando, procura **na mesma conta** e fora dos grupos por `wa_phone_e164` (nas duas grafias) e depois por `wa_lid`
   (`getByIdentity`). O evento endereçado por LID (`150…@lid`, telefone em `senderPn`) cai na conversa que já existe e grava o LID
   nela. Conversas de grupo e de outra conta nunca são reaproveitadas; conversas já duplicadas antes disto não são fundidas.
+  **Mesmo LID com outro telefone** (fora a variação do nono dígito) NÃO reaproveita a conversa: nasce uma conversa do número
+  novo, sem vínculo, e é nela que as respostas saem. A antiga mantém telefone, contrato, histórico e fila, e perde o LID
+  (e o fio `…@lid`, que passa a ser o do telefone dela). Evento sem telefone segue como antes.
   `WaConversation.find({ accountId, externalThreadId, waPhone, waLid, isGroup })` faz a mesma busca **sem criar** nada.
 - **Atendente que saiu.** Remover o membro (`DELETE /api/users/:id`, e o console da plataforma) ou trocá-lo para um papel sem
   `whatsapp.send` solta as conversas **abertas** dele (`assigned_user_id`/`assigned_at` nulos; com a distribuição ligada,

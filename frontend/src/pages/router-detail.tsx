@@ -202,6 +202,7 @@ export default function RouterDetailPage() {
                 )}
               </p>
             )}
+            {router?.insecure && <p role="status" className="mt-1 text-sm text-destructive" data-testid="router-insecure">{t('routers.insecureHint')}</p>}
           </div>
           <div className="flex shrink-0 gap-2">
             <button type="button" className="modern-button-secondary" onClick={() => void load()} disabled={refreshing}>

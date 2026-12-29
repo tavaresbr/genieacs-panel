@@ -80,6 +80,7 @@ class RouterController {
   static async remove(req, res) {
     try {
       const router = await RouterService.remove(req.params.id);
+      await AutoSuspend.forgetRouter(router.id);
       await audit(req, AuditLog.ACTIONS.ROUTER_REMOVED, router, {});
       return res.json(createResponse(req.t('routers.removed')));
     } catch (error) { return handleError(req, res, error, 'routers.saveFailed'); }
@@ -136,7 +137,7 @@ class RouterController {
       await AuditLog.fromRequest(req, {
         action: AuditLog.ACTIONS.ROUTER_AUTOSUSPEND_CHANGED,
         subjectType: 'router_autosuspend',
-        detail: { enabled: config.enabled, daysOverdue: config.daysOverdue, maxPerRun: config.maxPerRun, autoReactivate: config.autoReactivate, exemptCount: config.exemptLogins.length }
+        detail: { enabled: config.enabled, daysOverdue: config.daysOverdue, maxPerRun: config.maxPerRun, maxSharePercent: config.maxSharePercent, autoReactivate: config.autoReactivate, exemptCount: config.exemptLogins.length }
       });
       return res.json(createResponse(req.t('routers.autosuspend.configSaved'), { config }));
     } catch (error) { return handleError(req, res, error, 'routers.saveFailed'); }

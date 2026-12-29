@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { getDb, tdb, tinsert } from '../config/database.js';
+import { rekeyNotices } from '../utils/noticeKey.js';
 
 /** The columns that hold JSON as text — see `sgpClientsTable` in `config/migrations.js`. */
 const JSON_COLUMNS = ['address', 'phones', 'emails', 'overrides', 'teiah'];
@@ -121,6 +122,7 @@ class SgpClient {
         sgp_client_id: clientId, client_ref: clientId, updated_at: now
       });
       await tdb('sgp_contacts', trx).where({ client_ref: oldKey }).update({ client_ref: clientId, updated_at: now });
+      await rekeyNotices([`client:${oldKey}`], `client:${clientId}`, trx);
     });
     return this.getById(clientRow.id);
   }

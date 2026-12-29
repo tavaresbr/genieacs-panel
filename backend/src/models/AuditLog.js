@@ -58,6 +58,7 @@ class AuditLog {
     ROUTER_AUTO_SUSPENDED: 'router.auto_suspended',
     ROUTER_AUTO_REACTIVATED: 'router.auto_reactivated',
     ROUTER_AUTO_RELEASED: 'router.auto_released',
+    ROUTER_AUTOSUSPEND_ABORTED: 'router.autosuspend_aborted',
     GENIEACS_AGENT_TOKEN_GENERATED: 'genieacs.agent_token_generated',
     GENIEACS_OWNERSHIP_CHANGED: 'genieacs.ownership_changed',
     OPERATOR_ROLE_CHANGED: 'operator.role_changed',
@@ -222,6 +223,7 @@ class AuditLog {
     CONTACT_NOTICE_DELETED: 'contact_notice.deleted',
     CONTACT_PROOF_ATTACHED: 'contact_proof.attached',
     CONTACT_PROOF_DELETED: 'contact_proof.deleted',
+    CONTACT_PROOF_VIEWED: 'contact_proof.viewed',
     CONTACT_SGP_CREATED: 'contact.sgp_created',
     // O CPF/CNPJ de quem ia ser cadastrado foi consultado na TeiaH Valid — um
     // birô de dados pessoais. O `detail` diz se achou, nunca o documento nem

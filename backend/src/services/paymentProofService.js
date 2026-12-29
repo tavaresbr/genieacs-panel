@@ -5,7 +5,7 @@ import express from 'express';
 import { tdb, tinsertReturningId } from '../config/database.js';
 import { DATA_DIR } from '../config/paths.js';
 import { currentTenantId } from '../config/tenantContext.js';
-import { noticeKeyOf } from '../utils/noticeKey.js';
+import { allNoticeKeysOf } from '../utils/noticeKey.js';
 import ContactNoticeService, { today } from './contactNoticeService.js';
 import { ContactProfileError } from './contactProfileService.js';
 
@@ -13,7 +13,8 @@ import { ContactProfileError } from './contactProfileService.js';
  * O comprovante de pagamento que o operador anexa ao recebimento de um cliente
  * (foto/print de PIX ou PDF) e guarda no painel. NÃO é enviado ao cliente.
  *
- * É do CLIENTE, como o aviso fixo: `client_key` = `noticeKeyOf(linha)`. O
+ * É do CLIENTE, como o aviso fixo: grava em `client_key` = `noticeKeyOf(linha)`
+ * e lê por todas as chaves que já foram da linha (`allNoticeKeysOf`). O
  * upload é independente do `settle` (o front o chama depois que o recebimento
  * dá certo, e também pelo cartão "Comprovantes" da ficha).
  *
@@ -160,16 +161,15 @@ function present(row) {
 }
 
 class PaymentProofService {
-  static async clientKey(key) {
-    const row = await ContactNoticeService.rowOf(key);
-    const clientKey = noticeKeyOf(row);
-    if (!clientKey) throw notFound();
-    return clientKey;
+  /** As chaves do cliente desta ficha; a primeira é a de hoje, onde se grava. */
+  static async clientKeys(key) {
+    const keys = allNoticeKeysOf(await ContactNoticeService.rowOf(key));
+    if (keys.length === 0) throw notFound();
+    return keys;
   }
 
   static async list(key, { invoiceId, contract } = {}) {
-    const clientKey = await this.clientKey(key);
-    const query = tdb('payment_proofs').where({ client_key: clientKey });
+    const query = tdb('payment_proofs').whereIn('client_key', await this.clientKeys(key));
     const inv = shortText(invoiceId, 'invoiceId');
     const con = shortText(contract, 'contract');
     if (inv) query.where({ invoice_id: inv });
@@ -179,7 +179,8 @@ class PaymentProofService {
   }
 
   static async attach(key, rawBody, query, actor) {
-    const clientKey = await this.clientKey(key);
+    const clientKeys = await this.clientKeys(key);
+    const [clientKey] = clientKeys;
     // `express.raw` entrega um Buffer; qualquer outra forma (corpo JSON, array) é tratada como vazia.
     // A cópia fixa o tipo: daqui para a frente só existe um Buffer nosso.
     const body = Buffer.isBuffer(rawBody) ? Buffer.from(rawBody) : Buffer.alloc(0);
@@ -188,7 +189,7 @@ class PaymentProofService {
     const meta = parseMeta(query);
     const mime = sniffProof(body);
     if (!mime) throw fail('paymentProof.unsupportedType', 'unsupported_type', 415);
-    const [{ n }] = await tdb('payment_proofs').where({ client_key: clientKey }).count({ n: '*' });
+    const [{ n }] = await tdb('payment_proofs').whereIn('client_key', clientKeys).count({ n: '*' });
     if (Number(n) >= PROOFS_PER_CLIENT) {
       throw fail('paymentProof.limitReached', 'proof_limit', 409, { max: PROOFS_PER_CLIENT });
     }
@@ -222,10 +223,10 @@ class PaymentProofService {
 
   /** A linha do comprovante SE for deste cliente; senão 404 (nunca revela o de outro). */
   static async rowOf(key, id) {
-    const clientKey = await this.clientKey(key);
+    const clientKeys = await this.clientKeys(key);
     const num = Number(id);
     if (!Number.isInteger(num) || num <= 0 || String(num) !== String(id)) throw notFound();
-    const row = await tdb('payment_proofs').where({ id: num, client_key: clientKey }).first();
+    const row = await tdb('payment_proofs').where({ id: num }).whereIn('client_key', clientKeys).first();
     if (!row) throw notFound();
     return row;
   }
@@ -241,7 +242,7 @@ class PaymentProofService {
       if (error.code === 'ENOENT') throw notFound();
       throw error;
     }
-    return { buffer, mime: row.mime, fileName: row.file_name };
+    return { id: row.id, contract: row.contract ?? null, buffer, mime: row.mime, fileName: row.file_name };
   }
 
   static async remove(key, id) {
