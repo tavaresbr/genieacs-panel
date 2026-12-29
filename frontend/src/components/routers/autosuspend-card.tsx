@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
   routersAPI,
+  type AutosuspendAmbiguous,
   type AutosuspendConfig,
   type AutosuspendPreview,
   type AutosuspendState
@@ -14,6 +15,29 @@ import { clampInt, parseExemptLogins } from '@/lib/routers'
 
 const money = (value: number | null) =>
   value === null ? '—' : new Intl.NumberFormat(undefined, { style: 'currency', currency: 'BRL' }).format(value)
+
+/** Os logins ambíguos, com o porquê de o painel não mexer neles. */
+function AmbiguousList({ items }: { items: AutosuspendAmbiguous[] }) {
+  const { t } = useTranslation()
+  if (items.length === 0) return null
+  return (
+    <div data-testid="autosuspend-ambiguous">
+      <h3 className="text-sm font-semibold">{t('routers.autosuspend.ambiguous.title', { n: items.length })}</h3>
+      <p className="mt-1 text-sm text-muted-foreground">{t('routers.autosuspend.ambiguous.intro')}</p>
+      <ul className="mt-1 list-disc space-y-0.5 pl-5 text-sm">
+        {items.map((item) => (
+          <li key={item.login} className="break-words">
+            <span className="font-mono text-xs">{item.login}</span>
+            {' · '}{t(`routers.autosuspend.ambiguous.${item.reason}`)}
+            <span className="text-muted-foreground">
+              {' '}({item.contracts.join(', ')} · {item.secrets.map((s) => s.routerName).join(', ')})
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
 
 /**
  * Suspensão automática por inadimplência: liga/desliga, regras, prévia de quem
@@ -27,6 +51,7 @@ export function AutosuspendCard() {
   const [error, setError] = useState<string | null>(null)
   const [days, setDays] = useState('7')
   const [max, setMax] = useState('50')
+  const [share, setShare] = useState('20')
   const [reactivate, setReactivate] = useState(true)
   const [exempt, setExempt] = useState('')
   const [busy, setBusy] = useState<'save' | 'toggle' | null>(null)
@@ -36,6 +61,7 @@ export function AutosuspendCard() {
   const fill = (config: AutosuspendConfig) => {
     setDays(String(config.daysOverdue))
     setMax(String(config.maxPerRun))
+    setShare(String(config.maxSharePercent ?? 20))
     setReactivate(config.autoReactivate)
     setExempt(config.exemptLogins.join('\n'))
   }
@@ -57,6 +83,7 @@ export function AutosuspendCard() {
     enabled,
     daysOverdue: clampInt(days, 1, 90),
     maxPerRun: clampInt(max, 1, 200),
+    maxSharePercent: clampInt(share, 1, 100),
     autoReactivate: reactivate,
     exemptLogins: parseExemptLogins(exempt)
   })
@@ -96,7 +123,8 @@ export function AutosuspendCard() {
     setPreview((current) => current && { ...current, loading: true })
     const res = await routersAPI.autosuspend.run()
     if (res.success && res.data) {
-      toast.success(t('routers.autosuspend.runDone', { suspended: res.data.suspended, reactivated: res.data.reactivated, failed: res.data.failed }))
+      if (res.data.aborted) toast.error(t('routers.autosuspend.aborted', { ...res.data.aborted }))
+      else toast.success(t('routers.autosuspend.runDone', { suspended: res.data.suspended, reactivated: res.data.reactivated, failed: res.data.failed }))
       setPreview(null)
       void load(false)
     } else {
@@ -162,12 +190,18 @@ export function AutosuspendCard() {
               <input id="as-max" type="number" min={1} max={200} inputMode="numeric" className="modern-input" value={max} onChange={(e) => setMax(e.target.value)} />
               <p className="field-hint">{t('routers.autosuspend.maxHint')}</p>
             </div>
+            <div>
+              <label className="field-label" htmlFor="as-share">{t('routers.autosuspend.share')}</label>
+              <input id="as-share" type="number" min={1} max={100} inputMode="numeric" className="modern-input" value={share} onChange={(e) => setShare(e.target.value)} />
+              <p className="field-hint">{t('routers.autosuspend.shareHint')}</p>
+            </div>
           </div>
 
           <label className="flex min-h-9 items-center gap-2 text-sm">
             <input type="checkbox" checked={reactivate} onChange={(e) => setReactivate(e.target.checked)} />
             {t('routers.autosuspend.reactivate')}
           </label>
+          <p className="field-hint">{t('routers.autosuspend.disableNote')}</p>
 
           <div>
             <label className="field-label" htmlFor="as-exempt">{t('routers.autosuspend.exempt')}</label>
@@ -198,6 +232,8 @@ export function AutosuspendCard() {
                 {lastRun.truncated ? ` ${t('routers.autosuspend.lastRun.truncated')}` : ''}
               </p>
             )}
+            {lastRun?.aborted && <p role="status" className="mt-2 rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{t('routers.autosuspend.aborted', { ...lastRun.aborted })}</p>}
+            <div className="mt-2"><AmbiguousList items={lastRun?.ambiguous ?? []} /></div>
           </div>
 
           <div className="border-t border-border pt-4">
@@ -247,14 +283,15 @@ export function AutosuspendCard() {
       )}
 
       {preview !== null && (
-        <PreviewDialog preview={preview} onClose={() => setPreview(null)} onRun={(count) => void run(count)} />
+        <PreviewDialog preview={preview} enabled={enabled} onClose={() => setPreview(null)} onRun={(count) => void run(count)} />
       )}
     </section>
   )
 }
 
-function PreviewDialog({ preview, onClose, onRun }: {
+function PreviewDialog({ preview, enabled, onClose, onRun }: {
   preview: { loading: boolean; data: AutosuspendPreview | null; error: string | null }
+  enabled: boolean
   onClose: () => void
   onRun: (count: number) => void
 }) {
@@ -272,7 +309,8 @@ function PreviewDialog({ preview, onClose, onRun }: {
     ['alreadySuspended', data.skipped.alreadySuspended],
     ['exempt', data.skipped.exempt],
     ['pardoned', data.skipped.pardoned ?? 0],
-    ['sgpRefused', data.skipped.sgpRefused]
+    ['sgpRefused', data.skipped.sgpRefused],
+    ['cancelled', data.skipped.cancelled ?? 0]
   ] as const).filter(([, n]) => n > 0) : []
 
   return (
@@ -286,6 +324,7 @@ function PreviewDialog({ preview, onClose, onRun }: {
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto">
           {preview.loading && !data && <p className="text-sm text-muted-foreground">{t('common.loading')}</p>}
           {preview.error && <p className="text-sm text-destructive">{preview.error}</p>}
+          {data?.breaker?.tripped && <p role="status" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{t('routers.autosuspend.aborted', { candidates: data.breaker.candidates, matched: data.breaker.matched, limit: data.breaker.limit })}</p>}
           {data && data.candidates.length === 0 && <p className="text-sm text-muted-foreground">{t('routers.autosuspend.previewEmpty')}</p>}
           {data && data.candidates.length > 0 && (
             <div className="overflow-x-auto">
@@ -317,6 +356,7 @@ function PreviewDialog({ preview, onClose, onRun }: {
             </div>
           )}
           {data?.truncated && <p role="status" className="rounded-md bg-secondary px-3 py-2 text-sm">{t('routers.autosuspend.truncated')}</p>}
+          {data && <AmbiguousList items={data.ambiguous ?? []} />}
           {skipped.length > 0 && (
             <div>
               <h3 className="text-sm font-semibold">{t('routers.autosuspend.skipped.title')}</h3>
@@ -329,7 +369,7 @@ function PreviewDialog({ preview, onClose, onRun }: {
 
         <div className="flex flex-wrap justify-end gap-2">
           <button type="button" className="modern-button-secondary" onClick={onClose}>{t('common.close')}</button>
-          <button type="button" className="modern-button" disabled={preview.loading || !data || data.candidates.length === 0} onClick={() => data && onRun(data.candidates.length)}>
+          <button type="button" className="modern-button" disabled={!enabled || preview.loading || !data || data.candidates.length === 0 || data.breaker?.tripped} onClick={() => data && onRun(data.candidates.length)}>
             {preview.loading && data ? t('routers.autosuspend.running') : t('routers.autosuspend.run')}
           </button>
         </div>
