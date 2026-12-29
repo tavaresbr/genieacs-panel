@@ -880,6 +880,8 @@ export default {
   'whatsapp.referral.invalidLink': 'この紹介リンクは無効です',
   'whatsapp.referral.invalidName': '紹介する方のお名前を入力してください',
   'whatsapp.referral.invalidPhone': '市外局番付きの有効なWhatsApp番号を入力してください',
+  'whatsapp.referral.ownPhone': 'これは紹介者の電話番号です。お客様ご本人のWhatsApp番号を入力してください。',
+  'whatsapp.referral.signupRequired': 'お客様を登録するには、すべての項目を入力し、書類を送信してください。',
   'whatsapp.referral.invalidReferrerName': 'Enter your name',
   'whatsapp.referral.invalidReferrerPhone': 'Enter your WhatsApp number with area code, to receive the reward',
   'whatsapp.referral.selfReferral': 'ご自身を紹介することはできません',

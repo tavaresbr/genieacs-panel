@@ -886,6 +886,8 @@ export default {
   'whatsapp.referral.invalidLink': 'Dieser Empfehlungslink ist ungültig',
   'whatsapp.referral.invalidName': 'Geben Sie den Namen der empfohlenen Person ein',
   'whatsapp.referral.invalidPhone': 'Geben Sie eine gültige WhatsApp-Nummer mit Vorwahl ein',
+  'whatsapp.referral.ownPhone': 'Das ist die Telefonnummer der werbenden Person. Geben Sie die WhatsApp-Nummer des Kunden selbst an.',
+  'whatsapp.referral.signupRequired': 'Um einen Kunden anzulegen, füllen Sie alle Angaben aus und senden Sie die Dokumente.',
   'whatsapp.referral.invalidReferrerName': 'Geben Sie Ihren Namen ein',
   'whatsapp.referral.invalidReferrerPhone': 'Geben Sie Ihre WhatsApp-Nummer mit Vorwahl ein, um die Belohnung zu erhalten',
   'whatsapp.referral.selfReferral': 'Sie können sich nicht selbst empfehlen',

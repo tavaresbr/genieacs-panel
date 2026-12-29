@@ -267,6 +267,19 @@ describe('auditoria', () => {
   });
 });
 
+describe('auditoria de leitura', () => {
+  it('ver um comprovante entra na trilha, só com ids e tipo', async () => {
+    const criado = await send('PC-3', PNG, { query: '?fileName=NOME-SECRETO.png&contract=PC-3' });
+    const { id } = criado.body.data.proof;
+    assert.equal((await download('PC-3', id)).status, 200);
+    const viu = await getDb()('audit_log').where({ action: 'contact_proof.viewed' }).orderBy('id', 'desc').first();
+    assert.equal(viu.subject_id, String(id));
+    assert.deepEqual(JSON.parse(viu.detail), { proofId: id, contract: 'PC-3', mime: 'image/png' });
+    assert.equal(JSON.stringify(viu).includes('SECRETO'), false);
+    await remove('PC-3', id);
+  });
+});
+
 describe('limite por cliente', () => {
   it('200 por cliente; o 201º é 409 proof_limit e não deixa arquivo órfão', async () => {
     const { default: CustomerService } = await import('../src/services/customerService.js');

@@ -882,6 +882,8 @@ export default {
   'whatsapp.referral.invalidLink': 'Este enlace de recomendación no es válido',
   'whatsapp.referral.invalidName': 'Indique el nombre de la persona que recomienda',
   'whatsapp.referral.invalidPhone': 'Indique un WhatsApp válido con código de área',
+  'whatsapp.referral.ownPhone': 'Este es el teléfono de quien recomienda. Indique el WhatsApp del propio cliente.',
+  'whatsapp.referral.signupRequired': 'Para registrar un cliente, complete todos los datos y envíe los documentos.',
   'whatsapp.referral.invalidReferrerName': 'Escriba su nombre',
   'whatsapp.referral.invalidReferrerPhone': 'Escriba su WhatsApp, con código de área, para recibir la recompensa',
   'whatsapp.referral.selfReferral': 'No puede recomendarse a sí mismo',

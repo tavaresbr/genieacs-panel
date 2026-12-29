@@ -27,6 +27,7 @@ export const AUDIT_ACTION_LABEL_KEYS: Record<string, TranslationKey> = {
   'contact_notice.resolved': 'audit.action.contactNoticeResolved',
   'contact_notice.deleted': 'audit.action.contactNoticeDeleted',
   'contact_proof.attached': 'audit.action.contactProofAttached',
+  'contact_proof.viewed': 'audit.action.contactProofViewed',
   'contact_proof.deleted': 'audit.action.contactProofDeleted',
   'portal_password.revealed': 'audit.action.portalPasswordRevealed',
   'portal_password.reset': 'audit.action.portalPasswordReset',

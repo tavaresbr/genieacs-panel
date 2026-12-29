@@ -87,6 +87,8 @@ export default function ReferralPage() {
   const [marketing, setMarketing] = useState(false)
   const [sending, setSending] = useState(false)
   const [done, setDone] = useState(false)
+  // O indicado já estava na lista: o servidor respondeu que NÃO guardou o cadastro e os anexos.
+  const [notStored, setNotStored] = useState(false)
   const [error, setError] = useState('')
   const [attachments, setAttachments] = useState<AttachmentSlots>(EMPTY_ATTACHMENT_SLOTS)
   const [uploading, setUploading] = useState<Record<AttachmentKind, boolean>>({ doc_front: false, doc_back: false, address_proof: false })
@@ -193,8 +195,9 @@ export default function ReferralPage() {
       const full = fullMode
         ? { document, zip, street, number, city, state: stateUf, planId: effectivePlanId, dueDayId, consent, marketingConsent: marketing, attachments: ids }
         : {}
-      const res = await request('', { method: 'POST', body: JSON.stringify({ ...base, ...full }) })
+      const res = await request<{ stored?: boolean }>('', { method: 'POST', body: JSON.stringify({ ...base, ...full, ...(cadastro ? { cadastro: true } : {}) }) })
       if (res.success) {
+        setNotStored(res.data?.stored === false)
         setDone(true)
         return
       }
@@ -260,8 +263,10 @@ export default function ReferralPage() {
 
           {state === 'ready' && done && (
             <>
-              <h1 className="text-2xl font-bold">{t('portal.referral.doneTitle')}</h1>
-              <p className="mt-2 text-sm leading-6 text-muted-foreground">{t('portal.referral.doneBody')}</p>
+              <h1 className="text-2xl font-bold">{notStored ? t('portal.referral.notStoredTitle') : t('portal.referral.doneTitle')}</h1>
+              <p className="mt-2 text-sm leading-6 text-muted-foreground" role={notStored ? 'alert' : undefined}>
+                {notStored ? t('portal.referral.notStoredBody') : t('portal.referral.doneBody')}
+              </p>
             </>
           )}
 

@@ -884,6 +884,8 @@ export default {
   'whatsapp.referral.invalidLink': 'رابط الإحالة هذا غير صالح',
   'whatsapp.referral.invalidName': 'أدخل اسم الشخص الذي تحيله',
   'whatsapp.referral.invalidPhone': 'أدخل رقم واتساب صالحًا مع رمز المنطقة',
+  'whatsapp.referral.ownPhone': 'هذا رقم هاتف صاحب الإحالة. أدخل رقم واتساب الخاص بالعميل نفسه.',
+  'whatsapp.referral.signupRequired': 'لتسجيل عميل، املأ جميع البيانات وأرسل المستندات.',
   'whatsapp.referral.invalidReferrerName': 'Enter your name',
   'whatsapp.referral.invalidReferrerPhone': 'Enter your WhatsApp number with area code, to receive the reward',
   'whatsapp.referral.selfReferral': 'لا يمكنك إحالة نفسك',

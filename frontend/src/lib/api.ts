@@ -6654,6 +6654,9 @@ export interface WhatsAppReferral {
   dueDayId?: string | null
   planName?: string | null
   dueDayLabel?: string | null
+  /** O preço e o desconto (centavos) que o indicado viu; só com catálogo por cidade. */
+  planPriceCents?: number | null
+  planDiscountCents?: number | null
   /** Aceitou receber ofertas (aceite separado do cadastro). */
   marketingConsent?: boolean
   /** Contrato de um cliente que já tem esse CPF ou telefone, para a conferência. */

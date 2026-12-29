@@ -884,6 +884,8 @@ export default {
   'whatsapp.referral.invalidLink': '此推薦連結無效',
   'whatsapp.referral.invalidName': '請輸入被推薦人的姓名',
   'whatsapp.referral.invalidPhone': '請輸入含區碼的有效 WhatsApp 號碼',
+  'whatsapp.referral.ownPhone': '這是推薦人的電話號碼。請填寫客戶本人的 WhatsApp。',
+  'whatsapp.referral.signupRequired': '要登記客戶，請填寫全部資料並傳送證件。',
   'whatsapp.referral.invalidReferrerName': 'Enter your name',
   'whatsapp.referral.invalidReferrerPhone': 'Enter your WhatsApp number with area code, to receive the reward',
   'whatsapp.referral.selfReferral': '不能推薦自己',

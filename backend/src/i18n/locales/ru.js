@@ -886,6 +886,8 @@ export default {
   'whatsapp.referral.invalidLink': 'Эта реферальная ссылка недействительна',
   'whatsapp.referral.invalidName': 'Укажите имя человека, которого вы рекомендуете',
   'whatsapp.referral.invalidPhone': 'Укажите действительный номер WhatsApp с кодом региона',
+  'whatsapp.referral.ownPhone': 'Это номер того, кто рекомендует. Укажите WhatsApp самого клиента.',
+  'whatsapp.referral.signupRequired': 'Чтобы зарегистрировать клиента, заполните все данные и отправьте документы.',
   'whatsapp.referral.invalidReferrerName': 'Enter your name',
   'whatsapp.referral.invalidReferrerPhone': 'Enter your WhatsApp number with area code, to receive the reward',
   'whatsapp.referral.selfReferral': 'Нельзя рекомендовать самого себя',

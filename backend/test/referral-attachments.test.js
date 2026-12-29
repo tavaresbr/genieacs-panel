@@ -292,7 +292,7 @@ describe('o envio só aceita anexo do próprio link, solto e recente', () => {
     const set2 = await uploadSet(portalUrl);
     const again = await enviar({ ...primeiro, attachments: set2 });
     assert.equal(again.status, 200, JSON.stringify(again.body));
-    assert.deepEqual(again.body.data, { created: false });
+    assert.deepEqual(again.body.data, { created: false, stored: false }, 'a resposta diz que nada foi guardado');
     const soltos = await getDb()('referral_attachments').whereIn('id', [set2.docFront, set2.docBack, set2.addressProof].map(idOf)).whereNull('referral_id');
     assert.equal(soltos.length, 3, 'ficam soltos, para a purga');
   });

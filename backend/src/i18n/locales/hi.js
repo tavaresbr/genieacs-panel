@@ -885,6 +885,8 @@ export default {
   'whatsapp.referral.invalidLink': 'यह रेफ़रल लिंक मान्य नहीं है',
   'whatsapp.referral.invalidName': 'जिसे आप रेफ़र कर रहे हैं उसका नाम दर्ज करें',
   'whatsapp.referral.invalidPhone': 'एरिया कोड के साथ मान्य WhatsApp नंबर दर्ज करें',
+  'whatsapp.referral.ownPhone': 'यह रेफ़र करने वाले का फ़ोन नंबर है। ग्राहक का अपना WhatsApp नंबर दर्ज करें।',
+  'whatsapp.referral.signupRequired': 'ग्राहक को पंजीकृत करने के लिए सभी विवरण भरें और दस्तावेज़ भेजें।',
   'whatsapp.referral.invalidReferrerName': 'Enter your name',
   'whatsapp.referral.invalidReferrerPhone': 'Enter your WhatsApp number with area code, to receive the reward',
   'whatsapp.referral.selfReferral': 'आप स्वयं को रेफ़र नहीं कर सकते',

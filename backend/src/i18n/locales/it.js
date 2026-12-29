@@ -883,6 +883,8 @@ export default {
   'whatsapp.referral.invalidLink': 'Questo link di segnalazione non è valido',
   'whatsapp.referral.invalidName': 'Inserisci il nome della persona che segnali',
   'whatsapp.referral.invalidPhone': 'Inserisci un numero WhatsApp valido con prefisso',
+  'whatsapp.referral.ownPhone': 'Questo è il telefono di chi segnala. Inserisci il WhatsApp del cliente stesso.',
+  'whatsapp.referral.signupRequired': 'Per registrare un cliente, compila tutti i dati e invia i documenti.',
   'whatsapp.referral.invalidReferrerName': 'Inserisci il tuo nome',
   'whatsapp.referral.invalidReferrerPhone': 'Inserisci il tuo WhatsApp, con prefisso, per ricevere il premio',
   'whatsapp.referral.selfReferral': 'Non puoi segnalare te stesso',

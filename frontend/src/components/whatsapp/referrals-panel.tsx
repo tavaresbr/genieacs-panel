@@ -12,6 +12,7 @@ import type { TranslationKey } from '@/lib/i18n'
 import { StatTile } from '@/components/ui/stat-tile'
 import { displayDate } from '@/lib/date-format'
 import { referralActions } from '@/lib/referrals'
+import { formatBRL } from '@/lib/referral-plan-catalog'
 import { ATTACHMENT_KINDS, type AttachmentKind } from '@/lib/referral-attachments'
 import { safeProofMime } from '@/lib/payment-proof'
 import { escapeShouldClose, useDialogFocus } from '@/lib/use-dialog-focus'
@@ -485,7 +486,12 @@ function CustomersReferrals({ initialStatus = '' }: { initialStatus?: WhatsAppRe
                           </span>
                         )}
                         {(referral.planName || referral.dueDayLabel) && (
-                          <span className="block">{[referral.planName, referral.dueDayLabel].filter(Boolean).join(' · ')}</span>
+                          <span className="block">{[
+                            referral.planName,
+                            // O valor com desconto oferecido no cadastro.
+                            referral.planPriceCents != null && formatBRL(referral.planPriceCents - (referral.planDiscountCents ?? 0)),
+                            referral.dueDayLabel
+                          ].filter(Boolean).join(' · ')}</span>
                         )}
                         <ReferralAttachmentChips referral={referral} canView={canManage} />
                         {referral.marketingConsent && <span className="modern-badge-info">{t('whatsapp.referral.marketingOk')}</span>}
