@@ -1958,5 +1958,10 @@ export default {
   'finance.error.emptyFile': 'Il file è vuoto',
   'finance.error.fileTooLarge': 'Il file supera {max}',
   'finance.error.unsupportedType': 'Invia un’immagine (JPEG, PNG, WebP) o un PDF',
+  'finance.error.customerRequired': 'Indica il cliente',
+  'finance.error.invalidDocument': 'Indica un CPF (11 cifre) o CNPJ (14 cifre)',
+  'finance.error.alreadyReceived': 'Questo importo è già stato incassato',
+  'finance.error.notReceived': 'Questo importo non è stato incassato',
+  'finance.error.chargeWithoutContact': 'Nessun contatto ha il documento di questo addebito',
   'finance.error.failed': 'Impossibile completare l’operazione finanziaria'
 };

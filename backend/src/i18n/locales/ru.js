@@ -1961,5 +1961,10 @@ export default {
   'finance.error.emptyFile': 'Файл пуст',
   'finance.error.fileTooLarge': 'Размер файла превышает {max}',
   'finance.error.unsupportedType': 'Отправьте изображение (JPEG, PNG, WebP) или PDF',
+  'finance.error.customerRequired': 'Укажите клиента',
+  'finance.error.invalidDocument': 'Укажите CPF (11 цифр) или CNPJ (14 цифр)',
+  'finance.error.alreadyReceived': 'Этот платёж уже получен',
+  'finance.error.notReceived': 'Этот платёж ещё не получен',
+  'finance.error.chargeWithoutContact': 'Нет контакта с документом этого начисления',
   'finance.error.failed': 'Не удалось выполнить финансовую операцию'
 };

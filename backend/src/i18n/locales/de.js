@@ -1961,5 +1961,10 @@ export default {
   'finance.error.emptyFile': 'Die Datei ist leer',
   'finance.error.fileTooLarge': 'Die Datei ist größer als {max}',
   'finance.error.unsupportedType': 'Senden Sie ein Bild (JPEG, PNG, WebP) oder ein PDF',
+  'finance.error.customerRequired': 'Geben Sie den Kunden an',
+  'finance.error.invalidDocument': 'Geben Sie eine CPF (11 Ziffern) oder CNPJ (14 Ziffern) an',
+  'finance.error.alreadyReceived': 'Dieser Posten wurde bereits als erhalten erfasst',
+  'finance.error.notReceived': 'Dieser Posten wurde nicht als erhalten erfasst',
+  'finance.error.chargeWithoutContact': 'Kein Kontakt hat das Dokument dieser Forderung',
   'finance.error.failed': 'Der Finanzvorgang konnte nicht abgeschlossen werden'
 };

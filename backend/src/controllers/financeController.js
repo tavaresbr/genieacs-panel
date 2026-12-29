@@ -1,9 +1,11 @@
 import AuditLog from '../models/AuditLog.js';
 import PayablesService from '../services/finance/payablesService.js';
 import PayableAttachmentService from '../services/finance/payableAttachmentService.js';
+import ReceivablesService from '../services/finance/receivablesService.js';
 import { CATEGORIES, PAYMENT_METHODS } from '../services/finance/financeLists.js';
 import { hojeNoFuso } from '../utils/wa/waCobranca.js';
 import { toCsvWith } from '../utils/csv.js';
+import { auditAsaasSettle } from '../utils/asaasSettleAudit.js';
 import { createErrorResponse } from '../utils/helpers.js';
 import { translateError } from '../i18n/index.js';
 
@@ -25,6 +27,21 @@ const PAYABLE_COLUMNS = [
   { header: 'Situação', field: 'status' },
   { header: 'Pago em', field: 'paidAt' },
   { header: 'Valor pago (R$)', field: 'paidAmount' }
+];
+
+const RECEIVABLE_STATUS_LABELS = { ...STATUS_LABELS, settled: 'Recebida' };
+const SOURCE_LABELS = { asaas: 'Asaas', manual: 'Manual' };
+
+const RECEIVABLE_COLUMNS = [
+  { header: 'Vencimento', field: 'dueDate' },
+  { header: 'Cliente', field: 'customerName' },
+  { header: 'Documento', field: 'document' },
+  { header: 'Descrição', field: 'description' },
+  { header: 'Origem', field: 'source' },
+  { header: 'Valor (R$)', field: 'amount' },
+  { header: 'Situação', field: 'status' },
+  { header: 'Recebido em', field: 'settledAt' },
+  { header: 'Valor recebido (R$)', field: 'settledAmount' }
 ];
 
 const brDate = (iso) => (iso ? iso.split('-').reverse().join('/') : '');
@@ -61,27 +78,63 @@ const auditAttachment = (req, name, { row, size, mime }) => auditPayable(req, na
   id: row.id, supplier: row.supplier, amountCents: Number(row.amount_cents), dueDate: row.due_date
 }, { size, mime });
 
-async function sendPayablesCsv(req, res) {
-  const rows = await PayablesService.exportRows(req.query);
-  const csv = toCsvWith(PAYABLE_COLUMNS, rows.map((row) => ({
-    ...row,
-    dueDate: brDate(row.dueDate),
-    category: CATEGORY_LABELS[row.category] ?? row.category,
-    amount: brMoney(row.amountCents),
-    status: STATUS_LABELS[row.status],
-    paidAt: brDate(row.paidAt),
-    paidAmount: brMoney(row.paidAmountCents)
-  })));
+const auditReceivable = (req, name, row, detail = {}) => AuditLog.fromRequest(req, {
+  action: name,
+  subjectType: 'finance_receivable',
+  subjectId: row.id.split(':')[1],
+  // Sem nome nem documento: o cliente pode ser um assinante, e a trilha não entra na exclusão dele.
+  detail: { amountCents: row.amountCents, dueDate: row.dueDate, ...detail }
+});
+
+/** A planilha de uma das listas, registrada na trilha. */
+async function sendCsv(req, res, { report, filename, columns, rows }) {
+  const csv = toCsvWith(columns, rows);
   await AuditLog.fromRequest(req, {
     action: AuditLog.ACTIONS.FINANCE_EXPORTED,
     subjectType: 'finance',
-    subjectId: 'payables',
-    detail: { report: 'payables', count: rows.length }
+    subjectId: report,
+    detail: { report, count: rows.length }
   });
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-  res.setHeader('Content-Disposition', `attachment; filename="contas-a-pagar-${hojeNoFuso()}.csv"`);
+  res.setHeader('Content-Disposition', `attachment; filename="${filename}-${hojeNoFuso()}.csv"`);
   res.setHeader('Cache-Control', 'no-store');
   return res.send(csv);
+}
+
+async function sendPayablesCsv(req, res) {
+  const rows = await PayablesService.exportRows(req.query);
+  return sendCsv(req, res, {
+    report: 'payables',
+    filename: 'contas-a-pagar',
+    columns: PAYABLE_COLUMNS,
+    rows: rows.map((row) => ({
+      ...row,
+      dueDate: brDate(row.dueDate),
+      category: CATEGORY_LABELS[row.category] ?? row.category,
+      amount: brMoney(row.amountCents),
+      status: STATUS_LABELS[row.status],
+      paidAt: brDate(row.paidAt),
+      paidAmount: brMoney(row.paidAmountCents)
+    }))
+  });
+}
+
+async function sendReceivablesCsv(req, res) {
+  const rows = await ReceivablesService.exportRows(req.query, { user: req.user });
+  return sendCsv(req, res, {
+    report: 'receivables',
+    filename: 'contas-a-receber',
+    columns: RECEIVABLE_COLUMNS,
+    rows: rows.map((row) => ({
+      ...row,
+      dueDate: brDate(row.dueDate),
+      source: SOURCE_LABELS[row.source],
+      amount: brMoney(row.amountCents),
+      status: RECEIVABLE_STATUS_LABELS[row.status],
+      settledAt: brDate(row.settledAt),
+      settledAmount: brMoney(row.settledAmountCents)
+    }))
+  });
 }
 
 class FinanceController {
@@ -152,6 +205,49 @@ class FinanceController {
     const detached = await PayableAttachmentService.detach(req.params.id);
     await auditAttachment(req, AuditLog.ACTIONS.FINANCE_PAYABLE_DETACHED, detached);
     return res.json({ success: true, data: { hasAttachment: false, attachmentName: null } });
+  });
+
+  static listReceivables = action(async (req, res) => {
+    if (req.query.format === 'csv') return sendReceivablesCsv(req, res);
+    return res.json({ success: true, data: await ReceivablesService.list(req.query, { user: req.user }) });
+  });
+
+  static createReceivable = action(async (req, res) => {
+    const row = await ReceivablesService.create(req.body, { username: req.user?.username });
+    await auditReceivable(req, AuditLog.ACTIONS.FINANCE_RECEIVABLE_CREATED, row);
+    return res.status(201).json({ success: true, data: { row } });
+  });
+
+  static updateReceivable = action(async (req, res) => {
+    const row = await ReceivablesService.update(req.params.id, req.body);
+    await auditReceivable(req, AuditLog.ACTIONS.FINANCE_RECEIVABLE_UPDATED, row);
+    return res.json({ success: true, data: { row } });
+  });
+
+  static removeReceivable = action(async (req, res) => {
+    const { row, deleted } = await ReceivablesService.remove(req.params.id);
+    await auditReceivable(req, AuditLog.ACTIONS.FINANCE_RECEIVABLE_DELETED, row);
+    return res.json({ success: true, data: { deleted } });
+  });
+
+  static receiveReceivable = action(async (req, res) => {
+    const row = await ReceivablesService.receive(req.params.id, req.body);
+    await auditReceivable(req, AuditLog.ACTIONS.FINANCE_RECEIVABLE_RECEIVED, row, {
+      receivedAt: row.settledAt, receivedAmountCents: row.settledAmountCents
+    });
+    return res.json({ success: true, data: { row } });
+  });
+
+  static unreceiveReceivable = action(async (req, res) => {
+    const row = await ReceivablesService.unreceive(req.params.id);
+    await auditReceivable(req, AuditLog.ACTIONS.FINANCE_RECEIVABLE_UNRECEIVED, row);
+    return res.json({ success: true, data: { row } });
+  });
+
+  static receiveAsaasCharge = action(async (req, res) => {
+    const { key, charge } = await ReceivablesService.receiveCharge(req.params.chargeId, req.body ?? {});
+    await auditAsaasSettle(req, key, charge.id);
+    return res.json({ success: true, data: { charge } });
   });
 }
 

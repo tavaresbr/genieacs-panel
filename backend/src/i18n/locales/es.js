@@ -1957,5 +1957,10 @@ export default {
   'finance.error.emptyFile': 'El archivo está vacío',
   'finance.error.fileTooLarge': 'El archivo supera {max}',
   'finance.error.unsupportedType': 'Envíe una imagen (JPEG, PNG, WebP) o un PDF',
+  'finance.error.customerRequired': 'Indique el cliente',
+  'finance.error.invalidDocument': 'Indique un CPF (11 dígitos) o CNPJ (14 dígitos)',
+  'finance.error.alreadyReceived': 'Esta cuenta ya fue cobrada',
+  'finance.error.notReceived': 'Esta cuenta no fue cobrada',
+  'finance.error.chargeWithoutContact': 'Ningún contacto tiene el documento de este cobro',
   'finance.error.failed': 'No se pudo completar la operación de finanzas'
 };

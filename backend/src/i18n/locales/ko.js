@@ -1963,5 +1963,10 @@ export default {
   'finance.error.emptyFile': '파일이 비어 있습니다',
   'finance.error.fileTooLarge': '파일이 {max}를 초과합니다',
   'finance.error.unsupportedType': '이미지(JPEG, PNG, WebP) 또는 PDF를 보내 주세요',
+  'finance.error.customerRequired': '고객을 입력하세요',
+  'finance.error.invalidDocument': 'CPF(11자리) 또는 CNPJ(14자리)를 입력하세요',
+  'finance.error.alreadyReceived': '이미 수금 처리된 항목입니다',
+  'finance.error.notReceived': '수금 처리되지 않은 항목입니다',
+  'finance.error.chargeWithoutContact': '이 청구의 문서 번호를 가진 연락처가 없습니다',
   'finance.error.failed': '재무 작업을 완료하지 못했습니다'
 };

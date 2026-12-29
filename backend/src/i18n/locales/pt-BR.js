@@ -1959,5 +1959,10 @@ export default {
   'finance.error.emptyFile': 'O arquivo está vazio',
   'finance.error.fileTooLarge': 'O arquivo passa de {max}',
   'finance.error.unsupportedType': 'Envie uma imagem (JPEG, PNG, WebP) ou um PDF',
+  'finance.error.customerRequired': 'Informe o cliente',
+  'finance.error.invalidDocument': 'Informe um CPF (11 dígitos) ou CNPJ (14 dígitos)',
+  'finance.error.alreadyReceived': 'Esta conta já foi recebida',
+  'finance.error.notReceived': 'Esta conta não foi recebida',
+  'finance.error.chargeWithoutContact': 'Nenhum contato tem o documento desta cobrança',
   'finance.error.failed': 'Não foi possível concluir a operação do financeiro'
 };

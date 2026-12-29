@@ -1960,5 +1960,10 @@ export default {
   'finance.error.emptyFile': 'फ़ाइल खाली है',
   'finance.error.fileTooLarge': 'फ़ाइल {max} से बड़ी है',
   'finance.error.unsupportedType': 'कोई छवि (JPEG, PNG, WebP) या PDF भेजें',
+  'finance.error.customerRequired': 'ग्राहक दर्ज करें',
+  'finance.error.invalidDocument': 'CPF (11 अंक) या CNPJ (14 अंक) दर्ज करें',
+  'finance.error.alreadyReceived': 'यह राशि पहले ही प्राप्त हो चुकी है',
+  'finance.error.notReceived': 'यह राशि प्राप्त नहीं हुई है',
+  'finance.error.chargeWithoutContact': 'इस शुल्क के दस्तावेज़ वाला कोई संपर्क नहीं है',
   'finance.error.failed': 'वित्त कार्रवाई पूरी नहीं हो सकी'
 };

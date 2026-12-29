@@ -1956,5 +1956,10 @@ export default {
   'finance.error.emptyFile': 'Le fichier est vide',
   'finance.error.fileTooLarge': 'Le fichier dépasse {max}',
   'finance.error.unsupportedType': 'Envoyez une image (JPEG, PNG, WebP) ou un PDF',
+  'finance.error.customerRequired': 'Indiquez le client',
+  'finance.error.invalidDocument': 'Indiquez un CPF (11 chiffres) ou un CNPJ (14 chiffres)',
+  'finance.error.alreadyReceived': 'Ce compte a déjà été encaissé',
+  'finance.error.notReceived': 'Ce compte n’a pas été encaissé',
+  'finance.error.chargeWithoutContact': 'Aucun contact n’a le document de cette facture',
   'finance.error.failed': 'Impossible de terminer l’opération financière'
 };

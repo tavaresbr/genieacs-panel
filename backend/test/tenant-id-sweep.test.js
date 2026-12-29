@@ -429,6 +429,15 @@ async function semear(tenantId, slug) {
       supplier: 'Fornecedor', category: 'other', description: 'Conta', amount_cents: 1000, due_date: '2026-03-31'
     });
 
+    alvo.financeReceivable = await semearLinha('finance_receivables', {
+      customer_name: 'Cliente', description: 'Conta', amount_cents: 1000, due_date: '2026-03-31'
+    });
+    // A cobrança do Asaas é endereçada pelo id do gateway, um por provedor.
+    alvo.financeAsaasCharge = `pay_fin_${slug}`;
+    await semearLinha('asaas_charges', {
+      asaas_id: alvo.financeAsaasCharge, status: 'PENDING', value_cents: 1000, due_date: '2026-03-31', deleted: false
+    });
+
     // O relatório agendado: mesma combinação nos dois provedores, que é o
     // que o índice único por provedor precisa permitir.
     alvo.reportSchedule = await semearLinha('report_schedules', {

@@ -6,41 +6,21 @@ import crypto from 'node:crypto';
 import { getDb, tdb, tinsertReturningId } from '../../config/database.js';
 import WaConversation from '../../models/WaConversation.js';
 import { hojeNoFuso } from '../../utils/wa/waCobranca.js';
-import { addMonths, isRealDate, monthRange, statusOf, summarize } from './financeDates.js';
+import { addMonths, monthRange, statusOf, summarize } from './financeDates.js';
 import { CATEGORIES, PAYMENT_METHODS } from './financeLists.js';
+import {
+  EXPORT_LIMIT, PAGE_SIZE, cents, columnsFrom, date, listFilters, notes, numberOrNull, oneOf,
+  queryReader, settlement, text
+} from './financeInput.js';
 import { removeAttachmentFiles } from './payableAttachmentService.js';
-import { FinanceError, fail, findPayableRow } from './payableStore.js';
+import { FinanceError, fail, findPayableRow } from './financeStore.js';
 
 const TABLE = 'finance_payables';
-export const PAGE_SIZE = 25;
-export const EXPORT_LIMIT = 20_000;
 const SUPPLIERS_LIMIT = 200;
 const RECURRENCES = ['none', 'monthly', 'installments'];
 const STATUS_FILTERS = ['all', 'open', 'overdue', 'paid'];
 
-export { FinanceError };
-
-function text(value, max, requiredError) {
-  const out = typeof value === 'string' ? value.trim() : '';
-  if (!out) fail(requiredError);
-  if (out.length > max) fail('tooLong');
-  return out;
-}
-
-function cents(value) {
-  if (!Number.isSafeInteger(value) || value <= 0) fail('invalidAmount');
-  return value;
-}
-
-function date(value) {
-  if (!isRealDate(value)) fail('invalidDate');
-  return value;
-}
-
-function oneOf(value, list, error) {
-  if (!list.includes(value)) fail(error);
-  return value;
-}
+export { EXPORT_LIMIT, FinanceError, PAGE_SIZE };
 
 /** Os campos editáveis: nome na API → coluna e validação. */
 const FIELDS = {
@@ -52,25 +32,8 @@ const FIELDS = {
   paymentMethod: ['payment_method', (v) => (
     v === undefined || v === null || v === '' ? null : oneOf(v, PAYMENT_METHODS, 'invalidPaymentMethod')
   )],
-  notes: ['notes', (v) => {
-    if (v !== undefined && v !== null && typeof v !== 'string') fail('invalidNotes');
-    const out = (v ?? '').trim();
-    if (out.length > 2000) fail('tooLong');
-    return out || null;
-  }]
+  notes: ['notes', notes]
 };
-
-/** As colunas a gravar a partir do corpo; com `partial`, só o que veio. */
-function columnsFrom(body, { partial = false } = {}) {
-  const out = {};
-  for (const [field, [column, parse]] of Object.entries(FIELDS)) {
-    if (partial && body[field] === undefined) continue;
-    out[column] = parse(body[field]);
-  }
-  return out;
-}
-
-const numberOrNull = (value) => (value === null || value === undefined ? null : Number(value));
 
 /** A linha do banco como a API a devolve. Postgres e MySQL devolvem bigint como texto. */
 function toPayable(row, today) {
@@ -95,14 +58,10 @@ function toPayable(row, today) {
 }
 
 function parseFilters(query) {
-  const one = (name) => String((Array.isArray(query[name]) ? query[name][0] : query[name]) ?? '').trim();
-  const status = oneOf(one('status') || 'all', STATUS_FILTERS, 'invalidFilter');
-  const from = one('from') ? date(one('from')) : null;
-  const to = one('to') ? date(one('to')) : null;
+  const common = listFilters(query, STATUS_FILTERS);
+  const one = queryReader(query);
   const category = one('category') ? oneOf(one('category'), CATEGORIES, 'invalidCategory') : null;
-  const q = one('q').slice(0, 100);
-  const page = Math.min(Math.max(Number.parseInt(one('page'), 10) || 1, 1), 1_000_000);
-  return { status, from, to, category, q, page };
+  return { ...common, category };
 }
 
 function filtered({ status, from, to, category, q }, today) {
@@ -192,7 +151,7 @@ class PayablesService {
   }
 
   static async create(body = {}, { username = null } = {}, today = hojeNoFuso()) {
-    const columns = columnsFrom(body);
+    const columns = columnsFrom(FIELDS, body);
     const recurrence = oneOf(body.recurrence ?? 'none', RECURRENCES, 'invalidRecurrence');
     let total = 1;
     if (recurrence === 'installments') {
@@ -228,7 +187,7 @@ class PayablesService {
 
   static async update(id, body = {}, today = hojeNoFuso()) {
     const row = await findPayableRow(id);
-    const columns = columnsFrom(body, { partial: true });
+    const columns = columnsFrom(FIELDS, body, { partial: true });
     // Mudar o vencimento de uma série muda também o dia que ela deve repetir.
     if (row.series_id && columns.due_date && columns.due_date !== row.due_date) {
       columns.series_day = Number(columns.due_date.slice(8, 10));
@@ -274,11 +233,7 @@ class PayablesService {
   /** Quita a conta; numa mensal, a do mês seguinte já nasce junto (`next`). */
   static async pay(id, body = {}, today = hojeNoFuso()) {
     const row = await findPayableRow(id);
-    const paidAt = body.paidAt ? date(body.paidAt) : today;
-    if (paidAt > today) fail('futureDate');
-    const paidAmount = body.paidAmountCents === undefined || body.paidAmountCents === null
-      ? Number(row.amount_cents)
-      : cents(body.paidAmountCents);
+    const { date: paidAt, amount: paidAmount } = settlement(body.paidAt, body.paidAmountCents, row.amount_cents, today);
     const nextId = await getDb().transaction(async (trx) => {
       // O `whereNull` faz o segundo clique não reescrever a primeira baixa.
       const changed = await tdb(TABLE, trx).where({ id: row.id }).whereNull('paid_at')

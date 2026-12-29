@@ -31,7 +31,7 @@ export function rangeOf(days) {
 const daysBetween = (due, today) =>
   Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${String(due).slice(0, 10)}T00:00:00Z`)) / 86_400_000);
 
-async function inBatches(values, query) {
+export async function inBatches(values, query) {
   const out = [];
   for (let i = 0; i < values.length; i += CHUNK) {
     // eslint-disable-next-line no-await-in-loop -- poucas rodadas, e o banco responde uma de cada vez

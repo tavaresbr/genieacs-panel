@@ -1960,5 +1960,10 @@ export default {
   'finance.error.emptyFile': 'ファイルが空です',
   'finance.error.fileTooLarge': 'ファイルが {max} を超えています',
   'finance.error.unsupportedType': '画像（JPEG、PNG、WebP）または PDF を送信してください',
+  'finance.error.customerRequired': '顧客を入力してください',
+  'finance.error.invalidDocument': 'CPF（11桁）またはCNPJ（14桁）を入力してください',
+  'finance.error.alreadyReceived': 'この入金はすでに記録されています',
+  'finance.error.notReceived': 'この入金は記録されていません',
+  'finance.error.chargeWithoutContact': 'この請求の書類番号を持つ連絡先がありません',
   'finance.error.failed': '財務の操作を完了できませんでした'
 };

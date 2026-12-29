@@ -1608,6 +1608,49 @@ export const casos = [
     path: (id) => `/api/finance/payables/${id}`,
     tabela: 'finance_payables'
   },
+  // Contas a receber: o lançamento manual (a exclusão por último) e a cobrança
+  // do Asaas, endereçada pelo id do gateway. A do próprio provedor não tem
+  // contato com o documento, e o controle chega a 409 — só depois de achá-la.
+  {
+    chave: 'financeReceivable',
+    label: 'PATCH /api/finance/receivables/:id',
+    method: 'PATCH',
+    path: (id) => `/api/finance/receivables/${id}`,
+    body: { description: 'Outra' },
+    tabela: 'finance_receivables'
+  },
+  {
+    chave: 'financeReceivable',
+    label: 'POST /api/finance/receivables/:id/receive',
+    method: 'POST',
+    path: (id) => `/api/finance/receivables/${id}/receive`,
+    body: {},
+    tabela: 'finance_receivables'
+  },
+  {
+    chave: 'financeReceivable',
+    label: 'POST /api/finance/receivables/:id/unreceive',
+    method: 'POST',
+    path: (id) => `/api/finance/receivables/${id}/unreceive`,
+    body: {},
+    tabela: 'finance_receivables'
+  },
+  {
+    chave: 'financeReceivable',
+    label: 'DELETE /api/finance/receivables/:id',
+    method: 'DELETE',
+    path: (id) => `/api/finance/receivables/${id}`,
+    tabela: 'finance_receivables'
+  },
+  {
+    chave: 'financeAsaasCharge',
+    label: 'POST /api/finance/receivables/asaas/:chargeId/receive',
+    method: 'POST',
+    path: (id) => `/api/finance/receivables/asaas/${id}/receive`,
+    body: {},
+    tabela: 'asaas_charges',
+    coluna: 'asaas_id'
+  },
   // A conta do WhatsApp por último: apagá-la leva as conversas junto, e os
   // casos acima precisam delas de pé.
   {

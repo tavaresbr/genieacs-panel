@@ -206,6 +206,11 @@ export const AUDIT_ACTION_LABEL_KEYS: Record<string, TranslationKey> = {
   'finance.payable_unpaid': 'audit.action.financePayableUnpaid',
   'finance.payable_attached': 'audit.action.financePayableAttached',
   'finance.payable_detached': 'audit.action.financePayableDetached',
+  'finance.receivable_created': 'audit.action.financeReceivableCreated',
+  'finance.receivable_updated': 'audit.action.financeReceivableUpdated',
+  'finance.receivable_deleted': 'audit.action.financeReceivableDeleted',
+  'finance.receivable_received': 'audit.action.financeReceivableReceived',
+  'finance.receivable_unreceived': 'audit.action.financeReceivableUnreceived',
   'finance.exported': 'audit.action.financeExported'
 }
 

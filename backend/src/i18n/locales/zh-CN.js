@@ -1960,5 +1960,10 @@ export default {
   'finance.error.emptyFile': '文件为空',
   'finance.error.fileTooLarge': '文件超过 {max}',
   'finance.error.unsupportedType': '请上传图片（JPEG、PNG、WebP）或 PDF',
+  'finance.error.customerRequired': '请填写客户',
+  'finance.error.invalidDocument': '请输入 CPF（11 位）或 CNPJ（14 位）',
+  'finance.error.alreadyReceived': '该账款已收款',
+  'finance.error.notReceived': '该账款尚未收款',
+  'finance.error.chargeWithoutContact': '没有联系人使用此账单的证件号码',
   'finance.error.failed': '无法完成财务操作'
 };

@@ -1960,5 +1960,10 @@ export default {
   'finance.error.emptyFile': 'The file is empty',
   'finance.error.fileTooLarge': 'The file is larger than {max}',
   'finance.error.unsupportedType': 'Send an image (JPEG, PNG, WebP) or a PDF',
+  'finance.error.customerRequired': 'Enter the customer',
+  'finance.error.invalidDocument': 'Enter a CPF (11 digits) or CNPJ (14 digits)',
+  'finance.error.alreadyReceived': 'This account has already been received',
+  'finance.error.notReceived': 'This account has not been received',
+  'finance.error.chargeWithoutContact': 'No contact has the document of this charge',
   'finance.error.failed': 'Could not complete the finance operation'
 };

@@ -1960,5 +1960,10 @@ export default {
   'finance.error.emptyFile': '檔案是空的',
   'finance.error.fileTooLarge': '檔案超過 {max}',
   'finance.error.unsupportedType': '請上傳圖片（JPEG、PNG、WebP）或 PDF',
+  'finance.error.customerRequired': '請填寫客戶',
+  'finance.error.invalidDocument': '請輸入 CPF（11 碼）或 CNPJ（14 碼）',
+  'finance.error.alreadyReceived': '該帳款已收款',
+  'finance.error.notReceived': '該帳款尚未收款',
+  'finance.error.chargeWithoutContact': '沒有聯絡人使用此帳單的證件號碼',
   'finance.error.failed': '無法完成財務操作'
 };

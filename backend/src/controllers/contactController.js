@@ -23,6 +23,7 @@ import SgpService, { SgpError } from '../services/sgpService.js';
 import { translateError } from '../i18n/index.js';
 import { createResponse, createErrorResponse } from '../utils/helpers.js';
 import { ownPasswordMatches } from '../middleware/confirmPassword.js';
+import { auditAsaasSettle } from '../utils/asaasSettleAudit.js';
 
 function handleError(req, res, error, fallbackKey) {
   if (error instanceof ContactProfileError || error instanceof SgpError || error instanceof WaError || error instanceof FocusChatError || error instanceof TeiahError || error instanceof AsaasProviderError) {
@@ -266,12 +267,7 @@ class ContactController {
   static async settleAsaasCharge(req, res) {
     try {
       const result = await AsaasProviderCustomerService.settleCharge(req.params.key, req.params.chargeId, req.body ?? {});
-      await AuditLog.fromRequest(req, {
-        action: AuditLog.ACTIONS.CONTACT_UPDATED,
-        subjectType: 'contact',
-        subjectId: req.params.key,
-        detail: { asaas: true, asaasChargeId: result.charge.id, settled: true }
-      });
+      await auditAsaasSettle(req, req.params.key, result.charge.id);
       return res.json(createResponse(req.t('contacts.chargeSettledInAsaas'), result));
     } catch (error) {
       return handleError(req, res, error, 'contacts.saveFailed');

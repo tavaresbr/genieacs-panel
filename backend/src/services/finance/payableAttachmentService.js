@@ -13,7 +13,7 @@ import { tdb } from '../../config/database.js';
 import { DATA_DIR } from '../../config/paths.js';
 import { currentTenantId } from '../../config/tenantContext.js';
 import { PROOF_MAX_BYTES, sanitizeFileName, sniffProof } from '../paymentProofService.js';
-import { FinanceError, fail, findPayableRow } from './payableStore.js';
+import { FinanceError, fail, findPayableRow } from './financeStore.js';
 
 export const PAYABLE_ATTACHMENT_DIR = 'finance-attachments';
 export const PAYABLE_ATTACHMENT_UPLOAD_PATH = '/api/finance/payables/:id/attachment';

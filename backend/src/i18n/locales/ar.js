@@ -1952,5 +1952,10 @@ export default {
   'finance.error.emptyFile': 'الملف فارغ',
   'finance.error.fileTooLarge': 'حجم الملف يتجاوز {max}',
   'finance.error.unsupportedType': 'أرسل صورة (JPEG أو PNG أو WebP) أو ملف PDF',
+  'finance.error.customerRequired': 'أدخل العميل',
+  'finance.error.invalidDocument': 'أدخل رقم CPF (‏11 رقمًا) أو CNPJ (‏14 رقمًا)',
+  'finance.error.alreadyReceived': 'تم تحصيل هذا الحساب من قبل',
+  'finance.error.notReceived': 'لم يتم تحصيل هذا الحساب',
+  'finance.error.chargeWithoutContact': 'لا توجد جهة اتصال تحمل مستند هذه المطالبة',
   'finance.error.failed': 'تعذّر إتمام العملية المالية'
 };
