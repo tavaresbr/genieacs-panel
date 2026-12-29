@@ -18,12 +18,27 @@ import { packDirectory } from './tarArchive.js';
  *
  * O layout é o do script, de propósito: um diretório com o dump do banco
  * (`database.dump` no Postgres, `database.sql` no MySQL, `panel.sqlite` no
- * SQLite), os anexos em `wa-media.tar.gz`, o `db-config.json` quando há, e o
+ * SQLite), um `<pasta>.tar.gz` por pasta de arquivos do `DATA_DIR`
+ * (`DATA_FOLDERS`), o `db-config.json` quando há, e o
  * `manifest.json` com a migração do topo, as impressões digitais das chaves e
  * o sha256 de cada arquivo. Um restore não precisa saber de onde o backup veio.
  */
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
+
+/**
+ * As pastas do `DATA_DIR` cujos arquivos o banco referencia. `chatMedia` é o que
+ * a opção "incluir os anexos" desliga; comprovantes de pagamento e documentos de
+ * cadastro vão sempre — sem eles a linha restaurada não abre nada, e nada os
+ * traz de volta. Os bytes são copiados como estão (os documentos, cifrados).
+ * O script `deploy/skygenpanel-backup` repete a lista.
+ */
+export const DATA_FOLDERS = Object.freeze([
+  { name: 'wa-media', chatMedia: true },
+  { name: 'messenger-media', chatMedia: true },
+  { name: 'payment-proofs', chatMedia: false },
+  { name: 'referral-attachments', chatMedia: false }
+]);
 
 export class BackupError extends Error {
   constructor(message, code = 'backup_failed') {
@@ -182,10 +197,12 @@ export async function createLocalBackup({ destino, includeMedia = true, now = ne
     }
 
     const arquivos = [arquivoBanco];
-    const midia = path.join(DATA_DIR, 'wa-media');
-    if (includeMedia && fs.existsSync(midia) && fs.statSync(midia).isDirectory()) {
-      const alvo = path.join(destino, 'wa-media.tar.gz');
-      await pipeline(packDirectory(midia, 'wa-media'), zlib.createGzip(), fs.createWriteStream(alvo, { mode: 0o600 }));
+    for (const { name, chatMedia } of DATA_FOLDERS) {
+      const pasta = path.join(DATA_DIR, name);
+      if ((chatMedia && !includeMedia) || !fs.existsSync(pasta) || !fs.statSync(pasta).isDirectory()) continue;
+      const alvo = path.join(destino, `${name}.tar.gz`);
+      // eslint-disable-next-line no-await-in-loop -- uma pasta por vez
+      await pipeline(packDirectory(pasta, name), zlib.createGzip(), fs.createWriteStream(alvo, { mode: 0o600 }));
       arquivos.push(alvo);
     }
     const dbConfig = path.join(DATA_DIR, 'db-config.json');
