@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import { amountInput, defaultPeriod, emptyPayableForm, summaryPickFilters, validatePayable, withoutSettled, type PayableForm } from '@/lib/finance-form'
+import {
+  amountInput, defaultPeriod, emptyPayableForm, emptyReceivableForm, freshnessNotice, summaryPickFilters,
+  validatePayable, validateReceivable, withoutSettled, type PayableForm, type ReceivableForm
+} from '@/lib/finance-form'
 
 const conta = (patch: Partial<PayableForm> = {}): PayableForm => ({
   ...emptyPayableForm(),
@@ -95,7 +98,78 @@ describe('summaryPickFilters', () => {
     expect(summaryPickFilters('overdue', 'receivables', hoje)).toEqual({ status: 'overdue', ...semBaixa })
   })
 
+  it('sair do recorte por baixa pelo cartão "Em atraso" devolve o período do mês', () => {
+    let filtros = { status: 'all', ...defaultPeriod(hoje), ...semBaixa }
+    filtros = { ...filtros, ...summaryPickFilters('settled', 'receivables', hoje, filtros) }
+    filtros = { ...filtros, ...summaryPickFilters('overdue', 'receivables', hoje, filtros) }
+    // "Todas" na barra: sem recorte ligado, a tela só troca a situação.
+    filtros = { ...filtros, status: 'all' }
+    expect(filtros).toEqual({ status: 'all', from: '2026-12-01', to: '2026-12-31', ...semBaixa })
+  })
+
+  it('"Em atraso" sem recorte por baixa não mexe no período escolhido', () => {
+    expect(summaryPickFilters('overdue', 'payables', hoje, semBaixa)).toEqual({ status: 'overdue', ...semBaixa })
+  })
+
   it('tirar o recorte por baixa devolve o período do mês', () => {
     expect(withoutSettled(hoje)).toEqual({ from: '2026-12-01', to: '2026-12-31', ...semBaixa })
+  })
+})
+
+const lancamento = (patch: Partial<ReceivableForm> = {}): ReceivableForm => ({
+  ...emptyReceivableForm(),
+  customerName: ' Torre Sul ',
+  description: 'Aluguel de espaço',
+  amount: '1.200,00',
+  dueDate: '2026-12-10',
+  ...patch
+})
+
+describe('validateReceivable', () => {
+  it('monta o corpo com o documento opcional como null', () => {
+    expect(validateReceivable(lancamento())).toEqual({
+      ok: true,
+      body: {
+        customerName: 'Torre Sul',
+        document: null,
+        description: 'Aluguel de espaço',
+        amountCents: 120000,
+        dueDate: '2026-12-10',
+        notes: null
+      }
+    })
+  })
+
+  it('tira a máscara do CPF e do CNPJ', () => {
+    for (const [document, digits] of [['123.456.789-09', '12345678909'], ['12.345.678/0001-95', '12345678000195']]) {
+      expect(validateReceivable(lancamento({ document })), document).toMatchObject({ ok: true, body: { document: digits } })
+    }
+  })
+
+  it('recusa documento que não tem 11 nem 14 dígitos', () => {
+    for (const document of ['1234567890', '123456789012', 'abc12345678909', '-']) {
+      const resultado = validateReceivable(lancamento({ document }))
+      expect(resultado.ok ? null : resultado.errors.document, document).toBe('finance.form.error.document')
+    }
+  })
+
+  it('pede cliente, descrição, valor e vencimento', () => {
+    expect(validateReceivable(emptyReceivableForm())).toEqual({
+      ok: false,
+      errors: {
+        customerName: 'finance.form.error.customer',
+        description: 'finance.form.error.description',
+        amount: 'finance.form.error.amount',
+        dueDate: 'finance.form.error.dueDate'
+      }
+    })
+  })
+})
+
+describe('freshnessNotice', () => {
+  it('avisa o Asaas não ligado, o webhook desligado ou nada', () => {
+    expect(freshnessNotice({ configured: false, webhookEnabled: false })).toBe('not_configured')
+    expect(freshnessNotice({ configured: true, webhookEnabled: false })).toBe('webhook_off')
+    expect(freshnessNotice({ configured: true, webhookEnabled: true })).toBeNull()
   })
 })

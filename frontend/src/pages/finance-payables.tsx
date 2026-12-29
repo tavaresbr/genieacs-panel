@@ -86,7 +86,7 @@ export default function FinancePayablesPage() {
     return () => window.clearTimeout(timer)
   }, [search, filters.q, update])
 
-  const pick = (chosen: SummaryPick) => update(summaryPickFilters(chosen, 'payables', todayInBrazil()) as Partial<Filters>)
+  const pick = (chosen: SummaryPick) => update(summaryPickFilters(chosen, 'payables', todayInBrazil(), filters) as Partial<Filters>)
 
   const settledOnly = Boolean(filters.settledFrom)
   const clearSettled = () => update(withoutSettled(todayInBrazil()))

@@ -1,8 +1,8 @@
 /**
- * As regras puras das telas do financeiro: o formulário da conta a pagar, o
- * período inicial da lista e o valor como o campo o escreve.
+ * As regras puras das telas do financeiro: os formulários, o período inicial
+ * da lista, o aviso do Asaas e o valor como o campo o escreve.
  */
-import type { PayableCreate, PayableRecurrence } from '@/lib/api'
+import type { PayableCreate, PayableRecurrence, ReceivableInput, ReceivableList } from '@/lib/api'
 import type { FinanceCategory, FinanceKind, PaymentMethod, SummaryPick } from '@/lib/finance'
 import type { TranslationKey } from '@/lib/i18n/dictionary'
 import { parseAmountToCents } from '@/lib/utils'
@@ -69,6 +69,68 @@ export function validatePayable(form: PayableForm):
   }
 }
 
+export interface ReceivableForm {
+  customerName: string
+  document: string
+  description: string
+  amount: string
+  dueDate: string
+  notes: string
+  received: boolean
+}
+
+export type ReceivableFormErrors = Partial<Record<keyof ReceivableForm, TranslationKey>>
+
+export const emptyReceivableForm = (): ReceivableForm => ({
+  customerName: '',
+  document: '',
+  description: '',
+  amount: '',
+  dueDate: '',
+  notes: '',
+  received: false
+})
+
+/** `received` não vai no corpo: a baixa é uma segunda chamada, depois de criar. */
+export function validateReceivable(form: ReceivableForm):
+  | { ok: true; body: ReceivableInput }
+  | { ok: false; errors: ReceivableFormErrors } {
+  const errors: ReceivableFormErrors = {}
+  const customerName = form.customerName.trim()
+  const description = form.description.trim()
+  const amountCents = parseAmountToCents(form.amount)
+  const typed = form.document.trim()
+  // Só a máscara de CPF/CNPJ sai; uma letra no meio é erro, não se descarta.
+  const document = typed.replace(/[./\s-]/g, '')
+
+  if (!customerName) errors.customerName = 'finance.form.error.customer'
+  if (typed && !/^(\d{11}|\d{14})$/.test(document)) errors.document = 'finance.form.error.document'
+  if (!description) errors.description = 'finance.form.error.description'
+  if (amountCents === null || amountCents <= 0) errors.amount = 'finance.form.error.amount'
+  if (!form.dueDate) errors.dueDate = 'finance.form.error.dueDate'
+  if (Object.keys(errors).length > 0) return { ok: false, errors }
+
+  return {
+    ok: true,
+    body: {
+      customerName,
+      document: document || null,
+      description,
+      amountCents: amountCents as number,
+      dueDate: form.dueDate,
+      notes: form.notes.trim() || null
+    }
+  }
+}
+
+/** O que a faixa do Asaas tem de avisar sobre as mensalidades da lista. */
+export function freshnessNotice(
+  asaas: Pick<ReceivableList['asaas'], 'configured' | 'webhookEnabled'>
+): 'not_configured' | 'webhook_off' | null {
+  if (!asaas.configured) return 'not_configured'
+  return asaas.webhookEnabled ? null : 'webhook_off'
+}
+
 /** O mês de `today` (`AAAA-MM-DD`), do primeiro ao último dia. */
 export function defaultPeriod(today: string): { from: string; to: string } {
   const [year, month] = today.split('-').map(Number)
@@ -85,11 +147,18 @@ export const withoutSettled = (today: string) => ({ settledFrom: '', settledTo: 
  * somou. "Pago/Recebido no mês" conta pelo dia da baixa, então o período de
  * vencimento sai; "Em aberto" soma todos os meses, e sai também.
  */
-export function summaryPickFilters(pick: SummaryPick, kind: FinanceKind, today: string) {
+export function summaryPickFilters(
+  pick: SummaryPick, kind: FinanceKind, today: string, current?: { settledFrom: string; settledTo: string }
+) {
   const none = { settledFrom: '', settledTo: '' }
   if (pick === 'open') return { status: 'open' as const, from: '', to: '', ...none }
   if (pick === 'dueToday') return { status: 'open' as const, from: today, to: today, ...none }
-  if (pick === 'overdue') return { status: 'overdue' as const, ...none }
+  if (pick === 'overdue') {
+    // As vencidas não olham o período; saindo do recorte por baixa, que o
+    // esvaziou, volta o do mês. Senão fica o que a pessoa escolheu.
+    const leaving = Boolean(current?.settledFrom || current?.settledTo)
+    return { status: 'overdue' as const, ...(leaving ? withoutSettled(today) : none) }
+  }
   const month = defaultPeriod(today)
   return {
     status: kind === 'payables' ? 'paid' as const : 'received' as const,

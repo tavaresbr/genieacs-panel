@@ -13,10 +13,14 @@ import { parseAmountToCents } from '@/lib/utils'
  * `onConfirm` devolve a frase do erro a mostrar, ou `null` quando deu certo
  * (quem chama fecha a janela).
  */
-export function SettleDialog({ kind, title, defaultAmountCents, onConfirm, onClose }: {
+export function SettleDialog({ kind, title, defaultAmountCents, fixedAmount = false, warning, onConfirm, onClose }: {
   kind: FinanceKind
   title: string
   defaultAmountCents: number
+  /** A quitação é pelo valor da conta, que não se digita (cobrança do Asaas). */
+  fixedAmount?: boolean
+  /** O que a pessoa precisa saber antes de confirmar. */
+  warning?: string
   onConfirm: (settlement: { date: string; amountCents: number }) => Promise<string | null>
   onClose: () => void
 }) {
@@ -51,12 +55,17 @@ export function SettleDialog({ kind, title, defaultAmountCents, onConfirm, onClo
       footer={(
         <>
           <button type="button" className="modern-button-secondary" onClick={onClose}>{t('common.cancel')}</button>
-          <button type="submit" className="modern-button" disabled={busy}>
+          <button type="submit" className="modern-button" disabled={busy} aria-describedby={warning ? `${id}-warning` : undefined}>
             {t(paying ? 'finance.settle.confirmPay' : 'finance.settle.confirmReceive')}
           </button>
         </>
       )}
     >
+      {warning && (
+        <p id={`${id}-warning`} className="rounded-md border border-[hsl(var(--status-warning))]/40 bg-[hsl(var(--status-warning))]/10 p-3 text-sm">
+          {warning}
+        </p>
+      )}
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <label className="field-label" htmlFor={`${id}-date`}>{t(paying ? 'finance.settle.paidDate' : 'finance.settle.receivedDate')}</label>
@@ -64,7 +73,7 @@ export function SettleDialog({ kind, title, defaultAmountCents, onConfirm, onClo
         </div>
         <div>
           <label className="field-label" htmlFor={`${id}-amount`}>{t(paying ? 'finance.settle.paidAmount' : 'finance.settle.receivedAmount')}</label>
-          <input id={`${id}-amount`} inputMode="decimal" className="modern-input" value={amount} onChange={(event) => setAmount(event.target.value)} />
+          <input id={`${id}-amount`} inputMode="decimal" className="modern-input read-only:bg-secondary" value={amount} readOnly={fixedAmount} onChange={(event) => setAmount(event.target.value)} />
         </div>
       </div>
       {error && <p className="text-sm text-[hsl(var(--status-danger))]" role="alert">{error}</p>}
