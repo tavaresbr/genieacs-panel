@@ -123,3 +123,29 @@ describe('ações de configuração e régua ficam na trilha', () => {
     }
   });
 });
+
+describe('apagar enquanto um reenvio corre', () => {
+  it('a linha que voltou para a fila entre a leitura e a escrita não é marcada como apagada', async () => {
+    const agora = new Date();
+    const msg = await asTenant(() => WaMessage.create({
+      conversation_id: conversaId, direction: 'out', body: 'reenvio', is_note: false, source: 'operator',
+      delivery_status: 'sending', claimed_at: agora, created_at: agora, updated_at: agora
+    }));
+    // A leitura vê o estado de antes do reenvio (falhou); o banco já está em `sending`.
+    const original = WaMessage.getById;
+    WaMessage.getById = async function lerAtrasado(id) {
+      WaMessage.getById = original;
+      return { ...(await original.call(this, id)), delivery_status: 'failed' };
+    };
+    try {
+      const { status, body } = await call(`${panelUrl}/api/whatsapp/messages/${msg.id}/delete`, {
+        method: 'POST', headers: authHeaders(token), body: {}
+      });
+      assert.equal(status, 409, JSON.stringify(body));
+      assert.equal(body.code, 'message_pending');
+    } finally {
+      WaMessage.getById = original;
+    }
+    assert.equal((await asTenant(() => WaMessage.getById(msg.id))).deleted_at, null);
+  });
+});

@@ -1,7 +1,7 @@
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { asTenant, authHeaders, call, getDb, startTestServers, stopTestServers } from './helpers/harness.js';
+import { asTenant, authHeaders, call, getDb, startTestServers, stopTestServers, waInboundIdle } from './helpers/harness.js';
 
 const { default: SgpService } = await import('../src/services/sgpService.js');
 const { default: WhatsAppConfigService } = await import('../src/services/whatsappConfigService.js');
@@ -269,6 +269,34 @@ describe('o comprovante de quem só sabe o CPF', () => {
     assert.equal((await asTenant(() => WaDunningService.pausedContracts())).has('C-ESTRANHO'), false, 'o estranho pausou a cobrança do titular');
     const notas = await asTenant(() => getDb()('wa_messages').where({ conversation_id: conversa.id, is_note: true }));
     assert.equal(notas.length, 0, 'sem nota de comprovante');
+  });
+
+  it('vínculo antigo (sem `bound_via`) num contrato que não é o do telefone também não pausa', async () => {
+    const now = new Date();
+    const FONE_DE_OUTRO = '5593981130096';
+    await asTenant(() => getDb()('sgp_links').insert([
+      { device_id: 'ont-dono-do-numero', contract: 'C-DONO', client_name: 'Outro', document: '12345678909', state: 'active', link_mode: 'auto', phone_e164: FONE_DE_OUTRO, created_at: now, updated_at: now },
+      { device_id: 'ont-legado', contract: 'C-LEGADO', client_name: 'Titular', document: '12345678909', state: 'active', link_mode: 'auto', phone_e164: '5593981130095', created_at: now, updated_at: now }
+    ]));
+    const conversa = await conversaDe(FONE_DE_OUTRO);
+    await asTenant(() => WaConversation.update(conversa.id, { contract: 'C-LEGADO', bound_via: null }));
+    const res = await call(`${panelUrl}/api/whatsapp-webhook?t=token-webhook`, {
+      method: 'POST',
+      body: {
+        event: 'messages.upsert',
+        instance: 'painel-comprovante',
+        data: {
+          key: { remoteJid: `${FONE_DE_OUTRO}@s.whatsapp.net`, fromMe: false, id: 'LEGADO-IMG' },
+          pushName: 'Outro',
+          message: { imageMessage: { mimetype: 'image/png' }, base64: PNG_BASE64 },
+          messageType: 'imageMessage',
+          messageTimestamp: 1739990000
+        }
+      }
+    });
+    assert.equal(res.status, 200);
+    await waInboundIdle();
+    assert.equal((await asTenant(() => WaDunningService.pausedContracts())).has('C-LEGADO'), false);
   });
 
   it('o mesmo contrato, vindo do telefone cadastrado, continua pausando', async () => {

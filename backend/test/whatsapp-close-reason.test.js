@@ -163,6 +163,25 @@ describe('convite Indique e Ganhe ao encerrar', () => {
     assert.ok(!/indique\?t=/.test(p.body.data.text) && !/Maria/i.test(p.body.data.text), p.body.data.text);
   });
 
+  it('vínculo antigo (sem `bound_via`) num contrato que não é o do telefone: convite geral', async () => {
+    await asTenant(() => CustomerReferralService.setBaseUrl('https://tavaresfibra.exemplo'));
+    await asTenant(() => CustomerReferralService.setGeneralLink('https://tavaresfibra.exemplo/indique'));
+    const c = await conversa({ contract: 'C-LEGADO', bound_via: null });
+    const tenantId = (await getDb()('tenants').first()).id;
+    const now = new Date();
+    await getDb()('sgp_links').insert({
+      tenant_id: tenantId, device_id: 'ont-outro-cadastro', contract: 'C-DO-NUMERO', client_name: 'Dono do número', document: '12345678909',
+      state: 'active', link_mode: 'auto', phone_e164: c.wa_phone_e164, created_at: now, updated_at: now
+    });
+    try {
+      const p = await previa(c.id);
+      assert.equal(p.body.data.variant, 'general', JSON.stringify(p.body));
+      assert.ok(!/indique\?t=/.test(p.body.data.text), p.body.data.text);
+    } finally {
+      await getDb()('sgp_links').where({ device_id: 'ont-outro-cadastro' }).del();
+    }
+  });
+
   it('quem pediu para não receber promoções não recebe convite', async () => {
     await asTenant(() => CustomerReferralService.setGeneralLink('https://tavaresfibra.exemplo/indique'));
     const c = await conversa();
