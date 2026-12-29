@@ -7,6 +7,24 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.127.0] - 2026-12-29
+
+### New
+
+- Atualizar o cadastro de quem já tem o CNPJ, e o endereço que faltava (`c0858c6d`)
+- Comentário ao criar cliente PPPoE (`ceaca2af`)
+- Editar o comentário do cliente e "nunca" em vez de 1970 (`537e61c9`)
+
+### Fixed
+
+- Colunas do cadastro vêm da lista fixa do modelo, não do corpo (`7c72acab`)
+
+### Maintenance
+
+- A rota de atualizar o cadastro entra no inventário de rotas por id (`c27b5e01`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/da73a6df7dc6...9552594ced0c)
+
 ## [1.126.0] - 2026-12-29
 
 ### New

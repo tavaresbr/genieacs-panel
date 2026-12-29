@@ -1,28 +1,40 @@
 {
-  "version": "1.126.0",
-  "build": 2548,
-  "sourceCommit": "368d20ee2403",
+  "version": "1.127.0",
+  "build": 2556,
+  "sourceCommit": "9552594ced0c",
   "releasedAt": "2026-12-29",
-  "basedOnTag": "v1.125.2",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/312c2b963ba2...368d20ee2403",
+  "basedOnTag": "v1.126.0",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/da73a6df7dc6...9552594ced0c",
   "changes": [
     {
-      "shortHash": "0f95df62",
+      "shortHash": "c0858c6d",
       "date": "2026-12-29",
-      "title": "Grupo do painel na RB com a permissão `api`",
+      "title": "Atualizar o cadastro de quem já tem o CNPJ, e o endereço que faltava",
+      "category": "New"
+    },
+    {
+      "shortHash": "ceaca2af",
+      "date": "2026-12-29",
+      "title": "Comentário ao criar cliente PPPoE",
+      "category": "New"
+    },
+    {
+      "shortHash": "7c72acab",
+      "date": "2026-12-29",
+      "title": "Colunas do cadastro vêm da lista fixa do modelo, não do corpo",
       "category": "Fixed"
     },
     {
-      "shortHash": "72bbd87b",
+      "shortHash": "537e61c9",
       "date": "2026-12-29",
-      "title": "Cadastro completo do provedor pelo CNPJ",
+      "title": "Editar o comentário do cliente e \"nunca\" em vez de 1970",
       "category": "New"
     },
     {
-      "shortHash": "2000788e",
+      "shortHash": "c27b5e01",
       "date": "2026-12-29",
-      "title": "Menu lateral por grupo e cards de integração compactos",
-      "category": "New"
+      "title": "A rota de atualizar o cadastro entra no inventário de rotas por id",
+      "category": "Maintenance"
     }
   ]
 }
