@@ -131,7 +131,11 @@ function subirRb() {
   });
 }
 
-const api = (token, path, options = {}) => call(`${panelUrl}/api/routers${path}`, { ...options, headers: authHeaders(token) });
+const api = async (token, path, options = {}) => {
+  // O intervalo entre passadas manuais tem teste próprio; aqui cada passada começa do zero.
+  if (path === '/autosuspend/run' && !options.mantemIntervalo) await getDb()('app_state').where({ key: 'router_autosuspend_manual_run' }).del();
+  return call(`${panelUrl}/api/routers${path}`, { ...options, headers: authHeaders(token) });
+};
 const inTenant = (fn) => runInTenant(tenantId, fn);
 const escritas = () => pedidos.filter((p) => ['PATCH', 'DELETE', 'PUT', 'POST'].includes(p.method));
 const secret = (name) => secrets.find((s) => s.name === name);
@@ -144,7 +148,7 @@ async function zera() {
   resetRb();
   resetSgp();
   clearRouterCaches();
-  await getDb()('app_state').whereIn('key', [CONFIG_KEY, STATE_KEY, 'router_autosuspend_last_run', 'router_autosuspend_pardons']).del();
+  await getDb()('app_state').whereIn('key', [CONFIG_KEY, STATE_KEY, 'router_autosuspend_last_run', 'router_autosuspend_pardons', 'router_autosuspend_manual_run']).del();
   await getDb()('audit_log').whereIn('action', [
     'router.auto_suspended', 'router.auto_reactivated', 'router.auto_released', 'router.autosuspend_changed'
   ]).del();
@@ -197,7 +201,7 @@ describe('config', () => {
     await zera();
     const r = await api(donoToken, '/autosuspend');
     assert.equal(r.status, 200, JSON.stringify(r.body));
-    assert.deepEqual({ ...r.body.data.config }, { enabled: false, daysOverdue: 10, maxPerRun: 20, autoReactivate: true, exemptLogins: [] });
+    assert.deepEqual({ ...r.body.data.config }, { enabled: false, daysOverdue: 10, maxPerRun: 20, maxSharePercent: 20, autoReactivate: true, exemptLogins: [] });
     assert.equal(r.body.data.lastRun, null);
     assert.deepEqual(r.body.data.suspended, []);
     assert.equal(r.body.data.sgpReady, true);
@@ -257,7 +261,7 @@ describe('prévia', () => {
     assert.equal(candidates[0].amount, 99.9);
     assert.equal(truncated, false);
     assert.equal(checked, 5);
-    assert.deepEqual({ ...skipped }, { noLogin: 2, notOnRouter: 1, alreadySuspended: 1, exempt: 1, sgpRefused: 1, pardoned: 0 });
+    assert.deepEqual({ ...skipped }, { noLogin: 2, notOnRouter: 1, cancelled: 0, alreadySuspended: 1, exempt: 1, sgpRefused: 1, pardoned: 0 });
     assert.equal(escritas().length, 0, 'a prévia não escreve na RB');
     assert.equal(secret('a.1').disabled, 'false');
     assert.equal(await getDb()('app_state').where({ key: STATE_KEY }).first(), undefined, 'nem o registro');
@@ -280,7 +284,10 @@ describe('a passada', () => {
     pedidos = [];
     const r = await api(donoToken, '/autosuspend/run', { method: 'POST', body: {} });
     assert.equal(r.status, 200, JSON.stringify(r.body));
-    assert.deepEqual({ ...r.body.data }, { suspended: 1, reactivated: 0, checked: 5, failed: 0, truncated: false });
+    const { skipped, ambiguous, ...totais } = r.body.data;
+    assert.deepEqual(totais, { suspended: 1, reactivated: 0, checked: 5, failed: 0, truncated: false });
+    assert.equal(skipped.unconfirmed, 0);
+    assert.deepEqual(ambiguous, []);
     assert.equal(secret('a.1').disabled, 'true');
     assert.equal(active.some((a) => a.name === 'a.1'), false, 'a sessão caiu');
     assert.equal(secret('b.2').disabled, 'false', 'menos de 10 dias');

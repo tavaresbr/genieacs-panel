@@ -291,13 +291,14 @@ function blocked() {
 export function wireguardTransport(address) {
   return Object.freeze({
     name: 'wireguard',
-    async send({ url, method, headers, body, signal, verifyTls }) {
+    async send({ url, method, headers, body, signal, verifyTls, maxBytes }) {
       const server = tunnelServer();
       if (!server) throw tunnelUnavailable();
       if (typeof address !== 'string' || !isPeerAddress(server, address)) throw blocked();
       const parsed = url instanceof URL ? url : new URL(String(url));
       if (parsed.hostname !== address) throw blocked();
       return GenieAcsEgress.fetch(parsed, {
+        maxBytes,
         method,
         headers,
         body,

@@ -45,6 +45,8 @@ export default {
   'routers.autosuspend.alreadyRunning': "すでに実行中です",
   'routers.autosuspend.sgpNotReady': "SGP が未設定、または準備できていません",
   'routers.autosuspend.notEnabled': "自動停止はオフです",
+  'routers.autosuspend.runTooSoon': "Wait 10 minutes between manual runs",
+  'routers.tooMany': "Limit of {max} routers per provider reached",
   'routers.autosuspend.previewDone': "プレビューを計算しました",
   'routers.autosuspend.loaded': "自動停止を読み込みました",
   'common.routeNotFound': 'ルートが見つかりません',

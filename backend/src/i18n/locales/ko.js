@@ -45,6 +45,8 @@ export default {
   'routers.autosuspend.alreadyRunning': "이미 실행 중입니다",
   'routers.autosuspend.sgpNotReady': "SGP가 설정되지 않았거나 준비되지 않았습니다",
   'routers.autosuspend.notEnabled': "자동 정지가 꺼져 있습니다",
+  'routers.autosuspend.runTooSoon': "Wait 10 minutes between manual runs",
+  'routers.tooMany': "Limit of {max} routers per provider reached",
   'routers.autosuspend.previewDone': "미리보기를 계산했습니다",
   'routers.autosuspend.loaded': "자동 정지를 불러왔습니다",
   'common.routeNotFound': '경로를 찾을 수 없습니다',

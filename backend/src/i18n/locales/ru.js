@@ -45,6 +45,8 @@ export default {
   'routers.autosuspend.alreadyRunning': "Проход уже выполняется",
   'routers.autosuspend.sgpNotReady': "SGP не настроен или не готов",
   'routers.autosuspend.notEnabled': "Автоматическое отключение выключено",
+  'routers.autosuspend.runTooSoon': "Wait 10 minutes between manual runs",
+  'routers.tooMany': "Limit of {max} routers per provider reached",
   'routers.autosuspend.previewDone': "Предпросмотр рассчитан",
   'routers.autosuspend.loaded': "Автоматическое отключение загружено",
   'common.routeNotFound': 'Маршрут не найден',

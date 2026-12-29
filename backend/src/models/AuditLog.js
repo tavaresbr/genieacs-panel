@@ -58,6 +58,7 @@ class AuditLog {
     ROUTER_AUTO_SUSPENDED: 'router.auto_suspended',
     ROUTER_AUTO_REACTIVATED: 'router.auto_reactivated',
     ROUTER_AUTO_RELEASED: 'router.auto_released',
+    ROUTER_AUTOSUSPEND_ABORTED: 'router.autosuspend_aborted',
     GENIEACS_AGENT_TOKEN_GENERATED: 'genieacs.agent_token_generated',
     GENIEACS_OWNERSHIP_CHANGED: 'genieacs.ownership_changed',
     OPERATOR_ROLE_CHANGED: 'operator.role_changed',

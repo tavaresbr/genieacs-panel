@@ -64,7 +64,7 @@ export const SEM_DADO_DE_ASSINANTE = Object.freeze({
   settings: 'configuração do provedor',
   wa_agents: 'disponibilidade da equipe no WhatsApp',
   wa_tags: 'as etiquetas que o provedor criou para as conversas',
-  app_state: 'relógios dos jobs do provedor',
+  app_state: 'relógios dos jobs do provedor; o registro da suspensão automática de roteadores é limpo na exclusão do titular',
   vendors: 'catálogo de fabricantes',
   reseller_notices: 'trava interna que impede repetir o aviso de atraso à revenda; sem dado do cliente além do vínculo',
   wifi_security_config: 'política de WiFi do provedor',

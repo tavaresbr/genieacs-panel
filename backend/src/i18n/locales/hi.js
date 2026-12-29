@@ -45,6 +45,8 @@ export default {
   'routers.autosuspend.alreadyRunning': "एक रन पहले से चल रहा है",
   'routers.autosuspend.sgpNotReady': "SGP कॉन्फ़िगर या तैयार नहीं है",
   'routers.autosuspend.notEnabled': "स्वचालित निलंबन बंद है",
+  'routers.autosuspend.runTooSoon': "Wait 10 minutes between manual runs",
+  'routers.tooMany': "Limit of {max} routers per provider reached",
   'routers.autosuspend.previewDone': "पूर्वावलोकन तैयार",
   'routers.autosuspend.loaded': "स्वचालित निलंबन लोड हुआ",
   'common.routeNotFound': 'मार्ग नहीं मिला',

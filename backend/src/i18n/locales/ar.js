@@ -45,6 +45,8 @@ export default {
   'routers.autosuspend.alreadyRunning': "هناك جولة قيد التنفيذ بالفعل",
   'routers.autosuspend.sgpNotReady': "نظام SGP غير مهيأ أو غير جاهز",
   'routers.autosuspend.notEnabled': "التعليق التلقائي متوقف",
+  'routers.autosuspend.runTooSoon': "Wait 10 minutes between manual runs",
+  'routers.tooMany': "Limit of {max} routers per provider reached",
   'routers.autosuspend.previewDone': "تم حساب المعاينة",
   'routers.autosuspend.loaded': "تم تحميل التعليق التلقائي",
   'common.routeNotFound': 'المسار غير موجود',

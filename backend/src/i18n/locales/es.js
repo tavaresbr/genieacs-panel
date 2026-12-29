@@ -42,6 +42,8 @@ export default {
   'routers.autosuspend.alreadyRunning': "Ya hay una pasada en curso",
   'routers.autosuspend.sgpNotReady': "El SGP no está configurado o listo",
   'routers.autosuspend.notEnabled': "La suspensión automática está desactivada",
+  'routers.autosuspend.runTooSoon': "Espere 10 minutos entre dos ejecuciones manuales",
+  'routers.tooMany': "Se alcanzó el límite de {max} routers por proveedor",
   'routers.autosuspend.previewDone': "Vista previa calculada",
   'routers.autosuspend.loaded': "Suspensión automática cargada",
   'common.routeNotFound': 'Ruta no encontrada',

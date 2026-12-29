@@ -22,6 +22,11 @@ import { TranslatableError } from '../i18n/index.js';
 
 export const ROUTER_TIMEOUT_MS = 10_000;
 
+/** Teto da resposta de uma RB: uma lista de dezenas de milhares de secrets cabe com folga. */
+export const ROUTER_MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
+
+const notRouterOs = () => new RouterError('routers.notRouterOs', null, { status: 502, code: 'router_not_routeros' });
+
 /** O id interno do RouterOS: `*` e hexadecimal. */
 export const ROUTEROS_ID = /^\*[0-9A-Fa-f]{1,16}$/;
 
@@ -89,7 +94,8 @@ function unreachable(reason) {
  */
 export const directTransport = Object.freeze({
   name: 'direct',
-  send: ({ url, method, headers, body, signal, verifyTls }) => GenieAcsEgress.fetch(url, {
+  send: ({ url, method, headers, body, signal, verifyTls, maxBytes }) => GenieAcsEgress.fetch(url, {
+    maxBytes,
     method,
     headers,
     body,
@@ -118,7 +124,7 @@ function cleanAgentDetail(text, secrets) {
 export function agentTransport(tenantId) {
   return Object.freeze({
     name: 'agent',
-    async send({ url, method, headers, body, signal, verifyTls, useTls, host, port, secrets }) {
+    async send({ url, method, headers, body, signal, verifyTls, useTls, host, port, secrets, maxBytes }) {
       if (!agentHub.isConnected(tenantId)) {
         throw new RouterError('routers.agentOffline', null, { status: 503, code: 'router_agent_offline' });
       }
@@ -151,6 +157,7 @@ export function agentTransport(tenantId) {
         }
         throw error;
       }
+      if (maxBytes && resposta.body.length > maxBytes) throw unreachable('response_too_large');
       const text = resposta.body.toString('utf8');
       return { status: resposta.status, ok: resposta.status >= 200 && resposta.status < 300, text: async () => text };
     }
@@ -198,6 +205,7 @@ export class RouterOsClient {
         useTls: this.useTls,
         host: this.host,
         port: this.port,
+        maxBytes: ROUTER_MAX_RESPONSE_BYTES,
         secrets: [this.password, basic]
       });
     } catch (error) {
@@ -220,16 +228,28 @@ export class RouterOsClient {
     }
     const text = await response.text();
     let data = null;
+    let malformed = false;
     if (text) {
-      try { data = JSON.parse(text); } catch { data = null; }
+      try { data = JSON.parse(text); } catch { malformed = true; }
     }
     if (!response.ok) {
       // O RouterOS responde `{error, message, detail}`. `detail` é a frase útil.
       const detail = data?.detail || data?.message;
-      if (!data) throw new RouterError('routers.notRouterOs', null, { status: 502, code: 'router_not_routeros' });
+      if (!data) throw notRouterOs();
       throw new RouterError('routers.refused', { detail: String(detail ?? response.status).slice(0, 160) }, { status: 502, code: 'router_refused' });
     }
+    // Um 2xx que não é JSON (portal cativo, outro serviço, corpo cortado) não é a RB respondendo.
+    if (malformed) throw notRouterOs();
     return data;
+  }
+
+  /** Uma listagem só vale se vier como lista de objetos: corpo vazio ou outro formato é falha. */
+  async requestList(path, proplist) {
+    const rows = await this.request('GET', path, { query: { '.proplist': proplist } });
+    if (!Array.isArray(rows) || !rows.every((row) => row && typeof row === 'object' && !Array.isArray(row))) {
+      throw notRouterOs();
+    }
+    return rows;
   }
 
   /** A versão do RouterOS e o nome da RB. Serve de teste de conexão. */
@@ -242,18 +262,15 @@ export class RouterOsClient {
   }
 
   async listSecrets() {
-    const rows = await this.request('GET', '/ppp/secret', { query: { '.proplist': SECRET_FIELDS.join(',') } });
-    return Array.isArray(rows) ? rows : [];
+    return this.requestList('/ppp/secret', SECRET_FIELDS.join(','));
   }
 
   async listActive() {
-    const rows = await this.request('GET', '/ppp/active', { query: { '.proplist': ACTIVE_FIELDS.join(',') } });
-    return Array.isArray(rows) ? rows : [];
+    return this.requestList('/ppp/active', ACTIVE_FIELDS.join(','));
   }
 
   async listProfiles() {
-    const rows = await this.request('GET', '/ppp/profile', { query: { '.proplist': '.id,name' } });
-    return (Array.isArray(rows) ? rows : []).map((row) => row.name).filter(Boolean);
+    return (await this.requestList('/ppp/profile', '.id,name')).map((row) => row.name).filter(Boolean);
   }
 
   /** Os clientes PPPoE já cruzados com as sessões ativas. */

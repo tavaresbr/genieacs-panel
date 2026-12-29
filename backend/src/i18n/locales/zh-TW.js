@@ -45,6 +45,8 @@ export default {
   'routers.autosuspend.alreadyRunning': "已有任務正在執行",
   'routers.autosuspend.sgpNotReady': "SGP 未設定或尚未就緒",
   'routers.autosuspend.notEnabled': "自動停機已關閉",
+  'routers.autosuspend.runTooSoon': "Wait 10 minutes between manual runs",
+  'routers.tooMany': "Limit of {max} routers per provider reached",
   'routers.autosuspend.previewDone': "預覽已產生",
   'routers.autosuspend.loaded': "自動停機已載入",
   'common.routeNotFound': '找不到該路由',

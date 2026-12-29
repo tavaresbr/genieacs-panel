@@ -5,8 +5,12 @@ import SgpService from './sgpService.js';
 import WaBillingService from './waBillingService.js';
 import RouterService, { clientFor } from './routerService.js';
 import { RouterError, PPP_NAME } from './routerosClient.js';
+import AsaasProviderService from './asaasProviderService.js';
+import AsaasInvoiceService from './asaasInvoiceService.js';
+import { getCharge } from './billing/asaasClient.js';
+import { OPEN_STATUSES } from '../models/AsaasCharge.js';
 import { currentTenantId } from '../config/tenantContext.js';
-import { diasEntre, maisAntigaEmAberto } from '../utils/wa/waCobranca.js';
+import { maisAntigaEmAberto, situacaoPorVencimento } from '../utils/wa/waCobranca.js';
 
 /**
  * A suspensão automática por inadimplência dos clientes PPPoE.
@@ -25,9 +29,20 @@ import { diasEntre, maisAntigaEmAberto } from '../utils/wa/waCobranca.js';
  *    nele, e um registrado que o operador religou à mão é só esquecido.
  * 5. Teto por passada (`maxPerRun`), uma passada por vez por provedor e lista de
  *    logins isentos.
+ * 6. **Na dúvida, não corta.** Login que aponta para mais de um contrato, para
+ *    mais de um secret (em qualquer RB, sem diferenciar caixa) ou que não pode
+ *    ser conferido porque uma RB está fora do ar é AMBÍGUO: vai para a lista
+ *    `ambiguous` e nunca é suspenso sozinho. Contrato cancelado não conta.
+ * 7. Antes de suspender, a fatura vencida é relida na hora (no SGP e, se for do
+ *    Asaas, no próprio gateway). Sem confirmação positiva, nada acontece.
+ * 8. Disjuntor: se os candidatos de uma passada passam de uma fatia da base
+ *    casada, ninguém é suspenso.
  *
- * Sem tabela nova de propósito: config, registro e última passada são três
- * chaves do `app_state` do provedor.
+ * Desligar a função interrompe as suspensões na hora, mas quem ELA suspendeu e
+ * pagou continua sendo religado (se "religar sozinho" estiver marcado).
+ *
+ * Sem tabela nova de propósito: config, registro e última passada são chaves do
+ * `app_state` do provedor.
  */
 
 const CONFIG_KEY = 'router_autosuspend_config';
@@ -40,6 +55,10 @@ const STATE_KEY = 'router_autosuspend_state';
 const PARDON_KEY = 'router_autosuspend_pardons';
 export const PARDON_DAYS = 3;
 const LAST_RUN_KEY = 'router_autosuspend_last_run';
+const MANUAL_RUN_KEY = 'router_autosuspend_manual_run';
+
+/** Intervalo mínimo entre duas passadas pedidas à mão. */
+export const MANUAL_RUN_INTERVAL_MS = 10 * 60_000;
 
 /** De quanto em quanto tempo o agendador roda a passada. */
 export const RUN_INTERVAL_MS = 3 * 3600_000;
@@ -53,6 +72,14 @@ export const DAYS_MIN = 1;
 export const DAYS_MAX = 90;
 export const PER_RUN_MIN = 1;
 export const PER_RUN_MAX = 200;
+export const SHARE_MIN = 1;
+export const SHARE_MAX = 100;
+/** Piso do disjuntor: abaixo disto a fatia não se aplica (base pequena). */
+export const BREAKER_FLOOR = 10;
+/** Quantos ambíguos a prévia e o resumo da passada listam. */
+const AMBIGUOUS_MAX = 200;
+/** Quantas faturas vencidas se tenta confirmar antes de desistir. */
+const CONFIRM_TRIES = 5;
 
 const invalid = () => new RouterError('routers.invalidInput', null, { status: 400, code: 'router_invalid_input' });
 const refusal = (key, code, status = 409) => new RouterError(key, null, { status, code });
@@ -61,7 +88,7 @@ const loginKey = (login) => String(login ?? '').trim().toLowerCase();
 const isDisabled = (secret) => ['true', 'yes'].includes(String(secret.disabled));
 
 export function defaultConfig() {
-  return { enabled: false, daysOverdue: 10, maxPerRun: 20, autoReactivate: true, exemptLogins: [] };
+  return { enabled: false, daysOverdue: 10, maxPerRun: 20, maxSharePercent: 20, autoReactivate: true, exemptLogins: [] };
 }
 
 /** Valida a config do corpo (tipos estritos). Falta de chave vale o padrão; tipo errado é 400. */
@@ -74,6 +101,8 @@ export function parseConfig(body) {
   const daysOverdue = pick('daysOverdue');
   const maxPerRun = pick('maxPerRun');
   const exempt = pick('exemptLogins');
+  const maxSharePercent = pick('maxSharePercent');
+  if (!Number.isInteger(maxSharePercent) || maxSharePercent < SHARE_MIN || maxSharePercent > SHARE_MAX) throw invalid();
   if (typeof enabled !== 'boolean' || typeof autoReactivate !== 'boolean') throw invalid();
   if (!Number.isInteger(daysOverdue) || daysOverdue < DAYS_MIN || daysOverdue > DAYS_MAX) throw invalid();
   if (!Number.isInteger(maxPerRun) || maxPerRun < PER_RUN_MIN || maxPerRun > PER_RUN_MAX) throw invalid();
@@ -88,7 +117,7 @@ export function parseConfig(body) {
     seen.add(login.toLowerCase());
     exemptLogins.push(login);
   }
-  return { enabled, daysOverdue, maxPerRun, autoReactivate, exemptLogins };
+  return { enabled, daysOverdue, maxPerRun, maxSharePercent, autoReactivate, exemptLogins };
 }
 
 async function readJson(key, fallback) {
@@ -123,6 +152,121 @@ async function readRegistry() {
 }
 
 const sameEntry = (entry, routerId, login) => Number(entry.routerId) === Number(routerId) && loginKey(entry.login) === loginKey(login);
+const entryKey = (entry) => JSON.stringify([Number(entry.routerId), entry.login, entry.secretId ?? null]);
+
+/** A entrada do registro que é DESTE secret: mesma RB e o mesmo id ou o nome exato. */
+const entryFor = (registry, routerId, secret) => registry.find((entry) => sameEntry(entry, routerId, secret.name)
+  && (entry.secretId === secret.id || entry.login === secret.name)) ?? null;
+
+/**
+ * Toda escrita do registro é leitura, mudança só do que é dela e gravação, em
+ * fila por provedor: ninguém grava por cima com uma cópia velha.
+ */
+const registryQueues = new Map();
+function mutateRegistry(change) {
+  const tenantId = currentTenantId();
+  const previous = registryQueues.get(tenantId) ?? Promise.resolve();
+  const next = previous.catch(() => {}).then(async () => {
+    const list = await readRegistry();
+    const changed = change(list);
+    if (JSON.stringify(changed) !== JSON.stringify(list)) await writeJson(STATE_KEY, changed);
+    return changed;
+  });
+  registryQueues.set(tenantId, next);
+  return next;
+}
+
+const dropEntry = (entry) => mutateRegistry((list) => list.filter((item) => entryKey(item) !== entryKey(entry)));
+
+/** Dias de atraso pelo dia do calendário no fuso do provedor, e não em UTC. */
+const overdueDays = (invoice, now) => situacaoPorVencimento(invoice?.dueDate, now).daysOverdue;
+
+/** O que a fatura vencida mais antiga diz, confirmado agora: `null` é "sem confirmação". */
+async function confirmOverdue(contract, config, now) {
+  const invoices = await WaBillingService.pacedInvoices(contract, true).catch(() => null);
+  if (!Array.isArray(invoices)) return null;
+  const overdue = invoices
+    .filter((invoice) => invoice && !invoice.paid && overdueDays(invoice, now) >= config.daysOverdue)
+    .sort((a, b) => String(a.dueDate).localeCompare(String(b.dueDate)));
+  for (const invoice of overdue.slice(0, CONFIRM_TRIES)) {
+    if (invoice.source !== 'asaas') return { daysOverdue: overdueDays(invoice, now) };
+    // A fatura do Asaas vem de uma cópia local: só vale se o gateway confirmar agora.
+    try {
+      // eslint-disable-next-line no-await-in-loop -- uma por vez, até a primeira confirmada
+      const asaas = await AsaasProviderService.getConfig();
+      // eslint-disable-next-line no-await-in-loop -- idem
+      const live = await getCharge(invoice.id, AsaasInvoiceService.credentialFor(asaas));
+      const days = overdueDays({ dueDate: live.dueDate || invoice.dueDate }, now);
+      if (!live.deleted && OPEN_STATUSES.includes(live.status) && days >= config.daysOverdue) return { daysOverdue: days };
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+/**
+ * Decide, sem tocar em nada, quem suspender, quem religar e quem é ambíguo, a
+ * partir do que a RB (`snapshot`) e o SGP (`read`) disseram.
+ */
+function buildPlan({ config, read, snapshot, registry, pardons }) {
+  const exempt = new Set(config.exemptLogins.map(loginKey));
+  const skipped = { alreadySuspended: 0, exempt: 0, pardoned: 0 };
+  const suspend = [];
+  const release = [];
+  const ambiguous = [];
+  let matched = 0;
+  // Uma RB que já respondeu (ou onde há suspensos) e agora não responde pode ter o
+  // mesmo login: sem conferir, ninguém é suspenso.
+  const blind = snapshot.down.some((row) => row.last_ok_at || registry.some((entry) => Number(entry.routerId) === Number(row.id)));
+
+  for (const [key, claimants] of read.claims) {
+    const secrets = snapshot.byLogin.get(key) ?? [];
+    if (secrets.length === 0) continue;
+    matched += secrets.length;
+    let reason = null;
+    if (claimants.length > 1) reason = 'multiple_contracts';
+    else if (secrets.length > 1) reason = 'multiple_secrets';
+    else if (claimants[0].state === 'disputed') reason = 'contract_state';
+    else if (blind) reason = 'router_unreachable';
+    const strict = reason !== null && reason !== 'router_unreachable';
+    const overdue = claimants.map((c) => read.verdicts.get(c.contract)).find((v) => v?.overdue) ?? null;
+    let report = false;
+
+    for (const { router, secret } of secrets) {
+      const entry = entryFor(registry, router.id, secret);
+      if (entry && secret.disabled && config.autoReactivate) {
+        // Ambíguo: só se religa o que o próprio serviço suspendeu, com o mesmo id, e com o contrato DELE em dia.
+        const verdict = read.verdicts.get(strict ? entry.contract : claimants[0].contract);
+        if (verdict && !verdict.overdue) {
+          if (!strict || entry.secretId === secret.id) { release.push({ router, secret, entry }); continue; }
+          report = true;
+        }
+      }
+      if (!overdue) continue;
+      if (exempt.has(key)) { skipped.exempt += 1; continue; }
+      if (pardons[key] && !secret.disabled) { skipped.pardoned += 1; continue; }
+      if (secret.disabled) {
+        if (!entry) skipped.alreadySuspended += 1;
+        continue;
+      }
+      if (reason) { report = true; continue; }
+      suspend.push({ router, secret, verdict: overdue });
+    }
+
+    if (report && reason) {
+      ambiguous.push({
+        login: secrets[0].secret.name,
+        reason,
+        contracts: claimants.map((c) => c.contract),
+        secrets: secrets.map(({ router, secret }) => ({ routerId: router.id, routerName: router.name, login: secret.name }))
+      });
+    }
+  }
+  const limit = Math.max(BREAKER_FLOOR, Math.floor((matched * config.maxSharePercent) / 100));
+  const breaker = { tripped: suspend.length > limit, candidates: suspend.length, matched, limit };
+  return { suspend, release, ambiguous: ambiguous.slice(0, AMBIGUOUS_MAX), skipped, breaker };
+}
 
 /** Autoria de sistema: o robô, sem requisição. O detalhe nunca leva senha. */
 function auditSystem(action, router, detail) {
@@ -188,7 +332,8 @@ class RouterAutoSuspendService {
   /** Barato, para o agendador: só responde sim com a função ligada, o SGP pronto e o intervalo vencido. */
   static async due(lastAt, now = new Date()) {
     const config = await this.getConfig();
-    if (!config.enabled) return false;
+    // Desligada, a passada ainda roda para religar quem a própria função suspendeu.
+    if (!config.enabled && !(config.autoReactivate && (await readRegistry()).length > 0)) return false;
     if (this.running.has(currentTenantId())) return false;
     if (!(await this.sgpReady())) return false;
     if (!lastAt) return true;
@@ -196,84 +341,74 @@ class RouterAutoSuspendService {
     return !Number.isFinite(last) || now.getTime() - last >= RUN_INTERVAL_MS;
   }
 
-  /** O que a RB tem hoje: `login em minúsculas` → [{router, client, secret}]. RB fora do ar entra em `unreachable`. */
+  /** O que as RBs têm hoje: `login em minúsculas` → [{router, secret}]. RB fora do ar entra em `down`. */
   static async loadSecrets() {
     const rows = await Router.list();
     const byLogin = new Map();
-    const reachable = new Set();
-    let unreachable = 0;
+    const byRouter = new Map();
+    const down = [];
     for (const row of rows) {
-      const client = clientFor(row);
       let secrets;
       try {
         // eslint-disable-next-line no-await-in-loop -- uma RB por vez, sem martelar a rede do provedor
-        secrets = await client.listSecrets();
+        secrets = await clientFor(row).listSecrets();
       } catch {
-        unreachable += 1;
+        down.push(row);
         continue;
       }
-      reachable.add(Number(row.id));
-      for (const secret of secrets) {
+      const list = secrets.map((secret) => ({ id: secret['.id'], name: secret.name, disabled: isDisabled(secret) }));
+      byRouter.set(Number(row.id), list);
+      for (const secret of list) {
         const key = loginKey(secret.name);
         if (!key) continue;
-        const list = byLogin.get(key) ?? [];
-        list.push({ router: row, secret: { id: secret['.id'], name: secret.name, disabled: isDisabled(secret) } });
-        byLogin.set(key, list);
+        if (!byLogin.has(key)) byLogin.set(key, []);
+        byLogin.get(key).push({ router: row, secret });
       }
     }
-    return { byLogin, reachable, unreachable };
+    return { byLogin, byRouter, down, unreachable: down.length, routerIds: new Set(rows.map((row) => Number(row.id))) };
   }
 
   /**
-   * Lê o SGP, contrato por contrato, e diz quais logins estão em atraso.
+   * Lê o SGP, contrato por contrato. Devolve quem reivindica cada login
+   * (`claims`, sem os cancelados) e o veredito de cada contrato consultado.
+   * Contrato recusado pelo SGP não tem veredito: sem dado, sem ação.
    * Só consulta quem importa: login que está numa RB ou no registro.
    */
-  static async readVerdicts({ config, byLogin, registry, now, limit = null }) {
-    const skipped = { noLogin: 0, notOnRouter: 0, alreadySuspended: 0, exempt: 0, sgpRefused: 0 };
+  static async readVerdicts({ config, byLogin, registry, now, limit = null, onlyRegistered = false }) {
+    const skipped = { noLogin: 0, notOnRouter: 0, sgpRefused: 0, cancelled: 0 };
     const registered = new Set(registry.map((item) => loginKey(item.login)));
-    let subscribers = await WaBillingService.subscribers();
-    const verdicts = new Map();
-    let truncated = false;
-    let checked = 0;
+    const claims = new Map();
     const relevant = [];
-    for (const subscriber of subscribers) {
+    for (const subscriber of await WaBillingService.subscribers()) {
       const key = loginKey(subscriber.login);
       if (!key) { skipped.noLogin += 1; continue; }
       if (!byLogin.has(key) && !registered.has(key)) { skipped.notOnRouter += 1; continue; }
-      relevant.push({ subscriber, key });
+      if (subscriber.state === 'cancelled') { skipped.cancelled += 1; continue; }
+      if (!claims.has(key)) claims.set(key, []);
+      claims.get(key).push({ contract: subscriber.contract, state: subscriber.state ?? null });
+      if (!onlyRegistered || registered.has(key)) relevant.push(subscriber);
     }
-    subscribers = relevant;
-    const refused = new Set();
-    for (const { subscriber, key } of subscribers) {
+    const verdicts = new Map();
+    let truncated = false;
+    let checked = 0;
+    for (const subscriber of relevant) {
       if (limit !== null && checked >= limit) { truncated = true; break; }
       // eslint-disable-next-line no-await-in-loop -- uma ida ao SGP por contrato, no ritmo de WaBillingService
-      let invoices = await WaBillingService.pacedInvoices(subscriber.contract, checked > 0).catch(() => null);
+      const invoices = await WaBillingService.pacedInvoices(subscriber.contract, checked > 0).catch(() => null);
       checked += 1;
-      if (!Array.isArray(invoices)) {
-        // Sem dado, sem ação: este login não entra em veredito nenhum.
-        refused.add(key);
-        skipped.sgpRefused += 1;
-        invoices = null;
-      }
-      if (invoices === null) continue;
+      if (!Array.isArray(invoices)) { skipped.sgpRefused += 1; continue; }
       const { fatura } = maisAntigaEmAberto(invoices, now, false);
-      const days = fatura ? diasEntre(fatura.dueDate, now) : null;
-      const overdue = days !== null && days >= config.daysOverdue;
-      const current = verdicts.get(key);
-      // Dois contratos com o mesmo login: basta um em atraso para valer o atraso (nunca liga e desliga em loop).
-      if (!current || (overdue && (!current.overdue || days > current.daysOverdue))) {
-        verdicts.set(key, {
-          overdue,
-          daysOverdue: overdue ? days : (current?.daysOverdue ?? null),
-          contract: subscriber.contract,
-          clientName: subscriber.clientName ?? null,
-          amount: overdue ? (fatura.amount ?? null) : (current?.amount ?? null)
-        });
-      }
+      const days = fatura ? overdueDays(fatura, now) : 0;
+      const overdue = days >= config.daysOverdue;
+      verdicts.set(subscriber.contract, {
+        contract: subscriber.contract,
+        clientName: subscriber.clientName ?? null,
+        overdue,
+        daysOverdue: overdue ? days : null,
+        amount: overdue ? (fatura.amount ?? null) : null
+      });
     }
-    // Se QUALQUER contrato do login foi recusado, não há veredito confiável: sem dado, sem ação.
-    for (const key of refused) verdicts.delete(key);
-    return { verdicts, skipped, checked, truncated };
+    return { claims, verdicts, skipped, checked, truncated };
   }
 
   /**
@@ -284,37 +419,26 @@ class RouterAutoSuspendService {
     await this.requireSgp();
     const config = await this.getConfig();
     const registry = await readRegistry();
-    const { byLogin } = await this.loadSecrets();
-    const { verdicts, skipped, checked, truncated: readTruncated } = await this.readVerdicts({
-      config, byLogin, registry, now, limit: PREVIEW_CONTRACTS
-    });
-    const exempt = new Set(config.exemptLogins.map(loginKey));
-    const pardons = await readPardons(now);
-    skipped.pardoned = 0;
-    const candidates = [];
-    let truncated = readTruncated;
-    for (const [key, verdict] of verdicts) {
-      if (!verdict.overdue) continue;
-      for (const { router, secret } of byLogin.get(key) ?? []) {
-        if (exempt.has(key)) { skipped.exempt += 1; continue; }
-        if (pardons[key] && !secret.disabled) { skipped.pardoned += 1; continue; }
-        if (secret.disabled) {
-          if (!registry.some((item) => sameEntry(item, router.id, secret.name))) skipped.alreadySuspended += 1;
-          continue;
-        }
-        if (candidates.length >= config.maxPerRun) { truncated = true; continue; }
-        candidates.push({
-          routerId: router.id,
-          routerName: router.name,
-          login: secret.name,
-          contract: verdict.contract,
-          clientName: verdict.clientName,
-          daysOverdue: verdict.daysOverdue,
-          amount: verdict.amount
-        });
-      }
-    }
-    return { candidates, checked, truncated, skipped };
+    const snapshot = await this.loadSecrets();
+    const read = await this.readVerdicts({ config, byLogin: snapshot.byLogin, registry, now, limit: PREVIEW_CONTRACTS });
+    const plan = buildPlan({ config, read, snapshot, registry, pardons: await readPardons(now) });
+    const candidates = plan.suspend.slice(0, config.maxPerRun).map(({ router, secret, verdict }) => ({
+      routerId: router.id,
+      routerName: router.name,
+      login: secret.name,
+      contract: verdict.contract,
+      clientName: verdict.clientName,
+      daysOverdue: verdict.daysOverdue,
+      amount: verdict.amount
+    }));
+    return {
+      candidates,
+      checked: read.checked,
+      truncated: read.truncated || plan.suspend.length > candidates.length,
+      skipped: { ...read.skipped, ...plan.skipped },
+      ambiguous: plan.ambiguous,
+      breaker: plan.breaker
+    };
   }
 
   static async requireSgp() {
@@ -328,8 +452,17 @@ class RouterAutoSuspendService {
     this.running.add(tenantId);
     try {
       const config = await this.getConfig();
-      if (!config.enabled) throw refusal('routers.autosuspend.notEnabled', 'not_enabled');
+      if (!config.enabled && !(config.autoReactivate && (await readRegistry()).length > 0)) {
+        throw refusal('routers.autosuspend.notEnabled', 'not_enabled');
+      }
       await this.requireSgp();
+      if (manual) {
+        const last = Date.parse(await readJson(MANUAL_RUN_KEY, null));
+        if (Number.isFinite(last) && now.getTime() - last < MANUAL_RUN_INTERVAL_MS) {
+          throw refusal('routers.autosuspend.runTooSoon', 'run_too_soon', 429);
+        }
+        await writeJson(MANUAL_RUN_KEY, now.toISOString());
+      }
       const result = await this.pass({ config, now });
       await writeJson(LAST_RUN_KEY, { at: now.toISOString(), ...result, manual: Boolean(manual) });
       return result;
@@ -338,112 +471,208 @@ class RouterAutoSuspendService {
     }
   }
 
-  static async pass({ config, now }) {
-    const result = { suspended: 0, reactivated: 0, checked: 0, failed: 0, truncated: false };
-    let registry = await readRegistry();
-    const persist = async () => writeJson(STATE_KEY, registry);
-
-    // 1. O que a RB diz hoje. Registro cujo secret o operador religou à mão (ou apagou) é fechado sem tocar na RB.
-    const first = await this.loadSecrets();
-    result.failed += first.unreachable;
-    const before = registry.length;
-    const religados = [];
-    registry = registry.filter((entry) => {
-      if (!first.reachable.has(Number(entry.routerId))) return true; // RB fora do ar: não sabemos, mantém
-      const found = (first.byLogin.get(loginKey(entry.login)) ?? []).find((item) => Number(item.router.id) === Number(entry.routerId));
-      if (found && !found.secret.disabled) religados.push(entry.login); // religado à mão: carência
-      return Boolean(found?.secret.disabled); // enabled → 'manual'; sumiu → fechado
-    });
-    if (registry.length !== before) await persist();
-    for (const login of religados) {
+  /**
+   * Fecha no registro o que a RB desmente: secret religado à mão (ganha
+   * carência) ou apagado. RB fora do ar ou que devolve lista vazia não prova
+   * nada, e o registro dela fica como está.
+   */
+  static async reconcile(snapshot, now) {
+    const pardoned = [];
+    const confirmed = [];
+    await mutateRegistry((list) => list.flatMap((entry) => {
+      const routerId = Number(entry.routerId);
+      if (!snapshot.routerIds.has(routerId)) return []; // a RB foi excluída
+      const secrets = snapshot.byRouter.get(routerId);
+      if (!secrets || secrets.length === 0) return [entry];
+      const byId = secrets.find((s) => s.id === entry.secretId);
+      const found = (byId && loginKey(byId.name) === loginKey(entry.login) ? byId : null)
+        ?? secrets.find((s) => s.name === entry.login)
+        ?? secrets.find((s) => loginKey(s.name) === loginKey(entry.login));
+      if (!found) return byId ? [entry] : []; // renomeado fica; sumiu, fecha
+      if (!found.disabled) {
+        if (!entry.pending) pardoned.push(entry.login);
+        return [];
+      }
+      if (!entry.pending) return [entry];
+      // A suspensão de resultado desconhecido aconteceu: confirma.
+      const { pending: _pending, ...done } = entry;
+      confirmed.push(done);
+      return [done];
+    }));
+    for (const login of pardoned) {
       // eslint-disable-next-line no-await-in-loop -- poucos
       await addPardon(login, now);
     }
-    const pardons = await readPardons(now);
+    for (const entry of confirmed) {
+      // eslint-disable-next-line no-await-in-loop -- poucos
+      await auditSystem(AuditLog.ACTIONS.ROUTER_AUTO_SUSPENDED, { id: entry.routerId }, entry);
+    }
+  }
+
+  static async pass({ config, now }) {
+    const result = { suspended: 0, reactivated: 0, checked: 0, failed: 0, truncated: false };
+
+    // 1. O que a RB diz hoje, e o registro conferido com ela.
+    const first = await this.loadSecrets();
+    result.failed += first.unreachable;
+    await this.reconcile(first, now);
 
     // 2. O SGP, ao vivo, ritmado. Sem dado, sem veredito.
-    const read = await this.readVerdicts({ config, byLogin: first.byLogin, registry, now });
+    const read = await this.readVerdicts({
+      config, byLogin: first.byLogin, registry: await readRegistry(), now, onlyRegistered: !config.enabled
+    });
     result.checked = read.checked;
 
     // 3. As ações, com a RB relida para decidir sobre o que ela tem AGORA.
     const second = await this.loadSecrets();
     result.failed += Math.max(0, second.unreachable - first.unreachable);
-    const exempt = new Set(config.exemptLogins.map(loginKey));
+    const registry = await readRegistry();
+    const plan = buildPlan({ config, read, snapshot: second, registry, pardons: await readPardons(now) });
+    result.skipped = { ...read.skipped, ...plan.skipped, unconfirmed: 0 };
+    result.ambiguous = plan.ambiguous;
 
-    for (const [key, verdict] of read.verdicts) {
-      for (const { router, secret } of second.byLogin.get(key) ?? []) {
-        const entryIndex = registry.findIndex((entry) => sameEntry(entry, router.id, secret.name));
-        const entry = entryIndex >= 0 ? registry[entryIndex] : null;
+    for (const item of plan.release) {
+      // eslint-disable-next-line no-await-in-loop -- a config vale a cada ação
+      if (!(await this.getConfig()).autoReactivate) break;
+      // eslint-disable-next-line no-await-in-loop -- uma ação por vez
+      await this.reactivate(item, result);
+    }
 
-        if (verdict.overdue) {
-          if (exempt.has(key) || secret.disabled || pardons[key]) continue;
-          if (result.suspended >= config.maxPerRun || registry.length >= STATE_MAX) { result.truncated = true; continue; }
-          // Registra ANTES de mexer na RB: uma queda no meio nunca deixa suspenso sem dono.
-          const record = {
-            routerId: router.id, login: secret.name, contract: verdict.contract,
-            clientName: verdict.clientName, daysOverdue: verdict.daysOverdue, since: new Date().toISOString()
-          };
-          registry.push(record);
-          // eslint-disable-next-line no-await-in-loop -- o registro tem de estar gravado antes da RB mudar
-          await persist();
-          try {
-            // eslint-disable-next-line no-await-in-loop -- uma ação por vez; a falha de um não derruba os outros
-            await RouterService.setDisabled(router.id, secret.id, true);
-            result.suspended += 1;
-            secret.disabled = true;
-            // eslint-disable-next-line no-await-in-loop -- a trilha acompanha a ação
-            await auditSystem(AuditLog.ACTIONS.ROUTER_AUTO_SUSPENDED, router, record);
-          } catch {
-            result.failed += 1;
-            // Falhou: só some do registro se a RB confirma que o secret segue habilitado.
-            // eslint-disable-next-line no-await-in-loop -- idem
-            const stillEnabled = await this.isEnabled(router, secret.name).catch(() => false);
-            if (stillEnabled) registry = registry.filter((item) => item !== record);
-            // eslint-disable-next-line no-await-in-loop -- idem
-            await persist();
-          }
-        } else if (entry && config.autoReactivate && secret.disabled) {
-          try {
-            // eslint-disable-next-line no-await-in-loop -- idem
-            await RouterService.setDisabled(router.id, secret.id, false);
-            registry = registry.filter((item) => item !== entry);
-            secret.disabled = false;
-            result.reactivated += 1;
-            // eslint-disable-next-line no-await-in-loop -- idem
-            await persist();
-            // eslint-disable-next-line no-await-in-loop -- idem
-            await auditSystem(AuditLog.ACTIONS.ROUTER_AUTO_REACTIVATED, router, { ...entry, daysOverdue: entry.daysOverdue ?? null });
-          } catch {
-            result.failed += 1;
-          }
-        }
-      }
+    if (!config.enabled) return result;
+    if (plan.breaker.tripped) {
+      const { candidates, matched, limit } = plan.breaker;
+      result.aborted = { reason: 'breaker', candidates, matched, limit };
+      await AuditLog.record({
+        action: AuditLog.ACTIONS.ROUTER_AUTOSUSPEND_ABORTED,
+        actorKind: 'system',
+        subjectType: 'router_autosuspend',
+        detail: result.aborted
+      });
+      return result;
+    }
+
+    let held = registry.length;
+    for (const item of plan.suspend) {
+      // Desligar no meio da passada interrompe as suspensões na hora.
+      // eslint-disable-next-line no-await-in-loop -- a config vale a cada ação
+      const current = await this.getConfig();
+      if (!current.enabled) break;
+      if (current.exemptLogins.some((login) => loginKey(login) === loginKey(item.secret.name))) continue;
+      if (result.suspended >= current.maxPerRun || held >= STATE_MAX) { result.truncated = true; break; }
+      // eslint-disable-next-line no-await-in-loop -- relê a fatura na hora de cortar
+      const confirmed = await confirmOverdue(item.verdict.contract, current, now);
+      if (!confirmed) { result.skipped.unconfirmed += 1; continue; }
+      // A confirmação leva uma ida ao SGP: a função pode ter sido desligada nela.
+      // eslint-disable-next-line no-await-in-loop -- idem
+      if (!(await this.getConfig()).enabled) break;
+      // eslint-disable-next-line no-await-in-loop -- uma ação por vez
+      if (await this.suspend(item, confirmed, result)) held += 1;
     }
     return result;
   }
 
-  static async isEnabled(router, name) {
-    const secrets = await clientFor(router).listSecrets();
-    const found = secrets.find((item) => loginKey(item.name) === loginKey(name));
-    return Boolean(found) && !isDisabled(found);
+  /** O secret, agora: `disabled`, `enabled`, `absent` ou `unknown` (a RB não provou nada). */
+  static async secretState(router, secretId, name) {
+    try {
+      const secrets = await clientFor(router).listSecrets();
+      if (secrets.length === 0) return 'unknown';
+      const found = secrets.find((item) => item['.id'] === secretId && loginKey(item.name) === loginKey(name));
+      if (!found) return 'absent';
+      return isDisabled(found) ? 'disabled' : 'enabled';
+    } catch {
+      return 'unknown';
+    }
+  }
+
+  /** Suspende um candidato. Devolve se ele ficou no registro. */
+  static async suspend({ router, secret, verdict }, { daysOverdue }, result) {
+    // Relido agora: se um operador desativou (ou o id mudou de dono) enquanto se conferia, não é nosso.
+    if (await this.secretState(router, secret.id, secret.name) !== 'enabled') return false;
+    // Registra ANTES de mexer na RB: uma queda no meio nunca deixa suspenso sem dono.
+    const record = {
+      routerId: router.id, login: secret.name, secretId: secret.id, contract: verdict.contract,
+      clientName: verdict.clientName, daysOverdue, since: new Date().toISOString(), pending: true
+    };
+    await mutateRegistry((list) => [...list.filter((item) => entryKey(item) !== entryKey(record)), record]);
+    try {
+      await RouterService.setDisabled(router.id, secret.id, true);
+    } catch {
+      result.failed += 1;
+      const state = await this.secretState(router, secret.id, secret.name);
+      if (state === 'enabled' || state === 'absent') { await dropEntry(record); return false; }
+      // Sem saber, o registro fica marcado; a próxima passada confere.
+      if (state === 'unknown') return true;
+      // Desativado, mas a sessão não caiu: a suspensão vale e fica registrada.
+    }
+    const { pending: _pending, ...done } = record;
+    await mutateRegistry((list) => list.map((item) => (entryKey(item) === entryKey(record) ? done : item)));
+    result.suspended += 1;
+    await auditSystem(AuditLog.ACTIONS.ROUTER_AUTO_SUSPENDED, router, done);
+    return true;
+  }
+
+  static async reactivate({ router, secret, entry }, result) {
+    try {
+      await RouterService.setDisabled(router.id, secret.id, false);
+    } catch {
+      result.failed += 1;
+      return;
+    }
+    await dropEntry(entry);
+    result.reactivated += 1;
+    await auditSystem(AuditLog.ACTIONS.ROUTER_AUTO_REACTIVATED, router, entry);
   }
 
   /** O operador devolve o acesso à mão: religa na RB e tira do registro. */
   static async release(routerId, login) {
     const tenantId = currentTenantId();
     if (this.running.has(tenantId)) throw refusal('routers.autosuspend.alreadyRunning', 'already_running');
-    const registry = await readRegistry();
-    const entry = registry.find((item) => sameEntry(item, routerId, login));
-    if (!entry) throw new RouterError('routers.clientNotFound', null, { status: 404, code: 'router_client_not_found' });
-    const router = await Router.find(Number(routerId));
-    if (router) {
-      const secrets = await clientFor(router).listSecrets();
-      const secret = secrets.find((item) => loginKey(item.name) === loginKey(entry.login));
-      if (secret && isDisabled(secret)) await RouterService.setDisabled(router.id, secret['.id'], false);
+    this.running.add(tenantId);
+    try {
+      const matches = (await readRegistry()).filter((item) => sameEntry(item, routerId, login));
+      const entry = matches.find((item) => item.login === login) ?? matches[0];
+      const notFound = () => new RouterError('routers.clientNotFound', null, { status: 404, code: 'router_client_not_found' });
+      if (!entry) throw notFound();
+      const router = await Router.find(Number(routerId));
+      if (router) {
+        const secrets = await clientFor(router).listSecrets();
+        // Lista vazia não prova que o secret sumiu: o registro fica.
+        if (secrets.length === 0) throw notFound();
+        const same = secrets.filter((item) => loginKey(item.name) === loginKey(entry.login));
+        const secret = same.find((item) => item['.id'] === entry.secretId)
+          ?? same.find((item) => item.name === entry.login)
+          ?? (same.length === 1 ? same[0] : null);
+        if (secret && isDisabled(secret)) await RouterService.setDisabled(router.id, secret['.id'], false);
+      }
+      await dropEntry(entry);
+      await addPardon(entry.login);
+      return { router, entry };
+    } finally {
+      this.running.delete(tenantId);
     }
-    await writeJson(STATE_KEY, registry.filter((item) => item !== entry));
-    await addPardon(entry.login);
-    return { router, entry };
+  }
+
+  /** A RB saiu do painel: o registro dela sai junto (na RB, os secrets ficam como estão). */
+  static async forgetRouter(routerId) {
+    await mutateRegistry((list) => list.filter((item) => Number(item.routerId) !== Number(routerId)));
+  }
+
+  /** Exclusão do titular (LGPD): tira a pessoa do registro, da última passada e das carências. */
+  static async forgetPerson({ contracts = [], logins = [] } = {}) {
+    const contractSet = new Set(contracts.map(String));
+    const loginSet = new Set(logins.map(loginKey).filter(Boolean));
+    await mutateRegistry((list) => list.filter((item) => !(contractSet.has(String(item.contract))
+      || (!item.contract && loginSet.has(loginKey(item.login))))));
+    const lastRun = await readJson(LAST_RUN_KEY, null);
+    if (lastRun?.ambiguous?.length) {
+      const ambiguous = lastRun.ambiguous.filter((item) => !loginSet.has(loginKey(item.login))
+        && !item.contracts.some((contract) => contractSet.has(String(contract))));
+      if (ambiguous.length !== lastRun.ambiguous.length) await writeJson(LAST_RUN_KEY, { ...lastRun, ambiguous });
+    }
+    const pardons = await readPardons();
+    if (Object.keys(pardons).some((key) => loginSet.has(key))) {
+      await writeJson(PARDON_KEY, Object.fromEntries(Object.entries(pardons).filter(([key]) => !loginSet.has(key))));
+    }
   }
 }
 
