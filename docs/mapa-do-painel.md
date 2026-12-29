@@ -55,13 +55,21 @@ que guarda a rota no backend.
 | 3 | **Inventário de equipamentos** | `/devices` | `devices.list` | ONT e CPE |
 | 4 | **Contatos** | `/contacts` | `whatsapp.read` | assinantes do SGP |
 | 5 | **Topologia da rede** | `/network-map` | `map.read` | pontos físicos |
-| 5a | **Contas a receber** | `/finance/receivables` | `finance.manage` | o que entra: cobranças da conta Asaas do provedor e lançamentos manuais (bloco Financeiro) |
-| 5b | **Contas a pagar** | `/finance/payables` | `finance.manage` | o que sai: despesas com vencimento e baixa (bloco Financeiro) |
+| 5a | **Contas a receber** | `/finance/receivables` | `finance.manage` | bloco **Financeiro**, o que entra: cobranças da conta Asaas do provedor e lançamentos manuais, numa lista só, com a baixa de cada um. Cartões Em aberto, Vence hoje, Em atraso e Recebido no mês (clicar filtra a lista), filtros por situação, período de vencimento, origem (Asaas ou manual) e busca por cliente, CPF/CNPJ ou descrição, e exportação em CSV. "Nova conta a receber" cria lançamento manual (com "Já foi recebida"); só o manual se edita, exclui ou tem o recebimento desfeito. Sem Asaas configurado a tela mostra só os manuais e avisa; com ele, há "Ver boleto/fatura", "Atualizar do Asaas" (`asaas.config`) e a baixa da cobrança (`asaas.act`, com a gravação no Asaas permitida). Cobrança cujo CPF/CNPJ não tem contato fica só para leitura |
+| 5b | **Contas a pagar** | `/finance/payables` | `finance.manage` | bloco **Financeiro**, o que sai: despesas com fornecedor, categoria, vencimento, forma de pagamento e observação, sem repetição, todo mês ou parcelada (2 a 60), com um anexo (PDF ou imagem, até 10 MiB). Pagar registra data e valor (quitação inteira, sem saldo parcial) e dá para desfazer; na conta mensal, paga ou vencida, nasce a do mês seguinte. Cartões Em aberto, Vence hoje, Em atraso e Pago no mês, filtros por situação, período, categoria e busca, e exportação em CSV. Excluir conta de uma série pergunta "Só esta" ou "Esta e as próximas" |
 | 6 | **Trilha** | `/audit` | `audit.read` | quem fez o quê |
 | 6a | **Relatórios** | `/reports` | `reports.read` | catálogo de relatórios com exportação em CSV: inadimplência, base de clientes, sinal óptico fora do padrão, offline há dias, modelos e firmwares, trocas de aparelho, clientes sem equipamento, novos e cancelamentos e quedas e incidentes, eficiência da régua de cobrança, satisfação do atendimento, recebimentos e previsão de receita (leem a conta Asaas; os recebimentos mostram à parte os avisos de pagamento do SGP). Base de clientes e inadimplência filtram por cidade e plano, e os resumos têm barras. Recebimentos, régua, satisfação, quedas e novos/cancelamentos têm "Comparar com o período anterior" nos resumos. Cada relatório abre em `/reports/<id>`. Na página do catálogo, "Enviar por e-mail" agenda um relatório em CSV, toda segunda ou dia 1, para o e-mail de um dono ou administrador (precisa de SMTP configurado) |
 | 7 | **Plano** | `/plan` | `settings.read` | assinatura e uso — **só na edição hospedada** |
 | 8 | **Provedores** | `/platform` | chave de plataforma | **só para administrador de plataforma** |
 | 9 | **Configuração** | `/settings` | `settings.read` | ACS e fabricantes |
+
+**Bloco Financeiro.** As duas telas (5a e 5b) formam um bloco próprio no menu, entre **Atender** e
+**Controlar**, que só aparece para quem tem `finance.manage` (`owner` e `admin`); sem a permissão,
+o endereço digitado também é recusado. Tudo passa por `/api/finance` (`backend/src/routes/finance.js`):
+`/api/finance/payables` e `/api/finance/receivables` (`?format=csv` devolve a planilha, até 20 000
+linhas). As contas são do provedor (`finance_payables`, `finance_receivables`) e as cobranças são as
+da conta Asaas **dele** (`asaas_charges`), nunca a cobrança da plataforma. Toda escrita e toda
+planilha entram na Trilha (`finance.*`), e a rotina diária cria a conta do mês seguinte das mensais.
 
 Telas fora do menu, alcançadas de dentro de outra:
 
@@ -208,7 +216,7 @@ Os quatro papéis e o que cada um abre, do mais restrito ao mais amplo:
 | --- | --- |
 | **viewer** | três capacidades — lista de aparelhos, mapa e catálogo. Dos nove itens de menu, abre **três**: Operação, Inventário e Topologia |
 | **tech** | o acima, mais inspecionar e escrever no aparelho, provisionamento, SGP, segredos do cliente — e `whatsapp.read`, que lhe abre WhatsApp e Contatos |
-| **admin** | o acima, mais configuração, equipe, exportação, trilha, relatórios, dossiê e exclusão de titular |
+| **admin** | o acima, mais configuração, equipe, exportação, trilha, relatórios, financeiro (`finance.manage`: contas a receber e a pagar), dossiê e exclusão de titular |
 | **owner** | **as mesmas permissões de `admin`** |
 | *administrador de plataforma* | não é papel, é uma chave à parte: soma-se ao papel que a pessoa tem no provedor dela |
 
