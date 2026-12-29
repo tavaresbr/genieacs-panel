@@ -93,6 +93,10 @@ async function preparar({ autoReply = true, vincular = true } = {}) {
   await hook(fala('/start'), segredo);
   await espera(async () => Boolean(await conversa()));
   await espera(() => enviadas().length >= 1);
+  // A saudação sai pela API (o espião) antes de a linha dela chegar ao banco:
+  // sem esperar a linha, ela pode entrar depois da resposta do caso e ser lida
+  // como a última saída (`source: 'system'` em vez de `'bot'`).
+  await espera(async () => (await getDb()('telegram_messages').where({ direction: 'out' })).length >= 1);
   if (vincular) {
     const c = await conversa();
     await asTenant(() => TelegramConversation.update(c.id, { contract: CONTRATO, bound_via: 'operator' }));
