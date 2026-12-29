@@ -506,13 +506,15 @@ class PlatformController {
       }
       // Só o que muda de fato: um salvamento que repete o cadastro não escreve
       // nem deixa linha na trilha.
-      const patch = {};
-      for (const [coluna, valor] of Object.entries(analise.patch)) {
-        if ((antes[coluna] ?? null) !== valor) patch[coluna] = valor;
-      }
-      const fields = Object.keys(patch).sort();
+      // As colunas vêm da lista fixa do modelo, nunca do corpo do pedido.
+      const mudou = (coluna) => Object.hasOwn(analise.patch, coluna)
+        && (antes[coluna] ?? null) !== analise.patch[coluna];
+      const patch = new Map(
+        Tenant.BILLING_COLUMNS.filter(mudou).map((coluna) => [coluna, analise.patch[coluna]])
+      );
+      const fields = [...patch.keys()].sort();
       if (fields.length) {
-        await Tenant.updateBilling(id, patch);
+        await Tenant.updateBilling(id, Object.fromEntries(patch));
         await PlatformAudit.fromRequest(req, {
           action: PlatformAudit.ACTIONS.TENANT_BILLING_CHANGED,
           tenant: antes,
