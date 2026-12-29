@@ -113,6 +113,7 @@ const QUEM_TEM = {
   'operators.manage': ['owner', 'admin'],
   'audit.read': ['owner', 'admin'],
   'reports.read': ['owner', 'admin'],
+  'finance.manage': ['owner', 'admin'],
   'tenant.export': ['owner', 'admin'],
   'customers.dossier': ['owner', 'admin'],
   'customers.erase': ['owner', 'admin'],
@@ -750,6 +751,14 @@ const CASOS = [
     aceito: [200]
   },
   {
+    // O financeiro do provedor: contas a pagar e a receber.
+    cap: 'finance.manage',
+    label: 'GET /api/finance',
+    method: 'GET',
+    path: () => '/api/finance',
+    aceito: [200]
+  },
+  {
     // O cadastro inteiro num arquivo. Capacidade própria: quem administra a
     // operação não recebe de brinde o direito de baixar tudo de uma vez.
     cap: 'tenant.export',
@@ -966,7 +975,7 @@ describe('a matriz e a expectativa deste arquivo', () => {
     }
   });
 
-  it('cobre as 41 capacidades', () => {
+  it('cobre as 42 capacidades', () => {
     // Uma capacidade fora da amostra é uma rota sem prova de alcance nenhuma.
     const deFora = PERMISSIONS.filter((cap) => !QUEM_TEM[cap]);
     assert.deepEqual(deFora, [], `capacidades sem caso: ${deFora.join(', ')}`);
@@ -976,7 +985,7 @@ describe('a matriz e a expectativa deste arquivo', () => {
 
   it('tem par de recusa para toda capacidade que algum papel não tem', () => {
     /**
-     * A afirmação central do arquivo, conferida sobre a própria amostra: 41 das 44
+     * A afirmação central do arquivo, conferida sobre a própria amostra: 42 das 45
      * capacidades têm alguém do lado de fora, e cada uma delas precisa de
      * pelo menos uma rota onde essa recusa é exercitada. As 3 restantes são as
      * do `viewer`, que TODO papel tem — para elas não existe par de recusa a
@@ -984,7 +993,7 @@ describe('a matriz e a expectativa deste arquivo', () => {
      * silenciosamente para dentro do `viewer` sem ninguém notar.
      */
     const comRecusa = PERMISSIONS.filter((cap) => QUEM_TEM[cap].length < ROLES.length);
-    assert.equal(comRecusa.length, 41);
+    assert.equal(comRecusa.length, 42);
     for (const cap of comRecusa) {
       assert.ok(CASOS.some((caso) => caso.cap === cap), `${cap} sem rota para recusar`);
     }
@@ -996,8 +1005,8 @@ describe('a matriz e a expectativa deste arquivo', () => {
     // deixaria a promessa valendo sobre menos coisa, calada.
     // Eram 54; as três da conexão com o GenieACS (modo agente) entraram juntas,
     // e depois as três da TeiaH Valid, e a importação da agenda do WhatsApp, e a
-    // conta Asaas do provedor, e a criação do cliente nela.
-    assert.equal(CASOS.length, 76);
+    // conta Asaas do provedor, e a criação do cliente nela, e o financeiro.
+    assert.equal(CASOS.length, 77);
   });
 });
 
@@ -1064,9 +1073,9 @@ describe('o alcance do viewer, sobre a amostra', () => {
 
   it('não alcança nada que mexa em aparelho, em gente ou em configuração', () => {
     // A amostra inteira menos as três acima, numa afirmação só: o que o
-    // `viewer` NÃO alcança é 41 das 44 capacidades.
+    // `viewer` NÃO alcança é 42 das 45 capacidades.
     const fechadas = PERMISSIONS.filter((cap) => !QUEM_TEM[cap].includes('viewer'));
-    assert.equal(fechadas.length, 41, fechadas.join(', '));
+    assert.equal(fechadas.length, 42, fechadas.join(', '));
   });
 });
 

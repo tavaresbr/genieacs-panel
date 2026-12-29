@@ -93,6 +93,9 @@ export const SCOPED_TABLES = new Set([
   'contact_notice_reads',
   // O comprovante de pagamento anexado ao recebimento (metadados; os bytes ficam em disco por provedor). De um provedor só.
   'payment_proofs',
+  // O financeiro do provedor: o que ele paga a fornecedores e o que lançou à mão para receber. De um provedor só.
+  'finance_payables',
+  'finance_receivables',
   // Os anexos (documento e comprovante de endereço) do cadastro completo de um indicado: metadados; os bytes, cifrados, ficam em disco por provedor. De um provedor só.
   'referral_attachments',
   // Os chamados que o assinante abre no portal: contrato, telefone de retorno e texto livre. De um provedor só.

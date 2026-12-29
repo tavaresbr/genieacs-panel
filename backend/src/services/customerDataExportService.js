@@ -93,6 +93,7 @@ export const SEM_DADO_DE_ASSINANTE = Object.freeze({
   tenant_credits: 'créditos do provedor conosco (indicação, ajuste do console)',
   credit_allocations: 'quanto de cada crédito abateu cada cobrança do provedor',
   cancellation_requests: 'pedidos de cancelamento do provedor conosco — motivo e oferta aceita, nenhum assinante',
+  finance_payables: 'despesas do provedor com fornecedores',
   report_schedules: 'relatórios agendados por e-mail: qual relatório e qual e-mail da equipe, nenhum assinante',
   platform_nps: 'a nota de satisfação que o provedor deu à plataforma (NPS) e o comentário dele, nenhum assinante',
   tenant_addons: 'os add-ons que o provedor contratou conosco, nenhum assinante',
@@ -196,6 +197,12 @@ export async function alcanceDoAssinante(account) {
     : [];
   const asaasCobrancas = documentosDaPessoa.length
     ? await tdb('asaas_charges').whereIn('document', documentosDaPessoa).orderBy('id')
+    : [];
+  // As contas a receber lançadas à mão pelo provedor, que guardam só os dígitos
+  // do CPF/CNPJ.
+  const digitosDaPessoa = [...new Set(documentosDaPessoa.map((d) => String(d).replace(/\D/g, '')).filter(Boolean))];
+  const contasAReceber = digitosDaPessoa.length
+    ? await tdb('finance_receivables').whereIn('document', digitosDaPessoa).orderBy('id')
     : [];
 
   // O cliente só-Asaas é assinante da régua pelo CONTRATO SINTÉTICO `asaas:<id>`
@@ -364,6 +371,7 @@ export async function alcanceDoAssinante(account) {
     documentos: documentosDaPessoa,
     asaasClientes,
     asaasCobrancas,
+    contasAReceber,
     conversas,
     conversaIds: conversas.map((c) => c.id),
     messengerConversaIds: conversasMessenger.map((c) => c.id),
@@ -511,7 +519,7 @@ class CustomerDataExportService {
 
     const {
       deviceIds, naPosse, emPosseAgora, contratos, telefones: todosTelefones, vinculos, contatos,
-      clientes, documentos, asaasClientes, asaasCobrancas, conversas, conversaIds, conversasMessenger, messengerConversaIds, linksMessenger, conversasTelegram, telegramConversaIds, linksTelegram, eventos, amostras, horas, quedas, manutencoes, trocas, nos, noIds, avisos, leiturasDeAviso, comprovantes, anexosDeIndicacao
+      clientes, documentos, asaasClientes, asaasCobrancas, contasAReceber, conversas, conversaIds, conversasMessenger, messengerConversaIds, linksMessenger, conversasTelegram, telegramConversaIds, linksTelegram, eventos, amostras, horas, quedas, manutencoes, trocas, nos, noIds, avisos, leiturasDeAviso, comprovantes, anexosDeIndicacao
     } = await alcanceDoAssinante(account);
 
     const dados = {};
@@ -542,6 +550,7 @@ class CustomerDataExportService {
     // O cliente e as cobranças da mesma pessoa na conta Asaas do provedor.
     guardar('asaas_customers', asaasClientes);
     guardar('asaas_charges', asaasCobrancas);
+    guardar('finance_receivables', contasAReceber);
     guardar('device_swaps', trocas);
 
     // O perfil é a data de instalação do aparelho, não um dado do período.

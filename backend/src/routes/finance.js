@@ -1,0 +1,14 @@
+import express from 'express';
+import FinanceController from '../controllers/financeController.js';
+import { authenticateToken, requirePermission } from '../middleware/auth.js';
+
+const router = express.Router();
+
+// O financeiro do provedor: capacidade própria, `finance.manage`.
+// A guarda vai escrita em cada rota, e não num `router.use`, porque o inventário
+// de rotas (`route-coverage.test.js`) só enxerga o que está na linha da rota.
+const guard = [authenticateToken, requirePermission('finance.manage')];
+
+router.get('/', ...guard, FinanceController.options);
+
+export default router;

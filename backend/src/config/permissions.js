@@ -136,6 +136,9 @@ export const PERMISSIONS = Object.freeze([
   // Os relatórios (clientes, cobranças, aparelhos) e a exportação deles. Capacidade
   // própria: listam assinantes e valores, como `contacts.export`.
   'reports.read',
+  // O financeiro do provedor (contas a pagar e a receber). Capacidade própria:
+  // diz quanto o provedor deve e quanto devem a ele.
+  'finance.manage',
   // Levar o cadastro do provedor embora. Capacidade própria porque é a única
   // rota que devolve TUDO de uma vez: quem administra a operação não recebe de
   // brinde o direito de baixar o cadastro inteiro num arquivo.
@@ -209,6 +212,7 @@ const ADMIN = [
   'operators.manage',
   'audit.read',
   'reports.read',
+  'finance.manage',
   'tenant.export',
   'customers.dossier',
   'customers.erase',

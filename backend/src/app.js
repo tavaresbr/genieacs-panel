@@ -60,6 +60,7 @@ import userRoutes from './routes/users.js';
 import inviteRoutes from './routes/invites.js';
 import auditRoutes from './routes/audit.js';
 import reportsRoutes from './routes/reports.js';
+import financeRoutes from './routes/finance.js';
 import tenantRoutes from './routes/tenant.js';
 import customerPortalRoutes from './routes/customerPortal.js';
 import sgpRoutes from './routes/sgp.js';
@@ -525,6 +526,7 @@ app.use('/api/users', userRoutes);
 app.use('/api/invites', inviteRoutes);
 app.use('/api/audit', auditRoutes);
 app.use('/api/reports', reportsRoutes);
+app.use('/api/finance', financeRoutes);
 // O webhook do SGP chega de fora, sem sessão: fica aberto com o módulo desligado.
 app.use('/api/sgp', requireModule('sgp', { except: ['/events/webhook'] }));
 app.use('/api/sgp', requireAddon('sgp', { except: ['/events/webhook'] }));
