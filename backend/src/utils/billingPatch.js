@@ -33,7 +33,7 @@ export const CAMPOS_FATURAMENTO = [
 ];
 
 export function billingPatch(entrada) {
-  if (typeof entrada !== 'object' || Array.isArray(entrada)) {
+  if (entrada === null || typeof entrada !== 'object' || Array.isArray(entrada)) {
     return { error: 'tenant.billingInvalid' };
   }
   const patch = {};

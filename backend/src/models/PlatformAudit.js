@@ -41,6 +41,9 @@ class PlatformAudit {
     // com o CNPJ e o endereço do provedor. Mesma regra de detalhe: o gateway,
     // nunca o id do cliente.
     TENANT_GATEWAY_CUSTOMER_CREATED: 'tenant.gateway_customer_created',
+    // O console atualizou o cadastro fiscal de um provedor (pelo CNPJ). O
+    // detalhe são os campos, nunca os valores — a regra da trilha do provedor.
+    TENANT_BILLING_CHANGED: 'tenant.billing_changed',
     // Para onde o painel de um provedor fala com o GenieACS, e com que
     // credencial. Na SaaS só o console grava isso, e a linha é o que responde
     // "desde quando este cliente aponta para aquele ACS, e quem mudou".

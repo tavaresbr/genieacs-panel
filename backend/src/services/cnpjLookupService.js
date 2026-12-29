@@ -137,34 +137,58 @@ function motivo(erro) {
 }
 
 /**
+ * O que falta num cadastro para o endereço servir: sem o logradouro a consulta
+ * continua na fonte seguinte. A BrasilAPI devolve o empresário individual com
+ * CEP, bairro e cidade mas sem rua, número, e-mail e telefone (ela os oculta);
+ * a CNPJ.ws e a ReceitaWS os trazem.
+ */
+const completo = (data) => Boolean(data.addressLine);
+
+/**
  * `{ found: true, data, source }`, `{ found: false }` quando a Receita não
  * conhece o número, ou lança quando nenhuma fonte respondeu.
+ *
+ * A primeira fonte que responde é a base. Se ela veio sem o logradouro, as
+ * seguintes só PREENCHEM o que falta — nunca trocam o que a primeira disse — e
+ * a falha de uma delas não derruba o que já se tem. `source` lista quem
+ * contribuiu.
  */
 export async function lookupCnpj(cnpj) {
   const falhas = [];
+  let data = null;
+  const fontes = [];
   for (const fonte of FONTES) {
     try {
       const response = await fetch(fonte.url(cnpj), {
         headers: HEADERS,
         signal: AbortSignal.timeout(TIMEOUT_MS)
       });
-      if (response.status === 404) return { found: false };
+      if (response.status === 404) {
+        if (data) break;
+        return { found: false };
+      }
       if (!response.ok) {
         falhas.push(`${fonte.nome}: HTTP ${response.status}`);
         continue;
       }
       const dados = await response.json();
-      if (fonte.naoEncontrado?.(dados)) return { found: false };
-      const data = fonte.mapear(dados);
-      if (!data.legalName) {
+      if (fonte.naoEncontrado?.(dados)) {
+        if (data) break;
+        return { found: false };
+      }
+      const mapeado = fonte.mapear(dados);
+      if (!mapeado.legalName) {
         falhas.push(`${fonte.nome}: resposta sem razão social`);
         continue;
       }
-      return { found: true, data, source: fonte.nome };
+      data = data ? { ...mapeado, ...data } : mapeado;
+      fontes.push(fonte.nome);
+      if (completo(data)) break;
     } catch (erro) {
       falhas.push(`${fonte.nome}: ${motivo(erro)}`);
     }
   }
+  if (data) return { found: true, data, source: fontes.join('+') };
   const resumo = falhas.join('; ');
   log.warn('cnpj lookup failed', { attempts: resumo });
   throw new Error(resumo);

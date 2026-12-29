@@ -92,3 +92,29 @@ export function billingPayload(form: RegistrationForm): Partial<Record<keyof Ten
   }
   return Object.keys(saida).length ? saida : undefined
 }
+
+export interface BillingChange {
+  key: (typeof BILLING_KEYS)[number]
+  from: string
+  to: string
+}
+
+/**
+ * O que atualizar o cadastro de um provedor que já existe mudaria: os campos
+ * preenchidos no formulário que diferem do que está gravado. Campo vazio no
+ * formulário não entra — atualizar pelo CNPJ completa e corrige, não apaga.
+ */
+export function billingChanges(
+  form: RegistrationForm,
+  current: Partial<Record<keyof TenantBilling, string | null>> | null | undefined
+): BillingChange[] {
+  const novo = billingPayload(form) ?? {}
+  const saida: BillingChange[] = []
+  for (const key of BILLING_KEYS) {
+    const to = novo[key]
+    if (!to) continue
+    const from = String(current?.[key] ?? '').trim()
+    if (from !== to) saida.push({ key, from, to })
+  }
+  return saida
+}

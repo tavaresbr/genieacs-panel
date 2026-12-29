@@ -485,11 +485,58 @@ class PlatformController {
   }
 
   /**
+   * `PUT /api/platform/tenants/:id/billing` — o console atualiza o cadastro
+   * fiscal de um provedor que já existe (o caminho do "este CNPJ já está
+   * cadastrado" do cadastro completo).
+   *
+   * Mesma conferência e mesmo contrato da porta do provedor: campo ausente não
+   * é tocado, campo presente e vazio apaga. A tela manda só o que mostrou na
+   * confirmação. Nome e subdomínio não passam por aqui (`PATCH /tenants/:id`).
+   */
+  static async updateBilling(req, res) {
+    try {
+      const id = Number(req.params.id);
+      const antes = Number.isInteger(id) && id > 0 ? await Tenant.findById(id) : null;
+      if (!antes) {
+        return res.status(404).json(createErrorResponse('Provider not found'));
+      }
+      const analise = billingPatch(req.body?.billing ?? null);
+      if (analise.error) {
+        return res.status(400).json(createErrorResponse(req.t(analise.error)));
+      }
+      // Só o que muda de fato: um salvamento que repete o cadastro não escreve
+      // nem deixa linha na trilha.
+      const patch = {};
+      for (const [coluna, valor] of Object.entries(analise.patch)) {
+        if ((antes[coluna] ?? null) !== valor) patch[coluna] = valor;
+      }
+      const fields = Object.keys(patch).sort();
+      if (fields.length) {
+        await Tenant.updateBilling(id, patch);
+        await PlatformAudit.fromRequest(req, {
+          action: PlatformAudit.ACTIONS.TENANT_BILLING_CHANGED,
+          tenant: antes,
+          detail: { fields }
+        });
+      }
+      const depois = await Tenant.findById(id);
+      return res.json(createResponse(null, {
+        billing: Tenant.presentBilling(depois),
+        changed: fields.map((coluna) => coluna.replace(/^billing_/, '').replace(/_([a-z])/g, (_, c) => c.toUpperCase()))
+      }));
+    } catch (error) {
+      console.error('Platform billing update error:', error);
+      return res.status(500).json(createErrorResponse(req.t('common.internalError'), error.message));
+    }
+  }
+
+  /**
    * `GET /api/platform/cnpj?cnpj=` — o cadastro da Receita, para o console
    * preencher o provedor novo. Só sugere, como a consulta do provedor.
    *
-   * `existing` são os provedores que já têm esse CNPJ: a tela avisa e deixa
-   * seguir, porque uma empresa com dois painéis é rara mas não é erro.
+   * `existing` são os provedores que já têm esse CNPJ, com o cadastro de hoje:
+   * a tela oferece atualizar o cadastro deles (`updateBilling`) e ainda deixa
+   * criar outro, porque uma empresa com dois painéis é rara mas não é erro.
    */
   static async lookupCnpj(req, res) {
     const cnpj = normalizeTaxId(req.query?.cnpj);
@@ -499,7 +546,12 @@ class PlatformController {
     let existing = [];
     try {
       existing = (await Tenant.findByTaxId(cnpj)).map((linha) => ({
-        id: Number(linha.id), slug: linha.slug, name: linha.name, status: linha.status
+        id: Number(linha.id),
+        slug: linha.slug,
+        name: linha.name,
+        status: linha.status,
+        // O cadastro de hoje: a tela mostra o que mudaria antes de atualizar.
+        billing: Tenant.presentBilling(linha)
       }));
     } catch (error) {
       console.error('Platform CNPJ lookup error:', error);
