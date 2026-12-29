@@ -161,7 +161,9 @@ export function buildRouterScript(input: RouterScriptInput): string | null {
   const lines = [
     '# TR69 Controle: prepara esta RB (RouterOS 7) para o painel',
     '# Cole no Terminal do WinBox. "already exists" ao rodar de novo e normal.',
-    '/user group add name=tr69 policy=read,write,rest-api',
+    '/user group add name=tr69 policy=read,write,api,rest-api',
+      // O grupo ja existia (script antigo, com menos permissao): o `add` falha e o `set` o corrige.
+      '/user group set [find name=tr69] policy=read,write,api,rest-api',
     input.updateExisting
       ? `/user set [find name=${user}] group=tr69 password=${routerOsQuote(password)}${address}`
       : `/user add name=${user} group=tr69 password=${routerOsQuote(password)}${address}`
@@ -268,7 +270,9 @@ export function buildTunnelScript(input: TunnelScriptInput): string | null {
   if (password) {
     lines.push(
       '# "already exists" nas duas linhas abaixo e normal quando o grupo ou o usuario ja existem.',
-      '/user group add name=tr69 policy=read,write,rest-api',
+      '/user group add name=tr69 policy=read,write,api,rest-api',
+      // O grupo ja existia (script antigo, com menos permissao): o `add` falha e o `set` o corrige.
+      '/user group set [find name=tr69] policy=read,write,api,rest-api',
       `/user add name=${routerOsQuote(username)} group=tr69 password=${routerOsQuote(password)} address=${serverAddress}/32`,
       // O usuario ja existia: o `add` falhou e a senha antiga ficaria; o `set` poe a que o painel gravou.
       `/user set [find name=${routerOsQuote(username)}] group=tr69 password=${routerOsQuote(password)} address=${serverAddress}/32`,

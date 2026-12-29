@@ -79,7 +79,9 @@ describe('script de preparo da RB', () => {
 
   it('cria grupo restrito, usuário e o serviço HTTPS com certificado', () => {
     const script = buildRouterScript(base)!
-    expect(script).toContain('policy=read,write,rest-api')
+    expect(script).toContain('/user group add name=tr69 policy=read,write,api,rest-api')
+    // Visto numa RB real (7.25): sem `api`, o login REST e recusado ("login failure ... via api", "not allowed (9)").
+    expect(script).toContain('/user group set [find name=tr69] policy=read,write,api,rest-api')
     expect(script).toContain('/user add name="tr69" group=tr69 password="Abc123xyz"')
     expect(script).toContain('/certificate sign tr69-api')
     expect(script).toContain('/ip service set www-ssl certificate=tr69-api disabled=no port=443')
@@ -250,7 +252,8 @@ describe('buildTunnelScript', () => {
       '# Se a RB nao tem regras de firewall, a linha abaixo da erro e pode ser ignorada.',
       '/ip firewall filter add chain=input action=accept in-interface=wg-tr69 src-address=10.99.0.1 protocol=tcp dst-port=80 comment="tr69-painel" place-before=0',
       '# "already exists" nas duas linhas abaixo e normal quando o grupo ou o usuario ja existem.',
-      '/user group add name=tr69 policy=read,write,rest-api',
+      '/user group add name=tr69 policy=read,write,api,rest-api',
+      '/user group set [find name=tr69] policy=read,write,api,rest-api',
       '/user add name="painel" group=tr69 password="Abc123xyz" address=10.99.0.1/32',
       '/user set [find name="painel"] group=tr69 password="Abc123xyz" address=10.99.0.1/32',
       '/ip service set www disabled=no port=80 address=10.99.0.1/32'
