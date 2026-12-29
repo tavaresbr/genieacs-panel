@@ -83,7 +83,7 @@ async function semear() {
     'wa_broadcasts', 'whatsapp_accounts', 'sgp_events', 'sgp_links',
     'device_samples', 'device_sample_hours', 'device_swaps',
     'customer_wifi_credentials', 'mapping_edges', 'mapping_nodes',
-    'asaas_charges', 'asaas_customers', 'wa_dunning_sends', 'customer_referrals', 'reseller_accounts',
+    'asaas_charges', 'asaas_customers', 'finance_receivables', 'wa_dunning_sends', 'customer_referrals', 'reseller_accounts',
     'audit_log', 'customer_accounts'
   ]) {
     await db(tabela).del();
@@ -121,6 +121,10 @@ async function semear() {
     await tinsertReturningId('asaas_charges', {
       asaas_id: `pay_${slug}`, customer_asaas_id: `cus_${slug}`, document: '52998224725',
       status: 'PENDING', value_cents: 9990, due_date: '2026-11-10'
+    });
+    await tinsertReturningId('finance_receivables', {
+      customer_name: `Fulana do ${slug}`, document: '52998224725', description: 'instalação',
+      amount_cents: 5000, due_date: '2026-11-10'
     });
     // A régua cobrou o cliente do Asaas pelo contrato SINTÉTICO, num telefone que
     // não é de ninguém aqui: só a chave `asaas:<id>` leva a pessoa a esta linha.
@@ -355,6 +359,7 @@ describe('a conta Asaas do provedor', () => {
     assert.equal((await apagar()).status, 200);
     assert.equal(await cru('asaas_customers', { tenant_id: meu }), undefined);
     assert.equal(await cru('asaas_charges', { tenant_id: meu }), undefined);
+    assert.equal(await cru('finance_receivables', { tenant_id: meu }), undefined);
   });
 
   it('e o que a régua gravou pelo contrato sintético `asaas:<id>`, mesmo em telefone de ninguém', async () => {
@@ -370,6 +375,7 @@ describe('a conta Asaas do provedor', () => {
     assert.equal((await apagar()).status, 200);
     assert.ok(await cru('asaas_customers', { tenant_id: vizinho }));
     assert.ok(await cru('asaas_charges', { tenant_id: vizinho }));
+    assert.ok(await cru('finance_receivables', { tenant_id: vizinho }));
   });
 });
 

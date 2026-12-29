@@ -127,6 +127,7 @@ class CustomerErasureService {
       sgp_clients: alcance.clientes.length,
       asaas_customers: alcance.asaasClientes.length,
       asaas_charges: alcance.asaasCobrancas.length,
+      finance_receivables: alcance.contasAReceber.length,
       teiah_exports: contratos.length
         ? await contar('teiah_exports', (q) => q.whereIn('contract', contratos))
         : 0,
@@ -346,6 +347,11 @@ class CustomerErasureService {
       }
       if (alcance.asaasClientes.length) {
         await tdb('asaas_customers', trx).whereIn('id', alcance.asaasClientes.map((c) => c.id)).del();
+      }
+
+      // As contas a receber lançadas à mão: nome, CPF/CNPJ e o que a pessoa deve.
+      if (alcance.contasAReceber.length) {
+        await tdb('finance_receivables', trx).whereIn('id', alcance.contasAReceber.map((c) => c.id)).del();
       }
 
       // A ficha completa é a pessoa inteira — endereço, nascimento, todos os

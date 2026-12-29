@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { reportsAPI, type ReportParams } from '@/lib/api'
 import { useTranslation } from '@/contexts/language-context'
+import { downloadBlob } from '@/lib/open-blob'
 
 /**
  * Lê um relatório e o relê quando o filtro muda. Resposta lenta de um filtro
@@ -43,14 +44,7 @@ export function useReportExport(slug: string, params: ReportParams) {
         setError(res.message || t('reports.exportFailed'))
         return
       }
-      const url = URL.createObjectURL(res.blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = res.filename || `${slug}.csv`
-      document.body.appendChild(link)
-      link.click()
-      link.remove()
-      URL.revokeObjectURL(url)
+      downloadBlob(res.blob, res.filename || `${slug}.csv`)
     } finally {
       setExporting(false)
     }

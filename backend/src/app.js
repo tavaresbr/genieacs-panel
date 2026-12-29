@@ -60,6 +60,7 @@ import userRoutes from './routes/users.js';
 import inviteRoutes from './routes/invites.js';
 import auditRoutes from './routes/audit.js';
 import reportsRoutes from './routes/reports.js';
+import financeRoutes from './routes/finance.js';
 import tenantRoutes from './routes/tenant.js';
 import customerPortalRoutes from './routes/customerPortal.js';
 import sgpRoutes from './routes/sgp.js';
@@ -97,6 +98,7 @@ import whatsappMediaRoutes from './routes/whatsappMedia.js';
 import { ATTACHMENT_PATH, attachmentRawBody } from './services/waAttachmentService.js';
 import { BRANDING_UPLOAD_PATHS, brandingRawBody } from './services/platformBrandingService.js';
 import { PROOF_UPLOAD_PATH, paymentProofRawBody } from './services/paymentProofService.js';
+import { PAYABLE_ATTACHMENT_UPLOAD_PATH, payableAttachmentRawBody } from './services/finance/payableAttachmentService.js';
 import ReferralController from './controllers/referralController.js';
 import { ATTACHMENT_UPLOAD_PATH, referralAttachmentRawBody } from './services/referralAttachmentService.js';
 import { PORTAL_BRAND_LOGO_PATH, portalBrandRawBody } from './services/portalBrandService.js';
@@ -346,6 +348,14 @@ app.post(
   requirePermission('contacts.settle'),
   paymentProofRawBody
 );
+// O anexo da conta a pagar, do mesmo jeito (a permissão é a de `routes/finance.js`).
+app.post(
+  PAYABLE_ATTACHMENT_UPLOAD_PATH,
+  firmwareUploadLimiter,
+  authenticateToken,
+  requirePermission('finance.manage'),
+  payableAttachmentRawBody
+);
 // O webhook do Evolution pode trazer mídia em base64 maior que 1 MB: o limite
 // grande só vale com um `?t=` que confere com o token de alguma conta, e vem
 // ANTES do parser global (que, vendo o corpo já lido, não o lê de novo).
@@ -525,6 +535,7 @@ app.use('/api/users', userRoutes);
 app.use('/api/invites', inviteRoutes);
 app.use('/api/audit', auditRoutes);
 app.use('/api/reports', reportsRoutes);
+app.use('/api/finance', financeRoutes);
 // O webhook do SGP chega de fora, sem sessão: fica aberto com o módulo desligado.
 app.use('/api/sgp', requireModule('sgp', { except: ['/events/webhook'] }));
 app.use('/api/sgp', requireAddon('sgp', { except: ['/events/webhook'] }));

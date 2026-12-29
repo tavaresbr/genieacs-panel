@@ -1553,6 +1553,112 @@ export const casos = [
     path: (id) => `/api/reports/schedules/${id}`,
     tabela: 'report_schedules'
   },
+  // Contas a pagar: a exclusão por último, que o controle dela apaga a linha.
+  {
+    chave: 'financePayable',
+    label: 'PATCH /api/finance/payables/:id',
+    method: 'PATCH',
+    path: (id) => `/api/finance/payables/${id}`,
+    body: { description: 'Outra' },
+    tabela: 'finance_payables'
+  },
+  {
+    chave: 'financePayable',
+    label: 'POST /api/finance/payables/:id/pay',
+    method: 'POST',
+    path: (id) => `/api/finance/payables/${id}/pay`,
+    body: {},
+    tabela: 'finance_payables'
+  },
+  {
+    chave: 'financePayable',
+    label: 'POST /api/finance/payables/:id/unpay',
+    method: 'POST',
+    path: (id) => `/api/finance/payables/${id}/unpay`,
+    body: {},
+    tabela: 'finance_payables'
+  },
+  // O anexo da conta: a linha semeada não tem arquivo, então o próprio provedor
+  // chega a 404 `noAttachment` (GET e DELETE) ou a 415 (o JSON da varredura não
+  // é PDF nem imagem) — só depois de achar a conta, que no vizinho é `notFound`.
+  {
+    chave: 'financePayable',
+    label: 'GET /api/finance/payables/:id/attachment',
+    method: 'GET',
+    path: (id) => `/api/finance/payables/${id}/attachment`,
+    tabela: 'finance_payables',
+    controleSoNaoAchou: true,
+    codigoDeNaoAchou: 'notFound'
+  },
+  {
+    chave: 'financePayable',
+    label: 'POST /api/finance/payables/:id/attachment',
+    method: 'POST',
+    path: (id) => `/api/finance/payables/${id}/attachment`,
+    body: { arquivo: 'nao e imagem' },
+    tabela: 'finance_payables',
+    controleSoNaoAchou: true,
+    codigoDeNaoAchou: 'notFound'
+  },
+  {
+    chave: 'financePayable',
+    label: 'DELETE /api/finance/payables/:id/attachment',
+    method: 'DELETE',
+    path: (id) => `/api/finance/payables/${id}/attachment`,
+    tabela: 'finance_payables',
+    controleSoNaoAchou: true,
+    codigoDeNaoAchou: 'notFound'
+  },
+  {
+    chave: 'financePayable',
+    label: 'DELETE /api/finance/payables/:id',
+    method: 'DELETE',
+    path: (id) => `/api/finance/payables/${id}`,
+    tabela: 'finance_payables'
+  },
+  // Contas a receber: o lançamento manual (a exclusão por último) e a cobrança
+  // do Asaas, endereçada pelo id do gateway. A do próprio provedor não tem
+  // contato com o documento, e o controle chega a 409 — só depois de achá-la.
+  {
+    chave: 'financeReceivable',
+    label: 'PATCH /api/finance/receivables/:id',
+    method: 'PATCH',
+    path: (id) => `/api/finance/receivables/${id}`,
+    body: { description: 'Outra' },
+    tabela: 'finance_receivables'
+  },
+  {
+    chave: 'financeReceivable',
+    label: 'POST /api/finance/receivables/:id/receive',
+    method: 'POST',
+    path: (id) => `/api/finance/receivables/${id}/receive`,
+    body: {},
+    tabela: 'finance_receivables'
+  },
+  {
+    chave: 'financeReceivable',
+    label: 'POST /api/finance/receivables/:id/unreceive',
+    method: 'POST',
+    path: (id) => `/api/finance/receivables/${id}/unreceive`,
+    body: {},
+    tabela: 'finance_receivables'
+  },
+  {
+    chave: 'financeReceivable',
+    label: 'DELETE /api/finance/receivables/:id',
+    method: 'DELETE',
+    path: (id) => `/api/finance/receivables/${id}`,
+    tabela: 'finance_receivables'
+  },
+  {
+    chave: 'financeAsaasCharge',
+    label: 'POST /api/finance/receivables/asaas/:chargeId/receive',
+    method: 'POST',
+    path: (id) => `/api/finance/receivables/asaas/${id}/receive`,
+    body: {},
+    tabela: 'asaas_charges',
+    coluna: 'asaas_id'
+  },
   // A conta do WhatsApp por último: apagá-la leva as conversas junto, e os
   // casos acima precisam delas de pé.
   {

@@ -2632,6 +2632,71 @@ const REFERRAL_ATTACHMENT_TABLES = [
   ['referral_attachments', referralAttachmentsTable]
 ];
 
+/**
+ * Contas a pagar do provedor (0183). Dinheiro em centavos; datas `AAAA-MM-DD`.
+ * `series_id` agrupa as repetições (mensal ou parcelada) e `series_day` guarda o
+ * dia original, para a conta de 31 voltar ao 31 depois de um mês curto.
+ * `attachment_path` é relativo a `DATA_DIR`.
+ */
+const financePayablesTable = (db) => (t) => {
+  t.increments('id').primary();
+  t.integer('tenant_id').unsigned().notNullable()
+    .references('id').inTable('tenants').onDelete('CASCADE');
+  t.string('supplier', 160).notNullable();
+  t.string('category', 24).notNullable();
+  t.string('description', 255).notNullable();
+  t.bigInteger('amount_cents').notNullable();
+  t.string('due_date', 10).notNullable();
+  t.string('payment_method', 24).nullable();
+  t.text('notes').nullable();
+  t.string('paid_at', 10).nullable();
+  t.bigInteger('paid_amount_cents').nullable();
+  t.string('recurrence', 16).notNullable().defaultTo('none');
+  t.string('series_id', 36).nullable();
+  t.integer('series_day').nullable();
+  t.boolean('series_ended').notNullable().defaultTo(false);
+  t.integer('installment_no').nullable();
+  t.integer('installment_total').nullable();
+  t.string('attachment_name', 255).nullable();
+  t.string('attachment_mime', 64).nullable();
+  t.integer('attachment_size').nullable();
+  t.string('attachment_path', 255).nullable();
+  t.string('created_by', 255).nullable();
+  t.timestamp('created_at').notNullable().defaultTo(db.fn.now());
+  t.timestamp('updated_at').notNullable().defaultTo(db.fn.now());
+  t.index(['tenant_id', 'due_date'], 'finance_payables_due_idx');
+  t.index(['tenant_id', 'series_id'], 'finance_payables_series_idx');
+};
+
+/**
+ * Contas a receber lançadas à mão (0183) — as cobranças do Asaas continuam em
+ * `asaas_charges`. `document` guarda só os dígitos do CPF/CNPJ, que é como o
+ * dossiê e a exclusão do art. 18 alcançam a linha.
+ */
+const financeReceivablesTable = (db) => (t) => {
+  t.increments('id').primary();
+  t.integer('tenant_id').unsigned().notNullable()
+    .references('id').inTable('tenants').onDelete('CASCADE');
+  t.string('customer_name', 160).notNullable();
+  t.string('document', 20).nullable();
+  t.string('description', 255).notNullable();
+  t.bigInteger('amount_cents').notNullable();
+  t.string('due_date', 10).notNullable();
+  t.text('notes').nullable();
+  t.string('received_at', 10).nullable();
+  t.bigInteger('received_amount_cents').nullable();
+  t.string('created_by', 255).nullable();
+  t.timestamp('created_at').notNullable().defaultTo(db.fn.now());
+  t.timestamp('updated_at').notNullable().defaultTo(db.fn.now());
+  t.index(['tenant_id', 'due_date'], 'finance_receivables_due_idx');
+  t.index(['tenant_id', 'document'], 'finance_receivables_doc_idx');
+};
+
+const FINANCE_TABLES = [
+  ['finance_payables', financePayablesTable],
+  ['finance_receivables', financeReceivablesTable]
+];
+
 const PAYMENT_PROOF_TABLES = [
   ['payment_proofs', paymentProofsTable]
 ];
@@ -4914,6 +4979,7 @@ export const SCHEMA_TABLES = [
   ...RESELLER_NOTICE_TABLES,
   ...CONTACT_NOTICE_TABLES,
   ...PAYMENT_PROOF_TABLES,
+  ...FINANCE_TABLES,
   ...REFERRAL_ATTACHMENT_TABLES,
   ...PORTAL_TICKET_TABLES,
   ...ROUTER_TABLES
@@ -9810,6 +9876,19 @@ export const migrations = [
     async up(db) {
       if (!(await db.schema.hasTable('tenants'))) return;
       await createTableIfMissing(db, 'referral_attachments', referralAttachmentsTable(db));
+    }
+  },
+  {
+    /** O financeiro do provedor: contas a pagar e a receber manuais. */
+    id: '0183_finance',
+    async isApplied(db) {
+      if (!(await db.schema.hasTable('tenants'))) return true;
+      return (await db.schema.hasTable('finance_payables')) && (await db.schema.hasTable('finance_receivables'));
+    },
+    async up(db) {
+      if (!(await db.schema.hasTable('tenants'))) return;
+      await createTableIfMissing(db, 'finance_payables', financePayablesTable(db));
+      await createTableIfMissing(db, 'finance_receivables', financeReceivablesTable(db));
     }
   }
 ];

@@ -90,6 +90,15 @@ before(async () => {
       asaas_id: 'pay_dossie', customer_asaas_id: 'cus_dossie', document: '52998224725',
       status: 'OVERDUE', value_cents: 12000, due_date: '2026-10-01'
     });
+    // E a conta a receber que o provedor lançou à mão, com a de outra pessoa ao lado.
+    await tinsertReturningId('finance_receivables', {
+      customer_name: 'Fulana de Tal', document: '52998224725', description: 'instalação-dossie',
+      amount_cents: 5000, due_date: '2026-10-05'
+    });
+    await tinsertReturningId('finance_receivables', {
+      customer_name: 'Outra Pessoa', document: '11144477735', description: 'instalação-alheia',
+      amount_cents: 7000, due_date: '2026-10-05'
+    });
     await tinsertReturningId('customer_wifi_credentials', {
       account_id: conta.id,
       wifi_index: 0,
@@ -144,6 +153,7 @@ describe('o dossiê reúne o que está espalhado', () => {
     const arquivo = await dossie();
     assert.deepEqual(arquivo.data.asaas_customers.map((c) => c.asaas_id), ['cus_dossie']);
     assert.deepEqual(arquivo.data.asaas_charges.map((c) => c.asaas_id), ['pay_dossie']);
+    assert.deepEqual(arquivo.data.finance_receivables.map((c) => c.description), ['instalação-dossie']);
   });
 
   /**

@@ -58,7 +58,11 @@ import {
   FunnelIcon,
   EllipsisVerticalIcon,
   ArrowUturnLeftIcon,
-  ArrowUturnRightIcon
+  ArrowUturnRightIcon,
+  ArrowDownCircleIcon,
+  ArrowUpCircleIcon,
+  ArrowDownTrayIcon,
+  PlusIcon
 } from '@heroicons/react/24/outline'
 
 const ICONS: Record<string, React.ComponentType<React.SVGProps<SVGSVGElement>>> = {
@@ -120,7 +124,11 @@ const ICONS: Record<string, React.ComponentType<React.SVGProps<SVGSVGElement>>> 
   play: PlayIcon,
   stop: StopIcon,
   sparkles: SparklesIcon,
-  ticket: TicketIcon
+  ticket: TicketIcon,
+  'cash-in': ArrowDownCircleIcon,
+  'cash-out': ArrowUpCircleIcon,
+  plus: PlusIcon,
+  download: ArrowDownTrayIcon
 }
 
 interface IconProps extends React.SVGProps<SVGSVGElement> {

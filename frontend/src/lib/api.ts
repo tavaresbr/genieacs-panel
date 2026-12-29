@@ -14,6 +14,7 @@ import { deviceListQuery, type SgpFilter } from '@/lib/device-filters'
 import { crossTabAction, openSessionChannel } from '@/lib/cross-tab-session'
 import type { AffiliateCommissionStatus, AffiliatePayoutStatus, AffiliateStatus, PixKeyType } from '@/lib/affiliates'
 import { proofUploadQuery, type ProofMeta } from '@/lib/payment-proof'
+import type { FinanceCategory, FinanceStatus, PaymentMethod } from '@/lib/finance'
 
 // Acima de `apiClient`, que o dispara: um `const` de módulo lido antes da
 // declaração é uma ReferenceError no primeiro 402.
@@ -10037,4 +10038,202 @@ export const externalBackupAPI = {
   /** 202; 409 `busy`; 400 `not_configured`. */
   runNow: () => apiClient.post<{ started: boolean }>('/platform/integrations/backup/run', {}),
   verifyNow: () => apiClient.post<{ started: boolean }>('/platform/integrations/backup/verify', {}),
+}
+
+// ---------------------------------------------------------------------------
+// Financeiro do provedor (`/api/finance`). Valores em centavos inteiros e datas
+// `AAAA-MM-DD`.
+// ---------------------------------------------------------------------------
+
+export interface FinanceTotal { cents: number; count: number }
+
+/** Os quatro cartões; ignoram os filtros da lista. */
+export interface FinanceSummary {
+  /** Tudo o que está em aberto, incluído o que vence hoje e o vencido. */
+  open: FinanceTotal
+  dueToday: FinanceTotal
+  overdue: FinanceTotal
+  /** O quitado no mês corrente, pelo valor efetivo. */
+  settledMonth: FinanceTotal
+}
+
+export interface FinanceList<T> {
+  rows: T[]
+  total: number
+  page: number
+  pageSize: number
+  summary: FinanceSummary
+  /** Só nas contas a receber: o teto de linhas cortou os vencimentos mais novos. */
+  truncated?: boolean
+}
+
+export type PayableRecurrence = 'none' | 'monthly' | 'installments'
+
+export interface Payable {
+  id: number
+  supplier: string
+  category: FinanceCategory
+  description: string
+  amountCents: number
+  dueDate: string
+  paymentMethod: PaymentMethod | null
+  notes: string | null
+  status: FinanceStatus
+  paidAt: string | null
+  paidAmountCents: number | null
+  recurrence: PayableRecurrence
+  installmentNo: number | null
+  installmentTotal: number | null
+  hasAttachment: boolean
+  attachmentName: string | null
+}
+
+export interface PayableList extends FinanceList<Payable> {
+  /** Os fornecedores já usados, para sugerir no formulário. */
+  suppliers: string[]
+}
+
+export interface PayableInput {
+  supplier: string
+  category: FinanceCategory
+  description: string
+  amountCents: number
+  dueDate: string
+  paymentMethod?: PaymentMethod | null
+  notes?: string | null
+}
+
+export interface PayableCreate extends PayableInput {
+  recurrence?: PayableRecurrence
+  /** De 2 a 60, só com `recurrence: 'installments'`. */
+  installments?: number
+  /** A primeira já nasce paga. */
+  paid?: boolean
+}
+
+export type ReceivableSource = 'asaas' | 'manual'
+
+export interface Receivable {
+  /** `manual:<n>` ou `asaas:<id da cobrança>`. */
+  id: string
+  source: ReceivableSource
+  dueDate: string
+  customerName: string
+  document: string | null
+  contract: string | null
+  description: string
+  notes: string | null
+  amountCents: number
+  status: FinanceStatus
+  settledAt: string | null
+  settledAmountCents: number | null
+  invoiceUrl: string | null
+  canSettle: boolean
+}
+
+export interface ReceivableList extends FinanceList<Receivable> {
+  asaas: {
+    configured: boolean
+    lastReadAt: string | null
+    webhookEnabled: boolean
+    canRefresh: boolean
+    canSettle: boolean
+  }
+}
+
+export interface ReceivableInput {
+  customerName: string
+  document?: string | null
+  description: string
+  amountCents: number
+  dueDate: string
+  notes?: string | null
+}
+
+export interface FinanceFilters {
+  from?: string
+  to?: string
+  /** Pelo dia do pagamento ou recebimento: só o que foi quitado nele. */
+  settledFrom?: string
+  settledTo?: string
+  q?: string
+  page?: number
+}
+
+export interface PayableFilters extends FinanceFilters {
+  status?: 'all' | 'open' | 'overdue' | 'paid'
+  category?: FinanceCategory
+}
+
+export interface ReceivableFilters extends FinanceFilters {
+  status?: 'all' | 'open' | 'overdue' | 'received'
+  source?: 'all' | ReceivableSource
+}
+
+function financeQuery(filters: PayableFilters | ReceivableFilters, format?: 'csv') {
+  const query = new URLSearchParams()
+  for (const [key, value] of Object.entries({ ...filters, format })) {
+    if (value !== undefined && value !== '') query.set(key, String(value))
+  }
+  const suffix = query.toString()
+  return suffix ? `?${suffix}` : ''
+}
+
+/** As rotas levam o id da origem; a linha da lista vem como `manual:12` ou `asaas:pay_1`. */
+const sourceId = (rowId: Receivable['id']) => encodeURIComponent(rowId.slice(rowId.indexOf(':') + 1))
+
+export const financeAPI = {
+  options: () =>
+    apiClient.get<{ categories: FinanceCategory[]; paymentMethods: PaymentMethod[] }>('/finance'),
+
+  listPayables: (filters: PayableFilters = {}) =>
+    apiClient.get<PayableList>(`/finance/payables${financeQuery(filters)}`),
+  exportPayables: (filters: PayableFilters = {}) =>
+    apiClient.getBlob(`/finance/payables${financeQuery(filters, 'csv')}`),
+  /** Devolve todas as parcelas criadas; `next` é a do mês seguinte de uma mensal já paga. */
+  createPayable: (body: PayableCreate) =>
+    apiClient.post<{ rows: Payable[]; next: Payable | null }>('/finance/payables', body),
+  updatePayable: (id: number, body: Partial<PayableInput>) =>
+    apiClient.patch<{ row: Payable }>(`/finance/payables/${id}`, body),
+  /** `following` apaga também as não pagas seguintes da série. */
+  removePayable: (id: number, scope: 'one' | 'following' = 'one') =>
+    apiClient.delete<{ deleted: number }>(`/finance/payables/${id}?scope=${scope}`),
+  /** `next` é a conta do mês seguinte, quando a baixa de uma mensal a cria. */
+  payPayable: (id: number, body: { paidAt?: string; paidAmountCents?: number } = {}) =>
+    apiClient.post<{ row: Payable; next: Payable | null }>(`/finance/payables/${id}/pay`, body),
+  unpayPayable: (id: number) =>
+    apiClient.post<{ row: Payable }>(`/finance/payables/${id}/unpay`),
+  /** Os bytes do anexo, como blob: o cabeçalho de sessão não vai num `<a href>`. */
+  payableAttachment: (id: number) =>
+    apiClient.getBlob(`/finance/payables/${id}/attachment`),
+  /** O corpo é o arquivo cru; substitui o anexo anterior. */
+  attachPayable: (id: number, file: File) =>
+    apiClient.sendBlob<{ hasAttachment: boolean; attachmentName: string | null }>(
+      `/finance/payables/${id}/attachment?${new URLSearchParams({ name: file.name.slice(0, 200) })}`,
+      file,
+      { 'Content-Type': 'application/octet-stream' }
+    ),
+  detachPayable: (id: number) =>
+    apiClient.delete<{ hasAttachment: boolean; attachmentName: string | null }>(`/finance/payables/${id}/attachment`),
+
+  listReceivables: (filters: ReceivableFilters = {}) =>
+    apiClient.get<ReceivableList>(`/finance/receivables${financeQuery(filters)}`),
+  exportReceivables: (filters: ReceivableFilters = {}) =>
+    apiClient.getBlob(`/finance/receivables${financeQuery(filters, 'csv')}`),
+  createReceivable: (body: ReceivableInput) =>
+    apiClient.post<{ row: Receivable }>('/finance/receivables', body),
+  updateReceivable: (rowId: Receivable['id'], body: Partial<ReceivableInput>) =>
+    apiClient.patch<{ row: Receivable }>(`/finance/receivables/${sourceId(rowId)}`, body),
+  removeReceivable: (rowId: Receivable['id']) =>
+    apiClient.delete<{ deleted: number }>(`/finance/receivables/${sourceId(rowId)}`),
+  receiveReceivable: (rowId: Receivable['id'], body: { receivedAt?: string; receivedAmountCents?: number } = {}) =>
+    apiClient.post<{ row: Receivable }>(`/finance/receivables/${sourceId(rowId)}/receive`, body),
+  unreceiveReceivable: (rowId: Receivable['id']) =>
+    apiClient.post<{ row: Receivable }>(`/finance/receivables/${sourceId(rowId)}/unreceive`),
+  /** Baixa no Asaas de uma cobrança da lista (`asaas:<id>`). */
+  receiveAsaasCharge: (rowId: Receivable['id'], body: { paymentDate?: string } = {}) =>
+    apiClient.post<{ charge: AsaasChargeView }>(`/finance/receivables/asaas/${sourceId(rowId)}/receive`, body),
+  /** Responde 202: a importação segue em segundo plano. */
+  refreshAsaas: () =>
+    apiClient.post<{ started: boolean }>('/finance/receivables/asaas/refresh', {})
 }

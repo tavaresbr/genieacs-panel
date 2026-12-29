@@ -199,7 +199,21 @@ export const AUDIT_ACTION_LABEL_KEYS: Record<string, TranslationKey> = {
   'service_cities.updated': 'audit.action.serviceCitiesUpdated',
   'service_cities.normalized': 'audit.action.serviceCitiesNormalized',
   'whatsapp.marketing_opt_out_changed': 'audit.action.whatsappMarketingOptOutChanged',
-  'whatsapp.template_ai_draft': 'audit.action.whatsappTemplateAiDraft'
+  'whatsapp.template_ai_draft': 'audit.action.whatsappTemplateAiDraft',
+  'finance.payable_created': 'audit.action.financePayableCreated',
+  'finance.payable_updated': 'audit.action.financePayableUpdated',
+  'finance.payable_deleted': 'audit.action.financePayableDeleted',
+  'finance.payable_paid': 'audit.action.financePayablePaid',
+  'finance.payable_unpaid': 'audit.action.financePayableUnpaid',
+  'finance.payable_attached': 'audit.action.financePayableAttached',
+  'finance.payable_detached': 'audit.action.financePayableDetached',
+  'finance.receivable_created': 'audit.action.financeReceivableCreated',
+  'finance.receivable_updated': 'audit.action.financeReceivableUpdated',
+  'finance.receivable_deleted': 'audit.action.financeReceivableDeleted',
+  'finance.receivable_received': 'audit.action.financeReceivableReceived',
+  'finance.receivable_unreceived': 'audit.action.financeReceivableUnreceived',
+  'finance.exported': 'audit.action.financeExported',
+  'finance.asaas_refresh': 'audit.action.financeAsaasRefresh'
 }
 
 /** A chave da frase, ou `null` para a ação que este frontend não conhece. */

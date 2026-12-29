@@ -32,6 +32,8 @@ const NetworkMapPage = lazy(() => import('@/pages/network-map'))
 const SettingsPage = lazy(() => import('@/pages/settings'))
 const AuditPage = lazy(() => import('@/pages/audit'))
 const ReportsPage = lazy(() => import('@/pages/reports'))
+const FinanceReceivablesPage = lazy(() => import('@/pages/finance-receivables'))
+const FinancePayablesPage = lazy(() => import('@/pages/finance-payables'))
 const RoutersPage = lazy(() => import('@/pages/routers'))
 const RouterDetailPage = lazy(() => import('@/pages/router-detail'))
 const WhatsAppPage = lazy(() => import('@/pages/whatsapp'))
@@ -479,6 +481,11 @@ function ProviderRoutes() {
                   <Route element={<PermissionRoute permission="reports.read" />}>
                     <Route path="/reports" element={<ReportsPage />} />
                     <Route path="/reports/:id" element={<ReportsPage />} />
+                  </Route>
+                  {/* O financeiro do provedor (contas a receber e a pagar). */}
+                  <Route element={<PermissionRoute permission="finance.manage" />}>
+                    <Route path="/finance/receivables" element={<FinanceReceivablesPage />} />
+                    <Route path="/finance/payables" element={<FinancePayablesPage />} />
                   </Route>
                   <Route element={<PermissionRoute permission="settings.read" />}>
                     <Route path="/settings" element={<SettingsPage />} />

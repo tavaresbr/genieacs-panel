@@ -162,3 +162,7 @@ export function formatDayMonth(date: Date, format: DateFormat, intlLocale: strin
     default: return `${d}/${m}`
   }
 }
+
+/** Hoje (`AAAA-MM-DD`) no fuso em que o servidor conta vencimentos e baixas. */
+export const todayInBrazil = (now: Date = new Date()): string =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(now)
