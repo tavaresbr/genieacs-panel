@@ -342,12 +342,19 @@ export function ForecastReportView() {
       tiles={(d) => [
         { label: t('reports.tile.openTotal'), value: formatCents(d.summary.totalCents) },
         { label: t('reports.tile.overdue'), value: formatCents(d.summary.overdueCents) },
-        { label: t('reports.tile.next30'), value: formatCents(d.summary.next30Cents) }
+        { label: t('reports.tile.next30'), value: formatCents(d.summary.next30Cents) },
+        { label: t('reports.tile.sgpOpen'), value: num(d.summary.sgp.contracts) }
       ]}
+      extra={(d) => (
+        <p role="note" className="modern-card p-4 text-sm text-muted-foreground">
+          {t('reports.forecast.sgpNote', { overdue: num(d.summary.sgp.overdue), next30: num(d.summary.sgp.next30), checked: num(d.summary.sgp.checked), total: num(d.summary.sgp.totalContracts) })}
+        </p>
+      )}
       columns={[
         { label: 'reports.col.dueMonth', render: (r) => label(r.month) },
         { label: 'reports.col.charges', className: 'tabular-nums', render: (r) => num(r.count) },
-        { label: 'reports.col.total', className: 'tabular-nums font-semibold', render: (r) => formatCents(r.totalCents) }
+        { label: 'reports.col.total', className: 'tabular-nums font-semibold', render: (r) => formatCents(r.totalCents) },
+        { label: 'reports.col.sgpContracts', className: 'tabular-nums', render: (r) => (r.sgpContracts ? num(r.sgpContracts) : '—') }
       ]}
     />
   )

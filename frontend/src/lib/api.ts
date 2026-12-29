@@ -1800,8 +1800,12 @@ export interface ReceiptsReport {
 }
 
 export interface ForecastReport {
-  summary: { count: number; totalCents: number; overdueCents: number; next30Cents: number }
-  rows: { month: string; count: number; totalCents: number }[]
+  summary: {
+    count: number; totalCents: number; overdueCents: number; next30Cents: number
+    /** O SGP só dá contratos com fatura em aberto (sem valor): `checked` são os já consultados, de `totalContracts`. */
+    sgp: { contracts: number; overdue: number; next30: number; checked: number; totalContracts: number }
+  }
+  rows: { month: string; count: number; totalCents: number; sgpContracts: number }[]
 }
 
 export interface DunningReport {

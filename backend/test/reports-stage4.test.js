@@ -88,6 +88,29 @@ describe('forecastReport', () => {
     assert.equal(forecastCsvRow(r.rows[0]).month, 'Vencido');
     assert.equal(forecastCsvRow(r.rows[0]).totalText, '70,00');
   });
+
+  it('conta os contratos do SGP com fatura em aberto, sem valor, no mês da mais antiga', async () => {
+    const db = getDb();
+    await db('sgp_billing_status').insert([
+      { tenant_id: alfa, contract: 'F1', oldest_due_date: '2026-12-01' },
+      { tenant_id: alfa, contract: 'F2', oldest_due_date: '2026-12-20' },
+      { tenant_id: alfa, contract: 'F3', oldest_due_date: '2027-03-05' },
+      { tenant_id: alfa, contract: 'F4', oldest_due_date: null }
+    ]);
+    try {
+      const r = await runInTenant(alfa, () => forecastReport({ today: TODAY }));
+      assert.equal(r.summary.sgp.contracts, 3);
+      assert.equal(r.summary.sgp.checked, 4);
+      const por = Object.fromEntries(r.rows.map((x) => [x.month, x.sgpContracts]));
+      assert.equal(por.overdue, 1);
+      assert.equal(por['2026-12'], 1);
+      assert.equal(por['2027-03'], 1);
+      assert.equal(r.summary.totalCents, 37000, 'o SGP não mexe no valor');
+      assert.equal(forecastCsvRow(r.rows[0]).sgpContracts, 1);
+    } finally {
+      await db('sgp_billing_status').whereIn('contract', ['F1', 'F2', 'F3', 'F4']).delete();
+    }
+  });
 });
 
 describe('as rotas', () => {
