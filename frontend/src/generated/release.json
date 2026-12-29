@@ -1,16 +1,28 @@
 {
-  "version": "1.125.2",
-  "build": 2541,
-  "sourceCommit": "8745570b8604",
+  "version": "1.126.0",
+  "build": 2548,
+  "sourceCommit": "368d20ee2403",
   "releasedAt": "2026-12-29",
-  "basedOnTag": "v1.125.1",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/708ae3e8cd10...8745570b8604",
+  "basedOnTag": "v1.125.2",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/312c2b963ba2...368d20ee2403",
   "changes": [
     {
-      "shortHash": "2854ee32",
+      "shortHash": "0f95df62",
       "date": "2026-12-29",
-      "title": "O script do túnel sempre remove o túnel antigo da RB",
+      "title": "Grupo do painel na RB com a permissão `api`",
       "category": "Fixed"
+    },
+    {
+      "shortHash": "72bbd87b",
+      "date": "2026-12-29",
+      "title": "Cadastro completo do provedor pelo CNPJ",
+      "category": "New"
+    },
+    {
+      "shortHash": "2000788e",
+      "date": "2026-12-29",
+      "title": "Menu lateral por grupo e cards de integração compactos",
+      "category": "New"
     }
   ]
 }
