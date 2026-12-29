@@ -264,7 +264,8 @@ describe('GET /api/platform/cep', () => {
   it('devolve o endereço do CEP', async () => {
     const original = globalThis.fetch;
     globalThis.fetch = async (alvo, ...resto) => {
-      if (!/brasilapi\.com\.br\/api\/cep|viacep\.com\.br/.test(String(alvo))) return original(alvo, ...resto);
+      // Só as duas fontes de CEP, pelo host exato; o resto (o próprio painel) segue.
+      if (!['brasilapi.com.br', 'viacep.com.br'].includes(new URL(String(alvo)).hostname)) return original(alvo, ...resto);
       return new Response(JSON.stringify({
         cep: '65000000', state: 'MA', city: 'São Luís', neighborhood: 'Centro', street: 'Rua das Flores',
         uf: 'MA', localidade: 'São Luís', bairro: 'Centro', logradouro: 'Rua das Flores'
