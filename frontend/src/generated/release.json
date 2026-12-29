@@ -1,16 +1,28 @@
 {
-  "version": "1.125.0",
-  "build": 2532,
-  "sourceCommit": "5e68125df125",
-  "releasedAt": "2026-12-28",
-  "basedOnTag": "v1.124.1",
-  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/cf2e6b104352...5e68125df125",
+  "version": "1.125.1",
+  "build": 2538,
+  "sourceCommit": "c988c5971f3f",
+  "releasedAt": "2026-12-29",
+  "basedOnTag": "v1.125.0",
+  "compareUrl": "https://github.com/tavaresbr/genieacs-panel/compare/14deb0445ef1...c988c5971f3f",
   "changes": [
     {
-      "shortHash": "e475d413",
+      "shortHash": "0ac99a17",
       "date": "2026-12-28",
-      "title": "Barra de ações da ficha em grupos, com um seletor de contrato",
-      "category": "New"
+      "title": "Planos por cidade no formulário de cadastro, com valor e desconto",
+      "category": "Maintenance"
+    },
+    {
+      "shortHash": "b748cb4a",
+      "date": "2026-12-28",
+      "title": "Teste do catálogo de planos: senha de teste de baixa entropia (gitleaks)",
+      "category": "Maintenance"
+    },
+    {
+      "shortHash": "d2003624",
+      "date": "2026-12-28",
+      "title": "Grupo do script da RB sem a permissão `ppp`, que não existe",
+      "category": "Fixed"
     }
   ]
 }

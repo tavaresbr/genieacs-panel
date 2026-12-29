@@ -7,6 +7,19 @@ Releases are cut automatically: once CI passes on `main`, the Release workflow
 (`scripts/auto-release.sh`) adds the next section here, bumps the version, tags
 the release commit and publishes it on the Releases page.
 
+## [1.125.1] - 2026-12-29
+
+### Fixed
+
+- Grupo do script da RB sem a permissão `ppp`, que não existe (`d2003624`)
+
+### Maintenance
+
+- Planos por cidade no formulário de cadastro, com valor e desconto (`0ac99a17`)
+- Teste do catálogo de planos: senha de teste de baixa entropia (gitleaks) (`b748cb4a`)
+
+[Full comparison](https://github.com/tavaresbr/genieacs-panel/compare/14deb0445ef1...c988c5971f3f)
+
 ## [1.125.0] - 2026-12-28
 
 ### New
