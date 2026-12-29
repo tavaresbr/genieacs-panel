@@ -240,20 +240,25 @@ describe('buildTunnelScript', () => {
   it('o script inteiro, linha a linha', () => {
     expect(buildTunnelScript(base)!.split('\n')).toEqual([
       '# TR69 Controle: liga esta RB (RouterOS 7) ao painel pelo tunel',
-      '# Cole no Terminal do WinBox. "already exists" ao rodar de novo e normal.',
+      '# Cole no Terminal do WinBox. Pode colar de novo: ele refaz o tunel do zero.',
+      '/ip address remove [find interface=wg-tr69]',
+      '/interface wireguard remove [find name=wg-tr69]',
+      '/ip firewall filter remove [find comment="tr69-painel"]',
       `/interface wireguard add name=wg-tr69 private-key="${CHAVE_DA_RB}"`,
       '/interface wireguard peers add interface=wg-tr69 public-key="hSDwCYkwp1R0i33ctD73Wg2/Og0mOBr066SpjqqbTmo=" endpoint-address=painel.exemplo.com.br endpoint-port=51820 allowed-address=10.99.0.1/32 persistent-keepalive=25s',
       '/ip address add address=10.99.0.2/32 network=10.99.0.1 interface=wg-tr69',
       '# Se a RB nao tem regras de firewall, a linha abaixo da erro e pode ser ignorada.',
       '/ip firewall filter add chain=input action=accept in-interface=wg-tr69 src-address=10.99.0.1 protocol=tcp dst-port=80 comment="tr69-painel" place-before=0',
+      '# "already exists" nas duas linhas abaixo e normal quando o grupo ou o usuario ja existem.',
       '/user group add name=tr69 policy=read,write,rest-api',
       '/user add name="painel" group=tr69 password="Abc123xyz" address=10.99.0.1/32',
+      '/user set [find name="painel"] group=tr69 password="Abc123xyz" address=10.99.0.1/32',
       '/ip service set www disabled=no port=80 address=10.99.0.1/32'
     ])
   })
 
   it('é colável no Terminal do WinBox: um comando por linha, sem blocos e só ASCII', () => {
-    for (const input of [base, { ...base, password: undefined }, { ...base, replaceExisting: true }, com({ endpoint: '203.0.113.10' })]) {
+    for (const input of [base, { ...base, password: undefined }, com({ endpoint: '203.0.113.10' })]) {
       const script = buildTunnelScript(input)!
       expect(script).toMatch(/^[\x20-\x7e\n]+$/)
       expect(script).not.toMatch(/:if|do=\{|else=\{|:delay|:foreach/)
@@ -271,21 +276,22 @@ describe('buildTunnelScript', () => {
     }
   })
 
-  it('`replaceExisting` remove a interface e a regra antigas antes de qualquer outro comando', () => {
-    const comandos = buildTunnelScript({ ...base, replaceExisting: true })!.split('\n').filter((line) => line.startsWith('/'))
-    expect(comandos.slice(0, 3)).toEqual([
-      '/interface wireguard remove [find name=wg-tr69]',
-      '/ip firewall filter remove [find comment="tr69-painel"]',
-      `/interface wireguard add name=wg-tr69 private-key="${CHAVE_DA_RB}"`
-    ])
-    // sem pedir, nada é removido da RB
-    expect(buildTunnelScript(base)).not.toContain(' remove ')
-    // refeito COM senha: o usuário que já existe na RB passa a ter a senha que o painel gravou
-    const refeito = buildTunnelScript({ ...base, replaceExisting: true })!
-    expect(refeito).toMatch(/\/user add name="[^"]+" group=tr69 password=/)
-    expect(refeito).toMatch(/\/user set \[find name="[^"]+"\] group=tr69 password=/)
-    expect(buildTunnelScript(base)).not.toContain('/user set')
-    expect(buildTunnelScript({ ...base, password: undefined, replaceExisting: true })).not.toContain('/user')
+  it('sempre remove o túnel antigo antes de criar o novo', () => {
+    // Visto numa RB real: sem isto, a interface antiga fica com a chave antiga
+    // ("already have interface with name wg-tr69") e o túnel não fecha.
+    for (const input of [base, { ...base, password: undefined }]) {
+      const comandos = buildTunnelScript(input)!.split('\n').filter((line) => line.startsWith('/'))
+      expect(comandos.slice(0, 4)).toEqual([
+        '/ip address remove [find interface=wg-tr69]',
+        '/interface wireguard remove [find name=wg-tr69]',
+        '/ip firewall filter remove [find comment="tr69-painel"]',
+        `/interface wireguard add name=wg-tr69 private-key="${CHAVE_DA_RB}"`
+      ])
+    }
+    // só o que é do painel é removido: nada de outra interface, regra ou usuário
+    const removidos = buildTunnelScript(base)!.split('\n').filter((line) => line.includes(' remove '))
+    expect(removidos).toHaveLength(3)
+    for (const line of removidos) expect(line).toMatch(/wg-tr69|tr69-painel/)
   })
 
   it('recusa chave torta', () => {

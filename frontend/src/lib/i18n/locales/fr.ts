@@ -5249,7 +5249,6 @@ const fr: Dictionary = {
   'routers.tunnel.scriptTitle': 'Script à coller dans le routeur',
   'routers.tunnel.scriptSecret': 'Ce script contient la clé du tunnel et le mot de passe du routeur. Il n\'est affiché que maintenant : copiez-le avant de fermer et ne l\'envoyez à personne.',
   'routers.tunnel.scriptHow': 'Copiez et collez dans le Terminal de WinBox (menu Terminal). Cliquez ensuite sur « Tester la connexion » ici. Un message indiquant que l\'élément existe déjà est normal lors d\'une nouvelle exécution.',
-  'routers.tunnel.scriptReplaces': 'Les deux premières lignes suppriment l\'ancien tunnel du routeur avant de créer le nouveau.',
   'routers.tunnel.scriptNoUser': 'Sans mot de passe saisi, le script refait seulement le tunnel : l\'utilisateur qui existe déjà sur le routeur reste valable.',
   'routers.tunnel.scriptInvalid': 'Le serveur a renvoyé des données de tunnel que le panneau ne reconnaît pas ; aucun script n\'a donc été généré. Cliquez sur Terminer, ouvrez le routeur dans Modifier et utilisez « Générer un nouveau script ».',
   'routers.tunnel.done': 'Terminer',

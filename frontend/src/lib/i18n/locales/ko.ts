@@ -5256,7 +5256,6 @@ const ko: Dictionary = {
   'routers.tunnel.scriptTitle': '라우터에 붙여넣을 스크립트',
   'routers.tunnel.scriptSecret': '이 스크립트에는 터널 키와 라우터 비밀번호가 들어 있습니다. 지금만 표시됩니다. 닫기 전에 복사하고 누구에게도 보내지 마세요.',
   'routers.tunnel.scriptHow': '복사해서 WinBox의 Terminal(Terminal 메뉴)에 붙여넣으세요. 그런 다음 여기에서 "연결 테스트"를 클릭하세요. 다시 실행할 때 항목이 이미 있다는 알림은 정상입니다.',
-  'routers.tunnel.scriptReplaces': '처음 두 줄은 새 터널을 만들기 전에 라우터의 이전 터널을 제거합니다.',
   'routers.tunnel.scriptNoUser': '비밀번호를 입력하지 않으면 스크립트는 터널만 다시 만듭니다. 라우터에 이미 있는 사용자는 그대로 유지됩니다.',
   'routers.tunnel.scriptInvalid': '서버가 보낸 터널 데이터를 패널이 인식하지 못해 스크립트가 생성되지 않았습니다. 완료를 클릭하고 라우터 편집을 열어 "새 스크립트 생성"을 사용하세요.',
   'routers.tunnel.done': '완료',

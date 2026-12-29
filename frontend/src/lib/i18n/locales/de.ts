@@ -5253,7 +5253,6 @@ const de: Dictionary = {
   'routers.tunnel.scriptTitle': 'Skript zum Einfügen im Router',
   'routers.tunnel.scriptSecret': 'Dieses Skript enthält den Tunnelschlüssel und das Router-Passwort. Es wird nur jetzt angezeigt: Kopieren Sie es vor dem Schließen und senden Sie es an niemanden.',
   'routers.tunnel.scriptHow': 'Kopieren und im WinBox-Terminal einfügen (Menü Terminal). Klicken Sie danach hier auf „Verbindung testen“. Ein Hinweis, dass ein Eintrag bereits existiert, ist bei erneutem Ausführen normal.',
-  'routers.tunnel.scriptReplaces': 'Die ersten beiden Zeilen entfernen den alten Tunnel vom Router, bevor der neue angelegt wird.',
   'routers.tunnel.scriptNoUser': 'Ohne eingegebenes Passwort baut das Skript nur den Tunnel neu auf: Der Benutzer, der auf dem Router schon existiert, bleibt gültig.',
   'routers.tunnel.scriptInvalid': 'Der Server hat Tunneldaten geliefert, die das Panel nicht erkennt; deshalb wurde kein Skript erzeugt. Klicken Sie auf Fertig, öffnen Sie den Router unter Bearbeiten und verwenden Sie „Neues Skript erzeugen“.',
   'routers.tunnel.done': 'Fertig',

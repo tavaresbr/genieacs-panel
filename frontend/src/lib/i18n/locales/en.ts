@@ -5251,7 +5251,6 @@ const en = {
   'routers.tunnel.scriptTitle': 'Script to paste into the router',
   'routers.tunnel.scriptSecret': 'This script contains the tunnel key and the router password. It is shown only now: copy it before closing and do not send it to anyone.',
   'routers.tunnel.scriptHow': 'Copy and paste into the WinBox Terminal (Terminal menu). Then click "Test connection" here. A notice that an item already exists is normal on a second run.',
-  'routers.tunnel.scriptReplaces': 'The first two lines remove the old tunnel from the router before creating the new one.',
   'routers.tunnel.scriptNoUser': 'With no password typed, the script only rebuilds the tunnel: the user that already exists on the router stays as it is.',
   'routers.tunnel.scriptInvalid': 'The server returned tunnel data the panel does not recognise, so no script was generated. Click Done, open the router in Edit and use "Generate new script".',
   'routers.tunnel.done': 'Done',

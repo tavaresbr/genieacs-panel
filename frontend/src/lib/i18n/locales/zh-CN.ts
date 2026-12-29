@@ -5249,7 +5249,6 @@ const zhCN: Dictionary = {
   'routers.tunnel.scriptTitle': '粘贴到路由器的脚本',
   'routers.tunnel.scriptSecret': '此脚本包含隧道密钥和路由器密码。它只在此时显示：请在关闭前复制，不要发送给任何人。',
   'routers.tunnel.scriptHow': '复制并粘贴到 WinBox 的 Terminal（Terminal 菜单）。然后在这里点击“测试连接”。再次运行时提示项目已存在属于正常现象。',
-  'routers.tunnel.scriptReplaces': '前两行会在创建新隧道之前删除路由器上的旧隧道。',
   'routers.tunnel.scriptNoUser': '未输入密码时，脚本只重建隧道：路由器上已有的用户保持不变。',
   'routers.tunnel.scriptInvalid': '服务器返回的隧道数据面板无法识别，因此没有生成脚本。请点击“完成”，在“编辑”中打开该路由器并使用“生成新脚本”。',
   'routers.tunnel.done': '完成',

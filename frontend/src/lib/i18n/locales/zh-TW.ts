@@ -5250,7 +5250,6 @@ const zhTW: Dictionary = {
   'routers.tunnel.scriptTitle': '要貼到路由器的指令碼',
   'routers.tunnel.scriptSecret': '此指令碼包含通道金鑰和路由器密碼。它只在此時顯示：請在關閉前複製，不要傳送給任何人。',
   'routers.tunnel.scriptHow': '複製並貼到 WinBox 的 Terminal（Terminal 選單）。然後在這裡點選「測試連線」。再次執行時提示項目已存在屬於正常現象。',
-  'routers.tunnel.scriptReplaces': '前兩行會在建立新通道之前移除路由器上的舊通道。',
   'routers.tunnel.scriptNoUser': '未輸入密碼時，指令碼只重建通道：路由器上已有的使用者維持不變。',
   'routers.tunnel.scriptInvalid': '伺服器傳回的通道資料面板無法辨識，因此沒有產生指令碼。請點選「完成」，在「編輯」中開啟該路由器並使用「產生新指令碼」。',
   'routers.tunnel.done': '完成',

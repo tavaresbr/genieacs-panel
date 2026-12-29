@@ -87,12 +87,16 @@ O script é curto e não mexe em nada que já existe na RB, além do que está a
 
 | Linha | O que faz |
 |---|---|
+| `/ip address remove [find interface=wg-tr69]` | Remove o endereço do túnel antigo, se houver. Sem túnel antigo, não faz nada. |
+| `/interface wireguard remove [find name=wg-tr69]` | Remove a interface do túnel antigo, se houver. |
+| `/ip firewall filter remove [find comment="tr69-painel"]` | Remove a regra de firewall que o script anterior criou, se houver. |
 | `/interface wireguard add name=wg-tr69 private-key=…` | Cria a interface do túnel na RB, com a chave dela. |
 | `/interface wireguard peers add interface=wg-tr69 public-key=… endpoint-address=… endpoint-port=… allowed-address=10.213.0.1/32 persistent-keepalive=25s` | Diz para onde ligar (o servidor do painel) e que **só o endereço do servidor** pode falar por esse túnel. O `persistent-keepalive` mantém a conexão aberta mesmo atrás de CGNAT. |
 | `/ip address add address=10.213.x.y/32 network=10.213.0.1 interface=wg-tr69` | Dá à RB o endereço dela dentro do túnel. É um `/32`: a RB enxerga só o servidor, não as outras RBs. |
 | `/ip firewall filter add chain=input action=accept in-interface=wg-tr69 src-address=10.213.0.1 protocol=tcp dst-port=80 comment="tr69-painel" place-before=0` | Deixa o painel chegar no serviço web da RB **pelo túnel**. Se a RB não tem nenhuma regra de firewall, esta linha dá erro e pode ser ignorada. |
 | `/user group add name=tr69 policy=read,write,rest-api` | Cria um grupo com permissão limitada para o painel. |
 | `/user add name=… group=tr69 password=… address=10.213.0.1/32` | Cria o usuário do painel. Ele **só consegue entrar vindo do servidor, pelo túnel**. |
+| `/user set [find name=…] group=tr69 password=… address=10.213.0.1/32` | Se o usuário já existia, a linha anterior dá "already exists" e esta põe nele a senha que o painel gravou. |
 | `/ip service set www disabled=no port=80 address=10.213.0.1/32` | Liga o serviço web (WebFig e API REST) da RB na porta 80, **aceitando só o painel**. |
 
 Dois pontos de atenção sobre a última linha:
@@ -102,7 +106,7 @@ Dois pontos de atenção sobre a última linha:
 
 O painel fala com a RB por HTTP na porta 80, mas **dentro do túnel**, que é criptografado. Nada passa aberto pela internet.
 
-Quando você usa "Gerar novo script", o script novo começa com duas linhas a mais, que removem o túnel antigo da RB (`/interface wireguard remove [find name=wg-tr69]` e a regra de firewall `tr69-painel`) antes de criar o novo. Se você digitar uma senha no formulário antes de gerar, o painel grava essa senha e o script também a aplica ao usuário do painel na RB; sem senha digitada, o script novo só refaz o túnel.
+O script sempre começa removendo o túnel antigo da RB (o endereço e a interface `wg-tr69` e a regra de firewall `tr69-painel`) antes de criar o novo. Por isso pode ser colado de novo sem problema, e funciona numa RB que já teve o túnel. Ele só remove o que é do painel. Se você digitar uma senha no formulário antes de usar "Gerar novo script", o painel grava essa senha e o script também a aplica ao usuário do painel na RB; sem senha digitada, o script novo só refaz o túnel.
 
 ## Segurança
 
