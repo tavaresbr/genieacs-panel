@@ -374,6 +374,8 @@ class AuditLog {
     FINANCE_PAYABLE_DELETED: 'finance.payable_deleted',
     FINANCE_PAYABLE_PAID: 'finance.payable_paid',
     FINANCE_PAYABLE_UNPAID: 'finance.payable_unpaid',
+    FINANCE_PAYABLE_ATTACHED: 'finance.payable_attached',
+    FINANCE_PAYABLE_DETACHED: 'finance.payable_detached',
     FINANCE_EXPORTED: 'finance.exported'
   });
 

@@ -1957,5 +1957,9 @@ export default {
   'finance.error.invalidFilter': 'Недопустимый фильтр',
   'finance.error.alreadyPaid': 'Этот счёт уже оплачен',
   'finance.error.notPaid': 'Этот счёт не оплачен',
+  'finance.error.noAttachment': 'Вложение не найдено',
+  'finance.error.emptyFile': 'Файл пуст',
+  'finance.error.fileTooLarge': 'Размер файла превышает {max}',
+  'finance.error.unsupportedType': 'Отправьте изображение (JPEG, PNG, WebP) или PDF',
   'finance.error.failed': 'Не удалось выполнить финансовую операцию'
 };

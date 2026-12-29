@@ -1570,6 +1570,37 @@ export const casos = [
     body: {},
     tabela: 'finance_payables'
   },
+  // O anexo da conta: a linha semeada não tem arquivo, então o próprio provedor
+  // chega a 404 `noAttachment` (GET e DELETE) ou a 415 (o JSON da varredura não
+  // é PDF nem imagem) — só depois de achar a conta, que no vizinho é `notFound`.
+  {
+    chave: 'financePayable',
+    label: 'GET /api/finance/payables/:id/attachment',
+    method: 'GET',
+    path: (id) => `/api/finance/payables/${id}/attachment`,
+    tabela: 'finance_payables',
+    controleSoNaoAchou: true,
+    codigoDeNaoAchou: 'notFound'
+  },
+  {
+    chave: 'financePayable',
+    label: 'POST /api/finance/payables/:id/attachment',
+    method: 'POST',
+    path: (id) => `/api/finance/payables/${id}/attachment`,
+    body: { arquivo: 'nao e imagem' },
+    tabela: 'finance_payables',
+    controleSoNaoAchou: true,
+    codigoDeNaoAchou: 'notFound'
+  },
+  {
+    chave: 'financePayable',
+    label: 'DELETE /api/finance/payables/:id/attachment',
+    method: 'DELETE',
+    path: (id) => `/api/finance/payables/${id}/attachment`,
+    tabela: 'finance_payables',
+    controleSoNaoAchou: true,
+    codigoDeNaoAchou: 'notFound'
+  },
   {
     chave: 'financePayable',
     label: 'DELETE /api/finance/payables/:id',

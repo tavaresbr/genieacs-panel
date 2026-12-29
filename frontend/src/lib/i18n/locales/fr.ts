@@ -3364,6 +3364,8 @@ const fr: Dictionary = {
   'audit.action.financePayableDeleted': 'Facture à payer supprimée',
   'audit.action.financePayablePaid': 'Facture marquée comme payée',
   'audit.action.financePayableUnpaid': 'Paiement de facture annulé',
+  'audit.action.financePayableAttached': 'Pièce jointe ajoutée au compte à payer',
+  'audit.action.financePayableDetached': 'Pièce jointe retirée du compte à payer',
   'audit.action.financeExported': 'Tableur financier téléchargé',
   'whatsapp.templates.empty': 'Aucun modèle pour l’instant.',
   'whatsapp.templates.variables': 'Variables disponibles',

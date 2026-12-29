@@ -98,6 +98,7 @@ import whatsappMediaRoutes from './routes/whatsappMedia.js';
 import { ATTACHMENT_PATH, attachmentRawBody } from './services/waAttachmentService.js';
 import { BRANDING_UPLOAD_PATHS, brandingRawBody } from './services/platformBrandingService.js';
 import { PROOF_UPLOAD_PATH, paymentProofRawBody } from './services/paymentProofService.js';
+import { PAYABLE_ATTACHMENT_UPLOAD_PATH, payableAttachmentRawBody } from './services/finance/payableAttachmentService.js';
 import ReferralController from './controllers/referralController.js';
 import { ATTACHMENT_UPLOAD_PATH, referralAttachmentRawBody } from './services/referralAttachmentService.js';
 import { PORTAL_BRAND_LOGO_PATH, portalBrandRawBody } from './services/portalBrandService.js';
@@ -346,6 +347,14 @@ app.post(
   authenticateToken,
   requirePermission('contacts.settle'),
   paymentProofRawBody
+);
+// O anexo da conta a pagar, do mesmo jeito (a permissão é a de `routes/finance.js`).
+app.post(
+  PAYABLE_ATTACHMENT_UPLOAD_PATH,
+  firmwareUploadLimiter,
+  authenticateToken,
+  requirePermission('finance.manage'),
+  payableAttachmentRawBody
 );
 // O webhook do Evolution pode trazer mídia em base64 maior que 1 MB: o limite
 // grande só vale com um `?t=` que confere com o token de alguma conta, e vem

@@ -3694,6 +3694,8 @@ const zhCN: Dictionary = {
   'audit.action.financePayableDeleted': '已删除应付账款',
   'audit.action.financePayablePaid': '账款已标记为已付',
   'audit.action.financePayableUnpaid': '已撤销账款支付',
+  'audit.action.financePayableAttached': '已为应付账款添加附件',
+  'audit.action.financePayableDetached': '已移除应付账款的附件',
   'audit.action.financeExported': '已下载财务表格',
   'whatsapp.templates.empty': '暂无模板。',
   'whatsapp.templates.variables': '可用变量',

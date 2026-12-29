@@ -4170,6 +4170,8 @@ const ja: Dictionary = {
   'audit.action.financePayableDeleted': '支払予定を削除しました',
   'audit.action.financePayablePaid': '支払予定を支払済みにしました',
   'audit.action.financePayableUnpaid': '支払いを取り消しました',
+  'audit.action.financePayableAttached': '支払予定に添付ファイルを追加しました',
+  'audit.action.financePayableDetached': '支払予定の添付ファイルを削除しました',
   'audit.action.financeExported': '財務スプレッドシートをダウンロードしました',
   'whatsapp.templates.nameTaken': 'この名前は別のテンプレートが使っています。',
   'whatsapp.templates.notFound': 'テンプレートが見つかりません。',

@@ -1956,5 +1956,9 @@ export default {
   'finance.error.invalidFilter': 'フィルターが正しくありません',
   'finance.error.alreadyPaid': 'この支払予定はすでに支払済みです',
   'finance.error.notPaid': 'この支払予定は未払いです',
+  'finance.error.noAttachment': '添付ファイルが見つかりません',
+  'finance.error.emptyFile': 'ファイルが空です',
+  'finance.error.fileTooLarge': 'ファイルが {max} を超えています',
+  'finance.error.unsupportedType': '画像（JPEG、PNG、WebP）または PDF を送信してください',
   'finance.error.failed': '財務の操作を完了できませんでした'
 };

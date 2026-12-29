@@ -3700,6 +3700,8 @@ const it: Dictionary = {
   'audit.action.financePayableDeleted': 'Conto da pagare eliminato',
   'audit.action.financePayablePaid': 'Conto segnato come pagato',
   'audit.action.financePayableUnpaid': 'Pagamento del conto annullato',
+  'audit.action.financePayableAttached': 'Allegato aggiunto al conto da pagare',
+  'audit.action.financePayableDetached': 'Allegato rimosso dal conto da pagare',
   'audit.action.financeExported': 'Foglio di calcolo finanziario scaricato',
   'whatsapp.templates.empty': 'Nessun modello finora.',
   'whatsapp.templates.variables': 'Variabili disponibili',

@@ -3577,6 +3577,8 @@ const de: Dictionary = {
   'audit.action.financePayableDeleted': 'Verbindlichkeit gelöscht',
   'audit.action.financePayablePaid': 'Rechnung als bezahlt markiert',
   'audit.action.financePayableUnpaid': 'Zahlung der Rechnung zurückgenommen',
+  'audit.action.financePayableAttached': 'Anhang zur Verbindlichkeit hinzugefügt',
+  'audit.action.financePayableDetached': 'Anhang von der Verbindlichkeit entfernt',
   'audit.action.financeExported': 'Finanztabelle heruntergeladen',
   'whatsapp.templates.empty': 'Noch keine Vorlage.',
   'whatsapp.templates.variables': 'Verfügbare Variablen',

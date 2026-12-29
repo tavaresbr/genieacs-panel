@@ -16,5 +16,8 @@ router.patch('/payables/:id', ...guard, FinanceController.updatePayable);
 router.delete('/payables/:id', ...guard, FinanceController.removePayable);
 router.post('/payables/:id/pay', ...guard, FinanceController.payPayable);
 router.post('/payables/:id/unpay', ...guard, FinanceController.unpayPayable);
+router.get('/payables/:id/attachment', ...guard, FinanceController.payableAttachment);
+router.post('/payables/:id/attachment', ...guard, FinanceController.attachPayable);
+router.delete('/payables/:id/attachment', ...guard, FinanceController.detachPayable);
 
 export default router;

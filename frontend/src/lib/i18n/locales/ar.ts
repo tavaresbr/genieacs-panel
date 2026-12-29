@@ -3671,6 +3671,8 @@ const ar: Dictionary = {
   'audit.action.financePayableDeleted': 'تم حذف فاتورة مستحقة الدفع',
   'audit.action.financePayablePaid': 'تم تعليم الفاتورة كمدفوعة',
   'audit.action.financePayableUnpaid': 'تم التراجع عن دفع الفاتورة',
+  'audit.action.financePayableAttached': 'تمت إضافة مرفق إلى حساب الدفع',
+  'audit.action.financePayableDetached': 'تمت إزالة مرفق من حساب الدفع',
   'audit.action.financeExported': 'تم تنزيل جدول البيانات المالي',
   'whatsapp.templates.empty': 'لا توجد قوالب بعد.',
   'whatsapp.templates.variables': 'المتغيّرات المتاحة',

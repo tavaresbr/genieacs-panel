@@ -1953,5 +1953,9 @@ export default {
   'finance.error.invalidFilter': 'Filtro no válido',
   'finance.error.alreadyPaid': 'Esta cuenta ya está pagada',
   'finance.error.notPaid': 'Esta cuenta no está pagada',
+  'finance.error.noAttachment': 'Adjunto no encontrado',
+  'finance.error.emptyFile': 'El archivo está vacío',
+  'finance.error.fileTooLarge': 'El archivo supera {max}',
+  'finance.error.unsupportedType': 'Envíe una imagen (JPEG, PNG, WebP) o un PDF',
   'finance.error.failed': 'No se pudo completar la operación de finanzas'
 };

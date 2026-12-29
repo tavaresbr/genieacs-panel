@@ -1948,5 +1948,9 @@ export default {
   'finance.error.invalidFilter': 'عامل تصفية غير صالح',
   'finance.error.alreadyPaid': 'هذه الفاتورة مدفوعة بالفعل',
   'finance.error.notPaid': 'هذه الفاتورة غير مدفوعة',
+  'finance.error.noAttachment': 'المرفق غير موجود',
+  'finance.error.emptyFile': 'الملف فارغ',
+  'finance.error.fileTooLarge': 'حجم الملف يتجاوز {max}',
+  'finance.error.unsupportedType': 'أرسل صورة (JPEG أو PNG أو WebP) أو ملف PDF',
   'finance.error.failed': 'تعذّر إتمام العملية المالية'
 };

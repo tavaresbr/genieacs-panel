@@ -3699,6 +3699,8 @@ const ko: Dictionary = {
   'audit.action.financePayableDeleted': '지급할 청구서를 삭제했습니다',
   'audit.action.financePayablePaid': '청구서를 지급 완료로 표시했습니다',
   'audit.action.financePayableUnpaid': '청구서 지급을 취소했습니다',
+  'audit.action.financePayableAttached': '지급 계정에 첨부 파일을 추가했습니다',
+  'audit.action.financePayableDetached': '지급 계정의 첨부 파일을 삭제했습니다',
   'audit.action.financeExported': '재무 스프레드시트를 내려받았습니다',
   'whatsapp.templates.empty': '아직 템플릿이 없습니다.',
   'whatsapp.templates.variables': '사용 가능한 변수',

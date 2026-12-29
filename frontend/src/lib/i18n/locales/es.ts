@@ -3694,6 +3694,8 @@ const es: Dictionary = {
   'audit.action.financePayableDeleted': 'Cuenta por pagar eliminada',
   'audit.action.financePayablePaid': 'Cuenta marcada como pagada',
   'audit.action.financePayableUnpaid': 'Pago de cuenta deshecho',
+  'audit.action.financePayableAttached': 'Adjunto añadido a la cuenta por pagar',
+  'audit.action.financePayableDetached': 'Adjunto quitado de la cuenta por pagar',
   'audit.action.financeExported': 'Hoja de cálculo de finanzas descargada',
   'whatsapp.templates.empty': 'Todavía no hay plantillas.',
   'whatsapp.templates.variables': 'Variables disponibles',

@@ -3701,6 +3701,8 @@ const ru: Dictionary = {
   'audit.action.financePayableDeleted': 'Счёт к оплате удалён',
   'audit.action.financePayablePaid': 'Счёт отмечен как оплаченный',
   'audit.action.financePayableUnpaid': 'Оплата счёта отменена',
+  'audit.action.financePayableAttached': 'К счёту к оплате добавлено вложение',
+  'audit.action.financePayableDetached': 'Из счёта к оплате удалено вложение',
   'audit.action.financeExported': 'Финансовая таблица скачана',
   'whatsapp.templates.empty': 'Шаблонов пока нет.',
   'whatsapp.templates.variables': 'Доступные переменные',

@@ -3671,6 +3671,8 @@ const hi: Dictionary = {
   'audit.action.financePayableDeleted': 'देय बिल हटाया गया',
   'audit.action.financePayablePaid': 'बिल को भुगतान किया गया चिह्नित किया गया',
   'audit.action.financePayableUnpaid': 'बिल का भुगतान पूर्ववत किया गया',
+  'audit.action.financePayableAttached': 'देय खाते में अनुलग्नक जोड़ा गया',
+  'audit.action.financePayableDetached': 'देय खाते से अनुलग्नक हटाया गया',
   'audit.action.financeExported': 'वित्त स्प्रेडशीट डाउनलोड की गई',
   'whatsapp.templates.empty': 'अभी कोई टेम्पलेट नहीं।',
   'whatsapp.templates.variables': 'उपलब्ध चर',

@@ -3694,6 +3694,8 @@ const ptBR: Dictionary = {
   'audit.action.financePayableDeleted': 'Conta a pagar excluída',
   'audit.action.financePayablePaid': 'Conta marcada como paga',
   'audit.action.financePayableUnpaid': 'Pagamento de conta desfeito',
+  'audit.action.financePayableAttached': 'Anexo adicionado à conta a pagar',
+  'audit.action.financePayableDetached': 'Anexo removido da conta a pagar',
   'audit.action.financeExported': 'Planilha do financeiro baixada',
   'whatsapp.templates.empty': 'Nenhum modelo ainda.',
   'whatsapp.templates.variables': 'Variáveis disponíveis',

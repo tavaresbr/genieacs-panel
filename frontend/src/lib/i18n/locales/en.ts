@@ -3696,6 +3696,8 @@ const en = {
   'audit.action.financePayableDeleted': 'Bill to pay deleted',
   'audit.action.financePayablePaid': 'Bill marked as paid',
   'audit.action.financePayableUnpaid': 'Bill payment undone',
+  'audit.action.financePayableAttached': 'Attachment added to payable',
+  'audit.action.financePayableDetached': 'Attachment removed from payable',
   'audit.action.financeExported': 'Finance spreadsheet downloaded',
   'whatsapp.templates.empty': 'No template yet.',
   'whatsapp.templates.variables': 'Available variables',

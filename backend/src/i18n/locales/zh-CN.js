@@ -1956,5 +1956,9 @@ export default {
   'finance.error.invalidFilter': '筛选条件无效',
   'finance.error.alreadyPaid': '该账款已支付',
   'finance.error.notPaid': '该账款尚未支付',
+  'finance.error.noAttachment': '未找到附件',
+  'finance.error.emptyFile': '文件为空',
+  'finance.error.fileTooLarge': '文件超过 {max}',
+  'finance.error.unsupportedType': '请上传图片（JPEG、PNG、WebP）或 PDF',
   'finance.error.failed': '无法完成财务操作'
 };

@@ -73,6 +73,32 @@ describe('rollMonthly', () => {
     assert.deepEqual(await vencimentos(), ['2027-01-31', '2027-02-28', '2027-03-31']);
   });
 
+  it('uma série que falha não impede as demais, e o erro diz qual', async (t) => {
+    await criar({ supplier: 'Primeira', dueDate: '2027-01-10' });
+    await criar({ supplier: 'Segunda' });
+    const [quebrada] = await linhas();
+    // `transaction` é só-leitura no knex, mas configurável: a primeira chamada falha.
+    const db = getDb();
+    const original = Object.getOwnPropertyDescriptor(db, 'transaction');
+    let chamadas = 0;
+    Object.defineProperty(db, 'transaction', {
+      ...original,
+      value: (...args) => {
+        chamadas += 1;
+        return chamadas === 1 ? Promise.reject(new Error('disco cheio')) : original.value.apply(db, args);
+      }
+    });
+    const erro = t.mock.method(console, 'error', () => {});
+    try {
+      assert.equal(await rodar('2027-06-15'), 1);
+    } finally {
+      Object.defineProperty(db, 'transaction', original);
+    }
+    assert.equal(erro.mock.callCount(), 1);
+    assert.ok(erro.mock.calls[0].arguments.join(' ').includes(quebrada.series_id));
+    assert.deepEqual((await linhas()).map((r) => r.supplier), ['Primeira', 'Segunda', 'Segunda']);
+  });
+
   it('atrasada de meses cria uma por chamada', async () => {
     await criar();
     assert.equal(await rodar('2027-06-15'), 1);

@@ -1956,5 +1956,9 @@ export default {
   'finance.error.invalidFilter': 'Invalid filter',
   'finance.error.alreadyPaid': 'This bill is already paid',
   'finance.error.notPaid': 'This bill is not paid',
+  'finance.error.noAttachment': 'Attachment not found',
+  'finance.error.emptyFile': 'The file is empty',
+  'finance.error.fileTooLarge': 'The file is larger than {max}',
+  'finance.error.unsupportedType': 'Send an image (JPEG, PNG, WebP) or a PDF',
   'finance.error.failed': 'Could not complete the finance operation'
 };

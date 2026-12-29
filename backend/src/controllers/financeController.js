@@ -1,5 +1,6 @@
 import AuditLog from '../models/AuditLog.js';
 import PayablesService from '../services/finance/payablesService.js';
+import PayableAttachmentService from '../services/finance/payableAttachmentService.js';
 import { CATEGORIES, PAYMENT_METHODS } from '../services/finance/financeLists.js';
 import { hojeNoFuso } from '../utils/wa/waCobranca.js';
 import { toCsvWith } from '../utils/csv.js';
@@ -54,6 +55,11 @@ const auditPayable = (req, name, row, detail = {}) => AuditLog.fromRequest(req, 
   subjectId: row.id,
   detail: { supplier: row.supplier, amountCents: row.amountCents, dueDate: row.dueDate, ...detail }
 });
+
+/** A trilha do anexo guarda tamanho e tipo, nunca o nome do arquivo. */
+const auditAttachment = (req, name, { row, size, mime }) => auditPayable(req, name, {
+  id: row.id, supplier: row.supplier, amountCents: Number(row.amount_cents), dueDate: row.due_date
+}, { size, mime });
 
 async function sendPayablesCsv(req, res) {
   const rows = await PayablesService.exportRows(req.query);
@@ -119,6 +125,33 @@ class FinanceController {
     const row = await PayablesService.unpay(req.params.id);
     await auditPayable(req, AuditLog.ACTIONS.FINANCE_PAYABLE_UNPAID, row);
     return res.json({ success: true, data: { row } });
+  });
+
+  static attachPayable = action(async (req, res) => {
+    const attached = await PayableAttachmentService.attach(req.params.id, req.body, req.query.name);
+    await auditAttachment(req, AuditLog.ACTIONS.FINANCE_PAYABLE_ATTACHED, attached);
+    return res.json({ success: true, data: { hasAttachment: true, attachmentName: attached.fileName } });
+  });
+
+  /** Os bytes, sem deixar o navegador interpretá-los (como `ContactController.proofFile`). */
+  static payableAttachment = action(async (req, res) => {
+    const { buffer, mime, fileName } = await PayableAttachmentService.file(req.params.id);
+    const encoded = encodeURIComponent(fileName).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+    res.set({
+      'Content-Type': mime,
+      'Content-Length': String(buffer.length),
+      'Content-Disposition': `inline; filename*=UTF-8''${encoded}`,
+      'X-Content-Type-Options': 'nosniff',
+      'Content-Security-Policy': "sandbox; default-src 'none'",
+      'Cache-Control': 'private, no-store'
+    });
+    return res.status(200).end(buffer);
+  });
+
+  static detachPayable = action(async (req, res) => {
+    const detached = await PayableAttachmentService.detach(req.params.id);
+    await auditAttachment(req, AuditLog.ACTIONS.FINANCE_PAYABLE_DETACHED, detached);
+    return res.json({ success: true, data: { hasAttachment: false, attachmentName: null } });
   });
 }
 

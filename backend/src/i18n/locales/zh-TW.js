@@ -1956,5 +1956,9 @@ export default {
   'finance.error.invalidFilter': '篩選條件無效',
   'finance.error.alreadyPaid': '此帳款已付款',
   'finance.error.notPaid': '此帳款尚未付款',
+  'finance.error.noAttachment': '找不到附件',
+  'finance.error.emptyFile': '檔案是空的',
+  'finance.error.fileTooLarge': '檔案超過 {max}',
+  'finance.error.unsupportedType': '請上傳圖片（JPEG、PNG、WebP）或 PDF',
   'finance.error.failed': '無法完成財務操作'
 };

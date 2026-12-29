@@ -1957,5 +1957,9 @@ export default {
   'finance.error.invalidFilter': 'Ungültiger Filter',
   'finance.error.alreadyPaid': 'Diese Rechnung ist bereits bezahlt',
   'finance.error.notPaid': 'Diese Rechnung ist nicht bezahlt',
+  'finance.error.noAttachment': 'Anhang nicht gefunden',
+  'finance.error.emptyFile': 'Die Datei ist leer',
+  'finance.error.fileTooLarge': 'Die Datei ist größer als {max}',
+  'finance.error.unsupportedType': 'Senden Sie ein Bild (JPEG, PNG, WebP) oder ein PDF',
   'finance.error.failed': 'Der Finanzvorgang konnte nicht abgeschlossen werden'
 };

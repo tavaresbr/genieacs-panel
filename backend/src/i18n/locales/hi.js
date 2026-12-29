@@ -1956,5 +1956,9 @@ export default {
   'finance.error.invalidFilter': 'अमान्य फ़िल्टर',
   'finance.error.alreadyPaid': 'इस बिल का भुगतान पहले ही हो चुका है',
   'finance.error.notPaid': 'इस बिल का भुगतान नहीं हुआ है',
+  'finance.error.noAttachment': 'अनुलग्नक नहीं मिला',
+  'finance.error.emptyFile': 'फ़ाइल खाली है',
+  'finance.error.fileTooLarge': 'फ़ाइल {max} से बड़ी है',
+  'finance.error.unsupportedType': 'कोई छवि (JPEG, PNG, WebP) या PDF भेजें',
   'finance.error.failed': 'वित्त कार्रवाई पूरी नहीं हो सकी'
 };

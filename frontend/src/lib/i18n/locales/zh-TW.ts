@@ -3694,6 +3694,8 @@ const zhTW: Dictionary = {
   'audit.action.financePayableDeleted': '已刪除應付帳款',
   'audit.action.financePayablePaid': '帳款已標記為已付',
   'audit.action.financePayableUnpaid': '已撤銷帳款付款',
+  'audit.action.financePayableAttached': '已為應付帳款新增附件',
+  'audit.action.financePayableDetached': '已移除應付帳款的附件',
   'audit.action.financeExported': '已下載財務試算表',
   'whatsapp.templates.empty': '尚無範本。',
   'whatsapp.templates.variables': '可用變數',

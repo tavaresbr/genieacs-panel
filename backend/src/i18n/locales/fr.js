@@ -1952,5 +1952,9 @@ export default {
   'finance.error.invalidFilter': 'Filtre non valide',
   'finance.error.alreadyPaid': 'Cette facture est déjà payée',
   'finance.error.notPaid': 'Cette facture n’est pas payée',
+  'finance.error.noAttachment': 'Pièce jointe introuvable',
+  'finance.error.emptyFile': 'Le fichier est vide',
+  'finance.error.fileTooLarge': 'Le fichier dépasse {max}',
+  'finance.error.unsupportedType': 'Envoyez une image (JPEG, PNG, WebP) ou un PDF',
   'finance.error.failed': 'Impossible de terminer l’opération financière'
 };

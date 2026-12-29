@@ -8,6 +8,8 @@ import WaConversation from '../../models/WaConversation.js';
 import { hojeNoFuso } from '../../utils/wa/waCobranca.js';
 import { addMonths, isRealDate, monthRange, statusOf, summarize } from './financeDates.js';
 import { CATEGORIES, PAYMENT_METHODS } from './financeLists.js';
+import { removeAttachmentFiles } from './payableAttachmentService.js';
+import { FinanceError, fail, findPayableRow } from './payableStore.js';
 
 const TABLE = 'finance_payables';
 export const PAGE_SIZE = 25;
@@ -16,16 +18,7 @@ const SUPPLIERS_LIMIT = 200;
 const RECURRENCES = ['none', 'monthly', 'installments'];
 const STATUS_FILTERS = ['all', 'open', 'overdue', 'paid'];
 
-export class FinanceError extends Error {
-  constructor(translationKey, status = 400, code = translationKey.split('.').pop()) {
-    super(translationKey);
-    this.translationKey = translationKey;
-    this.status = status;
-    this.code = code;
-  }
-}
-
-const fail = (name, status) => { throw new FinanceError(`finance.error.${name}`, status); };
+export { FinanceError };
 
 function text(value, max, requiredError) {
   const out = typeof value === 'string' ? value.trim() : '';
@@ -99,13 +92,6 @@ function toPayable(row, today) {
     hasAttachment: Boolean(row.attachment_path),
     attachmentName: row.attachment_name ?? null
   };
-}
-
-async function findRow(id) {
-  const number = /^\d{1,9}$/.test(String(id)) ? Number(id) : 0;
-  const row = number ? await tdb(TABLE).where({ id: number }).first() : null;
-  if (!row) fail('notFound', 404);
-  return row;
 }
 
 function parseFilters(query) {
@@ -241,14 +227,14 @@ class PayablesService {
   }
 
   static async update(id, body = {}, today = hojeNoFuso()) {
-    const row = await findRow(id);
+    const row = await findPayableRow(id);
     const columns = columnsFrom(body, { partial: true });
     // Mudar o vencimento de uma série muda também o dia que ela deve repetir.
     if (row.series_id && columns.due_date && columns.due_date !== row.due_date) {
       columns.series_day = Number(columns.due_date.slice(8, 10));
     }
     await tdb(TABLE).where({ id: row.id }).update({ ...columns, updated_at: new Date() });
-    return toPayable(await findRow(row.id), today);
+    return toPayable(await findPayableRow(row.id), today);
   }
 
   /**
@@ -258,28 +244,36 @@ class PayablesService {
    * e a rotina diária não recria a apagada.
    */
   static async remove(id, scope, today = hojeNoFuso()) {
-    const row = await findRow(id);
+    const row = await findPayableRow(id);
     const chosen = oneOf(scope || 'one', ['one', 'following'], 'invalidFilter');
+    // Os anexos saem do disco só depois de as linhas saírem de vez.
+    let files = [];
     const deleted = await getDb().transaction(async (trx) => {
       if (chosen === 'following' && row.series_id) {
-        const count = await tdb(TABLE, trx)
+        const doomed = () => tdb(TABLE, trx)
           .where({ series_id: row.series_id })
           .whereNull('paid_at')
-          .where('due_date', '>=', row.due_date)
-          .del();
+          .where('due_date', '>=', row.due_date);
+        // Escrever antes de ler trava as linhas: um envio junto espera.
+        await doomed().update({ updated_at: new Date() });
+        files = (await doomed().select('attachment_path')).map((r) => r.attachment_path);
+        const count = await doomed().del();
         await tdb(TABLE, trx).where({ series_id: row.series_id })
           .update({ series_ended: true, updated_at: new Date() });
         return count;
       }
       if (isMonthly(row)) await createNext(trx, row.series_id, row.id);
+      await tdb(TABLE, trx).where({ id: row.id }).update({ updated_at: new Date() });
+      files = (await tdb(TABLE, trx).where({ id: row.id }).select('attachment_path')).map((r) => r.attachment_path);
       return tdb(TABLE, trx).where({ id: row.id }).del();
     });
+    await removeAttachmentFiles(files);
     return { row: toPayable(row, today), scope: chosen, deleted };
   }
 
   /** Quita a conta; numa mensal, a do mês seguinte já nasce junto (`next`). */
   static async pay(id, body = {}, today = hojeNoFuso()) {
-    const row = await findRow(id);
+    const row = await findPayableRow(id);
     const paidAt = body.paidAt ? date(body.paidAt) : today;
     if (paidAt > today) fail('futureDate');
     const paidAmount = body.paidAmountCents === undefined || body.paidAmountCents === null
@@ -293,23 +287,24 @@ class PayablesService {
       return isMonthly(row) ? createNext(trx, row.series_id, row.id) : null;
     });
     return {
-      row: toPayable(await findRow(row.id), today),
-      next: nextId ? toPayable(await findRow(nextId), today) : null
+      row: toPayable(await findPayableRow(row.id), today),
+      next: nextId ? toPayable(await findPayableRow(nextId), today) : null
     };
   }
 
   static async unpay(id, today = hojeNoFuso()) {
-    const row = await findRow(id);
+    const row = await findPayableRow(id);
     const changed = await tdb(TABLE).where({ id: row.id }).whereNotNull('paid_at')
       .update({ paid_at: null, paid_amount_cents: null, updated_at: new Date() });
     if (!changed) fail('notPaid', 409);
-    return toPayable(await findRow(row.id), today);
+    return toPayable(await findPayableRow(row.id), today);
   }
 
   /**
    * A rotina diária (dentro de `runInTenant`): cada série mensal viva cuja
    * conta mais recente está paga ou vencida ganha a seguinte — no máximo uma
-   * por série a cada chamada. Devolve quantas criou.
+   * por série a cada chamada. Devolve quantas criou. A série que falha é
+   * registrada e não impede as demais.
    */
   static async rollMonthly(today = hojeNoFuso()) {
     const rows = await ordered(tdb(TABLE).where({ recurrence: 'monthly' }).whereNotNull('series_id'))
@@ -319,7 +314,11 @@ class PayablesService {
     let created = 0;
     for (const row of latest.values()) {
       if (row.series_ended || (!row.paid_at && row.due_date >= today)) continue;
-      if (await getDb().transaction((trx) => createNext(trx, row.series_id, row.id))) created += 1;
+      try {
+        if (await getDb().transaction((trx) => createNext(trx, row.series_id, row.id))) created += 1;
+      } catch (error) {
+        console.error(`[finance] série ${row.series_id} sem a conta do mês seguinte:`, error.message);
+      }
     }
     return created;
   }

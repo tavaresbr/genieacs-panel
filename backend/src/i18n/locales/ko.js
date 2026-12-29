@@ -1959,5 +1959,9 @@ export default {
   'finance.error.invalidFilter': '잘못된 필터입니다',
   'finance.error.alreadyPaid': '이미 지급한 청구서입니다',
   'finance.error.notPaid': '지급하지 않은 청구서입니다',
+  'finance.error.noAttachment': '첨부 파일을 찾을 수 없습니다',
+  'finance.error.emptyFile': '파일이 비어 있습니다',
+  'finance.error.fileTooLarge': '파일이 {max}를 초과합니다',
+  'finance.error.unsupportedType': '이미지(JPEG, PNG, WebP) 또는 PDF를 보내 주세요',
   'finance.error.failed': '재무 작업을 완료하지 못했습니다'
 };
