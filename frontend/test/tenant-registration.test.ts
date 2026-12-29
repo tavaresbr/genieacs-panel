@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  billingChanges, billingPayload, emptyRegistration, isValidCnpj, maskCnpj, slugFromName, suggestedName
+  billingChanges, billingPayload, emptyRegistration, isValidCnpj, maskCep, maskCnpj, slugFromName, suggestedName, withCepAddress
 } from '@/lib/tenant-registration'
 
 describe('cadastro completo do provedor', () => {
@@ -54,5 +54,15 @@ describe('cadastro completo do provedor', () => {
     ])
     expect(billingChanges(emptyRegistration(), atual)).toEqual([])
     expect(billingChanges(form, null).map((c) => c.key)).toEqual(['legalName', 'taxId', 'postalCode', 'addressLine', 'city', 'state'])
+  })
+
+  it('mascara o CEP e põe o endereço dele por cima, sem apagar o que ele não sabe', () => {
+    expect(maskCep('65000')).toBe('65000')
+    expect(maskCep('65000000')).toBe('65000-000')
+    expect(maskCep('65000-0001')).toBe('65000-000')
+    const form = { ...emptyRegistration(), addressLine: 'RUA ANTIGA', addressNumber: '10', district: 'CENTRO', city: 'X' }
+    expect(withCepAddress(form, { addressLine: 'Rua das Flores', district: '', city: 'São Luís', state: 'MA' })).toEqual({
+      ...form, addressLine: 'Rua das Flores', district: 'CENTRO', city: 'São Luís', state: 'MA'
+    })
   })
 })

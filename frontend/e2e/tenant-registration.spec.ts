@@ -16,7 +16,7 @@ const CNPJ = '11222333000181'
 test.describe('console → Cadastrar provedor', () => {
   test.use({ storageState: sessionFor(ADMIN) })
 
-  test('o CNPJ preenche o cadastro, o provedor nasce com ele, e o CNPJ repetido atualiza o cadastro', async ({ page }) => {
+  test('o CNPJ preenche o cadastro, o provedor nasce com ele, o CNPJ repetido atualiza o cadastro, e o CEP busca o endereço', async ({ page }) => {
     const RECEITA = {
       taxId: CNPJ,
       legalName: 'ZETA TELECOM LTDA',
@@ -90,6 +90,25 @@ test.describe('console → Cadastrar provedor', () => {
     // Aberta de novo, a confirmação não tem mais o que mostrar.
     await page.getByRole('button', { name: 'Atualizar o cadastro de Zeta Fibra' }).click()
     await expect(page.getByText(/já está igual ao formulário/)).toBeVisible()
+
+    // O CEP digitado busca o endereço sozinho; número e complemento ficam.
+    await page.route('**/api/platform/cep?*', (route) => route.fulfill({
+      json: {
+        success: true,
+        message: 'Endereço encontrado',
+        data: { postalCode: '01310100', addressLine: 'Avenida Paulista', district: 'Bela Vista', city: 'São Paulo', state: 'SP' }
+      }
+    }))
+    await page.getByLabel('CEP', { exact: true }).fill('01310100')
+    await expect(page.getByLabel('CEP', { exact: true })).toHaveValue('01310-100')
+    await expect(page.getByLabel('Logradouro')).toHaveValue('Avenida Paulista')
+    await expect(page.getByLabel('Bairro')).toHaveValue('Bela Vista')
+    await expect(page.getByLabel('Cidade')).toHaveValue('São Paulo')
+    await expect(page.getByLabel('UF')).toHaveValue('SP')
+    await expect(page.getByLabel('Número')).toHaveValue('25')
+    await expect(page.getByRole('button', { name: 'Buscar CEP' })).toBeEnabled()
+    await page.getByLabel('CEP', { exact: true }).scrollIntoViewIfNeeded()
+    await shot(page, 'console-33-register-cep', { fullPage: false })
 
     await consoleTabs(page).getByRole('button', { name: 'Provedores', exact: true }).click()
     await expect(page).toHaveURL(/tab=tenants/)
