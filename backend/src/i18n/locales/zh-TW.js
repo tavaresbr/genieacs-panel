@@ -1945,6 +1945,7 @@ export default {
   'finance.error.supplierRequired': '請輸入供應商',
   'finance.error.descriptionRequired': '請輸入說明',
   'finance.error.tooLong': '文字過長',
+  'finance.error.invalidNotes': '備註必須是文字',
   'finance.error.invalidAmount': '請輸入大於零的金額',
   'finance.error.invalidDate': '請輸入有效的日期',
   'finance.error.futureDate': '付款日期不可晚於今天',

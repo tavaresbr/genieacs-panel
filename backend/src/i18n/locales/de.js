@@ -1946,6 +1946,7 @@ export default {
   'finance.error.supplierRequired': 'Geben Sie den Lieferanten an',
   'finance.error.descriptionRequired': 'Geben Sie die Beschreibung an',
   'finance.error.tooLong': 'Der Text ist zu lang',
+  'finance.error.invalidNotes': 'Die Anmerkungen müssen Text sein',
   'finance.error.invalidAmount': 'Geben Sie einen Betrag größer als null ein',
   'finance.error.invalidDate': 'Geben Sie ein gültiges Datum ein',
   'finance.error.futureDate': 'Das Zahlungsdatum darf nicht in der Zukunft liegen',

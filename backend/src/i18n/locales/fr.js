@@ -1941,6 +1941,7 @@ export default {
   'finance.error.supplierRequired': 'Indiquez le fournisseur',
   'finance.error.descriptionRequired': 'Indiquez la description',
   'finance.error.tooLong': 'Le texte est trop long',
+  'finance.error.invalidNotes': 'Les remarques doivent être du texte',
   'finance.error.invalidAmount': 'Saisissez un montant supérieur à zéro',
   'finance.error.invalidDate': 'Saisissez une date valide',
   'finance.error.futureDate': 'La date de paiement ne peut pas être future',

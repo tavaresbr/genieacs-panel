@@ -1945,6 +1945,7 @@ export default {
   'finance.error.supplierRequired': 'Enter the supplier',
   'finance.error.descriptionRequired': 'Enter the description',
   'finance.error.tooLong': 'The text is too long',
+  'finance.error.invalidNotes': 'Notes must be text',
   'finance.error.invalidAmount': 'Enter an amount greater than zero',
   'finance.error.invalidDate': 'Enter a valid date',
   'finance.error.futureDate': 'The payment date cannot be in the future',

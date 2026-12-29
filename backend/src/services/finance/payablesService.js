@@ -60,7 +60,8 @@ const FIELDS = {
     v === undefined || v === null || v === '' ? null : oneOf(v, PAYMENT_METHODS, 'invalidPaymentMethod')
   )],
   notes: ['notes', (v) => {
-    const out = String(v ?? '').trim();
+    if (v !== undefined && v !== null && typeof v !== 'string') fail('invalidNotes');
+    const out = (v ?? '').trim();
     if (out.length > 2000) fail('tooLong');
     return out || null;
   }]
@@ -143,6 +144,34 @@ function filtered({ status, from, to, category, q }, today) {
 
 const ordered = (query) => query.orderBy('due_date', 'asc').orderBy('id', 'asc');
 
+/**
+ * A conta do mês seguinte de uma série mensal, se `anchorId` ainda for a mais
+ * recente e a série não estiver encerrada; devolve o id criado, ou null.
+ * A escrita vem antes da releitura de propósito: ela trava a linha, e quem
+ * chegar junto espera e já encontra a conta nova.
+ */
+async function createNext(trx, seriesId, anchorId) {
+  const held = await tdb(TABLE, trx).where({ id: anchorId }).update({ updated_at: new Date() });
+  if (!held) return null;
+  const last = await tdb(TABLE, trx).where({ series_id: seriesId })
+    .orderBy('due_date', 'desc').orderBy('id', 'desc').first();
+  if (last.id !== anchorId || last.series_ended) return null;
+  return tinsertReturningId(TABLE, {
+    supplier: last.supplier,
+    category: last.category,
+    description: last.description,
+    amount_cents: last.amount_cents,
+    due_date: addMonths(last.due_date, 1, last.series_day),
+    payment_method: last.payment_method,
+    notes: last.notes,
+    recurrence: last.recurrence,
+    series_id: last.series_id,
+    series_day: last.series_day
+  }, trx);
+}
+
+const isMonthly = (row) => row.recurrence === 'monthly' && Boolean(row.series_id);
+
 class PayablesService {
   static async list(query = {}, today = hojeNoFuso()) {
     const filters = parseFilters(query);
@@ -224,25 +253,31 @@ class PayablesService {
 
   /**
    * `following` apaga as não pagas da série com vencimento desta em diante e
-   * encerra a repetição. Sem série, é o mesmo que `one`.
+   * encerra a repetição. Sem série, é o mesmo que `one`. Com `one`, a mais
+   * recente de uma mensal viva deixa antes a do mês seguinte: a série continua
+   * e a rotina diária não recria a apagada.
    */
   static async remove(id, scope, today = hojeNoFuso()) {
     const row = await findRow(id);
     const chosen = oneOf(scope || 'one', ['one', 'following'], 'invalidFilter');
-    let deleted;
-    if (chosen === 'following' && row.series_id) {
-      deleted = await tdb(TABLE)
-        .where({ series_id: row.series_id })
-        .whereNull('paid_at')
-        .where('due_date', '>=', row.due_date)
-        .del();
-      await tdb(TABLE).where({ series_id: row.series_id }).update({ series_ended: true, updated_at: new Date() });
-    } else {
-      deleted = await tdb(TABLE).where({ id: row.id }).del();
-    }
+    const deleted = await getDb().transaction(async (trx) => {
+      if (chosen === 'following' && row.series_id) {
+        const count = await tdb(TABLE, trx)
+          .where({ series_id: row.series_id })
+          .whereNull('paid_at')
+          .where('due_date', '>=', row.due_date)
+          .del();
+        await tdb(TABLE, trx).where({ series_id: row.series_id })
+          .update({ series_ended: true, updated_at: new Date() });
+        return count;
+      }
+      if (isMonthly(row)) await createNext(trx, row.series_id, row.id);
+      return tdb(TABLE, trx).where({ id: row.id }).del();
+    });
     return { row: toPayable(row, today), scope: chosen, deleted };
   }
 
+  /** Quita a conta; numa mensal, a do mês seguinte já nasce junto (`next`). */
   static async pay(id, body = {}, today = hojeNoFuso()) {
     const row = await findRow(id);
     const paidAt = body.paidAt ? date(body.paidAt) : today;
@@ -250,11 +285,17 @@ class PayablesService {
     const paidAmount = body.paidAmountCents === undefined || body.paidAmountCents === null
       ? Number(row.amount_cents)
       : cents(body.paidAmountCents);
-    // O `whereNull` faz o segundo clique não reescrever a primeira baixa.
-    const changed = await tdb(TABLE).where({ id: row.id }).whereNull('paid_at')
-      .update({ paid_at: paidAt, paid_amount_cents: paidAmount, updated_at: new Date() });
-    if (!changed) fail('alreadyPaid', 409);
-    return toPayable(await findRow(row.id), today);
+    const nextId = await getDb().transaction(async (trx) => {
+      // O `whereNull` faz o segundo clique não reescrever a primeira baixa.
+      const changed = await tdb(TABLE, trx).where({ id: row.id }).whereNull('paid_at')
+        .update({ paid_at: paidAt, paid_amount_cents: paidAmount, updated_at: new Date() });
+      if (!changed) fail('alreadyPaid', 409);
+      return isMonthly(row) ? createNext(trx, row.series_id, row.id) : null;
+    });
+    return {
+      row: toPayable(await findRow(row.id), today),
+      next: nextId ? toPayable(await findRow(nextId), today) : null
+    };
   }
 
   static async unpay(id, today = hojeNoFuso()) {
@@ -263,6 +304,24 @@ class PayablesService {
       .update({ paid_at: null, paid_amount_cents: null, updated_at: new Date() });
     if (!changed) fail('notPaid', 409);
     return toPayable(await findRow(row.id), today);
+  }
+
+  /**
+   * A rotina diária (dentro de `runInTenant`): cada série mensal viva cuja
+   * conta mais recente está paga ou vencida ganha a seguinte — no máximo uma
+   * por série a cada chamada. Devolve quantas criou.
+   */
+  static async rollMonthly(today = hojeNoFuso()) {
+    const rows = await ordered(tdb(TABLE).where({ recurrence: 'monthly' }).whereNotNull('series_id'))
+      .select('id', 'series_id', 'due_date', 'paid_at', 'series_ended');
+    // Em ordem de vencimento, a última de cada série é a que fica no mapa.
+    const latest = new Map(rows.map((row) => [row.series_id, row]));
+    let created = 0;
+    for (const row of latest.values()) {
+      if (row.series_ended || (!row.paid_at && row.due_date >= today)) continue;
+      if (await getDb().transaction((trx) => createNext(trx, row.series_id, row.id))) created += 1;
+    }
+    return created;
   }
 }
 

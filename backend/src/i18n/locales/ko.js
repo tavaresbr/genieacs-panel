@@ -1948,6 +1948,7 @@ export default {
   'finance.error.supplierRequired': '공급업체를 입력하세요',
   'finance.error.descriptionRequired': '설명을 입력하세요',
   'finance.error.tooLong': '텍스트가 너무 깁니다',
+  'finance.error.invalidNotes': '메모는 텍스트여야 합니다',
   'finance.error.invalidAmount': '0보다 큰 금액을 입력하세요',
   'finance.error.invalidDate': '올바른 날짜를 입력하세요',
   'finance.error.futureDate': '지급일은 미래일 수 없습니다',

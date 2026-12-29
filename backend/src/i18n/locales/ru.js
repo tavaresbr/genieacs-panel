@@ -1946,6 +1946,7 @@ export default {
   'finance.error.supplierRequired': 'Укажите поставщика',
   'finance.error.descriptionRequired': 'Укажите описание',
   'finance.error.tooLong': 'Слишком длинный текст',
+  'finance.error.invalidNotes': 'Заметки должны быть текстом',
   'finance.error.invalidAmount': 'Укажите сумму больше нуля',
   'finance.error.invalidDate': 'Укажите корректную дату',
   'finance.error.futureDate': 'Дата оплаты не может быть в будущем',

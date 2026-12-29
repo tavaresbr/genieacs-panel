@@ -1937,6 +1937,7 @@ export default {
   'finance.error.supplierRequired': 'أدخل المورّد',
   'finance.error.descriptionRequired': 'أدخل الوصف',
   'finance.error.tooLong': 'النص طويل جدًا',
+  'finance.error.invalidNotes': 'يجب أن تكون الملاحظات نصًا',
   'finance.error.invalidAmount': 'أدخل مبلغًا أكبر من صفر',
   'finance.error.invalidDate': 'أدخل تاريخًا صالحًا',
   'finance.error.futureDate': 'لا يمكن أن يكون تاريخ الدفع في المستقبل',

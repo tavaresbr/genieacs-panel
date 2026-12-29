@@ -14,6 +14,7 @@ import RouterAutoSuspendService from './routerAutoSuspendService.js';
 import ResellerCommissionService from './resellerCommissionService.js';
 import ResellerNoticeService from './resellerNoticeService.js';
 import ReportScheduleService from './reportScheduleService.js';
+import PayablesService from './finance/payablesService.js';
 import ReferralAttachmentService from './referralAttachmentService.js';
 import { TENANT_JOB_CONCURRENCY, forEachTenant, forEveryTenant } from '../config/tenantJobs.js';
 import { currentTenantId } from '../config/tenantContext.js';
@@ -612,6 +613,16 @@ class SchedulerService {
       // foto de cobrança) e limitado a uma volta a cada 6 horas por provedor.
       void ResellerNoticeService.latePass({}).catch((error) => {
         console.warn(`Reseller late notice pass failed: ${error.code || error.message}`);
+      });
+    }
+
+    // As contas a pagar mensais: uma vez por dia por provedor, a série cuja
+    // última conta foi paga ou venceu ganha a do mês seguinte. Relógio antes,
+    // como nas rotinas acima; é só banco, então é esperada.
+    if (this.due(state.lastPayablesRollAt, PRUNE_INTERVAL_MS)) {
+      await this.writeState({ lastPayablesRollAt: new Date().toISOString() });
+      await PayablesService.rollMonthly().catch((error) => {
+        console.warn(`Monthly payables pass failed: ${error.message}`);
       });
     }
 

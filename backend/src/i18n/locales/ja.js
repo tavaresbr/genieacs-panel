@@ -1945,6 +1945,7 @@ export default {
   'finance.error.supplierRequired': '仕入先を入力してください',
   'finance.error.descriptionRequired': '内容を入力してください',
   'finance.error.tooLong': 'テキストが長すぎます',
+  'finance.error.invalidNotes': '備考はテキストで入力してください',
   'finance.error.invalidAmount': '0より大きい金額を入力してください',
   'finance.error.invalidDate': '正しい日付を入力してください',
   'finance.error.futureDate': '支払日に未来の日付は指定できません',

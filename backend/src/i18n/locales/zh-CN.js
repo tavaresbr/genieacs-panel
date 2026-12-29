@@ -1945,6 +1945,7 @@ export default {
   'finance.error.supplierRequired': '请输入供应商',
   'finance.error.descriptionRequired': '请输入说明',
   'finance.error.tooLong': '文本过长',
+  'finance.error.invalidNotes': '备注必须是文本',
   'finance.error.invalidAmount': '请输入大于零的金额',
   'finance.error.invalidDate': '请输入有效的日期',
   'finance.error.futureDate': '付款日期不能晚于今天',

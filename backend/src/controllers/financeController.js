@@ -108,11 +108,11 @@ class FinanceController {
   });
 
   static payPayable = action(async (req, res) => {
-    const row = await PayablesService.pay(req.params.id, req.body);
+    const { row, next } = await PayablesService.pay(req.params.id, req.body);
     await auditPayable(req, AuditLog.ACTIONS.FINANCE_PAYABLE_PAID, row, {
       paidAt: row.paidAt, paidAmountCents: row.paidAmountCents
     });
-    return res.json({ success: true, data: { row } });
+    return res.json({ success: true, data: { row, next } });
   });
 
   static unpayPayable = action(async (req, res) => {

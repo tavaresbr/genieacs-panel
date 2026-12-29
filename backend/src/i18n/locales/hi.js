@@ -1945,6 +1945,7 @@ export default {
   'finance.error.supplierRequired': 'आपूर्तिकर्ता दर्ज करें',
   'finance.error.descriptionRequired': 'विवरण दर्ज करें',
   'finance.error.tooLong': 'पाठ बहुत लंबा है',
+  'finance.error.invalidNotes': 'टिप्पणियाँ पाठ के रूप में होनी चाहिए',
   'finance.error.invalidAmount': 'शून्य से बड़ी राशि दर्ज करें',
   'finance.error.invalidDate': 'मान्य तारीख दर्ज करें',
   'finance.error.futureDate': 'भुगतान की तारीख भविष्य की नहीं हो सकती',

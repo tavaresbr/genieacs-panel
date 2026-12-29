@@ -1943,6 +1943,7 @@ export default {
   'finance.error.supplierRequired': 'Indica il fornitore',
   'finance.error.descriptionRequired': 'Indica la descrizione',
   'finance.error.tooLong': 'Il testo è troppo lungo',
+  'finance.error.invalidNotes': 'Le note devono essere un testo',
   'finance.error.invalidAmount': 'Inserisci un importo maggiore di zero',
   'finance.error.invalidDate': 'Inserisci una data valida',
   'finance.error.futureDate': 'La data di pagamento non può essere futura',
