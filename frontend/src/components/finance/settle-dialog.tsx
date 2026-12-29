@@ -1,0 +1,72 @@
+'use client'
+
+import { useId, useState } from 'react'
+import { FinanceModal } from '@/components/finance/finance-modal'
+import { useTranslation } from '@/contexts/language-context'
+import type { FinanceKind } from '@/lib/finance'
+import { amountInput, financeToday } from '@/lib/finance-form'
+import { parseAmountToCents } from '@/lib/utils'
+
+/**
+ * A baixa: data e valor efetivo, já preenchidos com hoje e o valor da conta.
+ * `onConfirm` devolve a frase do erro a mostrar, ou `null` quando deu certo
+ * (quem chama fecha a janela).
+ */
+export function SettleDialog({ kind, title, defaultAmountCents, onConfirm, onClose }: {
+  kind: FinanceKind
+  title: string
+  defaultAmountCents: number
+  onConfirm: (settlement: { date: string; amountCents: number }) => Promise<string | null>
+  onClose: () => void
+}) {
+  const { t } = useTranslation()
+  const id = useId()
+  const today = financeToday()
+  const paying = kind === 'payables'
+  const [date, setDate] = useState(today)
+  const [amount, setAmount] = useState(() => amountInput(defaultAmountCents))
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  const submit = async () => {
+    if (busy) return
+    const amountCents = parseAmountToCents(amount)
+    if (!date || date > today) { setError(t('finance.settle.error.date')); return }
+    if (amountCents === null || amountCents <= 0) { setError(t('finance.form.error.amount')); return }
+    setError(null)
+    setBusy(true)
+    try {
+      setError(await onConfirm({ date, amountCents }))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <FinanceModal
+      title={title}
+      onClose={onClose}
+      onSubmit={() => void submit()}
+      footer={(
+        <>
+          <button type="button" className="modern-button-secondary" onClick={onClose}>{t('common.cancel')}</button>
+          <button type="submit" className="modern-button" disabled={busy}>
+            {t(paying ? 'finance.settle.confirmPay' : 'finance.settle.confirmReceive')}
+          </button>
+        </>
+      )}
+    >
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label className="field-label" htmlFor={`${id}-date`}>{t(paying ? 'finance.settle.paidDate' : 'finance.settle.receivedDate')}</label>
+          <input id={`${id}-date`} type="date" className="modern-input" value={date} max={today} onChange={(event) => setDate(event.target.value)} />
+        </div>
+        <div>
+          <label className="field-label" htmlFor={`${id}-amount`}>{t(paying ? 'finance.settle.paidAmount' : 'finance.settle.receivedAmount')}</label>
+          <input id={`${id}-amount`} inputMode="decimal" className="modern-input" value={amount} onChange={(event) => setAmount(event.target.value)} />
+        </div>
+      </div>
+      {error && <p className="text-sm text-[hsl(var(--status-danger))]" role="alert">{error}</p>}
+    </FinanceModal>
+  )
+}
