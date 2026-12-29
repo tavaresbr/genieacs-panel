@@ -1538,6 +1538,18 @@ describe('vários contratos no mesmo cadastro: o bot olha todos e pergunta qual'
       { contratoId: OUTRO, cpfcnpj: DOC_ASSINANTE, razaoSocial: 'João da Silva', contratoStatusDisplay: 'Ativo', bloqueado: false, endereco: 'Rua E, 2, Centro, Santarém - PA' }
     );
   });
+  // O telefone do assinante consta também no OUTRO contrato (e nos extras): é o
+  // que dá a eles código e link (a restrição é por contrato).
+  const telefoneNoContrato = async (...contratos) => {
+    const tenantId = (await getDb()('tenants').first()).id;
+    for (const contract of contratos) {
+      // eslint-disable-next-line no-await-in-loop
+      await getDb()('sgp_contacts').insert({ tenant_id: tenantId, contract, document: DOC_ASSINANTE, client_name: 'João da Silva', state: 'active', phone_e164: ASSINANTE });
+    }
+  };
+  const semTelefoneNosContratos = () => getDb()('sgp_contacts').whereIn('contract', [OUTRO, '4323', '4324']).del();
+  before(() => telefoneNoContrato(OUTRO, '4323', '4324'));
+  after(semTelefoneNosContratos);
   after(() => {
     for (const id of [CONTRACT, OUTRO]) {
       const i = CONTRATOS_SGP.findIndex((c) => c.contratoId === id && c.cpfcnpj === DOC_ASSINANTE);
@@ -1777,6 +1789,62 @@ describe('vários contratos no mesmo cadastro: o bot olha todos e pergunta qual'
     assert.equal((await ultimoEvento()).intent, 'noOpenInvoice', 'o mesmo mapeamento do caminho normal');
     assert.equal(INTENT_GROUP.chooseInvoice, 'invoice');
     assert.equal(INTENT_GROUP.chooseInvoice, INTENT_GROUP.noOpenInvoice);
+  });
+
+  describe('o telefone só consta num dos contratos do CPF: a restrição é por contrato', () => {
+    const duas = () => ({ [CONTRACT]: [titulo('129,90')], [OUTRO]: [titulo('119,50')] });
+    const comCodigo = (m) => m.includes(LINHA_DIGITAVEL) || m.includes(PIX) || TEM_LINK_BOLETO.test(m);
+    before(semTelefoneNosContratos);
+    after(() => telefoneNoContrato(OUTRO, '4323', '4324'));
+    // Endereço em campos, para a lista ter cidade.
+    const originais = new Map();
+    before(async () => {
+      for (const [id, cidade] of [[CONTRACT, 'Itaituba'], [OUTRO, 'Santarém']]) {
+        const c = CONTRATOS_SGP.find((x) => x.contratoId === id && x.cpfcnpj === DOC_ASSINANTE);
+        originais.set(c, c.endereco);
+        c.endereco = { logradouro: 'Rua D', cidade };
+      }
+      await asTenant(() => WaSubscriberPanelService.forgetLookups());
+    });
+    after(async () => {
+      for (const [c, endereco] of originais) c.endereco = endereco;
+      await asTenant(() => WaSubscriberPanelService.forgetLookups());
+    });
+
+    it('"todos": o contrato do telefone sai completo; o irmão só com valor e vencimento', async () => {
+      titulosPorContrato = duas();
+      const pergunta = await pedir('segunda via do boleto');
+      assert.ok(pergunta[0].includes('Itaituba'), pergunta[0]);
+      assert.ok(!pergunta[0].includes('Santarém'), 'a cidade do contrato irmão não sai');
+      const saidas = await responder('todos');
+      assert.equal(saidas.length, 6, saidas.join(' | '));
+      assert.equal(saidas.filter((m) => m === LINHA_DIGITAVEL).length, 1);
+      assert.equal(saidas.filter((m) => m === PIX).length, 1);
+      const doIrmao = saidas.at(-1);
+      assert.ok(doIrmao.includes('119,50') && !comCodigo(doIrmao), doIrmao);
+      assert.match(doIrmao, /telefone cadastrado no contrato/);
+    });
+
+    it('escolhendo o irmão, ou quando só ele tem fatura: só valor e vencimento', async () => {
+      for (const titulos of [duas(), { [CONTRACT]: [], [OUTRO]: [titulo('119,50')] }]) {
+        titulosPorContrato = titulos;
+        // eslint-disable-next-line no-await-in-loop
+        let saidas = await pedir('segunda via do boleto');
+        // eslint-disable-next-line no-await-in-loop
+        if (titulos[CONTRACT].length) saidas = await responder('2');
+        assert.equal(saidas.length, 1, saidas.join(' | '));
+        assert.ok(saidas[0].includes('119,50') && !comCodigo(saidas[0]), saidas[0]);
+      }
+    });
+
+    it('conversa vinculada por um atendente (`operator`): os dois saem completos', async () => {
+      titulosPorContrato = duas();
+      const conversa = await fioVazio(ASSINANTE);
+      await getDb()('wa_conversations').where({ id: conversa.id }).update({ contract: CONTRACT, bound_via: 'operator' });
+      await receber(ASSINANTE, 'segunda via do boleto');
+      const saidas = await responder('todos');
+      assert.equal(saidas.filter((m) => m === LINHA_DIGITAVEL).length, 2, saidas.join(' | '));
+    });
   });
 
   describe('com mais contratos no cadastro', () => {
@@ -2461,3 +2529,78 @@ async function ultimoEventoDe(telefone) {
   const conversa = await conversaDe(telefone);
   return getDb()('wa_bot_events').where({ conversation_id: conversa.id }).orderBy('id', 'desc').first();
 }
+
+describe('o mesmo LID passa a chegar com outro telefone', () => {
+  const LID = '140076734400001';
+  const porLid = async (texto, telefone = null) => {
+    contadorDeIds += 1;
+    await hook({
+      event: 'messages.upsert',
+      instance: INSTANCE,
+      data: {
+        key: {
+          remoteJid: `${LID}@lid`,
+          fromMe: false,
+          id: `LID-${contadorDeIds}`,
+          ...(telefone ? { senderPn: `${telefone}@s.whatsapp.net` } : {})
+        },
+        pushName: 'Cliente',
+        message: { conversation: texto },
+        messageType: 'conversation',
+        messageTimestamp: 1739990000
+      }
+    });
+    await waInboundIdle();
+  };
+  const doLid = () => getDb()('wa_conversations').where((q) => q.where({ wa_lid: LID })
+    .orWhere('external_thread_id', `${LID}@lid`).orWhere({ wa_phone_e164: ASSINANTE })).orderBy('id');
+  const saidasDe = (id) => getDb()('wa_messages').where({ conversation_id: id, direction: 'out' }).orderBy('id').pluck('body');
+  const limpar = async () => {
+    await limparFio(ASSINANTE);
+    await limparFio(DESCONHECIDO);
+    for (const c of await getDb()('wa_conversations').where({ wa_lid: LID })) {
+      await getDb()('wa_messages').where({ conversation_id: c.id }).del();
+      await getDb()('wa_conversations').where({ id: c.id }).del();
+    }
+  };
+  beforeEach(limpar);
+  after(limpar);
+
+  it('a resposta vai para o número que escreveu, numa conversa nova e sem os dados do antigo', async () => {
+    await porLid('segunda via do boleto', ASSINANTE);
+    const [antiga] = await doLid();
+    assert.equal(antiga.contract, CONTRACT);
+    const antes = await saidasDe(antiga.id);
+    assert.ok(antes.includes(PIX));
+
+    await porLid('segunda via do boleto', DESCONHECIDO);
+    const nova = await conversaDe(DESCONHECIDO);
+    assert.ok(nova && nova.id !== antiga.id, 'sem conversa para o número novo');
+    assert.equal(nova.contract, null);
+    assert.equal(nova.wa_lid, LID);
+    const novas = await saidasDe(nova.id);
+    assert.ok(novas.length >= 1, 'quem escreveu ficou sem resposta');
+    assert.ok(novas.every((m) => !m.includes(PIX) && !m.includes(LINHA_DIGITAVEL) && !TEM_LINK_BOLETO.test(m)), novas.join(' | '));
+    assert.deepEqual(await saidasDe(antiga.id), antes, 'algo mais saiu para o número antigo');
+    const velha = await getDb()('wa_conversations').where({ id: antiga.id }).first();
+    assert.equal(velha.wa_phone_e164, ASSINANTE);
+    assert.equal(velha.contract, CONTRACT);
+    assert.equal(velha.wa_lid, null);
+
+    // Depois disso, o evento só com o LID é do número novo.
+    await porLid('oi');
+    assert.ok((await saidasDe(antiga.id)).length === antes.length);
+    assert.equal(Number((await getDb()('wa_messages').where({ direction: 'in', body: 'oi' }).orderBy('id', 'desc').first()).conversation_id), Number(nova.id));
+  });
+
+  it('a variante do nono dígito e o evento sem telefone continuam na mesma conversa', async () => {
+    await porLid('oi', ASSINANTE);
+    const [conversa] = await doLid();
+    await porLid('oi', ASSINANTE.replace(/^(55\d\d)9/, '$1'));
+    await porLid('oi');
+    const todas = await doLid();
+    assert.deepEqual(todas.map((c) => c.id), [conversa.id]);
+    assert.equal(todas[0].wa_phone_e164, ASSINANTE);
+    assert.equal(todas[0].wa_lid, LID);
+  });
+});

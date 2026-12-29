@@ -1135,10 +1135,20 @@ describe('a IA atendendo', () => {
       const { default: WaSubscriberPanelService } = await import('../src/services/waSubscriberPanelService.js');
       asTenant(() => WaSubscriberPanelService.forgetLookups());
     };
+    // O telefone consta em todos os contratos: é o que dá código e link a cada um.
+    const irmaos = [OUTRO, '8802', '8803'];
+    const semTelefone = () => getDb()('sgp_contacts').whereIn('contract', irmaos).del();
     beforeEach(async () => {
       contratosDoAssinante = [ativo(CONTRACT), ativo(OUTRO)];
+      await semTelefone();
+      const tenantId = (await getDb()('tenants').first()).id;
+      for (const contract of irmaos) {
+        // eslint-disable-next-line no-await-in-loop
+        await getDb()('sgp_contacts').insert({ tenant_id: tenantId, contract, document: '12345678909', client_name: 'João', state: 'active', phone_e164: ASSINANTE });
+      }
       await esquecer();
     });
+    after(semTelefone);
     afterEach(async () => {
       contratosDoAssinante = null;
       titulosPorContrato = null;
@@ -1166,6 +1176,19 @@ describe('a IA atendendo', () => {
       assert.ok(resultado.includes(CONTRACT) && resultado.includes(OUTRO));
       assert.match(resultado, /Pergunte qual contrato/);
       assert.equal(JSON.stringify(pedidosIa).includes(PIX), false, 'o PIX não vai ao provedor de IA');
+    });
+
+    it('contrato irmão sem o telefone: só valor e vencimento, e o modelo é avisado', async () => {
+      await semTelefone();
+      titulosPorContrato = { [CONTRACT]: [fatura('99,90')], [OUTRO]: [fatura('77,00')] };
+      await limparFio(ASSINANTE);
+      roteiro = [{ tool: 'consultar_fatura', args: { contrato: OUTRO } }, { content: 'Segue o valor abaixo.' }];
+      await receber(ASSINANTE, 'o do segundo contrato');
+      const saidas = await respostas(ASSINANTE);
+      assert.ok(!saidas.join('\n').includes(PIX), saidas.join(' | '));
+      assert.ok(saidas.join('\n').includes('77,00'));
+      assert.match(toolResults().at(-1), /não é o cadastrado/);
+      assert.ok(!toolResults().at(-1).includes('serão enviados'));
     });
 
     it('com `contrato` da lista, só a fatura daquele contrato sai', async () => {
@@ -1202,6 +1225,20 @@ describe('a IA atendendo', () => {
       assert.ok(!saidas.includes(PIX));
       assert.match(toolResults().at(-1), /não é do cadastro/);
     });
+  });
+
+  it('a senha digitada pelo cliente não vai ao provedor de IA, e continua no painel', async () => {
+    await limparFio(ASSINANTE);
+    roteiro = [{ content: 'Certo.' }];
+    // "senha" sozinha tem resposta fixa; a IA lê a fala no histórico da seguinte.
+    await receber(ASSINANTE, 'minha senha do wifi é girassol2024');
+    await receber(ASSINANTE, 'pode me ajudar com isso?');
+    assert.ok(pedidosIa.length > 0);
+    assert.ok(!JSON.stringify(pedidosIa).includes('girassol2024'), 'a senha foi ao provedor');
+    assert.ok(JSON.stringify(pedidosIa).includes('[senha omitida]'));
+    const conversa = await conversaDe(ASSINANTE);
+    const gravada = await getDb()('wa_messages').where({ conversation_id: conversa.id, direction: 'in' }).first();
+    assert.equal(gravada.body, 'minha senha do wifi é girassol2024');
   });
 
   it('um modelo que repete consultar_fatura no mesmo atendimento não multiplica as mensagens', async () => {

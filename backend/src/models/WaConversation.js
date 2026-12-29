@@ -5,6 +5,19 @@ import WaMetaContact from './WaMetaContact.js';
 const PHONE_DOMAIN = '@s.whatsapp.net';
 
 /**
+ * O evento traz um telefone que NÃO é o desta conversa (as duas grafias do
+ * nono dígito contam como o mesmo)? Sem telefone de um dos lados, não há o que
+ * comparar.
+ */
+function outroNumero(conversation, waPhone) {
+  const gravado = String(conversation?.wa_phone_e164 ?? '');
+  const novo = String(waPhone ?? '');
+  if (!gravado || !novo || gravado === novo) return false;
+  const grafias = new Set(variantesTelefoneBr(gravado));
+  return !variantesTelefoneBr(novo).some((v) => grafias.has(v));
+}
+
+/**
  * Os estados em que uma saída ainda NÃO saiu: recusada, na fila ou no meio do
  * envio. Uma resposta assim não respondeu ninguém — o cliente continua
  * esperando. `delivery_status` nulo (o eco do celular do provedor) não está
@@ -97,7 +110,8 @@ class WaConversation {
       if (porTelefone) return porTelefone;
     }
     if (waLid) {
-      const porLid = await base().where({ wa_lid: String(waLid) }).first();
+      // O mesmo LID gravado com OUTRO telefone não vale: ver `find`.
+      const porLid = (await base().where({ wa_lid: String(waLid) })).find((c) => !outroNumero(c, waPhone));
       if (porLid) return porLid;
     }
     return null;
@@ -108,11 +122,45 @@ class WaConversation {
    * grafia do nono dígito e, fora de grupo, pela identidade (telefone ou LID).
    * É a busca do `ensure`, e também a de quem só quer saber "de que conversa
    * veio isto?" — a edição de mensagem, que não pode abrir conversa.
+   *
+   * Uma conversa cujo telefone é OUTRO que o do evento (chegou pelo mesmo LID)
+   * não serve: a resposta, o vínculo com o contrato e o histórico dela são do
+   * número gravado, não de quem escreveu agora.
    */
   static async find({ accountId, externalThreadId, waPhone = '', waLid = '', isGroup = false }) {
-    return (await this.getByThread(accountId, externalThreadId))
-      || (await this.getByPhoneSpelling(accountId, externalThreadId))
-      || (isGroup ? null : await this.getByIdentity(accountId, { waPhone, waLid }));
+    const porFio = (await this.getByThread(accountId, externalThreadId))
+      || (await this.getByPhoneSpelling(accountId, externalThreadId));
+    if (porFio && (isGroup || !outroNumero(porFio, waPhone))) return porFio;
+    return isGroup ? null : this.getByIdentity(accountId, { waPhone, waLid });
+  }
+
+  /**
+   * O LID passou a chegar com outro telefone: as conversas do número antigo
+   * ficam como estão (vínculo, histórico e o que está na fila continuam indo
+   * para ele), mas largam o LID — e o fio `…@lid`, que passa a ser o do
+   * telefone delas —, para a conversa do número novo poder ficar com os dois.
+   * Sem isso, o próximo evento só com o LID cairia na conversa antiga.
+   */
+  static async releaseLid({ accountId, externalThreadId, waPhone, waLid }) {
+    const lidThread = `${waLid}@lid`;
+    const linhas = await tdb('wa_conversations')
+      .where({ account_id: accountId, is_group: false })
+      .where((q) => q.where({ wa_lid: String(waLid) }).orWhereIn('external_thread_id', [externalThreadId, lidThread]))
+      .select('id', 'wa_phone_e164', 'external_thread_id');
+    for (const linha of linhas) {
+      if (!outroNumero(linha, waPhone)) continue;
+      const patch = { wa_lid: null, updated_at: new Date() };
+      if (linha.external_thread_id === externalThreadId || linha.external_thread_id === lidThread) {
+        const doFone = `${linha.wa_phone_e164}${PHONE_DOMAIN}`;
+        // eslint-disable-next-line no-await-in-loop -- quase sempre uma linha só
+        const ocupado = await this.getByThread(accountId, doFone);
+        // O fio do telefone antigo já é de outra conversa: um nome que nenhum
+        // evento usa (o destino do envio é o telefone, não o fio).
+        patch.external_thread_id = ocupado ? `antigo:${linha.id}` : doFone;
+      }
+      // eslint-disable-next-line no-await-in-loop
+      await tdb('wa_conversations').where({ id: linha.id }).update(patch);
+    }
   }
 
   /**
@@ -124,6 +172,7 @@ class WaConversation {
    * identidade acha (`getByIdentity`): uma pessoa, uma conversa por número.
    */
   static async ensure({ accountId, externalThreadId, waPhone, waLid, pushName, isGroup = false, groupName = null }) {
+    if (!isGroup && waPhone && waLid) await this.releaseLid({ accountId, externalThreadId, waPhone, waLid });
     const existing = await this.find({ accountId, externalThreadId, waPhone, waLid, isGroup });
     const now = new Date();
     // Sem nome vindo do evento, a agenda do app (campo `smb_app_state_sync`) dá um:

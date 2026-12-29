@@ -15,6 +15,47 @@ const PIX = /000201[0-9A-Za-z./:@_ -]{40,}/g;
 const DIGITOS_LARGOS = /[\uFF10-\uFF19]/g;
 const paraAscii = (c) => String.fromCharCode(c.charCodeAt(0) - 0xFF10 + 0x30);
 
+// --- Senhas e códigos digitados na conversa ("a senha do wifi é X"). ---
+// Duas formas: o valor depois de ":", "=" ou "é/is/es"; ou, sem separador, o que
+// vem logo depois e tem dígito. Entre a palavra-chave e o valor cabem poucas
+// palavras ("do wifi da minha casa"). Tudo com repetição limitada: sem
+// retrocesso caro num texto longo.
+const CHAVE = '(?<![\\p{L}\\d])((?:senhas?|password|passwd|pwd|passcode|contrase[nñ]as?|clave|c[óo]digo|code|token|pin)(?![\\p{L}\\d]))';
+const VERBO = "(?:é|eh|is|es|era|seria)(?![\\p{L}])";
+const MEIO = `((?:[ \\t]{1,3}(?!${VERBO})(?:(?:2[.,]4|5)[ \\t]?g(?:hz)?(?![\\p{L}\\d])|[\\p{L}'-]{1,20})){0,6}?)`;
+const COM_SEPARADOR = new RegExp(`${CHAVE}${MEIO}([ \\t]{0,3}[:=][ \\t]{0,3}|[ \\t]{1,3}${VERBO}[ \\t]{0,3}(?:[:=][ \\t]{0,3})?)([^\\s,;]{3,64})`, 'giu');
+const SEM_SEPARADOR = new RegExp(`${CHAVE}${MEIO}([ \\t]{1,3})(?=[^\\s,;\\d]{0,63}\\d)([^\\s,;]{4,64})`, 'giu');
+// O número de um contrato, protocolo ou documento não é senha.
+const NAO_E_SENHA = /(?<![\p{L}])(?:cpf|cnpj|documento|contrato|protocolo|barras|pix|cliente)(?![\p{L}])/iu;
+// Data, hora, velocidade ou frequência depois da palavra-chave ("senha desde 10/12").
+const MEDIDA = /^(?:\d{1,4}[/-]\d{1,2}([/-]\d{1,4})?|\d{1,2}[:h]\d{0,2}|\d+(?:[.,]\d+)?(?:g|ghz|mega|mb|mbps|gb))[.!?)]*$/i;
+// Palavras comuns depois de "é": a frase fala DA senha, não a diz.
+const PALAVRAS_COMUNS = new Set(('a o as os um uma de do da no na em que qual como quando muito muita mais bem não nao sim só so ' +
+  'essa esse esta este isso aquela mesma mesmo outra nova antiga para pra certa correta incorreta inválida invalida diferente ' +
+  'fácil facil difícil dificil fraca forte grande pequena padrão padrao necessária necessaria obrigatória obrigatoria preciso ' +
+  'the not my your an too very wrong right correct incorrect invalid required el la muy no correcta incorrecta').split(' '));
+const PALAVRA_DE_SENHA = /^(?:senha|password|passwd|pwd|passcode|contrase|clave)/i;
+const SEGREDO_OMITIDO = '[senha omitida]';
+
+/** Esconde o valor de senhas e códigos que alguém digitou; a frase sem valor fica como está. */
+export function mascararSegredos(texto) {
+  return String(texto ?? '')
+    .replace(COM_SEPARADOR, (tudo, chave, meio, separador, valor) => {
+      const limpo = valor.toLowerCase().replace(/[.!?)"']+$/, '').replace(/^["'(]+/, '');
+      if (NAO_E_SENHA.test(meio) || valor.startsWith('[') || PALAVRAS_COMUNS.has(limpo)) return tudo;
+      // Depois de "é" (sem ":"): um particípio é o estado ("errada"), não a senha;
+      // e "código/token é ..." só vale como segredo se o valor tiver dígito.
+      if (!/[:=]/.test(separador) && !/\d/.test(limpo)
+        && (/(?:ad|id)[oa]s?$/.test(limpo) || !PALAVRA_DE_SENHA.test(chave))) return tudo;
+      return `${chave}${meio}${separador}${SEGREDO_OMITIDO}`;
+    })
+    .replace(SEM_SEPARADOR, (tudo, chave, meio, espaco, valor) => (
+      NAO_E_SENHA.test(meio) || valor.startsWith('[') || MEDIDA.test(valor)
+        ? tudo
+        : `${chave}${meio}${espaco}${SEGREDO_OMITIDO}`
+    ));
+}
+
 export function mascararSensivel(texto) {
   return String(texto ?? '')
     .replace(DIGITOS_LARGOS, paraAscii)
@@ -61,7 +102,7 @@ const LOGRADOURO = /(?<![\p{L}\d])(?:R\.|Rua|Av\.|Avenida|Av(?=\s)|Tv\.|Travessa
 export function mascararParaAprendizado(texto) {
   // Corta ANTES de mascarar e normaliza (NFKC: largura total, ligaduras).
   const limitado = String(texto ?? '').slice(0, MAX_ENTRADA_APRENDIZADO).normalize('NFKC');
-  return mascararSensivel(limitado)
+  return mascararSegredos(mascararSensivel(limitado))
     .replace(EMAIL, '[e-mail omitido]')
     .replace(CEP, '[CEP omitido]')
     .replace(CEP_COM_PALAVRA, '$1[CEP omitido]')
