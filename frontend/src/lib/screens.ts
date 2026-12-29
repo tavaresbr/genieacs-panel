@@ -21,14 +21,14 @@ import type { Permission } from '@/lib/permissions'
 export type ScreenGroup = 'operation' | 'administration' | 'platform'
 
 /**
- * Os quatro blocos do menu lateral — o que o operador faz, e não a que parte
+ * Os blocos do menu lateral — o que o operador faz, e não a que parte
  * do produto a tela pertence (isso é `ScreenGroup`, o do mapa). Os rótulos são
  * `sidebar.group.<grupo>`.
  */
-export type NavGroup = 'operate' | 'attend' | 'control' | 'settings'
+export type NavGroup = 'operate' | 'attend' | 'finance' | 'control' | 'settings'
 
 /** A ordem em que os blocos aparecem. */
-export const NAV_GROUP_ORDER: readonly NavGroup[] = ['operate', 'attend', 'control', 'settings']
+export const NAV_GROUP_ORDER: readonly NavGroup[] = ['operate', 'attend', 'finance', 'control', 'settings']
 
 export type MenuScreen = {
   href: string
@@ -75,6 +75,8 @@ export const MENU_SCREENS: readonly MenuScreen[] = [
   { href: '/contacts', labelKey: 'sidebar.nav.contacts', descriptionKey: 'sidebar.nav.contactsDescription', icon: 'contacts', permission: 'whatsapp.read', group: 'operation', navGroup: 'attend' },
   { href: '/routers', labelKey: 'sidebar.nav.routers', descriptionKey: 'sidebar.nav.routersDescription', icon: 'server', permission: 'routers.read', group: 'operation', navGroup: 'operate' },
   { href: '/network-map', labelKey: 'sidebar.nav.networkMap', descriptionKey: 'sidebar.nav.networkMapDescription', icon: 'map', permission: 'map.read', group: 'operation', navGroup: 'operate', module: 'network-map' },
+  { href: '/finance/receivables', labelKey: 'sidebar.nav.receivables', descriptionKey: 'sidebar.nav.receivablesDescription', icon: 'cash-in', permission: 'finance.manage', group: 'administration', navGroup: 'finance' },
+  { href: '/finance/payables', labelKey: 'sidebar.nav.payables', descriptionKey: 'sidebar.nav.payablesDescription', icon: 'cash-out', permission: 'finance.manage', group: 'administration', navGroup: 'finance' },
   { href: '/reports', labelKey: 'sidebar.nav.reports', descriptionKey: 'sidebar.nav.reportsDescription', icon: 'chart', permission: 'reports.read', group: 'administration', navGroup: 'control' },
   { href: '/audit', labelKey: 'sidebar.nav.audit', descriptionKey: 'sidebar.nav.auditDescription', icon: 'trail', permission: 'audit.read', group: 'administration', navGroup: 'control' },
   { href: '/plan', labelKey: 'sidebar.nav.plan', descriptionKey: 'sidebar.nav.planDescription', icon: 'invoice', permission: 'settings.read', group: 'administration', navGroup: 'control', saasOnly: true },

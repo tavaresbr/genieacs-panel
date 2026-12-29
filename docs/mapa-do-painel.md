@@ -55,6 +55,8 @@ que guarda a rota no backend.
 | 3 | **Inventário de equipamentos** | `/devices` | `devices.list` | ONT e CPE |
 | 4 | **Contatos** | `/contacts` | `whatsapp.read` | assinantes do SGP |
 | 5 | **Topologia da rede** | `/network-map` | `map.read` | pontos físicos |
+| 5a | **Contas a receber** | `/finance/receivables` | `finance.manage` | o que entra: cobranças da conta Asaas do provedor e lançamentos manuais (bloco Financeiro) |
+| 5b | **Contas a pagar** | `/finance/payables` | `finance.manage` | o que sai: despesas com vencimento e baixa (bloco Financeiro) |
 | 6 | **Trilha** | `/audit` | `audit.read` | quem fez o quê |
 | 6a | **Relatórios** | `/reports` | `reports.read` | catálogo de relatórios com exportação em CSV: inadimplência, base de clientes, sinal óptico fora do padrão, offline há dias, modelos e firmwares, trocas de aparelho, clientes sem equipamento, novos e cancelamentos e quedas e incidentes, eficiência da régua de cobrança, satisfação do atendimento, recebimentos e previsão de receita (leem a conta Asaas; os recebimentos mostram à parte os avisos de pagamento do SGP). Base de clientes e inadimplência filtram por cidade e plano, e os resumos têm barras. Recebimentos, régua, satisfação, quedas e novos/cancelamentos têm "Comparar com o período anterior" nos resumos. Cada relatório abre em `/reports/<id>`. Na página do catálogo, "Enviar por e-mail" agenda um relatório em CSV, toda segunda ou dia 1, para o e-mail de um dono ou administrador (precisa de SMTP configurado) |
 | 7 | **Plano** | `/plan` | `settings.read` | assinatura e uso — **só na edição hospedada** |

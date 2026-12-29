@@ -10,8 +10,8 @@ describe('groupMenuScreens', () => {
     expect(new Set(hrefs).size).toBe(hrefs.length)
   })
 
-  it('segue a ordem Operar, Atender, Controlar, Ajustes', () => {
-    expect(NAV_GROUP_ORDER).toEqual(['operate', 'attend', 'control', 'settings'])
+  it('segue a ordem Operar, Atender, Financeiro, Controlar, Ajustes', () => {
+    expect(NAV_GROUP_ORDER).toEqual(['operate', 'attend', 'finance', 'control', 'settings'])
     const todos = groupMenuScreens(MENU_SCREENS).map((g) => g.group)
     expect(todos).toEqual(NAV_GROUP_ORDER)
   })
@@ -21,6 +21,8 @@ describe('groupMenuScreens', () => {
     expect(operar.items.map((i) => i.href)).toEqual(['/dashboard', '/devices', '/routers', '/network-map'])
     const atender = groupMenuScreens(MENU_SCREENS).find((g) => g.group === 'attend')!
     expect(atender.items.map((i) => i.href)).toEqual(['/whatsapp', '/messenger', '/telegram-chat', '/contacts'])
+    const financeiro = groupMenuScreens(MENU_SCREENS).find((g) => g.group === 'finance')!
+    expect(financeiro.items.map((i) => i.href)).toEqual(['/finance/receivables', '/finance/payables'])
   })
 
   it('não cria grupo vazio: quem só lê aparelhos não vê "Atender" nem "Controlar"', () => {
