@@ -59,9 +59,21 @@ export function listFilters(query, statuses) {
     status: oneOf(one('status') || 'all', statuses, 'invalidFilter'),
     from: one('from') ? date(one('from')) : null,
     to: one('to') ? date(one('to')) : null,
+    settledFrom: one('settledFrom') ? date(one('settledFrom')) : null,
+    settledTo: one('settledTo') ? date(one('settledTo')) : null,
     q: one('q').slice(0, 100),
     page: Math.min(Math.max(Number.parseInt(one('page'), 10) || 1, 1), 1_000_000)
   };
+}
+
+/** O pedido recorta pelo dia da baixa (pagamento ou recebimento)? */
+export const hasSettledRange = ({ settledFrom, settledTo }) => Boolean(settledFrom || settledTo);
+
+/** Só o que foi quitado entre `settledFrom` e `settledTo`; `column` guarda o dia da baixa. */
+export function whereSettledBetween(query, column, { settledFrom, settledTo }) {
+  query.whereNotNull(column);
+  if (settledFrom) query.where(column, '>=', settledFrom);
+  if (settledTo) query.where(column, '<=', settledTo);
 }
 
 /** A data e o valor de uma baixa: por padrão hoje e o valor da conta; nunca no futuro. */

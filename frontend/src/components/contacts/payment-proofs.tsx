@@ -7,13 +7,14 @@ import { useToast } from '@/components/ui/toast'
 import { confirmDialog } from '@/components/ui/confirm-dialog'
 import { useTranslation } from '@/contexts/language-context'
 import { failureText } from '@/lib/failure-message'
+import { todayInBrazil } from '@/lib/date-format'
 import { formatFileSize } from '@/lib/firmware'
+import { openBlobInTab } from '@/lib/open-blob'
 import { formatBrl, formatSgpDate } from '@/lib/sgp'
 import { parseAmountToCents } from '@/lib/utils'
 import {
   PROOF_ACCEPT,
   proofApiErrorKey,
-  safeProofMime,
   sortProofs,
   validateProofFile,
   type ProofMeta
@@ -39,11 +40,13 @@ export function proofFailure(
  * for a PDF. The file name is always rendered as text, never as HTML, and the
  * preview's object URL is revoked as soon as it is replaced or the field goes.
  */
-export function ProofFileField({ file, onChange, disabled = false, label }: {
+export function ProofFileField({ file, onChange, disabled = false, label, alt }: {
   file: File | null
   onChange: (file: File | null) => void
   disabled?: boolean
   label: string
+  /** O texto da prévia da imagem, quando o arquivo não é um comprovante. */
+  alt?: string
 }) {
   const { t } = useTranslation()
   const id = useId()
@@ -99,7 +102,7 @@ export function ProofFileField({ file, onChange, disabled = false, label }: {
       {file && (
         <div className="mt-2 flex items-center gap-3 text-sm">
           {previewUrl ? (
-            <img src={previewUrl} alt={t('contacts.proof.previewAlt')} className="h-12 w-12 rounded border border-border object-cover" />
+            <img src={previewUrl} alt={alt ?? t('contacts.proof.previewAlt')} className="h-12 w-12 rounded border border-border object-cover" />
           ) : (
             <span className="flex h-12 w-12 items-center justify-center rounded border border-border text-muted-foreground" aria-hidden="true">
               <Icon name="document" size={22} />
@@ -118,42 +121,10 @@ export function ProofFileField({ file, onChange, disabled = false, label }: {
   )
 }
 
-/**
- * Opens a stored proof in a new tab. The route is authenticated by header, so
- * the bytes come as a blob and the tab gets an object URL (revoked later). The
- * tab is opened before the download so a popup blocker sees a click, and only
- * a type we accept is given to the browser as such.
- */
-export async function openPaymentProof(contactKey: string, proof: ContactPaymentProof) {
-  const tab = window.open('', '_blank')
-  if (tab) tab.opener = null
-  const res = await contactsAPI.paymentProofFile(contactKey, proof.id)
-  if (!res.success || !res.blob) {
-    tab?.close()
-    return { ok: false as const, code: res.code, message: res.message }
-  }
-  const mime = safeProofMime(res.blob.type) ?? safeProofMime(proof.mime)
-  if (!mime) {
-    tab?.close()
-    return { ok: false as const, code: 'unsupported_type', message: undefined }
-  }
-  const url = URL.createObjectURL(new Blob([res.blob], { type: mime }))
-  if (tab) {
-    tab.location.href = url
-  } else {
-    const link = document.createElement('a')
-    link.href = url
-    link.target = '_blank'
-    link.rel = 'noopener'
-    document.body.appendChild(link)
-    link.click()
-    link.remove()
-  }
-  window.setTimeout(() => URL.revokeObjectURL(url), 5 * 60 * 1000)
-  return { ok: true as const }
+/** Opens a stored proof in a new tab (see `openBlobInTab`). */
+export function openPaymentProof(contactKey: string, proof: ContactPaymentProof) {
+  return openBlobInTab(() => contactsAPI.paymentProofFile(contactKey, proof.id), proof.mime)
 }
-
-const todayInBrazil = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date())
 
 /**
  * "Comprovantes de pagamento": the proofs the operator attached, kept in the

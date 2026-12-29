@@ -232,6 +232,34 @@ describe('a lista junta Asaas e manuais', () => {
     const [linha] = await trilha('finance.exported');
     assert.equal(linha.subject_id, 'receivables');
   });
+
+  it('settledFrom/settledTo filtram pelo dia do recebimento, nas duas origens', async () => {
+    const antiga = await criar({ customerName: 'Antiga', dueDate: addMonths(today, -1, day) });
+    const numero = antiga.id.split(':')[1];
+    await api(`/receivables/${numero}/receive`, { method: 'POST', body: {} });
+    await cobranca('pay_atrasada_paga', { status: 'RECEIVED', dueDate: addMonths(today, -2, day), paymentDate: today });
+    // Vence neste mês, mas o dinheiro entrou antes: fora.
+    await cobranca('pay_paga_antes', { status: 'RECEIVED', paymentDate: addMonths(today, -2, day) });
+    try {
+      const mes = `settledFrom=${month.from}&settledTo=${month.to}`;
+      const esperado = ['asaas:pay_atrasada_paga', antiga.id, 'asaas:pay_recebida'];
+      assert.deepEqual((await lista(`?status=received&${mes}`)).rows.map((r) => r.id), esperado);
+      assert.deepEqual((await lista(`?${mes}`)).rows.map((r) => r.id), esperado);
+      assert.deepEqual((await lista(`?status=open&${mes}`)).rows, []);
+      const csv = await fetch(`${panelUrl}/api/finance/receivables?format=csv&${mes}`, { headers: authHeaders(token) });
+      const texto = await csv.text();
+      assert.match(texto, /Antiga/);
+      assert.doesNotMatch(texto, /pay_futura|pay_paga_antes/);
+      for (const query of ['settledFrom=2027-02-30', 'settledTo=ontem']) {
+        assert.equal((await api(`/receivables?${query}`)).status, 400, query);
+      }
+    } finally {
+      await getDb()('finance_receivables').where({ id: Number(numero) }).del();
+      await getDb()('asaas_charges').whereIn('asaas_id', ['pay_atrasada_paga', 'pay_paga_antes']).del();
+      // A trilha que este teste gravou não entra na contagem dos seguintes.
+      await getDb()('audit_log').where({ subject_id: numero }).orWhere({ action: 'finance.exported' }).del();
+    }
+  });
 });
 
 describe('baixa de cobrança do Asaas', () => {

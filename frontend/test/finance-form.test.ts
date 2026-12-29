@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { amountInput, defaultPeriod, emptyPayableForm, validatePayable, type PayableForm } from '@/lib/finance-form'
+import { amountInput, defaultPeriod, emptyPayableForm, summaryPickFilters, validatePayable, withoutSettled, type PayableForm } from '@/lib/finance-form'
 
 const conta = (patch: Partial<PayableForm> = {}): PayableForm => ({
   ...emptyPayableForm(),
@@ -75,5 +75,27 @@ describe('amountInput', () => {
   it('escreve os centavos de um jeito que o campo relê', () => {
     expect(amountInput(123456)).toBe('1234,56')
     expect(amountInput(5)).toBe('0,05')
+  })
+})
+
+describe('summaryPickFilters', () => {
+  const hoje = '2026-12-29'
+  const semBaixa = { settledFrom: '', settledTo: '' }
+
+  it('"Pago no mês" filtra pelo dia da baixa e limpa o período de vencimento', () => {
+    expect(summaryPickFilters('settled', 'payables', hoje))
+      .toEqual({ status: 'paid', from: '', to: '', settledFrom: '2026-12-01', settledTo: '2026-12-31' })
+    expect(summaryPickFilters('settled', 'receivables', hoje))
+      .toEqual({ status: 'received', from: '', to: '', settledFrom: '2026-12-01', settledTo: '2026-12-31' })
+  })
+
+  it('os outros cartões desfazem o recorte por baixa', () => {
+    expect(summaryPickFilters('open', 'payables', hoje)).toEqual({ status: 'open', from: '', to: '', ...semBaixa })
+    expect(summaryPickFilters('dueToday', 'payables', hoje)).toEqual({ status: 'open', from: hoje, to: hoje, ...semBaixa })
+    expect(summaryPickFilters('overdue', 'receivables', hoje)).toEqual({ status: 'overdue', ...semBaixa })
+  })
+
+  it('tirar o recorte por baixa devolve o período do mês', () => {
+    expect(withoutSettled(hoje)).toEqual({ from: '2026-12-01', to: '2026-12-31', ...semBaixa })
   })
 })

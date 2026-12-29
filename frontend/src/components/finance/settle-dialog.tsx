@@ -4,7 +4,8 @@ import { useId, useState } from 'react'
 import { FinanceModal } from '@/components/finance/finance-modal'
 import { useTranslation } from '@/contexts/language-context'
 import type { FinanceKind } from '@/lib/finance'
-import { amountInput, financeToday } from '@/lib/finance-form'
+import { todayInBrazil } from '@/lib/date-format'
+import { amountInput } from '@/lib/finance-form'
 import { parseAmountToCents } from '@/lib/utils'
 
 /**
@@ -21,7 +22,7 @@ export function SettleDialog({ kind, title, defaultAmountCents, onConfirm, onClo
 }) {
   const { t } = useTranslation()
   const id = useId()
-  const today = financeToday()
+  const today = todayInBrazil()
   const paying = kind === 'payables'
   const [date, setDate] = useState(today)
   const [amount, setAmount] = useState(() => amountInput(defaultAmountCents))

@@ -15,6 +15,8 @@ export type PaymentMethod = (typeof PAYMENT_METHODS)[number]
 
 export type FinanceStatus = 'open' | 'due_today' | 'overdue' | 'settled'
 export type FinanceKind = 'payables' | 'receivables'
+/** O cartão do resumo em que se clicou. */
+export type SummaryPick = 'open' | 'dueToday' | 'overdue' | 'settled'
 
 export const categoryLabelKey = (code: FinanceCategory): TranslationKey => `finance.category.${code}`
 export const methodLabelKey = (code: PaymentMethod): TranslationKey => `finance.method.${code}`

@@ -8,7 +8,7 @@ interface Option { value: string; label: string }
 
 /** Situação, período de vencimento, um select da tela (categoria, origem) e a busca. */
 export function FinanceFilters({
-  status, statusOptions, onStatus, from, to, onPeriod, periodDisabled, extra, search, onSearch, searchPlaceholder
+  status, statusOptions, onStatus, from, to, onPeriod, periodDisabled, settled, extra, search, onSearch, searchPlaceholder
 }: {
   status: string
   statusOptions: Option[]
@@ -18,6 +18,8 @@ export function FinanceFilters({
   onPeriod: (period: { from?: string; to?: string }) => void
   /** Nas vencidas o servidor não olha o período. */
   periodDisabled: boolean
+  /** O recorte por dia da baixa ligado por um cartão: aparece e dá para tirar. */
+  settled?: { label: string; onClear: () => void }
   extra: { label: string; value: string; options: Option[]; onChange: (value: string) => void }
   search: string
   onSearch: (value: string) => void
@@ -46,18 +48,27 @@ export function FinanceFilters({
           <label className="field-label" htmlFor={`${id}-from`}>{t('finance.filter.from')}</label>
           <input
             id={`${id}-from`} type="date" className="modern-input" value={from} max={to || undefined}
-            disabled={periodDisabled} onChange={(event) => onPeriod({ from: event.target.value })}
+            disabled={periodDisabled || Boolean(settled)} onChange={(event) => onPeriod({ from: event.target.value })}
           />
         </div>
         <div>
           <label className="field-label" htmlFor={`${id}-to`}>{t('finance.filter.to')}</label>
           <input
             id={`${id}-to`} type="date" className="modern-input" value={to} min={from || undefined}
-            disabled={periodDisabled} onChange={(event) => onPeriod({ to: event.target.value })}
+            disabled={periodDisabled || Boolean(settled)} onChange={(event) => onPeriod({ to: event.target.value })}
           />
         </div>
         {periodDisabled && <p className="sr-only">{t('finance.filter.periodIgnored')}</p>}
       </div>
+      {settled && (
+        <button
+          type="button" onClick={settled.onClear}
+          className="modern-button-secondary border-primary/40! bg-primary/10! text-primary!"
+          aria-label={t('finance.filter.removeChip', { label: settled.label })}
+        >
+          {settled.label} <Icon name="x" size={14} />
+        </button>
+      )}
       <div className="w-full sm:w-52">
         <label className="field-label" htmlFor={`${id}-extra`}>{extra.label}</label>
         <select id={`${id}-extra`} className="modern-input" value={extra.value} onChange={(event) => extra.onChange(event.target.value)}>

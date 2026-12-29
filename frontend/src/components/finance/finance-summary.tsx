@@ -2,11 +2,9 @@
 
 import { useTranslation } from '@/contexts/language-context'
 import type { FinanceSummary as Summary, FinanceTotal } from '@/lib/api'
-import type { FinanceKind } from '@/lib/finance'
+import type { FinanceKind, SummaryPick } from '@/lib/finance'
 import { formatMoney } from '@/lib/money'
 import type { TranslationKey } from '@/lib/i18n/dictionary'
-
-export type SummaryPick = 'open' | 'dueToday' | 'overdue' | 'settled'
 
 const TILES: { pick: SummaryPick; total: keyof Summary; label: Record<FinanceKind, TranslationKey>; tone: string }[] = [
   {

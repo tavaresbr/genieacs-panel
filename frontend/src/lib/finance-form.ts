@@ -3,7 +3,7 @@
  * período inicial da lista e o valor como o campo o escreve.
  */
 import type { PayableCreate, PayableRecurrence } from '@/lib/api'
-import type { FinanceCategory, PaymentMethod } from '@/lib/finance'
+import type { FinanceCategory, FinanceKind, PaymentMethod, SummaryPick } from '@/lib/finance'
 import type { TranslationKey } from '@/lib/i18n/dictionary'
 import { parseAmountToCents } from '@/lib/utils'
 
@@ -77,9 +77,28 @@ export function defaultPeriod(today: string): { from: string; to: string } {
   return { from: `${prefix}-01`, to: `${prefix}-${String(last).padStart(2, '0')}` }
 }
 
-/** Hoje no fuso em que o servidor conta vencimentos e baixas. */
-export const financeToday = (now: Date = new Date()): string =>
-  new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(now)
+/** Sem o recorte por dia da baixa, de volta ao período de vencimento do mês. */
+export const withoutSettled = (today: string) => ({ settledFrom: '', settledTo: '', ...defaultPeriod(today) })
+
+/**
+ * Os filtros de cada cartão do resumo, para a lista mostrar o que o cartão
+ * somou. "Pago/Recebido no mês" conta pelo dia da baixa, então o período de
+ * vencimento sai; "Em aberto" soma todos os meses, e sai também.
+ */
+export function summaryPickFilters(pick: SummaryPick, kind: FinanceKind, today: string) {
+  const none = { settledFrom: '', settledTo: '' }
+  if (pick === 'open') return { status: 'open' as const, from: '', to: '', ...none }
+  if (pick === 'dueToday') return { status: 'open' as const, from: today, to: today, ...none }
+  if (pick === 'overdue') return { status: 'overdue' as const, ...none }
+  const month = defaultPeriod(today)
+  return {
+    status: kind === 'payables' ? 'paid' as const : 'received' as const,
+    from: '',
+    to: '',
+    settledFrom: month.from,
+    settledTo: month.to
+  }
+}
 
 /** Os centavos como o campo de valor os mostra: sem milhar, para reler sem dúvida. */
 export const amountInput = (cents: number): string => (cents / 100).toFixed(2).replace('.', ',')

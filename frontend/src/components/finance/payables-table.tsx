@@ -64,7 +64,9 @@ function RowMenu({ row, onEdit, onAttachment, onUnpay, onDelete }: { row: Payabl
   }
 
   const onKeyDown = (event: ReactKeyboardEvent) => {
-    if (event.key === 'Escape' || event.key === 'Tab') { event.preventDefault(); close(); return }
+    // No Tab o foco volta ao botão e o navegador segue dali para o próximo.
+    if (event.key === 'Tab') { close(); return }
+    if (event.key === 'Escape') { event.preventDefault(); close(); return }
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
     event.preventDefault()
     const items = Array.from(menu.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])

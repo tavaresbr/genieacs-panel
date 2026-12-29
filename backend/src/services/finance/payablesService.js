@@ -9,8 +9,8 @@ import { hojeNoFuso } from '../../utils/wa/waCobranca.js';
 import { addMonths, monthRange, statusOf, summarize } from './financeDates.js';
 import { CATEGORIES, PAYMENT_METHODS } from './financeLists.js';
 import {
-  EXPORT_LIMIT, PAGE_SIZE, cents, columnsFrom, date, listFilters, notes, numberOrNull, oneOf,
-  queryReader, settlement, text
+  EXPORT_LIMIT, PAGE_SIZE, cents, columnsFrom, date, hasSettledRange, listFilters, notes, numberOrNull, oneOf,
+  queryReader, settlement, text, whereSettledBetween
 } from './financeInput.js';
 import { removeAttachmentFiles } from './payableAttachmentService.js';
 import { FinanceError, fail, findPayableRow } from './financeStore.js';
@@ -64,8 +64,10 @@ function parseFilters(query) {
   return { ...common, category };
 }
 
-function filtered({ status, from, to, category, q }, today) {
+function filtered(filters, today) {
+  const { status, from, to, category, q } = filters;
   const query = tdb(TABLE);
+  if (hasSettledRange(filters)) whereSettledBetween(query, 'paid_at', filters);
   if (status === 'overdue') {
     // O atraso antigo não pode sumir por causa do período escolhido na tela.
     query.whereNull('paid_at').where('due_date', '<', today);

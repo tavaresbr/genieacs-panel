@@ -19,8 +19,8 @@ import { inBatches } from '../reports/delinquencyReport.js';
 import { contactKey } from '../waContactService.js';
 import { monthRange, statusOf, summarize } from './financeDates.js';
 import {
-  EXPORT_LIMIT, PAGE_SIZE, cents, columnsFrom, date, listFilters, notes, numberOrNull, oneOf,
-  queryReader, settlement, text
+  EXPORT_LIMIT, PAGE_SIZE, cents, columnsFrom, date, hasSettledRange, listFilters, notes, numberOrNull, oneOf,
+  queryReader, settlement, text, whereSettledBetween
 } from './financeInput.js';
 import { fail, findRow } from './financeStore.js';
 
@@ -112,7 +112,12 @@ function asaasEntry(row, names, today) {
 }
 
 /** O recorte de situação e período sobre uma das fontes; `settled` diz o que é "recebida" nela. */
-function narrow(query, { status, from, to }, today, { open, settled }) {
+function narrow(query, filters, today, { open, settled, settledOn }) {
+  const { status, from, to } = filters;
+  if (hasSettledRange(filters)) {
+    settled(query);
+    whereSettledBetween(query, settledOn, filters);
+  }
   if (status === 'overdue') {
     // O atraso antigo não pode sumir por causa do período escolhido na tela.
     open(query);
@@ -127,10 +132,12 @@ function narrow(query, { status, from, to }, today, { open, settled }) {
 }
 
 const MANUAL = {
+  settledOn: 'received_at',
   open: (query) => query.whereNull('received_at'),
   settled: (query) => query.whereNotNull('received_at')
 };
 const ASAAS = {
+  settledOn: 'payment_date',
   open: (query) => query.whereIn('status', OPEN_STATUSES),
   settled: (query) => query.whereIn('status', PAID_STATUSES)
 };

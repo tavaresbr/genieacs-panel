@@ -10129,6 +10129,9 @@ export interface ReceivableInput {
 export interface FinanceFilters {
   from?: string
   to?: string
+  /** Pelo dia do pagamento ou recebimento: só o que foi quitado nele. */
+  settledFrom?: string
+  settledTo?: string
   q?: string
   page?: number
 }

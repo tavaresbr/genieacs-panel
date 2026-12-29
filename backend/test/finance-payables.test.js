@@ -179,6 +179,22 @@ describe('GET /api/finance/payables', () => {
     assert.deepEqual(nomes(await lista('?q=_')), []);
   });
 
+  it('settledFrom/settledTo filtram pelo dia do pagamento, e não pelo vencimento', async () => {
+    const [antiga] = await criar({ supplier: 'Antiga paga SA', dueDate: addMonths(today, -1, day), amountCents: 50, paid: true });
+    const mes = `settledFrom=${month.from}&settledTo=${month.to}`;
+    // A do mês passado, paga neste, entra; a que vence neste mês e não foi paga, não.
+    assert.deepEqual(nomes(await lista(`?status=paid&${mes}`)), ['Antiga paga SA', 'Paga SA']);
+    assert.deepEqual(nomes(await lista(`?${mes}`)), ['Antiga paga SA', 'Paga SA']);
+    assert.deepEqual(nomes(await lista(`?status=overdue&${mes}`)), []);
+    assert.deepEqual(nomes(await lista('?settledTo=2000-01-01')), []);
+    const csv = await fetch(`${panelUrl}/api/finance/payables?format=csv&${mes}`, { headers: authHeaders(token) });
+    const texto = await csv.text();
+    assert.match(texto, /Antiga paga SA/);
+    assert.doesNotMatch(texto, /Hoje SA/);
+    await getDb()('finance_payables').where({ id: antiga.id }).del();
+    await getDb()('audit_log').where({ action: 'finance.exported' }).del();
+  });
+
   it('pagina de 25 em 25, a partir de 1', async () => {
     await criar({ supplier: 'Lote SA', dueDate: '2040-01-10', recurrence: 'installments', installments: 26 });
     const data = await lista('?q=lote&page=2');
@@ -188,7 +204,7 @@ describe('GET /api/finance/payables', () => {
   });
 
   it('recusa filtro inválido com 400', async () => {
-    for (const query of ['status=tudo', 'from=2027-02-30', 'to=ontem', 'category=nada']) {
+    for (const query of ['status=tudo', 'from=2027-02-30', 'to=ontem', 'category=nada', 'settledFrom=2027-02-30', 'settledTo=ontem']) {
       const { status } = await api(`/payables?${query}`);
       assert.equal(status, 400, query);
     }

@@ -2,7 +2,6 @@
 
 import { useId, useState } from 'react'
 import { FinanceModal } from '@/components/finance/finance-modal'
-import { openPayableAttachment } from '@/components/finance/payable-attachment'
 import { ProofFileField } from '@/components/contacts/payment-proofs'
 import { Icon } from '@/components/ui/icon'
 import { confirmDialog } from '@/components/ui/confirm-dialog'
@@ -16,6 +15,7 @@ import {
 import {
   amountInput, emptyPayableForm, validatePayable, type PayableForm, type PayableFormErrors
 } from '@/lib/finance-form'
+import { openBlobInTab } from '@/lib/open-blob'
 import type { TranslationKey } from '@/lib/i18n/dictionary'
 
 const RECURRENCES: { value: PayableRecurrence; labelKey: TranslationKey; hintKey?: TranslationKey }[] = [
@@ -106,7 +106,7 @@ export function PayableFormModal({ payable, suppliers, onClose, onSaved, onChang
 
   const view = async () => {
     if (!payable) return
-    const res = await openPayableAttachment(payable)
+    const res = await openBlobInTab(() => financeAPI.payableAttachment(payable.id))
     if (!res.ok) toast.error(failureText(t('finance.form.openFailed'), res))
   }
 
@@ -231,7 +231,7 @@ export function PayableFormModal({ payable, suppliers, onClose, onSaved, onChang
             <button type="button" className="modern-button-secondary" onClick={() => void detach()}>{t('finance.form.removeAttachment')}</button>
           </div>
         )}
-        <ProofFileField file={file} onChange={setFile} disabled={busy} label={t('finance.form.attachment')} />
+        <ProofFileField file={file} onChange={setFile} disabled={busy} label={t('finance.form.attachment')} alt={t('finance.form.attachmentPreviewAlt')} />
       </div>
 
       {failure && <p className="text-sm text-[hsl(var(--status-danger))]" role="alert">{failure}</p>}
