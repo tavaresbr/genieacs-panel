@@ -67,9 +67,13 @@ que guarda a rota no backend.
 **Controlar**, que só aparece para quem tem `finance.manage` (`owner` e `admin`); sem a permissão,
 o endereço digitado também é recusado. Tudo passa por `/api/finance` (`backend/src/routes/finance.js`):
 `/api/finance/payables` e `/api/finance/receivables` (`?format=csv` devolve a planilha, até 20 000
-linhas). As contas são do provedor (`finance_payables`, `finance_receivables`) e as cobranças são as
-da conta Asaas **dele** (`asaas_charges`), nunca a cobrança da plataforma. Toda escrita e toda
-planilha entram na Trilha (`finance.*`), e a rotina diária cria a conta do mês seguinte das mensais.
+linhas; acima disso a planilha é recusada e a lista de contas a receber avisa que foi cortada). As
+contas são do provedor (`finance_payables`, `finance_receivables`) e as cobranças são as da conta
+Asaas **dele** (`asaas_charges`), nunca a cobrança da plataforma. Lançamentos, baixas manuais,
+anexos, planilhas e a atualização do Asaas entram na Trilha (`finance.*`); a baixa de cobrança do
+Asaas entra como na ficha do cliente (`contact.updated`) e, como lá, pede `contacts.edit` e
+`asaas.act`. A conta do mês seguinte das mensais nasce na baixa (ou já no lançamento, se vier paga);
+a rotina diária cobre as vencidas.
 
 Telas fora do menu, alcançadas de dentro de outra:
 
