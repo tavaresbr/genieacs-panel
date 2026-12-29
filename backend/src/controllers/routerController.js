@@ -202,6 +202,14 @@ class RouterController {
     } catch (error) { return handleError(req, res, error, 'routers.actionFailed'); }
   }
 
+  static async setComment(req, res) {
+    try {
+      const result = await RouterService.setComment(req.params.id, req.params.secretId, req.body?.comment);
+      await audit(req, AuditLog.ACTIONS.ROUTER_CLIENT_COMMENT_CHANGED, result.router, { client: result.name });
+      return res.json(createResponse(req.t('routers.commentChanged', { name: result.name })));
+    } catch (error) { return handleError(req, res, error, 'routers.actionFailed'); }
+  }
+
   static async bulk(req, res) {
     try {
       const { router, action, results } = await RouterService.bulk(req.params.id, req.body?.ids, String(req.body?.action ?? ''));

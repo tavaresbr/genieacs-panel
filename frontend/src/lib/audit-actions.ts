@@ -51,6 +51,7 @@ export const AUDIT_ACTION_LABEL_KEYS: Record<string, TranslationKey> = {
   'router.client_disabled': 'audit.action.routerClientDisabled',
   'router.client_kicked': 'audit.action.routerClientKicked',
   'router.client_profile_changed': 'audit.action.routerClientProfileChanged',
+  'router.client_comment_changed': 'audit.action.routerClientCommentChanged',
   'router.client_created': 'audit.action.routerClientCreated',
   'router.client_removed': 'audit.action.routerClientRemoved',
   'router.autosuspend_changed': 'audit.action.routerAutosuspendChanged',

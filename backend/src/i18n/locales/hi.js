@@ -30,6 +30,7 @@ export default {
   'routers.clientDisabled': "ग्राहक {name} निलंबित किया गया",
   'routers.clientKicked': "{name} का सत्र समाप्त किया गया",
   'routers.profileChanged': "{name} का प्लान {profile} में बदला गया",
+  'routers.commentChanged': "{name} की टिप्पणी बदली गई",
   'routers.bulkDone': "{total} में से {ok} ग्राहक अपडेट हुए",
   'routers.clientCreated': "ग्राहक {name} बनाया गया",
   'routers.clientRemoved': "ग्राहक {name} हटाया गया",

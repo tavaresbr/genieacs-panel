@@ -46,6 +46,17 @@ function invalid() {
  * Como o painel alcança a RB: pelo egresso (`direct`), pelo agente do provedor
  * (`agent`) ou pelo túnel WireGuard do painel (`wireguard`, ver `routerTunnel.js`).
  */
+/**
+ * Comentário do secret na RB (nome do cliente, endereço…): texto livre e
+ * opcional, até 120 caracteres, sem caractere de controle.
+ */
+function secretComment(value) {
+  if (value != null && typeof value !== 'string') throw invalid();
+  const comment = String(value ?? '').trim();
+  if (comment.length > 120 || /[\u0000-\u001f\u007f]/.test(comment)) throw invalid();
+  return comment;
+}
+
 export const ROUTER_TRANSPORTS = ['direct', 'agent', 'wireguard'];
 
 /** Pelo túnel a RB é sempre alcançada assim: a API REST em HTTP, dentro do WireGuard. */
@@ -513,6 +524,17 @@ class RouterService {
     return { router: row, name: secret.name, profile };
   }
 
+  static async setComment(id, secretId, value) {
+    const row = await loadRouter(id);
+    const comment = secretComment(value);
+    const client = clientFor(row);
+    const secret = (await client.listSecrets()).find((item) => item['.id'] === secretId);
+    if (!secret) throw new RouterError('routers.clientNotFound', null, { status: 404, code: 'router_client_not_found' });
+    await client.setSecretComment(secretId, comment);
+    summaryCache.delete(cacheKey(row.id));
+    return { router: row, name: secret.name, comment };
+  }
+
   static async createClient(id, body) {
     const row = await loadRouter(id);
     const name = String(body?.name ?? '').trim();
@@ -520,10 +542,7 @@ class RouterService {
     const profile = String(body?.profile ?? '').trim();
     if (!PPP_NAME.test(name) || !password || password.length > 128 || /["\\\n\r]/.test(password)) throw invalid();
     if (profile && !PPP_NAME.test(profile)) throw invalid();
-    // Comentário do secret na RB (nome do cliente, endereço…): texto livre e
-    // opcional, sem caractere de controle.
-    const comment = String(body?.comment ?? '').trim();
-    if (comment.length > 120 || /[\u0000-\u001f\u007f]/.test(comment)) throw invalid();
+    const comment = secretComment(body?.comment);
     const client = clientFor(row);
     if ((await client.listSecrets()).some((item) => item.name === name)) {
       throw new RouterError('routers.clientExists', null, { status: 409, code: 'router_client_exists' });

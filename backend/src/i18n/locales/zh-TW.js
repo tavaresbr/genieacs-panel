@@ -30,6 +30,7 @@ export default {
   'routers.clientDisabled': "客戶 {name} 已停用",
   'routers.clientKicked': "已中斷 {name} 的連線",
   'routers.profileChanged': "{name} 的方案已改為 {profile}",
+  'routers.commentChanged': "{name} 的備註已變更",
   'routers.bulkDone': "已更新 {ok}/{total} 位客戶",
   'routers.clientCreated': "客戶 {name} 已建立",
   'routers.clientRemoved': "客戶 {name} 已刪除",

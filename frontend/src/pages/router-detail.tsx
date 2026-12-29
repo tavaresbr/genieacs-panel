@@ -312,7 +312,7 @@ export default function RouterDetailPage() {
                                       <Icon name="power" size={17} />
                                     </button>
                                   )}
-                                  {canConfig && <button type="button" className="icon-button size-9" title={t('routers.changePlan')} aria-label={t('routers.changePlanAria', { name: client.name })} disabled={busy} onClick={() => setDialog({ kind: 'plan', client })}>
+                                  {canConfig && <button type="button" className="icon-button size-9" title={t('routers.editClient')} aria-label={t('routers.editClientAria', { name: client.name })} disabled={busy} onClick={() => setDialog({ kind: 'plan', client })}>
                                     <Icon name="edit" size={17} />
                                   </button>}
                                   {canConfig && (
@@ -423,29 +423,52 @@ function PlanDialog({ client, profiles, routerId, onClose, onDone }: { client: R
   const { t } = useTranslation()
   const toast = useToast()
   const [profile, setProfile] = useState(client.profile && profiles.includes(client.profile) ? client.profile : (profiles[0] ?? ''))
+  const [comment, setComment] = useState(client.comment ?? '')
   const [busy, setBusy] = useState(false)
   useEscape(onClose)
+  const profileChanged = Boolean(profile) && profile !== client.profile
+  const commentChanged = comment.trim() !== (client.comment ?? '').trim()
   const save = async (event: React.FormEvent) => {
     event.preventDefault()
     setBusy(true)
-    const res = await routersAPI.setProfile(routerId, client.id, profile)
+    // Uma chamada por campo mexido: quem só corrige o comentário não troca o plano.
+    let message = ''
+    if (profileChanged) {
+      const res = await routersAPI.setProfile(routerId, client.id, profile)
+      if (!res.success) { setBusy(false); toast.error(res.message || t('routers.actionFailed')); return }
+      message = res.message || ''
+    }
+    if (commentChanged) {
+      const res = await routersAPI.setComment(routerId, client.id, comment.trim())
+      // O plano pode já ter sido trocado: a lista é recarregada mesmo com a falha.
+      if (!res.success) { setBusy(false); toast.error(res.message || t('routers.actionFailed')); if (profileChanged) onDone(); return }
+      message = message || res.message || ''
+    }
     setBusy(false)
-    if (res.success) { toast.success(res.message || ''); onDone() } else toast.error(res.message || t('routers.actionFailed'))
+    toast.success(message)
+    onDone()
   }
   return (
     <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="plan-title">
       <form className="modal-panel modern-card w-full max-w-md space-y-4 p-5 sm:p-6" onSubmit={save}>
-        <h2 id="plan-title" className="text-xl font-semibold">{t('routers.planDialog.title', { name: client.name })}</h2>
+        <h2 id="plan-title" className="text-xl font-semibold">{t('routers.editClientAria', { name: client.name })}</h2>
+        {profiles.length > 0 && (
+          <div>
+            <label className="field-label" htmlFor="plan-select">{t('routers.col.plan')}</label>
+            <select id="plan-select" className="modern-input" value={profile} onChange={(e) => setProfile(e.target.value)}>
+              {profiles.map((item) => <option key={item} value={item}>{item}</option>)}
+            </select>
+            <p className="field-hint">{t('routers.planDialog.hint')}</p>
+          </div>
+        )}
         <div>
-          <label className="field-label" htmlFor="plan-select">{t('routers.col.plan')}</label>
-          <select id="plan-select" className="modern-input" value={profile} onChange={(e) => setProfile(e.target.value)}>
-            {profiles.map((item) => <option key={item} value={item}>{item}</option>)}
-          </select>
-          <p className="field-hint">{t('routers.planDialog.hint')}</p>
+          <label className="field-label" htmlFor="plan-comment">{t('routers.newClientDialog.comment')}</label>
+          <input id="plan-comment" className="modern-input" value={comment} maxLength={120} onChange={(e) => setComment(e.target.value)} />
+          <p className="field-hint">{t('routers.newClientDialog.commentHint')}</p>
         </div>
         <div className="flex justify-end gap-2">
           <button type="button" className="modern-button-secondary" onClick={onClose}>{t('common.cancel')}</button>
-          <button type="submit" className="modern-button" disabled={busy || !profile || profile === client.profile}>{t('routers.planDialog.confirm')}</button>
+          <button type="submit" className="modern-button" disabled={busy || (!profileChanged && !commentChanged)}>{t('common.save')}</button>
         </div>
       </form>
     </div>

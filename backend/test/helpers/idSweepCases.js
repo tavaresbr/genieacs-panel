@@ -571,6 +571,14 @@ export const casos = [
   },
   {
     chave: 'router',
+    label: 'PUT /api/routers/:id/clients/:secretId/comment',
+    method: 'PUT',
+    path: (id) => `/api/routers/${id}/clients/*1/comment`,
+    body: { comment: 'cliente' },
+    tabela: 'routers'
+  },
+  {
+    chave: 'router',
     label: 'DELETE /api/routers/:id/clients/:secretId',
     method: 'DELETE',
     path: (id) => `/api/routers/${id}/clients/*1`,

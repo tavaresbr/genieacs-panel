@@ -27,6 +27,7 @@ export default {
   'routers.clientDisabled': "Cliente {name} sospeso",
   'routers.clientKicked': "Sessione di {name} interrotta",
   'routers.profileChanged': "Piano di {name} cambiato in {profile}",
+  'routers.commentChanged': "Commento di {name} modificato",
   'routers.bulkDone': "{ok} di {total} clienti aggiornati",
   'routers.clientCreated': "Cliente {name} creato",
   'routers.clientRemoved': "Cliente {name} rimosso",
