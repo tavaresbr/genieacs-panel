@@ -1940,5 +1940,20 @@ export default {
   'whatsapp.referral.cepFound': 'Postal code found',
   'whatsapp.referral.cepFailed': 'Could not look up the postal code',
   'whatsapp.referral.lengthRequired': 'Send the file with its size declared (Content-Length).',
-  'whatsapp.referral.uploadBusy': 'Too many uploads at once. Try again in a moment.'
+  'whatsapp.referral.uploadBusy': 'Too many uploads at once. Try again in a moment.',
+  'finance.error.notFound': 'बिल नहीं मिला',
+  'finance.error.supplierRequired': 'आपूर्तिकर्ता दर्ज करें',
+  'finance.error.descriptionRequired': 'विवरण दर्ज करें',
+  'finance.error.tooLong': 'पाठ बहुत लंबा है',
+  'finance.error.invalidAmount': 'शून्य से बड़ी राशि दर्ज करें',
+  'finance.error.invalidDate': 'मान्य तारीख दर्ज करें',
+  'finance.error.futureDate': 'भुगतान की तारीख भविष्य की नहीं हो सकती',
+  'finance.error.invalidCategory': 'अज्ञात श्रेणी',
+  'finance.error.invalidPaymentMethod': 'अज्ञात भुगतान विधि',
+  'finance.error.invalidRecurrence': 'अज्ञात आवृत्ति',
+  'finance.error.invalidInstallments': 'किस्तें 2 से 60 तक, और केवल किस्तों वाले बिल के लिए',
+  'finance.error.invalidFilter': 'अमान्य फ़िल्टर',
+  'finance.error.alreadyPaid': 'इस बिल का भुगतान पहले ही हो चुका है',
+  'finance.error.notPaid': 'इस बिल का भुगतान नहीं हुआ है',
+  'finance.error.failed': 'वित्त कार्रवाई पूरी नहीं हो सकी'
 };

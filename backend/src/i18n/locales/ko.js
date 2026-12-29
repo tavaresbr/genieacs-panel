@@ -1943,5 +1943,20 @@ export default {
   'whatsapp.referral.cepFound': 'Postal code found',
   'whatsapp.referral.cepFailed': 'Could not look up the postal code',
   'whatsapp.referral.lengthRequired': 'Send the file with its size declared (Content-Length).',
-  'whatsapp.referral.uploadBusy': 'Too many uploads at once. Try again in a moment.'
+  'whatsapp.referral.uploadBusy': 'Too many uploads at once. Try again in a moment.',
+  'finance.error.notFound': '청구서를 찾을 수 없습니다',
+  'finance.error.supplierRequired': '공급업체를 입력하세요',
+  'finance.error.descriptionRequired': '설명을 입력하세요',
+  'finance.error.tooLong': '텍스트가 너무 깁니다',
+  'finance.error.invalidAmount': '0보다 큰 금액을 입력하세요',
+  'finance.error.invalidDate': '올바른 날짜를 입력하세요',
+  'finance.error.futureDate': '지급일은 미래일 수 없습니다',
+  'finance.error.invalidCategory': '알 수 없는 분류입니다',
+  'finance.error.invalidPaymentMethod': '알 수 없는 지급 방법입니다',
+  'finance.error.invalidRecurrence': '알 수 없는 반복 설정입니다',
+  'finance.error.invalidInstallments': '할부는 2~60회이며 할부 청구서에만 지정할 수 있습니다',
+  'finance.error.invalidFilter': '잘못된 필터입니다',
+  'finance.error.alreadyPaid': '이미 지급한 청구서입니다',
+  'finance.error.notPaid': '지급하지 않은 청구서입니다',
+  'finance.error.failed': '재무 작업을 완료하지 못했습니다'
 };

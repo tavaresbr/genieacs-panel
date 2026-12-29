@@ -1545,6 +1545,38 @@ export const casos = [
     path: (id) => `/api/reports/schedules/${id}`,
     tabela: 'report_schedules'
   },
+  // Contas a pagar: a exclusão por último, que o controle dela apaga a linha.
+  {
+    chave: 'financePayable',
+    label: 'PATCH /api/finance/payables/:id',
+    method: 'PATCH',
+    path: (id) => `/api/finance/payables/${id}`,
+    body: { description: 'Outra' },
+    tabela: 'finance_payables'
+  },
+  {
+    chave: 'financePayable',
+    label: 'POST /api/finance/payables/:id/pay',
+    method: 'POST',
+    path: (id) => `/api/finance/payables/${id}/pay`,
+    body: {},
+    tabela: 'finance_payables'
+  },
+  {
+    chave: 'financePayable',
+    label: 'POST /api/finance/payables/:id/unpay',
+    method: 'POST',
+    path: (id) => `/api/finance/payables/${id}/unpay`,
+    body: {},
+    tabela: 'finance_payables'
+  },
+  {
+    chave: 'financePayable',
+    label: 'DELETE /api/finance/payables/:id',
+    method: 'DELETE',
+    path: (id) => `/api/finance/payables/${id}`,
+    tabela: 'finance_payables'
+  },
   // A conta do WhatsApp por último: apagá-la leva as conversas junto, e os
   // casos acima precisam delas de pé.
   {

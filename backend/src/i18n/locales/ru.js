@@ -1941,5 +1941,20 @@ export default {
   'whatsapp.referral.cepFound': 'Postal code found',
   'whatsapp.referral.cepFailed': 'Could not look up the postal code',
   'whatsapp.referral.lengthRequired': 'Send the file with its size declared (Content-Length).',
-  'whatsapp.referral.uploadBusy': 'Too many uploads at once. Try again in a moment.'
+  'whatsapp.referral.uploadBusy': 'Too many uploads at once. Try again in a moment.',
+  'finance.error.notFound': 'Счёт не найден',
+  'finance.error.supplierRequired': 'Укажите поставщика',
+  'finance.error.descriptionRequired': 'Укажите описание',
+  'finance.error.tooLong': 'Слишком длинный текст',
+  'finance.error.invalidAmount': 'Укажите сумму больше нуля',
+  'finance.error.invalidDate': 'Укажите корректную дату',
+  'finance.error.futureDate': 'Дата оплаты не может быть в будущем',
+  'finance.error.invalidCategory': 'Неизвестная категория',
+  'finance.error.invalidPaymentMethod': 'Неизвестный способ оплаты',
+  'finance.error.invalidRecurrence': 'Неизвестный тип повторения',
+  'finance.error.invalidInstallments': 'Платежей может быть от 2 до 60, и только для счёта с рассрочкой',
+  'finance.error.invalidFilter': 'Недопустимый фильтр',
+  'finance.error.alreadyPaid': 'Этот счёт уже оплачен',
+  'finance.error.notPaid': 'Этот счёт не оплачен',
+  'finance.error.failed': 'Не удалось выполнить финансовую операцию'
 };

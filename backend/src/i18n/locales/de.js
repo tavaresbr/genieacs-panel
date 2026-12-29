@@ -1941,5 +1941,20 @@ export default {
   'whatsapp.referral.cepFound': 'Postleitzahl gefunden',
   'whatsapp.referral.cepFailed': 'Die Postleitzahl konnte nicht abgefragt werden',
   'whatsapp.referral.lengthRequired': 'Senden Sie die Datei mit angegebener Größe (Content-Length).',
-  'whatsapp.referral.uploadBusy': 'Zu viele gleichzeitige Uploads. Versuchen Sie es gleich noch einmal.'
+  'whatsapp.referral.uploadBusy': 'Zu viele gleichzeitige Uploads. Versuchen Sie es gleich noch einmal.',
+  'finance.error.notFound': 'Rechnung nicht gefunden',
+  'finance.error.supplierRequired': 'Geben Sie den Lieferanten an',
+  'finance.error.descriptionRequired': 'Geben Sie die Beschreibung an',
+  'finance.error.tooLong': 'Der Text ist zu lang',
+  'finance.error.invalidAmount': 'Geben Sie einen Betrag größer als null ein',
+  'finance.error.invalidDate': 'Geben Sie ein gültiges Datum ein',
+  'finance.error.futureDate': 'Das Zahlungsdatum darf nicht in der Zukunft liegen',
+  'finance.error.invalidCategory': 'Unbekannte Kategorie',
+  'finance.error.invalidPaymentMethod': 'Unbekannte Zahlungsart',
+  'finance.error.invalidRecurrence': 'Unbekannte Wiederholung',
+  'finance.error.invalidInstallments': 'Raten von 2 bis 60, nur bei Ratenzahlung',
+  'finance.error.invalidFilter': 'Ungültiger Filter',
+  'finance.error.alreadyPaid': 'Diese Rechnung ist bereits bezahlt',
+  'finance.error.notPaid': 'Diese Rechnung ist nicht bezahlt',
+  'finance.error.failed': 'Der Finanzvorgang konnte nicht abgeschlossen werden'
 };

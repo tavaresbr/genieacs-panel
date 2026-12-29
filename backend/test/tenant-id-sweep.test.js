@@ -425,6 +425,10 @@ async function semear(tenantId, slug) {
       gateway_charge_id: `pay_${slug}_0001`
     });
 
+    alvo.financePayable = await semearLinha('finance_payables', {
+      supplier: 'Fornecedor', category: 'other', description: 'Conta', amount_cents: 1000, due_date: '2026-03-31'
+    });
+
     // O relatório agendado: mesma combinação nos dois provedores, que é o
     // que o índice único por provedor precisa permitir.
     alvo.reportSchedule = await semearLinha('report_schedules', {

@@ -1940,5 +1940,20 @@ export default {
   'whatsapp.referral.cepFound': 'Postal code found',
   'whatsapp.referral.cepFailed': 'Could not look up the postal code',
   'whatsapp.referral.lengthRequired': 'Send the file with its size declared (Content-Length).',
-  'whatsapp.referral.uploadBusy': 'Too many uploads at once. Try again in a moment.'
+  'whatsapp.referral.uploadBusy': 'Too many uploads at once. Try again in a moment.',
+  'finance.error.notFound': 'Bill not found',
+  'finance.error.supplierRequired': 'Enter the supplier',
+  'finance.error.descriptionRequired': 'Enter the description',
+  'finance.error.tooLong': 'The text is too long',
+  'finance.error.invalidAmount': 'Enter an amount greater than zero',
+  'finance.error.invalidDate': 'Enter a valid date',
+  'finance.error.futureDate': 'The payment date cannot be in the future',
+  'finance.error.invalidCategory': 'Unknown category',
+  'finance.error.invalidPaymentMethod': 'Unknown payment method',
+  'finance.error.invalidRecurrence': 'Unknown repetition',
+  'finance.error.invalidInstallments': 'Installments must be between 2 and 60, and only for a bill in installments',
+  'finance.error.invalidFilter': 'Invalid filter',
+  'finance.error.alreadyPaid': 'This bill is already paid',
+  'finance.error.notPaid': 'This bill is not paid',
+  'finance.error.failed': 'Could not complete the finance operation'
 };

@@ -1939,5 +1939,20 @@ export default {
   'whatsapp.referral.cepFound': 'CEP encontrado',
   'whatsapp.referral.cepFailed': 'Não foi possível consultar o CEP',
   'whatsapp.referral.lengthRequired': 'Envie o arquivo com o tamanho informado (Content-Length).',
-  'whatsapp.referral.uploadBusy': 'Muitos envios ao mesmo tempo. Tente de novo em instantes.'
+  'whatsapp.referral.uploadBusy': 'Muitos envios ao mesmo tempo. Tente de novo em instantes.',
+  'finance.error.notFound': 'Conta não encontrada',
+  'finance.error.supplierRequired': 'Informe o fornecedor',
+  'finance.error.descriptionRequired': 'Informe a descrição',
+  'finance.error.tooLong': 'O texto é longo demais',
+  'finance.error.invalidAmount': 'Informe um valor maior que zero',
+  'finance.error.invalidDate': 'Informe uma data válida',
+  'finance.error.futureDate': 'A data do pagamento não pode ser futura',
+  'finance.error.invalidCategory': 'Categoria desconhecida',
+  'finance.error.invalidPaymentMethod': 'Forma de pagamento desconhecida',
+  'finance.error.invalidRecurrence': 'Repetição desconhecida',
+  'finance.error.invalidInstallments': 'As parcelas vão de 2 a 60, e só em conta parcelada',
+  'finance.error.invalidFilter': 'Filtro inválido',
+  'finance.error.alreadyPaid': 'Esta conta já está paga',
+  'finance.error.notPaid': 'Esta conta não está paga',
+  'finance.error.failed': 'Não foi possível concluir a operação do financeiro'
 };

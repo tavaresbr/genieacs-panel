@@ -1940,5 +1940,20 @@ export default {
   'whatsapp.referral.cepFound': 'Postal code found',
   'whatsapp.referral.cepFailed': 'Could not look up the postal code',
   'whatsapp.referral.lengthRequired': 'Send the file with its size declared (Content-Length).',
-  'whatsapp.referral.uploadBusy': 'Too many uploads at once. Try again in a moment.'
+  'whatsapp.referral.uploadBusy': 'Too many uploads at once. Try again in a moment.',
+  'finance.error.notFound': '未找到账款',
+  'finance.error.supplierRequired': '请输入供应商',
+  'finance.error.descriptionRequired': '请输入说明',
+  'finance.error.tooLong': '文本过长',
+  'finance.error.invalidAmount': '请输入大于零的金额',
+  'finance.error.invalidDate': '请输入有效的日期',
+  'finance.error.futureDate': '付款日期不能晚于今天',
+  'finance.error.invalidCategory': '未知的类别',
+  'finance.error.invalidPaymentMethod': '未知的付款方式',
+  'finance.error.invalidRecurrence': '未知的重复方式',
+  'finance.error.invalidInstallments': '分期数为 2 到 60，且仅适用于分期账款',
+  'finance.error.invalidFilter': '筛选条件无效',
+  'finance.error.alreadyPaid': '该账款已支付',
+  'finance.error.notPaid': '该账款尚未支付',
+  'finance.error.failed': '无法完成财务操作'
 };

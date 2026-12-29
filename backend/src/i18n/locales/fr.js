@@ -1936,5 +1936,20 @@ export default {
   'whatsapp.referral.cepFound': 'CEP trouvé',
   'whatsapp.referral.cepFailed': 'Impossible de rechercher le CEP',
   'whatsapp.referral.lengthRequired': 'Envoyez le fichier avec sa taille déclarée (Content-Length).',
-  'whatsapp.referral.uploadBusy': 'Trop d’envois simultanés. Réessayez dans un instant.'
+  'whatsapp.referral.uploadBusy': 'Trop d’envois simultanés. Réessayez dans un instant.',
+  'finance.error.notFound': 'Facture introuvable',
+  'finance.error.supplierRequired': 'Indiquez le fournisseur',
+  'finance.error.descriptionRequired': 'Indiquez la description',
+  'finance.error.tooLong': 'Le texte est trop long',
+  'finance.error.invalidAmount': 'Saisissez un montant supérieur à zéro',
+  'finance.error.invalidDate': 'Saisissez une date valide',
+  'finance.error.futureDate': 'La date de paiement ne peut pas être future',
+  'finance.error.invalidCategory': 'Catégorie inconnue',
+  'finance.error.invalidPaymentMethod': 'Mode de paiement inconnu',
+  'finance.error.invalidRecurrence': 'Répétition inconnue',
+  'finance.error.invalidInstallments': 'Les échéances vont de 2 à 60, et seulement pour une facture échelonnée',
+  'finance.error.invalidFilter': 'Filtre non valide',
+  'finance.error.alreadyPaid': 'Cette facture est déjà payée',
+  'finance.error.notPaid': 'Cette facture n’est pas payée',
+  'finance.error.failed': 'Impossible de terminer l’opération financière'
 };

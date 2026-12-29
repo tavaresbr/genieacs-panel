@@ -198,7 +198,13 @@ export const AUDIT_ACTION_LABEL_KEYS: Record<string, TranslationKey> = {
   'service_cities.updated': 'audit.action.serviceCitiesUpdated',
   'service_cities.normalized': 'audit.action.serviceCitiesNormalized',
   'whatsapp.marketing_opt_out_changed': 'audit.action.whatsappMarketingOptOutChanged',
-  'whatsapp.template_ai_draft': 'audit.action.whatsappTemplateAiDraft'
+  'whatsapp.template_ai_draft': 'audit.action.whatsappTemplateAiDraft',
+  'finance.payable_created': 'audit.action.financePayableCreated',
+  'finance.payable_updated': 'audit.action.financePayableUpdated',
+  'finance.payable_deleted': 'audit.action.financePayableDeleted',
+  'finance.payable_paid': 'audit.action.financePayablePaid',
+  'finance.payable_unpaid': 'audit.action.financePayableUnpaid',
+  'finance.exported': 'audit.action.financeExported'
 }
 
 /** A chave da frase, ou `null` para a ação que este frontend não conhece. */

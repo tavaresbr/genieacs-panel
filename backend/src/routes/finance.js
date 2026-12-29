@@ -10,5 +10,11 @@ const router = express.Router();
 const guard = [authenticateToken, requirePermission('finance.manage')];
 
 router.get('/', ...guard, FinanceController.options);
+router.get('/payables', ...guard, FinanceController.listPayables);
+router.post('/payables', ...guard, FinanceController.createPayable);
+router.patch('/payables/:id', ...guard, FinanceController.updatePayable);
+router.delete('/payables/:id', ...guard, FinanceController.removePayable);
+router.post('/payables/:id/pay', ...guard, FinanceController.payPayable);
+router.post('/payables/:id/unpay', ...guard, FinanceController.unpayPayable);
 
 export default router;

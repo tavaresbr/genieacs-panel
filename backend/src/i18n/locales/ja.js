@@ -1940,5 +1940,20 @@ export default {
   'whatsapp.referral.cepFound': 'Postal code found',
   'whatsapp.referral.cepFailed': 'Could not look up the postal code',
   'whatsapp.referral.lengthRequired': 'Send the file with its size declared (Content-Length).',
-  'whatsapp.referral.uploadBusy': 'Too many uploads at once. Try again in a moment.'
+  'whatsapp.referral.uploadBusy': 'Too many uploads at once. Try again in a moment.',
+  'finance.error.notFound': '支払予定が見つかりません',
+  'finance.error.supplierRequired': '仕入先を入力してください',
+  'finance.error.descriptionRequired': '内容を入力してください',
+  'finance.error.tooLong': 'テキストが長すぎます',
+  'finance.error.invalidAmount': '0より大きい金額を入力してください',
+  'finance.error.invalidDate': '正しい日付を入力してください',
+  'finance.error.futureDate': '支払日に未来の日付は指定できません',
+  'finance.error.invalidCategory': '不明なカテゴリです',
+  'finance.error.invalidPaymentMethod': '不明な支払方法です',
+  'finance.error.invalidRecurrence': '不明な繰り返し設定です',
+  'finance.error.invalidInstallments': '分割回数は2〜60回で、分割払いの場合のみ指定できます',
+  'finance.error.invalidFilter': 'フィルターが正しくありません',
+  'finance.error.alreadyPaid': 'この支払予定はすでに支払済みです',
+  'finance.error.notPaid': 'この支払予定は未払いです',
+  'finance.error.failed': '財務の操作を完了できませんでした'
 };

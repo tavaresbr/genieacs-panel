@@ -1937,5 +1937,20 @@ export default {
   'whatsapp.referral.cepFound': 'CEP encontrado',
   'whatsapp.referral.cepFailed': 'No se pudo consultar el CEP',
   'whatsapp.referral.lengthRequired': 'Envía el archivo con su tamaño declarado (Content-Length).',
-  'whatsapp.referral.uploadBusy': 'Demasiados envíos a la vez. Inténtalo de nuevo en un momento.'
+  'whatsapp.referral.uploadBusy': 'Demasiados envíos a la vez. Inténtalo de nuevo en un momento.',
+  'finance.error.notFound': 'Cuenta no encontrada',
+  'finance.error.supplierRequired': 'Indica el proveedor',
+  'finance.error.descriptionRequired': 'Indica la descripción',
+  'finance.error.tooLong': 'El texto es demasiado largo',
+  'finance.error.invalidAmount': 'Indica un importe mayor que cero',
+  'finance.error.invalidDate': 'Indica una fecha válida',
+  'finance.error.futureDate': 'La fecha de pago no puede ser futura',
+  'finance.error.invalidCategory': 'Categoría desconocida',
+  'finance.error.invalidPaymentMethod': 'Forma de pago desconocida',
+  'finance.error.invalidRecurrence': 'Repetición desconocida',
+  'finance.error.invalidInstallments': 'Las cuotas van de 2 a 60, y solo en cuentas a plazos',
+  'finance.error.invalidFilter': 'Filtro no válido',
+  'finance.error.alreadyPaid': 'Esta cuenta ya está pagada',
+  'finance.error.notPaid': 'Esta cuenta no está pagada',
+  'finance.error.failed': 'No se pudo completar la operación de finanzas'
 };

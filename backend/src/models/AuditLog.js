@@ -367,7 +367,14 @@ class AuditLog {
     // tem uma cópia do cookie de um aparelho da equipe. A sessão daquele
     // aparelho foi encerrada inteira; o detalhe diz o começo da família e o
     // navegador de quem reapresentou, nunca o token.
-    SESSION_REFRESH_REUSE: 'session.refresh_reuse'
+    SESSION_REFRESH_REUSE: 'session.refresh_reuse',
+    // O financeiro do provedor: cada escrita e cada planilha que sai.
+    FINANCE_PAYABLE_CREATED: 'finance.payable_created',
+    FINANCE_PAYABLE_UPDATED: 'finance.payable_updated',
+    FINANCE_PAYABLE_DELETED: 'finance.payable_deleted',
+    FINANCE_PAYABLE_PAID: 'finance.payable_paid',
+    FINANCE_PAYABLE_UNPAID: 'finance.payable_unpaid',
+    FINANCE_EXPORTED: 'finance.exported'
   });
 
   /**

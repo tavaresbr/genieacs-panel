@@ -1932,5 +1932,20 @@ export default {
   'whatsapp.referral.cepFound': 'Postal code found',
   'whatsapp.referral.cepFailed': 'Could not look up the postal code',
   'whatsapp.referral.lengthRequired': 'Send the file with its size declared (Content-Length).',
-  'whatsapp.referral.uploadBusy': 'Too many uploads at once. Try again in a moment.'
+  'whatsapp.referral.uploadBusy': 'Too many uploads at once. Try again in a moment.',
+  'finance.error.notFound': 'الفاتورة غير موجودة',
+  'finance.error.supplierRequired': 'أدخل المورّد',
+  'finance.error.descriptionRequired': 'أدخل الوصف',
+  'finance.error.tooLong': 'النص طويل جدًا',
+  'finance.error.invalidAmount': 'أدخل مبلغًا أكبر من صفر',
+  'finance.error.invalidDate': 'أدخل تاريخًا صالحًا',
+  'finance.error.futureDate': 'لا يمكن أن يكون تاريخ الدفع في المستقبل',
+  'finance.error.invalidCategory': 'فئة غير معروفة',
+  'finance.error.invalidPaymentMethod': 'طريقة دفع غير معروفة',
+  'finance.error.invalidRecurrence': 'نوع تكرار غير معروف',
+  'finance.error.invalidInstallments': 'الأقساط من 2 إلى 60، وللفاتورة المقسّطة فقط',
+  'finance.error.invalidFilter': 'عامل تصفية غير صالح',
+  'finance.error.alreadyPaid': 'هذه الفاتورة مدفوعة بالفعل',
+  'finance.error.notPaid': 'هذه الفاتورة غير مدفوعة',
+  'finance.error.failed': 'تعذّر إتمام العملية المالية'
 };
