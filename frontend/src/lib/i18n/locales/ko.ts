@@ -1319,7 +1319,7 @@ const ko: Dictionary = {
   // 설정
   'settings.kicker': '시스템 관리',
   'settings.title': '패널 설정',
-  'settings.description': 'GenieACS 연결, 제조사별 매개변수 경로, 관리자 계정, 패널 데이터 저장소를 관리합니다.',
+  'settings.description': '연결, 장비, 지원, 통신사 계정.',
   'settings.sectionsAria': '설정 영역',
   'settings.tab.provider': '일반',
   'settings.tab.general': '패널 및 ACS',
@@ -6222,6 +6222,8 @@ const ko: Dictionary = {
   'settings.tab.integrations': '연동',
   'settings.integrations.title': '연동',
   'settings.integrations.description': '이 패널이 연결하는 외부 시스템입니다. 설정할 항목을 선택하세요.',
+  'settings.integrations.groupBilling': 'ERP 및 청구',
+  'settings.integrations.groupMessaging': '메시지',
   'settings.integrations.back': '연동으로 돌아가기',
   'settings.integrations.tabs.connection': '연결',
   'settings.integrations.tabs.fleet': '프로비저닝',

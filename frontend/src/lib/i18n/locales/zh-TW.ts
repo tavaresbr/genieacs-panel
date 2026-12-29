@@ -1319,7 +1319,7 @@ const zhTW: Dictionary = {
   // 設定
   'settings.kicker': '系統管理',
   'settings.title': '面板設定',
-  'settings.description': '管理 GenieACS 連線、廠商參數路徑、管理員帳號以及面板的資料儲存位置。',
+  'settings.description': '連線、設備、客服與電信業者帳戶。',
   'settings.sectionsAria': '設定分區',
   'settings.tab.provider': '一般',
   'settings.tab.general': '面板與 ACS',
@@ -6216,6 +6216,8 @@ const zhTW: Dictionary = {
   'settings.tab.integrations': '整合',
   'settings.integrations.title': '整合',
   'settings.integrations.description': '此面板對接的外部系統。選擇一個進行設定。',
+  'settings.integrations.groupBilling': 'ERP 與計費',
+  'settings.integrations.groupMessaging': '訊息',
   'settings.integrations.back': '返回整合',
   'settings.integrations.tabs.connection': '連線',
   'settings.integrations.tabs.fleet': '開通設定',

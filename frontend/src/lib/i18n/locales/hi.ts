@@ -1311,7 +1311,7 @@ const hi: Dictionary = {
   // सेटिंग्स
   'settings.kicker': 'सिस्टम प्रशासन',
   'settings.title': 'पैनल कॉन्फ़िगरेशन',
-  'settings.description': 'GenieACS कनेक्शन, विक्रेता मापदंड पथ, प्रशासक खाते और पैनल डेटा स्टोर प्रबंधित करें।',
+  'settings.description': 'कनेक्शन, उपकरण, सहायता और ऑपरेटर का खाता।',
   'settings.sectionsAria': 'कॉन्फ़िगरेशन अनुभाग',
   'settings.tab.provider': 'सामान्य',
   'settings.tab.general': 'पैनल और ACS',
@@ -6223,6 +6223,8 @@ const hi: Dictionary = {
   'settings.tab.integrations': 'इंटीग्रेशन',
   'settings.integrations.title': 'इंटीग्रेशन',
   'settings.integrations.description': 'वे बाहरी सिस्टम जिनसे यह पैनल बात करता है। सेट करने के लिए एक चुनें।',
+  'settings.integrations.groupBilling': 'ERP और बिलिंग',
+  'settings.integrations.groupMessaging': 'मैसेजिंग',
   'settings.integrations.back': 'इंटीग्रेशन पर वापस',
   'settings.integrations.tabs.connection': 'कनेक्शन',
   'settings.integrations.tabs.fleet': 'प्रोविज़निंग',

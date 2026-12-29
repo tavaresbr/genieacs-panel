@@ -1311,7 +1311,7 @@ const ar: Dictionary = {
   // الإعدادات
   'settings.kicker': 'إدارة النظام',
   'settings.title': 'إعدادات اللوحة',
-  'settings.description': 'أدِر الاتصال بـ GenieACS ومسارات معطيات المصنّعين وحسابات المديرين ومخزن بيانات اللوحة.',
+  'settings.description': 'الاتصالات والأجهزة والدعم وحساب المشغّل.',
   'settings.sectionsAria': 'أقسام الإعدادات',
   'settings.tab.provider': 'عام',
   'settings.tab.general': 'اللوحة وACS',
@@ -6224,6 +6224,8 @@ const ar: Dictionary = {
   'settings.tab.integrations': 'التكاملات',
   'settings.integrations.title': 'التكاملات',
   'settings.integrations.description': 'الأنظمة الخارجية التي تتواصل معها هذه اللوحة. اختر واحدًا لإعداده.',
+  'settings.integrations.groupBilling': 'ERP والفوترة',
+  'settings.integrations.groupMessaging': 'المراسلة',
   'settings.integrations.back': 'العودة إلى التكاملات',
   'settings.integrations.tabs.connection': 'الاتصال',
   'settings.integrations.tabs.fleet': 'التهيئة',

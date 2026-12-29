@@ -1319,7 +1319,7 @@ const zhCN: Dictionary = {
   // 设置
   'settings.kicker': '系统管理',
   'settings.title': '面板配置',
-  'settings.description': '管理 GenieACS 连接、厂商参数路径、管理员账号以及面板的数据存储。',
+  'settings.description': '连接、设备、客服和运营商账户。',
   'settings.sectionsAria': '配置分区',
   'settings.tab.provider': '常规',
   'settings.tab.general': '面板与 ACS',
@@ -6215,6 +6215,8 @@ const zhCN: Dictionary = {
   'settings.tab.integrations': '集成',
   'settings.integrations.title': '集成',
   'settings.integrations.description': '此面板对接的外部系统。选择一个进行配置。',
+  'settings.integrations.groupBilling': 'ERP 与计费',
+  'settings.integrations.groupMessaging': '消息',
   'settings.integrations.back': '返回集成',
   'settings.integrations.tabs.connection': '连接',
   'settings.integrations.tabs.fleet': '开通配置',

@@ -1321,7 +1321,7 @@ const en = {
   // Settings
   'settings.kicker': 'System administration',
   'settings.title': 'Panel configuration',
-  'settings.description': 'Manage the GenieACS connection, vendor parameter paths, administrator accounts, and the panel data store.',
+  'settings.description': 'Connections, equipment, support and the provider account.',
   'settings.sectionsAria': 'Configuration sections',
   'settings.tab.provider': 'General',
   'settings.tab.general': 'Panel & ACS',
@@ -6217,6 +6217,8 @@ const en = {
   'settings.tab.integrations': 'Integrations',
   'settings.integrations.title': 'Integrations',
   'settings.integrations.description': 'The external systems this panel talks to. Pick one to configure it.',
+  'settings.integrations.groupBilling': 'ERP and billing',
+  'settings.integrations.groupMessaging': 'Messaging',
   'settings.integrations.back': 'Back to integrations',
   'settings.integrations.tabs.connection': 'Connection',
   'settings.integrations.tabs.fleet': 'Provisioning',

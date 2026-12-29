@@ -1319,7 +1319,7 @@ const ptBR: Dictionary = {
   // Configurações
   'settings.kicker': 'Administração do sistema',
   'settings.title': 'Configuração do painel',
-  'settings.description': 'Gerencie a conexão com o GenieACS, os caminhos de parâmetros dos fabricantes, as contas de administrador e o banco de dados do painel.',
+  'settings.description': 'Conexões, equipamentos, atendimento e conta do provedor.',
   'settings.sectionsAria': 'Seções de configuração',
   'settings.tab.provider': 'Geral',
   'settings.tab.general': 'Painel e ACS',
@@ -6215,6 +6215,8 @@ const ptBR: Dictionary = {
   'settings.tab.integrations': 'Integrações',
   'settings.integrations.title': 'Integrações',
   'settings.integrations.description': 'Os sistemas de fora com que este painel conversa. Escolha um para configurar.',
+  'settings.integrations.groupBilling': 'ERP e cobrança',
+  'settings.integrations.groupMessaging': 'Mensagens',
   'settings.integrations.back': 'Voltar para integrações',
   'settings.integrations.tabs.connection': 'Conexão',
   'settings.integrations.tabs.fleet': 'Provisionamento',

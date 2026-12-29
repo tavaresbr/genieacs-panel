@@ -645,18 +645,49 @@ html[data-tabbar='on'] { --tabbar-h: calc(4rem + env(safe-area-inset-bottom)); }
 
 /* Cabeçalho de grupo dentro da fileira de abas das Configurações. Não é aba:
    só separa Conexões, Equipamentos etc. */
-.tab-group-label {
-  align-self: center;
-  flex-shrink: 0;
-  padding: 0 0.25rem 0 0.75rem;
+/* Configuração do painel: o menu lateral com os grupos e as páginas de cada um. */
+.settings-nav {
+  position: sticky;
+  top: 1rem;
+  align-self: start;
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
+}
+.settings-nav-group + .settings-nav-group {
+  margin-top: 1rem;
+}
+.settings-nav-label {
+  padding: 0 0.75rem 0.25rem;
   font-size: 0.75rem;
   font-weight: 600;
   color: hsl(var(--muted-foreground));
-  border-left: 1px solid hsl(var(--border));
 }
-.tab-group-label:first-child {
-  border-left: 0;
-  padding-left: 0;
+.settings-nav-item {
+  display: block;
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.5rem;
+  text-align: start;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: hsl(var(--foreground) / 0.8);
+}
+.settings-nav-item:hover {
+  background: hsl(var(--secondary));
+  color: hsl(var(--foreground));
+}
+.settings-nav-item:focus-visible {
+  outline: 2px solid hsl(var(--primary));
+  outline-offset: -2px;
+}
+.settings-nav-item[data-active='true'] {
+  background: hsl(var(--primary) / 0.12);
+  color: hsl(var(--foreground));
+  font-weight: 600;
+  box-shadow: inset 3px 0 0 hsl(var(--primary));
+}
+[dir='rtl'] .settings-nav-item[data-active='true'] {
+  box-shadow: inset -3px 0 0 hsl(var(--primary));
 }
 
 /* Comprovante do portal: ao imprimir / salvar PDF só ele sai, sem o resto da página. */

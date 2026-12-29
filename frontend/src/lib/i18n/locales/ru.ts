@@ -1322,7 +1322,7 @@ const ru: Dictionary = {
   // Настройки
   'settings.kicker': 'Администрирование системы',
   'settings.title': 'Настройка панели',
-  'settings.description': 'Управляйте подключением к GenieACS, путями параметров производителей, учётными записями администраторов и хранилищем данных панели.',
+  'settings.description': 'Подключения, оборудование, поддержка и аккаунт оператора.',
   'settings.sectionsAria': 'Разделы настроек',
   'settings.tab.provider': 'Общие',
   'settings.tab.general': 'Панель и ACS',
@@ -6223,6 +6223,8 @@ const ru: Dictionary = {
   'settings.tab.integrations': 'Интеграции',
   'settings.integrations.title': 'Интеграции',
   'settings.integrations.description': 'Внешние системы, с которыми работает эта панель. Выберите одну для настройки.',
+  'settings.integrations.groupBilling': 'ERP и оплата',
+  'settings.integrations.groupMessaging': 'Сообщения',
   'settings.integrations.back': 'Назад к интеграциям',
   'settings.integrations.tabs.connection': 'Подключение',
   'settings.integrations.tabs.fleet': 'Подготовка',
